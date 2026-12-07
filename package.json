@@ -54,6 +54,7 @@
     "test:bridge": "cd bridge && GOTOOLCHAIN=local go test ./...",
     "snapshot:models-dev": "tsx scripts/snapshot-models-dev.ts",
     "test:inference:live": "VEX_INFERENCE_LIVE=1 vitest run --config vitest/integration.config.ts src/__tests__/integration/inference/provider-seam-live.int.test.ts",
+    "test:openai-compat:live": "VEX_OPENAI_COMPAT_LIVE=1 vitest run src/__tests__/vex-agent/inference/openai-compatible-live.test.ts",
     "test:lighter:live": "VEX_LIGHTER_LIVE=1 vitest run src/__tests__/lighter/lighter-live-market-data.test.ts",
     "test:lighter:live:apikeys": "VEX_LIGHTER_API_KEYS_LIVE=1 vitest run src/__tests__/lighter/lighter-live-api-keys.test.ts",
     "test:lighter:live:accounts": "VEX_LIGHTER_ACCOUNT_READS_LIVE=1 vitest run src/__tests__/lighter/lighter-live-account-reads.test.ts",
