@@ -110,7 +110,8 @@ describe("tool contract snapshots", () => {
     // (`registry/vex-inference.ts`), offered only under that provider.
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
     // 46 -> 47: `Profile` (`registry/profile.ts`), the user's name and zone.
-    expect(internal).toHaveLength(47);
+    // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
+    expect(internal).toHaveLength(48);
 
     // The TOTAL is asserted STRUCTURALLY - every registered tool and every
     // manifest gets exactly one contract, and nothing else does. A literal was
@@ -150,8 +151,10 @@ describe("tool contract snapshots", () => {
     // `lighter.technicalAnalysis` made lighter a 41-tool namespace (F08).
     // 42 -> 43, worst case 83 -> 84: `Profile` declares no visibility gate
     // (its handler refuses inside a mission run instead).
-    expect(internalVisibleOrder).toHaveLength(43);
-    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(84);
+    // 43 -> 44, worst case 84 -> 85: `FollowedWallets` is hidden in mission
+    // setup and mission runs, but the baseline's chat session offers it.
+    expect(internalVisibleOrder).toHaveLength(44);
+    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(85);
   });
 
   it("derives its env gates from the live catalogs", () => {

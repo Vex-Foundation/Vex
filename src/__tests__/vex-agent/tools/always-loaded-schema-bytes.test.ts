@@ -110,6 +110,19 @@
  *  they measure 104,875 B, 275 B over the old ceiling, and the ask-user tool
  *  still has to join the hot set. The new room covers all three. Full and
  *  mission-run ceilings are unchanged.
+ *
+ *  2026-12-07, followed wallets. `FollowedWallets` joins the hot set: an
+ *  internal tool is always loaded. It costs 529 B on every turn: when to use
+ *  it, notify only with no card, where an address goes, and the own-words
+ *  guard; its result shape lives in `returns`. It is hidden in
+ *  mission setup only, so a mission run pays for it too. Every byte ceiling
+ *  holds unchanged; the COUNT rises from 35 to 36, which is the decision this
+ *  entry records. What is left for the ask-user tool: 197 B restricted, 135 B
+ *  full, 110 B in a mission run.
+ *
+ *    agent / restricted        measured 105,403 B over 36 tools  ceiling 105,600
+ *    agent / full              measured 113,065 B over 37 tools  ceiling 113,200
+ *    mission run / restricted  measured 114,290 B over 38 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
@@ -169,6 +182,6 @@ describe("always-loaded tool block byte ceilings", () => {
     // The COUNT, not only the bytes: a new always-loaded tool is a budget
     // decision even when it is small, because every one of them is paid on
     // every turn of every session.
-    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(35);
+    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(36);
   });
 });

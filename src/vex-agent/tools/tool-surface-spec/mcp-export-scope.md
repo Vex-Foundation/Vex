@@ -27,6 +27,7 @@ The MCP server exports the tool surface EXCEPT the session-bound groups:
 | Vex Inference | NO | vex_inference_status, vex_inference_deposit_prepare, vex_inference_deposit_confirm |
 | Watchlist and alerts | NO | watchlist, price_alert |
 | Profile | NO | profile |
+| Followed wallets | NO | followed_wallets |
 | Knowledge | NO | already retired from the agent surface; stays retired in the export |
 | Meta / discovery | ToolSearch YES (read-only catalog search); execute_tool NO | see below and owner-decisions.md D2 |
 
@@ -106,6 +107,10 @@ The exclusion is enforced in one place and consumed by all three surfaces:
   time zone. Both are personal to the person at this machine, the name lands
   in the in-app agent's system prompt, and every change waits for an approval
   card in the app. Not exported.
+- Followed wallets (`FollowedWallets`) follow any wallet address and raise a
+  notice when it makes new transactions. The notice is for the person at this
+  machine, and the list of addresses they follow is personal data. Following
+  never signs or sends. Not exported.
 
 ## Design notes for the Studio phase (not Batch 1 work)
 
