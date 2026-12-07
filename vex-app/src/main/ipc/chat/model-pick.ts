@@ -15,12 +15,33 @@
 import type { VexError } from "@shared/ipc/result.js";
 import type { SessionModelPick } from "@shared/schemas/models.js";
 import { log } from "../../logger/index.js";
-import { activeInferenceProviderMode } from "../../vex-cloud/active-mode.js";
+import {
+  activeInferenceProviderMode,
+  activeOpenAICompatiblePreset,
+  activeProviderDisplayName,
+} from "../../vex-cloud/active-mode.js";
 
 const BACKEND_NAME: Readonly<Record<SessionModelPick["provider"], string>> = {
   openrouter: "OpenRouter",
   vexcloud: "Vex Inference",
+  "openai-compatible": "your own provider",
 };
+
+/**
+ * Whether a session may run `modelId` on the user's own provider: the
+ * configured model always (its window was given at setup when the table does
+ * not know it), any other model only when the bundled table knows its window
+ * AND that it calls tools, so no session ever runs on a guessed window.
+ * Answered without a network call.
+ */
+export async function isRunnableOpenAICompatibleModel(modelId: string): Promise<boolean> {
+  if (modelId === process.env.AGENT_MODEL?.trim()) return true;
+  const preset = activeOpenAICompatiblePreset();
+  if (preset === null) return false;
+  const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
+  const known = lookupModel(preset.id, modelId);
+  return known !== null && known.contextWindow !== null && known.supportsTools === true;
+}
 
 function refusedPick(correlationId: string, message: string): VexError {
   return {
@@ -41,10 +62,18 @@ export async function checkModelPick(
   signal: AbortSignal,
 ): Promise<VexError | null> {
   const backend = activeInferenceProviderMode();
+  const backendName = activeProviderDisplayName();
   if (pick.provider !== backend) {
     return refusedPick(
       correlationId,
-      `${pick.modelId} was picked for ${BACKEND_NAME[pick.provider]}, but Vex now runs on ${BACKEND_NAME[backend]}. Pick a model again, then send.`,
+      `${pick.modelId} was picked for ${BACKEND_NAME[pick.provider]}, but Vex now runs on ${backendName}. Pick a model again, then send.`,
+    );
+  }
+  if (backend === "openai-compatible") {
+    if (await isRunnableOpenAICompatibleModel(pick.modelId)) return null;
+    return refusedPick(
+      correlationId,
+      `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Inference (where you can enter its window), then send.`,
     );
   }
   try {
@@ -57,7 +86,7 @@ export async function checkModelPick(
     return {
       code: "provider.unavailable",
       domain: "chat",
-      message: `Couldn't check the ${BACKEND_NAME[backend]} model list. Try again shortly.`,
+      message: `Couldn't check the ${backendName} model list. Try again shortly.`,
       retryable: true,
       userActionable: true,
       redacted: true,
@@ -66,6 +95,6 @@ export async function checkModelPick(
   }
   return refusedPick(
     correlationId,
-    `${BACKEND_NAME[backend]} does not offer ${pick.modelId}. Pick another model, then send.`,
+    `${backendName} does not offer ${pick.modelId}. Pick another model, then send.`,
   );
 }

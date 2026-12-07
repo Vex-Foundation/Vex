@@ -109,7 +109,8 @@ describe("buffered chat completion", () => {
       providerName: "Groq",
       status,
       errorClass,
-      errorType: "rate_limit_exceeded",
+      // The status is the signal; a vendor's own word never outranks it.
+      errorType: null,
       retryAfterSeconds: 7,
     });
     expect(err.message).toMatch(/^Groq chat completion failed: status=\d+/);

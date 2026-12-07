@@ -315,12 +315,57 @@ function sessionModelUnavailable(
   return { modelId, reason };
 }
 
+/**
+ * The user's own (OpenAI-compatible) provider: a rejected key, exhausted
+ * credit or rate limit names the preset ("Groq", "OpenAI"), so the user knows
+ * which account to check. Nothing from the vendor's text, the key or the
+ * address. `null` falls back to the shared copy.
+ */
+function ownProviderError(
+  signal: EngineFailureSignals,
+  providerName: string,
+  correlationId: string,
+  retryAfterSeconds: number | null,
+): VexError | null {
+  const base = { domain: "chat" as const, redacted: true as const, correlationId, userActionable: true };
+  switch (classifyEngineRemedy(signal, "openai-compatible")) {
+    case "config-invalid":
+      return {
+        ...base,
+        code: "provider.invalid_api_key",
+        message: `${providerName} rejected the API key. Check the key in your ${providerName} account, then update it in Settings > Inference.`,
+        retryable: false,
+      };
+    case "insufficient-funds":
+      return {
+        ...base,
+        code: "provider.insufficient_credits",
+        message: `Your ${providerName} account has no credit left for this request. Add credit with ${providerName}, then retry.`,
+        retryable: false,
+      };
+    case "rate-limited":
+      return {
+        ...base,
+        code: "provider.unavailable",
+        message:
+          retryAfterSeconds === null
+            ? `${providerName} is rate limiting your account. Wait a moment, then retry.`
+            : `${providerName} is rate limiting your account. Try again in ${retryAfterSeconds}s.`,
+        retryable: true,
+      };
+    default:
+      return null;
+  }
+}
+
 function sessionModelUnavailableError(
   failure: { readonly modelId: string; readonly reason: "delisted" | "backend_changed" },
   mode: InferenceProviderMode,
   correlationId: string,
+  providerName: string | null,
 ): VexError {
-  const backend = mode === "vexcloud" ? "Vex Inference" : "OpenRouter";
+  const backend =
+    mode === "vexcloud" ? "Vex Inference" : mode === "openai-compatible" ? (providerName ?? "your provider") : "OpenRouter";
   return {
     code: "validation.invalid_input",
     domain: "chat",
@@ -341,12 +386,14 @@ function sessionModelUnavailableError(
  * than a silent fall-through to "Unable to process the message".
  *
  * `mode` is the backend the engine is configured for. Vex Cloud's own
- * statuses get Vex Cloud copy; bring-your-own-key copy is unchanged.
+ * statuses get Vex Cloud copy; the user's own provider's 401, 402 and 429
+ * name `providerName` (the preset in effect); OpenRouter copy is unchanged.
  */
 export function classifyEngineError(
   cause: unknown,
   correlationId: string,
   mode: InferenceProviderMode = "openrouter",
+  providerName: string | null = null,
 ): VexError {
   if (
     cause instanceof Error &&
@@ -357,12 +404,18 @@ export function classifyEngineError(
   }
 
   const sessionModel = sessionModelUnavailable(cause);
-  if (sessionModel !== null) return sessionModelUnavailableError(sessionModel, mode, correlationId);
+  if (sessionModel !== null) {
+    return sessionModelUnavailableError(sessionModel, mode, correlationId, providerName);
+  }
 
   const signal = chatErrorSignal(cause);
   if (mode === "vexcloud") {
     const cloud = vexCloudError(signal, correlationId);
     if (cloud !== null) return cloud;
+  }
+  if (mode === "openai-compatible" && providerName !== null) {
+    const own = ownProviderError(signal, providerName, correlationId, chatRetryAfterSeconds(cause));
+    if (own !== null) return own;
   }
   const category = classifyEngineFailure(signal);
 

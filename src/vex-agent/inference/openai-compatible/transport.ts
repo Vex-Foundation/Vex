@@ -187,7 +187,15 @@ function parseJson(text: string): unknown {
   }
 }
 
-/** The error a non-2xx response becomes. Reads a bounded slice of the body. */
+/**
+ * The error a non-2xx response becomes. Reads a bounded slice of the body.
+ *
+ * The status is the signal: the vendor's own `type`/`code` is NOT attached as
+ * the error type. Each vendor has its own vocabulary (OpenAI's 401 says
+ * `invalid_request_error`, its 429 may say `requests`), and the shared
+ * classifier ranks an error type above the status, so a vendor word it does
+ * not know would turn a plain 401 or 429 into "unknown" and lose the remedy.
+ */
 async function statusError(
   endpoint: OpenAICompatibleEndpoint,
   operation: string,
@@ -198,7 +206,6 @@ async function statusError(
   return transportError(endpoint, operation, vendor.message ?? res.statusText ?? "request failed", {
     status: res.status,
     errorClass: STATUS_ERROR_CLASS.get(res.status) ?? null,
-    errorType: vendor.type,
     retryAfterSeconds: retryAfterSecondsFromHeaders(res.headers),
   });
 }
