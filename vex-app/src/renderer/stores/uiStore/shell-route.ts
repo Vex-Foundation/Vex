@@ -145,6 +145,8 @@ export type ShellRoute =
         | "board"
         /** The user's followed tokens and price alerts (F01). */
         | "watchlist"
+        /** Movers, heatmap and lookup across exchanges (feature 6). */
+        | "marketOverview"
         /** The Vex Cloud funding page: Deposit, Withdraw, Cashback, History. */
         | "vexCloudFunding";
       readonly origin: ShellScreenOrigin | null;

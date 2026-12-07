@@ -1554,6 +1554,26 @@
   line-height: 1.5;
   color: var(--vex-alias-label-tertiary);
 }
+/* Market overview (feature 6): the movers rows end in a figure column, not
+   keys, so their grid is narrower at the end; the venue notices are notes in
+   a plain list; the venue filter sits in the page bar beside the stamp. */
+.vex-mk__row--figs {
+  grid-template-columns: minmax(0, 1fr) 130px 110px;
+  padding-right: 16px;
+}
+.vex-mk__notices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vex-mk__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
 
 /* The Launchpad: square tiles on a 1px rule, then Add image and the launch. */
 .vex-pf-thumbs {

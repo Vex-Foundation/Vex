@@ -106,6 +106,7 @@ const PURE_VEX_LIB_MODULES = new Set([
   // the chat cards that parse a tool act's output. Pure by construction: it
   // imports only zod and the ticker contract beside it, which imports only zod.
   "@vex-lib/market-overview/result-schema.js",
+  "@vex-lib/market-overview/ticker.js",
 ]);
 
 function isForbiddenRootAliasImport(spec) {

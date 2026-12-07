@@ -1,0 +1,115 @@
+/**
+ * Market overview: the market across exchanges, read keyless from this
+ * machine. Movers first; one venue filter for the whole page.
+ *
+ * Every figure is the answer of the same handler the agent's `market.*` tool
+ * runs, read in main over the cache the tools share, so the page and the chat
+ * never disagree. The read repeats every 60 seconds while the page is open,
+ * the next one armed only when the last settled (`useOverviewPoll`), and
+ * stops when the page closes. A venue that did not answer gets its own
+ * notice; the list never pretends to cover it.
+ */
+
+import { useState, type JSX } from "react";
+import { MARKET_VENUES, type MarketVenue } from "@vex-lib/market-overview/ticker.js";
+import type { MoversScope } from "@vex-lib/market-overview/result-schema.js";
+import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
+import { EmptyBlock } from "../../../components/ui/empty-block.js";
+import { useOverviewMovers } from "../../../lib/api/market-overview.js";
+import { MoversTab } from "../marketOverview/MoversTab.js";
+import { venueName } from "../marketOverview/overview-format.js";
+import { VenueNotices } from "../marketOverview/VenueNotices.js";
+import { PageBar, PageTabs } from "./PageBar.js";
+import { CoverRows, PageLoading } from "./PageLoading.js";
+import { ShellScreen } from "./ShellScreen.js";
+
+export type OverviewTab = "movers";
+
+const TABS = [{ key: "movers", label: "Movers" }] as const;
+
+export const MARKET_OVERVIEW_FOOTNOTE =
+  "Read from each exchange's public data on this machine, without a key, and refreshed every minute while this page is open. \"24h\" is each venue's own rolling window, so two venues can differ a little for the same coin. Only USD and stablecoin pairs with at least $1M of 24 hour volume are listed.";
+
+export function MarketOverviewScreen({
+  origin,
+  onClose,
+}: {
+  readonly origin: ShellScreenOrigin | null;
+  readonly onClose: () => void;
+}): JSX.Element {
+  const [tab, setTab] = useState<OverviewTab>("movers");
+  const [venue, setVenue] = useState<MoversScope>("merged");
+  const movers = useOverviewMovers({ venue, includeStocks: false }, tab === "movers");
+
+  const answer = movers.result?.ok === true ? movers.result.data : null;
+  return (
+    <ShellScreen
+      title="Market overview"
+      origin={origin}
+      onClose={onClose}
+      chapter={null}
+      busy={movers.result === undefined}
+      bar={
+        <PageBar
+          tabs={
+            <PageTabs label="Market overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
+          }
+          updatedAt={answer?.observedAt ?? null}
+          reading={movers.reading && answer !== null}
+          keys={<VenueFilter venue={venue} onChange={setVenue} />}
+        />
+      }
+    >
+      <div className="vex-mk" data-testid="market-overview-page">
+        {movers.result === undefined ? (
+          <PageLoading label="Reading the exchanges…">
+            <CoverRows rows={5} />
+          </PageLoading>
+        ) : movers.result.ok ? (
+          <>
+            <VenueNotices venues={movers.result.data.venues} />
+            <MoversTab movers={movers.result.data} />
+          </>
+        ) : (
+          <EmptyBlock
+            scope="Market overview"
+            state="error"
+            title="The exchanges could not be read."
+            detail={movers.result.error.message}
+            action={{ label: "Try again", onClick: movers.refresh }}
+          />
+        )}
+        <p className="vex-mk__foot" data-testid="market-overview-footnote">
+          {MARKET_OVERVIEW_FOOTNOTE}
+        </p>
+      </div>
+    </ShellScreen>
+  );
+}
+
+function VenueFilter({
+  venue,
+  onChange,
+}: {
+  readonly venue: MoversScope;
+  readonly onChange: (venue: MoversScope) => void;
+}): JSX.Element {
+  return (
+    <label className="vex-mk__filter">
+      <span className="vex-mk__sub">Venue</span>
+      <select
+        aria-label="Venue"
+        value={venue}
+        onChange={(event) => onChange(event.target.value as MoversScope)}
+        data-testid="overview-venue-filter"
+      >
+        <option value="merged">All venues, merged</option>
+        {MARKET_VENUES.map((v: MarketVenue) => (
+          <option key={v} value={v}>
+            {venueName(v)}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
