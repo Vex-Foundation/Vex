@@ -36,6 +36,7 @@ import type {
   InferenceResponse,
   InferenceUsage,
   ModelInfo,
+  SessionRoutingHook,
   StreamChunk,
   ProviderBalance,
   ProviderMessage,
@@ -77,6 +78,7 @@ import { observeRoutingMetadata } from "./openrouter/routing-metadata.js";
 import { composeRequestDeadline } from "./openrouter/request-deadline.js";
 import {
   sendWithEndpointFailover,
+  sessionRoutingFromFailoverDeps,
   type EndpointFailoverDeps,
 } from "./openrouter/endpoint-failover.js";
 import { loadEndpointCandidates } from "./openrouter/endpoint-failover/endpoint-candidates.js";
@@ -121,6 +123,15 @@ export class OpenRouterProvider implements InferenceProvider {
   /** Pinned endpoint tag from `OPENROUTER_ENDPOINT_TAG`; undefined ⇒ Auto. */
   private readonly endpointTag: string | undefined;
   private readonly client: OpenRouter;
+
+  /**
+   * Session routing over the endpoint failover: where a session currently
+   * runs, after a capacity switch. Built from `failoverDeps()`, read per call,
+   * so Vex Cloud (routing disabled) passes every config through unchanged.
+   */
+  readonly sessionRouting: SessionRoutingHook = sessionRoutingFromFailoverDeps(() =>
+    this.failoverDeps(),
+  );
 
   // ── loadConfig cache (F4, keyed by model for F06) ───────────────
   // `loadConfig()` is called once per turn but `/models` pricing is stable.

@@ -552,11 +552,44 @@ export interface InferenceRequestContext {
   readonly onCapacityFailure?: (reasonClass: string) => void;
 }
 
+// ── Session routing (optional provider hook) ─────────────────────
+
+/**
+ * How a provider that can move a session between endpoints of one model
+ * reports where the session currently runs. Only OpenRouter implements it
+ * (its endpoint failover, `openrouter/endpoint-failover.ts`); every other
+ * provider has no hook, and a session's config then passes through unchanged.
+ *
+ * Callers never use the hook directly: they go through `session-routing.ts`,
+ * which handles the provider without one.
+ */
+export interface SessionRoutingHook {
+  /**
+   * The session's CURRENT effective config: the endpoint it already switched
+   * to, with that endpoint's price and context window. Returns the config it
+   * was handed until the session has actually switched.
+   */
+  resolve(config: InferenceConfig, sessionId: string): Promise<InferenceConfig>;
+  /**
+   * The endpoint the session switched to on `model`, read from memory with no
+   * IO, or `null` when it has not switched.
+   */
+  switchedEndpointTag(sessionId: string, model: string): string | null;
+  /** Drop the in-memory routing state for one session and model. */
+  clear(sessionId: string, model: string): void;
+}
+
 // ── Provider interface ───────────────────────────────────────────
 
 export interface InferenceProvider {
   readonly id: string;
   readonly displayName: string;
+
+  /**
+   * Optional session routing (endpoint failover). Absent on every provider
+   * that routes upstream itself or has a single endpoint per model.
+   */
+  readonly sessionRouting?: SessionRoutingHook;
 
   /**
    * Load inference configuration (model, pricing, context limit).
