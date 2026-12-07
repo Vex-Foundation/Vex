@@ -84,6 +84,12 @@
  *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
  *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
  *    mission run / restricted  measured 113,360 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, owner decision: the agent / restricted ceiling rises by 1,000 B
+ *  to 105,600. Profile and the Lighter watchlist each fit alone, but together
+ *  they measure 104,875 B, 275 B over the old ceiling, and the ask-user tool
+ *  still has to join the hot set. The new room covers all three. Full and
+ *  mission-run ceilings are unchanged.
  */
 
 import { describe, it, expect } from "vitest";
@@ -109,7 +115,7 @@ const MODES = [
   {
     name: "agent / restricted",
     ctx: defaultVisibilityContext(),
-    ceiling: 104_600,
+    ceiling: 105_600,
   },
   {
     name: "agent / full",
