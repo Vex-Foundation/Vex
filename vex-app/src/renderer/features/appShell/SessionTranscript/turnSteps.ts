@@ -33,6 +33,7 @@
 
 import { transcriptEntryKey } from "../agentActivity.js";
 import { readMissionStopResult } from "../ToolLedger/MissionStopResult.js";
+import { readAskUserResult } from "../ToolLedger/AskUserResult.js";
 import { receiptTxRef } from "../ToolLedger/ReceiptCard.js";
 import { readTechnicalAnalysisResult } from "../ToolLedger/TechnicalAnalysisResult.js";
 import type {
@@ -96,7 +97,8 @@ function rowActs(entry: TranscriptEntry): readonly ToolCallActView[] {
 /**
  * Whether a row holds nothing but steps, so a shut fold leaves nothing of it
  * on screen: an orphan result, or a prose-less call row or fold whose acts
- * carry no receipt, mission result or analysis (those never fold away).
+ * carry no receipt, mission result, analysis or asked question (those never
+ * fold away).
  */
 export function foldsWhole(entry: TranscriptEntry): boolean {
   if (entry.variant === "tool" && entry.toolKind === "result") return true;
@@ -105,13 +107,14 @@ export function foldsWhole(entry: TranscriptEntry): boolean {
   return !actsCarryCards(entry);
 }
 
-/** Whether a row's acts carry a card under their steps: a receipt, a mission's result, an analysis. */
+/** Whether a row's acts carry a card under their steps: a receipt, a mission's result, an analysis, an asked question. */
 export function actsCarryCards(entry: TranscriptEntry): boolean {
   return rowActs(entry).some(
     (act) =>
       receiptTxRef(act) !== null ||
       readMissionStopResult(act) !== null ||
-      readTechnicalAnalysisResult(act) !== null,
+      readTechnicalAnalysisResult(act) !== null ||
+      readAskUserResult(act) !== null,
   );
 }
 
