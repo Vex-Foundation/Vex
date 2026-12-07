@@ -17,6 +17,7 @@ import type {
   MarketMoversOutput,
 } from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
+import { useUiStore } from "../../../stores/uiStore.js";
 import { MarketOverviewScreen } from "../screens/MarketOverviewScreen.js";
 
 const NOW = Date.UTC(2026, 11, 7, 14, 24);
@@ -281,5 +282,38 @@ describe("MarketOverviewScreen", () => {
     expect(calls.at(-1)).toEqual({ venue: "merged", includeStocks: true });
     // NOW is Monday 09:24 in New York: six minutes before the open.
     expect(screen.getByTestId("overview-us-market").textContent).toContain("US market closed (regular hours)");
+  });
+
+  it("drafts a question about a mover in a new chat, sending nothing by itself", async () => {
+    useUiStore.getState().closeCreateSession();
+    await renderPage();
+    const sol = within(screen.getByTestId("overview-gainers")).getByRole("button", { name: "Ask Vex about SOL" });
+    fireEvent.click(sol);
+    const state = useUiStore.getState();
+    expect(state.createSessionOpen).toBe(true);
+    expect(state.createSessionInitialTurn?.message).toBe(
+      "SOL is +4.20% over 24 hours on Hyperliquid SOL. What is moving it, and where does it trade?",
+    );
+    useUiStore.getState().closeCreateSession();
+  });
+
+  it("drafts a question about one of a coin's markets from the lookup", async () => {
+    useUiStore.getState().closeCreateSession();
+    await renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Lookup" }));
+      await Promise.resolve();
+    });
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Coin to look up"), { target: { value: "PEPE" } });
+      fireEvent.submit(screen.getByTestId("overview-lookup-form"));
+      await Promise.resolve();
+    });
+    const keys = screen.getAllByTestId("overview-ask-vex");
+    fireEvent.click(keys[1] as HTMLElement);
+    expect(useUiStore.getState().createSessionInitialTurn?.message).toBe(
+      "Tell me about PEPE on uniswap on ethereum (pool 0xA43fe16908251ee70EF74718545e4FE6C5cCEc9f): how deep is it, and is it the best place to trade PEPE?",
+    );
+    useUiStore.getState().closeCreateSession();
   });
 });

@@ -10,6 +10,7 @@ import type { LookupMarketView } from "@vex-lib/market-overview/result-schema.js
 import type { MarketLookupOutput } from "@shared/schemas/market-overview.js";
 import { truncateAddress } from "../../../lib/format.js";
 import { changeDirection, changeText, priceText, venueName, volumeText } from "./overview-format.js";
+import { AskVexKey, lookupQuestion, tickerForPrompt } from "./AskVexKey.js";
 import { VenueNotices } from "./VenueNotices.js";
 
 export function LookupForm({
@@ -76,9 +77,10 @@ export function LookupResult({ lookup }: { readonly lookup: MarketLookupOutput }
           <span>Market</span>
           <span className="vex-mk__r">Price</span>
           <span className="vex-mk__r">Depth</span>
+          <span />
         </div>
         {lookup.markets.map((market) => (
-          <MarketLine key={marketKey(market)} market={market} />
+          <MarketLine key={marketKey(market)} market={market} symbol={lookup.symbol} />
         ))}
       </div>
       {lookup.sameSymbolTokens.length === 0 ? null : (
@@ -110,7 +112,25 @@ function marketName(market: LookupMarketView): string {
     : `${market.dexId} on ${market.chainId}, ${market.symbol ?? "?"}/${market.quoteSymbol ?? "?"}`;
 }
 
-function MarketLine({ market }: { readonly market: LookupMarketView }): JSX.Element {
+/** The market as a drafted question may name it: plain tickers and an address only. */
+function promptMarket(market: LookupMarketView): string {
+  if (market.type === "exchange") {
+    const symbol = tickerForPrompt(market.symbol);
+    return symbol === null ? venueName(market.venue) : `${venueName(market.venue)} ${symbol}`;
+  }
+  const dex = tickerForPrompt(market.dexId) ?? "a DEX";
+  const chain = tickerForPrompt(market.chainId) ?? "its chain";
+  const pair = /^[A-Za-z0-9]{20,128}$/.test(market.pairAddress) ? ` (pool ${market.pairAddress})` : "";
+  return `${dex} on ${chain}${pair}`;
+}
+
+function MarketLine({
+  market,
+  symbol,
+}: {
+  readonly market: LookupMarketView;
+  readonly symbol: string | null;
+}): JSX.Element {
   const price = market.type === "exchange" ? market.price : market.priceUsd;
   const sub =
     market.type === "exchange"
@@ -136,6 +156,9 @@ function MarketLine({ market }: { readonly market: LookupMarketView }): JSX.Elem
           ) : null}
         </span>
         <span className="vex-mk__r vex-num">{depth}</span>
+        <span className="vex-mk__keys">
+          <AskVexKey message={lookupQuestion(symbol, promptMarket(market))} label={marketName(market)} />
+        </span>
       </div>
     </div>
   );

@@ -1558,8 +1558,7 @@
    keys, so their grid is narrower at the end; the venue notices are notes in
    a plain list; the venue filter sits in the page bar beside the stamp. */
 .vex-mk__row--figs {
-  grid-template-columns: minmax(0, 1fr) 130px 110px;
-  padding-right: 16px;
+  grid-template-columns: minmax(0, 1fr) 130px 110px 96px;
 }
 .vex-mk__notices {
   display: flex;

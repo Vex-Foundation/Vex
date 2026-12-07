@@ -6,6 +6,7 @@
 import type { JSX } from "react";
 import type { MoverRow } from "@vex-lib/market-overview/result-schema.js";
 import type { MarketMoversOutput } from "@shared/schemas/market-overview.js";
+import { AskVexKey, moverQuestion } from "./AskVexKey.js";
 import { changeDirection, changeText, marketWords, priceText, venueName, volumeText } from "./overview-format.js";
 
 export function MoversTab({ movers }: { readonly movers: MarketMoversOutput }): JSX.Element {
@@ -40,6 +41,7 @@ function MoverList({
             <span>Asset</span>
             <span className="vex-mk__r">Price</span>
             <span className="vex-mk__r">24h volume</span>
+            <span />
           </div>
           {rows.map((row) => (
             <MoverLine key={`${row.venue}:${row.symbol}`} row={row} />
@@ -66,6 +68,9 @@ function MoverLine({ row }: { readonly row: MoverRow }): JSX.Element {
           </span>
         </span>
         <span className="vex-mk__r vex-num">{volumeText(row.quoteVolume24h)}</span>
+        <span className="vex-mk__keys">
+          <AskVexKey message={moverQuestion(row)} label={row.base} />
+        </span>
       </div>
     </div>
   );
