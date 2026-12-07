@@ -59,7 +59,6 @@ import {
 } from "./turn-loop-tool-batch/approval-stop.js";
 import {
   APPROVAL_AUTO_REJECTED_RUN_TERMINAL_OUTPUT,
-  USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT,
   APPROVAL_SKIPPED_BY_USER_STOP_OUTPUT,
   BATCH_ABORTED_BY_COMPACT_OUTPUT,
   BATCH_ABORTED_BY_LOOP_CORRECTION_OUTPUT,
@@ -73,7 +72,10 @@ import {
   persistBatchTranscript,
 } from "./turn-loop-tool-batch/results.js";
 import { emitLighterSetupRequested } from "../runtime/lighter-setup-bus.js";
-import { parkTurnOnUserForm } from "./turn-loop-tool-batch/user-form-stop.js";
+import {
+  abandonedUserFormOutput,
+  parkTurnOnUserForm,
+} from "./turn-loop-tool-batch/user-form-stop.js";
 import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import { parkTurnOnLighterSetup } from "./turn-loop-tool-batch/lighter-setup-stop.js";
 import { evaluatePresentationGate } from "./turn-loop-tool-batch/presentation-gate.js";
@@ -509,7 +511,7 @@ export async function processTurnToolBatch(args: {
         executedResults.push({
           toolCallId: toolCall.id,
           toolName: toolCall.name,
-          output: USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT,
+          output: abandonedUserFormOutput(form),
           success: false,
           explorerRefs: [],
         });

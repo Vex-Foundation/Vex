@@ -124,6 +124,24 @@ export async function getPendingForSessionWith(
   return row === undefined ? null : mapRow(row);
 }
 
+/**
+ * Remove a question that was never shown: the operator's Stop landed while the
+ * turn was parking on it, and the call was given its one result instead.
+ * Pending rows only, on the caller's transaction (the park's, under the session
+ * control lock). `false` means there was no pending row to remove.
+ */
+export async function deletePendingWith(
+  client: PoolClient,
+  id: string,
+  sessionId: string,
+): Promise<boolean> {
+  const result = await client.query(
+    `DELETE FROM ask_user_requests WHERE id = $1 AND session_id = $2 AND status = 'pending'`,
+    [id, sessionId],
+  );
+  return result.rowCount === 1;
+}
+
 /** Every question asked in a session, oldest first, for the transcript. */
 export async function listForSession(sessionId: string, limit = 200): Promise<AskUserRequest[]> {
   const rows = await query<Record<string, unknown>>(

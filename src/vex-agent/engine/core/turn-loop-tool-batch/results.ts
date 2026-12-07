@@ -103,6 +103,15 @@ export const USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT =
   + "shown to the user. NOTHING was created and no funds moved. Do not retry it on this run.";
 
 /**
+ * The same arm for a question: the operator's Stop landed while AskUser was
+ * drafting it, so it was never shown and its row was removed with the park.
+ * The user gave no answer, and the result says so.
+ */
+export const ASK_USER_ABANDONED_STOPPED_OUTPUT =
+  "ask_user_abandoned: the question was never shown to the user, because the session was stopped. "
+  + "The user gave no answer. This is not approval of any action. Do not ask again on this turn.";
+
+/**
  * Synthetic tool-result for a call that returned "approval required" while the
  * operator's Stop was already in flight. No approval row is created at all —
  * enqueueing one would park a live, approvable action on a run that is about

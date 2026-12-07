@@ -118,6 +118,23 @@ describe("create and read", () => {
   });
 });
 
+describe("removing a question that was never shown", () => {
+  it("deletes a pending row only, once", async () => {
+    const row = await create(sessionId);
+    const remove = (id: string) =>
+      withTransaction((client) => repo.deletePendingWith(client, id, sessionId));
+
+    expect(await remove(row.id)).toBe(true);
+    expect(await repo.getById(row.id, sessionId)).toBeNull();
+    expect(await remove(row.id)).toBe(false);
+
+    const settled = await create(sessionId);
+    await settle(settled, { status: "skipped" });
+    expect(await remove(settled.id)).toBe(false);
+    expect(await repo.getById(settled.id, sessionId)).not.toBeNull();
+  });
+});
+
 describe("settle exactly once", () => {
   it("records answers only on an answered settlement", async () => {
     const row = await create(sessionId);
