@@ -126,6 +126,12 @@ const SYNC_JOBS = [
   // long, so a sub-minute cadence would only add lock traffic.
   { namespace: "_global", syncType: "launch_form_expiry", readToolId: null, strategy: "periodic", intervalSeconds: 60 },
 
+  // Ask-user EXPIRY - settles questions left unanswered for 24 hours as
+  // `expired` and continues the turn parked on them, then continues any turn a
+  // settled question still owes (the durable floor after a restart). Never
+  // signs, never approves. See sync/ask-user-expiry.ts. 60s, as the launch form.
+  { namespace: "_global", syncType: "ask_user_expiry", readToolId: null, strategy: "periodic", intervalSeconds: 60 },
+
   // AgentScan reporting lane - diff-scans agent_activity into agentscan_outbox
   // and drains due rows to the AgentScan ingest API (pseudonymous; dark until
   // services.agentscanApiUrl is configured). Never signs, never blocks the

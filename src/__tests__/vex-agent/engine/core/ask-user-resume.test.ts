@@ -39,6 +39,9 @@ vi.mock("@vex-agent/engine/core/user-form-runtime.js", () => ({
   closeUserFormContinuation,
 }));
 vi.mock("@vex-agent/engine/runtime/ask-user-bus.js", () => ({ emitAskUserSettled }));
+vi.mock("@vex-agent/db/client.js", () => ({
+  withTransaction: async (fn: (c: unknown) => Promise<unknown>) => fn(CLIENT),
+}));
 vi.mock("@utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
@@ -48,6 +51,7 @@ const {
   skipAskUser,
   continueAskUserTurn,
   dismissAskUserByMessage,
+  expireAskUser,
   askUserUnansweredOutput,
   __resetAskUserRetriesForTests,
 } = await import("@vex-agent/engine/core/ask-user-resume.js");
@@ -228,6 +232,26 @@ describe("skip", () => {
   });
 });
 
+describe("expire", () => {
+  it("settles as expired with an honest result that is not an approval", async () => {
+    const result = await expireAskUser({ requestId: "q1", sessionId: "s1" });
+
+    expect(result.outcome).toBe("settled");
+    const commit = commitUserFormToolResult.mock.calls[0]![0] as { success: boolean; output: string };
+    expect(commit.success).toBe(false);
+    expect(commit.output).toContain("expired");
+    expect(commit.output.endsWith("This is not approval of any action.")).toBe(true);
+    expect(settleIfPendingWith).toHaveBeenCalledWith(CLIENT, "q1", "s1", { status: "expired" });
+  });
+
+  it("an answer racing the expiry wins once: the expiry writes nothing", async () => {
+    settleIfPendingWith.mockResolvedValue(null);
+
+    expect(await expireAskUser({ requestId: "q1", sessionId: "s1" })).toEqual({ outcome: "already_settled" });
+    expect(stampResultMessageWith).not.toHaveBeenCalled();
+  });
+});
+
 describe("dismissed by a typed message", () => {
   it("settles, appends the result, stamps it and marks the turn consumed in one commit, with no dispatch", async () => {
     const result = await dismissAskUserByMessage("s1", "message");
@@ -310,6 +334,14 @@ describe("continue", () => {
     expect(await continueAskUserTurn({ requestId: "q1", sessionId: "s1" })).toBe("not_found");
 
     expect(dispatchSessionContinuation).not.toHaveBeenCalled();
+  });
+
+  it("a dismissed question owes no turn: it is closed without a dispatch", async () => {
+    getById.mockResolvedValue(row({ status: "dismissed_by_message", resultMessageId: 77 }));
+
+    expect(await continueAskUserTurn({ requestId: "q1", sessionId: "s1" })).toBe("already_consumed");
+    expect(dispatchSessionContinuation).not.toHaveBeenCalled();
+    expect(markResumeConsumedWith).toHaveBeenCalledWith(CLIENT, "q1", "s1");
   });
 
   it("a busy session is not consumed and arms a retry", async () => {

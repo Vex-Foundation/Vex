@@ -35,6 +35,7 @@ import type { PoolClient } from "pg";
 
 import logger from "@utils/logger.js";
 
+import { withTransaction } from "../../db/client.js";
 import * as askUserRequestsRepo from "../../db/repos/ask-user-requests.js";
 import type {
   AskUserRequest,
@@ -242,6 +243,17 @@ export async function skipAskUser(input: AskUserTarget): Promise<AskUserSettleRe
   return settleWithResult(row, { status: "skipped" }, askUserUnansweredOutput("skipped"));
 }
 
+/**
+ * Record that the question expired unanswered, as the call's one result. Called
+ * by the expiry sweep for an overdue row; a compare-and-set miss means the user
+ * answered or skipped in the same instant, and that settlement stands.
+ */
+export async function expireAskUser(input: AskUserTarget): Promise<AskUserSettleResult> {
+  const row = await readPending(input);
+  if (!isRow(row)) return row;
+  return settleWithResult(row, { status: "expired" }, askUserUnansweredOutput("expired"));
+}
+
 // ── Dismiss: the user moved on ──────────────────────────────────
 
 /** What the user did instead of answering. */
@@ -333,6 +345,15 @@ export async function continueAskUserTurn(target: AskUserTarget): Promise<AskUse
   if (row === null) return "not_found";
   if (row.resumeConsumedAt !== null) return "already_consumed";
   if (row.status === "pending" || row.resultMessageId === null) return "no_result";
+  if (row.status === "dismissed_by_message") {
+    // The user's own message runs the turn that reads this result; no
+    // continuation is owed. Normally consumed in the dismissal's transaction,
+    // so this only closes a row that somehow was not.
+    await withTransaction((client) =>
+      askUserRequestsRepo.markResumeConsumedWith(client, row.id, row.sessionId),
+    );
+    return "already_consumed";
+  }
 
   const ref = refForRow(row);
   const ownerId = `ask-user-${row.id}`;

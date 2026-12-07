@@ -17,7 +17,7 @@ describe("seedSyncJobs", () => {
     vi.clearAllMocks();
   });
 
-  it("inserts 20 sync jobs", async () => {
+  it("inserts 25 sync jobs", async () => {
     // Agent Scan added the _global/agent_activity_repair periodic job and
     // removed the polymarket/balances post_mutation job (polymarket removed).
     // Phase-2 bridge (W4) added the _global/bridge_activity_repair periodic sweep
@@ -60,8 +60,9 @@ describe("seedSyncJobs", () => {
     // retrying is released in the background - taking the total to 23.
     // `lighter_nonce_owner_repair` (periodic 60s) then covers the leverage-change
     // and fee-authorization reservations those sweeps do not - taking it to 24.
+    // The ask-user expiry sweep (`ask_user_expiry`, periodic 60s) makes 25.
     await seedSyncJobs();
-    expect(mockExecute).toHaveBeenCalledTimes(24);
+    expect(mockExecute).toHaveBeenCalledTimes(25);
   });
 
   it("uses ON CONFLICT DO NOTHING (idempotent)", async () => {
