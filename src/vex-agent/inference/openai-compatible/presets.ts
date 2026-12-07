@@ -86,7 +86,7 @@ const PRESETS: Readonly<Record<OpenAICompatiblePresetId, OpenAICompatiblePreset>
     streamIncludeUsage: true,
     extraBody: {},
     local: false,
-    suggestedModels: ["deepseek-chat", "deepseek-reasoner"],
+    suggestedModels: ["deepseek-v4-flash", "deepseek-v4-pro"],
   },
   groq: {
     id: "groq",
@@ -124,7 +124,7 @@ const PRESETS: Readonly<Record<OpenAICompatiblePresetId, OpenAICompatiblePreset>
     streamIncludeUsage: true,
     extraBody: {},
     local: false,
-    suggestedModels: ["grok-4", "grok-3-mini"],
+    suggestedModels: ["grok-4.7", "grok-4.6"],
   },
   ollama: {
     id: "ollama",
