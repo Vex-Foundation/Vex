@@ -173,10 +173,13 @@ export async function runWalletActivityTick(
   let unavailable = 0;
   let announced = 0;
   let lostRaces = 0;
+  // A function, not a property read: TypeScript would narrow the second check
+  // from the first and miss that the read in between can abort.
+  const aborted = (): boolean => signal?.aborted === true;
   for (const wallet of due) {
-    if (signal?.aborted === true) break;
+    if (aborted()) break;
     const page = await readWallet(wallet, deps, signal);
-    if (signal?.aborted === true) break;
+    if (aborted()) break;
     const record = recordFor(wallet, page);
     if (record.kind === "ok") read += 1;
     else unavailable += 1;
