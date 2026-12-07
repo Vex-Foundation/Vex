@@ -145,7 +145,7 @@ export const EV = {
    * rides this channel. Its own channel, never the launch form's.
    */
   askUser: {
-    changed: "vex:event:askUser:changed",
+    changed: "vex:event:questions:changed",
   },
   /**
    * A pending transaction reached a terminal status (Wave P).
