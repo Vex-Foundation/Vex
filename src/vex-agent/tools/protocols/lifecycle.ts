@@ -44,6 +44,7 @@ export const NAMESPACE_LIFECYCLE: Record<ProtocolNamespace, NamespaceLifecycle> 
   morpho: "active",
   pools: "active",
   launchpads: "active",
+  market: "active",
 };
 
 /** True iff the namespace is currently `deprecated_hidden`. */

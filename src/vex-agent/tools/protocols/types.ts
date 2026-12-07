@@ -32,7 +32,8 @@ export type ProtocolNamespace =
   | "pendle"
   | "morpho"
   | "pools"
-  | "launchpads";
+  | "launchpads"
+  | "market";
 
 /**
  * Lifecycle state of a protocol manifest.

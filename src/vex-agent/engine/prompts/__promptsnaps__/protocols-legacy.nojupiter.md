@@ -124,6 +124,15 @@ Characteristics and limits: You can never create, upload or supply a picture, on
 No chain of its own: the locker and its host are chain-agnostic, and one staged picture serves a launch on any chain.
 Contains mutating tools (may require approval).
 
+### market
+Keyless public tickers from Binance, Bybit, OKX, Lighter and Hyperliquid.
+Read: The top movers across exchanges: the biggest gainers and losers over 24 hours, merged by asset or one exchange at a time.
+Quote: Nothing here is priced for a trade; the prices are 24 hour ticker figures.
+Act: Nothing; read-only.
+When it applies: Use it whenever the question is about what is moving across exchanges rather than in one DEX pool.
+Characteristics and limits: USD pairs with real volume only; an exchange that refuses this machine is reported unavailable, never empty.
+Exchanges, not chains.
+
 ## How Vex works a task
 
 ### Research

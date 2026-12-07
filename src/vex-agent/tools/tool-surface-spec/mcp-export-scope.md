@@ -39,6 +39,8 @@ one and not the other fails that test naming itself.
 
 - `launchpads.images` (`launchpads__images_list`) - lists the pictures the user
   staged in the Vex desktop app's local image locker.
+- `market.topMovers` (`market__top_movers_list`) - the biggest 24 hour movers
+  across exchanges, read keyless from the desktop user's own machine.
 
 Reason, and it is a product decision rather than a filter of convenience: the
 locker is LOCAL to the desktop app. An external coding agent on the Studio MCP
@@ -48,6 +50,15 @@ Exporting a listing of a store that is always empty there would advertise a
 capability guaranteed to refuse, and the agent would spend a call and a turn
 learning what `tools/list` could have told it for free. The tool is UNCHANGED
 for the in-app Vex agent, which is the locker's owner.
+
+The `market` namespace (desktop update feature 6, 2026-12-07) is held back by
+that update's rule that no new tool is exported to Studio. Its reads go to
+Binance, Bybit, OKX, Lighter and Hyperliquid from the desktop user's own IP,
+through the same 60 second cache as the app's Market overview page, and an
+exchange that refuses that IP is reported as unavailable. Whether a coding
+agent should spend that IP's rate budget is a decision of its own; until it is
+made, the namespace has no exported tool, so the Studio instruction files give
+it no protocol block and no map row.
 
 `launchpads.image_publish` (`launchpads__image_publish`) WAS on this list and
 was removed on 2026-09-06. Withholding it did not withhold a locker: it withheld

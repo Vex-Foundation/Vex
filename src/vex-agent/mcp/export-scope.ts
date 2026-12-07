@@ -113,6 +113,11 @@ export const EXPORTED_TOOL_SEARCH_NAME = "ToolSearch";
  */
 export const NON_EXPORTED_PROTOCOL_TOOLS: ReadonlySet<string> = new Set([
   "launchpads.images",
+  // The market overview tools (2026-12 desktop update) read exchange tickers
+  // from the desktop user's own IP and share the app's Market overview cache.
+  // The update's rule is that no new tool is exported to Studio, so they stay
+  // in-app until that is decided on its own.
+  "market.topMovers",
 ]);
 
 /**

@@ -730,6 +730,14 @@ export const CANONICAL_PARAM_KEYS: ReadonlyMap<string, string> = new Map([
   ["transactionBase64", "an UNSIGNED Solana transaction or message, base64; a signed one is refused"],
   ["computeUnitLimit", "REQUIRED cap on requested Solana compute units; priority fee is charged on the REQUEST, not on usage"],
   ["computeUnitPriceMicroLamports", "REQUIRED cap on Solana priority price per compute unit, in RAW micro-lamports"],
+
+  // -- Exchange tickers across venues (market) ------------------------
+  //
+  // `chain` cannot carry these: a centralised exchange is not a chain, and
+  // one asset lists on several of them at once. `venue` picks which exchange
+  // (or `merged`, all of them as one list), declared as an `enum`.
+  ["venue", "which exchange a cross-exchange read covers, or `merged` for all at once; declared as an `enum`"],
+  ["includeStocks", "let stock, index and other real-world contracts rank beside coins; off by default"],
 ]);
 
 /**

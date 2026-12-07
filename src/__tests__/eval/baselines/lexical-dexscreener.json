@@ -4,7 +4,7 @@
   "datasetId": "tool-discovery-dexscreener",
   "datasetVersion": "dexscreener-v6",
   "status": "captured",
-  "capturedAt": "2026-10-23T22:04:20.602Z",
+  "capturedAt": "2026-12-07T16:25:52.172Z",
   "metrics": {
     "overall": {
       "count": 64,
@@ -176,12 +176,6 @@
   "notes": [
     "dataset tool-discovery-dexscreener@dexscreener-v6, mode lexical, 64 cases evaluated.",
     "overall recall@1 0.438, recall@5 0.688, coverage@5 0.672, mrr@5 0.533, groupMrr@5 0.531.",
-    "Measured delta vs previous baseline (dexscreener-v5, captured 2026-09-07T18:07:42.192Z): 30 metric values moved; overall recall@5 0.694 -> 0.688, overall mrr@5 0.534 -> 0.533, case count 62 -> 64."
-  ],
-  "reconciliation": {
-    "reconciledAt": "2026-10-23T22:04:20.602Z",
-    "previousVersion": "dexscreener-v5",
-    "previousCaseCount": 62,
-    "reason": "Previous baseline was captured against dataset dexscreener-v5 (62 cases) on 2026-09-07T18:07:42.192Z; the canonical dataset is now dexscreener-v6 (64 cases). The baseline was STALE: it was never recaptured after the dataset changed, so this update re-anchors it against the current dataset. The dataset contract and its quality floors were NOT changed."
-  }
+    "Measured delta: none, metrics are identical to the previous baseline."
+  ]
 }

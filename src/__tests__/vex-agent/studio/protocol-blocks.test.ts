@@ -34,6 +34,16 @@ import { getAdvertisedProtocolNavigation } from "@vex-agent/tools/protocols/desc
 
 import { STUDIO_TEST_ENVIRONMENT } from "./render-fixtures.js";
 
+/**
+ * The advertised namespaces this server exports at least one tool of. A
+ * namespace kept wholly in-app (the market overview) is not a protocol a
+ * project can call, so it gets no block.
+ */
+function exportedNavigation() {
+  const exported = new Set(buildStudioInventory().map((tool) => tool.namespace));
+  return getAdvertisedProtocolNavigation().filter((n) => exported.has(n.namespace));
+}
+
 const REPO_ROOT = resolve(__dirname, "..", "..", "..", "..");
 
 /** Every `.ts` file under one directory, recursively. */
@@ -54,15 +64,20 @@ describe("the protocol blocks", () => {
     // A project chooses agents, wallets and a level - never protocols. So the
     // set here is the server's, not the project's, and a protocol that lands
     // without a block would be invisible to an agent that never runs a search.
-    const namespaces = getAdvertisedProtocolNavigation().map((n) => n.namespace);
+    const namespaces = exportedNavigation().map((n) => n.namespace);
     expect(namespaces.length).toBeGreaterThan(0);
     for (const namespace of namespaces) {
       expect(rendered, `${namespace} must have a block`).toContain(`### ${namespace}`);
     }
   });
 
+  it("gives no block to a namespace none of whose tools is exported", () => {
+    expect(getAdvertisedProtocolNavigation().some((n) => n.namespace === "market")).toBe(true);
+    expect(rendered).not.toContain("### market");
+  });
+
   it("carries what the protocol IS, its chains, and its read/quote/act tools", () => {
-    for (const navigation of getAdvertisedProtocolNavigation()) {
+    for (const navigation of exportedNavigation()) {
       expect(rendered).toContain(navigation.declaration.identity);
       expect(rendered).toContain(`- Read: ${navigation.declaration.read}`);
       expect(rendered).toContain(`- Quote: ${navigation.declaration.quote}`);
@@ -147,14 +162,14 @@ describe("the protocol blocks", () => {
     // I-6: the fee note named swaps, bridges, Trench, the generic EVM pair and
     // launches, leaving the Solana generic pair, Solana lend/predict and the
     // pools trades in neither list (p1.txt lines 134-136).
-    for (const navigation of getAdvertisedProtocolNavigation()) {
+    for (const navigation of exportedNavigation()) {
       expect(
         STUDIO_NAMESPACE_FEES[navigation.namespace],
         `${navigation.namespace} needs a fee entry`,
       ).toBeDefined();
     }
     const feeLines = rendered.split("\n").filter((line) => line.startsWith("- Vex fee: "));
-    expect(feeLines).toHaveLength(getAdvertisedProtocolNavigation().length);
+    expect(feeLines).toHaveLength(exportedNavigation().length);
     expect(rendered).not.toContain("not stated for this namespace yet");
   });
 

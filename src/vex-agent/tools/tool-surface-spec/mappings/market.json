@@ -1,0 +1,10 @@
+{
+  "namespace": "market",
+  "entries": [
+    {
+      "toolId": "market.topMovers",
+      "publicName": "market__top_movers_list",
+      "rationale": "A bounded list of gainers and losers, so the canonical verb is list; the resource is the movers across exchanges, not one market."
+    }
+  ]
+}

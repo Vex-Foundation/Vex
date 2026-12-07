@@ -1,0 +1,63 @@
+{
+  "version": "market-v1",
+  "description": "Retrieval-verification dataset for the market namespace: the market-wide view across centralised and perp exchanges, read keyless. Written from the manifests and the navigation entry only, so the query wording is independent of the retrieval index's own discovery text. Protocol-aware rows name an exchange the tool reads (Binance, Bybit, OKX, Hyperliquid); blind rows use plain words. The hard case is SEPARATION FROM THE DEX POOL SCREENERS: DexScreener also lists gainers and losers, so a query about exchanges must reach these tools and not the pool tools. Every expectation is the exact full dotted toolId.",
+  "namespace": "market",
+  "queries": [
+    {
+      "query": "what are the top movers across exchanges today",
+      "awareness": "blind",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.topMovers"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.topMovers"
+        ]
+      ]
+    },
+    {
+      "query": "biggest gainers on Binance in the last 24 hours",
+      "awareness": "protocol-aware",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.topMovers"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.topMovers"
+        ]
+      ]
+    },
+    {
+      "query": "show me the worst performing coins on Bybit today",
+      "awareness": "protocol-aware",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.topMovers"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.topMovers"
+        ]
+      ]
+    },
+    {
+      "query": "which coins are pumping the most across the big exchanges",
+      "awareness": "blind",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.topMovers"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.topMovers"
+        ]
+      ]
+    }
+  ]
+}

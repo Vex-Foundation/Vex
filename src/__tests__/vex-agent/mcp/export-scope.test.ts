@@ -287,7 +287,8 @@ describe("Studio MCP export scope - the protocol exclusion set matches the docum
     const untilNextHeading = section.split("\n## ")[0] ?? "";
     const ids: string[] = [];
     for (const line of untilNextHeading.split("\n")) {
-      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)`/.exec(line);
+      // camelCase segments too: `market.topMovers` is a dotted toolId.
+      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-zA-Z0-9_]+)+)`/.exec(line);
       if (match?.[1] !== undefined) ids.push(match[1]);
     }
     return ids;
