@@ -192,6 +192,45 @@ export interface InferenceConfig {
 
 export type PriceCurrency = "USD";
 
+// ── Model info (provider-neutral) ────────────────────────────────
+
+/**
+ * A model's list price, per 1M tokens. Only built when the provider reports
+ * BOTH the input and the output price; anything less is no price at all
+ * (`ModelInfo.price === null`), never a zero that would read as free.
+ */
+export interface ModelPrice {
+  readonly currency: PriceCurrency;
+  readonly inputPerM: number;
+  readonly outputPerM: number;
+  /** `null` when the provider reports no cache-read price. */
+  readonly cacheReadPerM: number | null;
+  /** `null` when the provider reports no cache-write price. */
+  readonly cacheWritePerM: number | null;
+  /** `null` when the provider reports no separate reasoning price. */
+  readonly reasoningPerM: number | null;
+}
+
+/**
+ * What a provider knows about one model, in terms every caller can read
+ * without knowing which provider answered. Every field is `null` when the
+ * provider did not report it: unknown is never coerced into a number or a
+ * `false` that would read as a real answer.
+ */
+export interface ModelInfo {
+  readonly model: string;
+  /** The model's own context window in tokens. */
+  readonly contextWindow: number | null;
+  /** The most tokens one completion may produce. */
+  readonly maxOutputTokens: number | null;
+  /** List price; `null` means unpriced, not free. */
+  readonly price: ModelPrice | null;
+  /** Whether the model accepts tool definitions. */
+  readonly supportsTools: boolean | null;
+  /** Whether the model accepts a reasoning effort. */
+  readonly supportsReasoning: boolean | null;
+}
+
 // ── Per-request usage ────────────────────────────────────────────
 
 export interface InferenceUsage {
@@ -534,6 +573,14 @@ export interface InferenceProvider {
    * The cache is per model.
    */
   loadConfig(options?: { readonly model?: string }): Promise<InferenceConfig | null>;
+
+  /**
+   * What this provider knows about `model`: context window, output cap, price,
+   * tool and reasoning support. `null` when the provider's catalogue does not
+   * list the model or could not be read. Unlike `loadConfig`, nothing here is
+   * clamped by operator settings and nothing unknown is filled in.
+   */
+  describeModel(model: string): Promise<ModelInfo | null>;
 
   /**
    * Non-streaming chat completion with tool calling.

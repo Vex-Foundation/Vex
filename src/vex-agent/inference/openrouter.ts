@@ -35,6 +35,7 @@ import type {
   InferenceRequestContext,
   InferenceResponse,
   InferenceUsage,
+  ModelInfo,
   StreamChunk,
   ProviderBalance,
   ProviderMessage,
@@ -69,6 +70,7 @@ import type { MaxTokensClamp } from "./openrouter/max-tokens-clamp.js";
 import { asChatResult, asEventStream } from "./openrouter/chat-send.js";
 import {
   fetchModelInferenceConfig,
+  fetchModelInfo,
   type ModelConfigFetchResult,
 } from "./openrouter/model-catalog.js";
 import { observeRoutingMetadata } from "./openrouter/routing-metadata.js";
@@ -375,6 +377,18 @@ export class OpenRouterProvider implements InferenceProvider {
       // model, so each entry carries its own `reasoningEffortDefault`.
       alwaysSendEffort: this.id === "vexcloud",
     });
+  }
+
+  // ── describeModel (uncached catalogue read) ─────────────────────
+  //
+  // The provider-neutral model read: the same `/models` row `loadConfig`
+  // reads, reported as the catalogue states it. No operator clamp, no price
+  // fallback to zero, no cache: callers ask rarely (setup, Settings, a model
+  // switch), and an answer that is an hour stale would be worse than one
+  // more catalogue request.
+
+  async describeModel(model: string): Promise<ModelInfo | null> {
+    return fetchModelInfo(this.client, model);
   }
 
   // ── chatCompletion (non-streaming, with tools) ──────────────────

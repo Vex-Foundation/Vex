@@ -10,8 +10,8 @@
 
 import type { OpenRouter } from "@openrouter/sdk";
 
-import type { InferenceConfig, ReasoningEffort } from "../types.js";
-import { resolveEffectiveContextLimit } from "../context-window.js";
+import type { InferenceConfig, ModelInfo, ModelPrice, ReasoningEffort } from "../types.js";
+import { parseModelContextWindow, resolveEffectiveContextLimit } from "../context-window.js";
 import { parseModelMaxCompletionTokens } from "./answer-headroom.js";
 import { isReasoningEffort, normalizeReasoningSupport } from "../reasoning-effort.js";
 import logger from "@utils/logger.js";
@@ -101,7 +101,7 @@ export type ModelConfigFetchResult =
   | { kind: "metadata_unavailable" };
 
 /** Minimal shape we consume from a catalog row (provider response = untrusted). */
-interface CatalogModelRow {
+export interface CatalogModelRow {
   readonly id: string;
   /**
    * The model's real context window in tokens. Typed `number | null` by the
@@ -126,6 +126,98 @@ interface CatalogModelRow {
   readonly topProvider?: { readonly maxCompletionTokens?: unknown } | undefined;
 }
 
+/** Outcome of one catalogue walk for a single model id. */
+type CatalogRowLookup =
+  | { readonly kind: "found"; readonly row: CatalogModelRow }
+  | { readonly kind: "model_not_found" }
+  | { readonly kind: "metadata_unavailable"; readonly error: unknown };
+
+/**
+ * Walk the `/models` catalogue until `model` is found.
+ *
+ * `/models` transport/server/SDK failure → metadata_unavailable (the caller
+ * may serve a last-good config). A successful catalog that lacks the model is
+ * a distinct, hard `model_not_found`.
+ *
+ * SDK 1.1.13 returns a PAGE ITERATOR here (0.12.79 returned a single
+ * response with `.data`). The default page size is 500 and the live catalog
+ * is ~341 models, so page one holds everything today, but relying on that
+ * would turn future catalog growth into a spurious `model_not_found`, which
+ * is a HARD failure that stops the agent. Walk the pages until the model is
+ * found instead. The iterator fetches page 2+ lazily, so the common case
+ * still costs exactly one request.
+ */
+async function findCatalogRow(client: OpenRouter, model: string): Promise<CatalogRowLookup> {
+  try {
+    const pages = await client.models.list({});
+    for await (const page of pages) {
+      const rows: ReadonlyArray<CatalogModelRow> = page.result.data ?? [];
+      const found = rows.find((m) => m.id === model);
+      if (found !== undefined) return { kind: "found", row: found };
+    }
+  } catch (err) {
+    return { kind: "metadata_unavailable", error: err };
+  }
+  return { kind: "model_not_found" };
+}
+
+/** The catalogue row's `supported_parameters`, or `null` when it reports none. */
+function supportedParametersOf(row: CatalogModelRow): ReadonlyArray<string> | null {
+  if (!Array.isArray(row.supportedParameters)) return null;
+  return row.supportedParameters.filter((p): p is string => typeof p === "string");
+}
+
+/**
+ * The provider-neutral view of one catalogue row. Nothing is clamped by
+ * operator settings and nothing unknown is filled in: a missing input or
+ * output price makes the whole price `null` (unpriced), never zero.
+ */
+export function modelInfoFromCatalogRow(row: CatalogModelRow): ModelInfo {
+  const inputPerM = parsePricePerM(row.pricing?.prompt);
+  const outputPerM = parsePricePerM(row.pricing?.completion);
+  const price: ModelPrice | null =
+    inputPerM !== null && outputPerM !== null
+      ? {
+          currency: "USD",
+          inputPerM,
+          outputPerM,
+          cacheReadPerM: parsePricePerM(row.pricing?.inputCacheRead),
+          cacheWritePerM: parsePricePerM(row.pricing?.inputCacheWrite),
+          reasoningPerM: parsePricePerM(row.pricing?.internalReasoning),
+        }
+      : null;
+  const parameters = supportedParametersOf(row);
+  return {
+    model: row.id,
+    contextWindow: parseModelContextWindow(row.contextLength),
+    maxOutputTokens: parseModelMaxCompletionTokens(row.topProvider?.maxCompletionTokens) ?? null,
+    price,
+    supportsTools: parameters === null ? null : parameters.includes("tools"),
+    supportsReasoning:
+      parameters === null
+        ? null
+        : parameters.includes("reasoning") || parameters.includes("reasoning_effort"),
+  };
+}
+
+/**
+ * Describe one model from the catalogue. `null` when the catalogue does not
+ * list it or could not be read; the read failure is logged, never thrown.
+ */
+export async function fetchModelInfo(client: OpenRouter, model: string): Promise<ModelInfo | null> {
+  const lookup = await findCatalogRow(client, model);
+  if (lookup.kind === "found") return modelInfoFromCatalogRow(lookup.row);
+  if (lookup.kind === "metadata_unavailable") {
+    const causeCode = extractCauseCode(lookup.error);
+    logger.warn("inference.openrouter.describe_model_unavailable", {
+      model,
+      error: lookup.error instanceof Error ? lookup.error.message : String(lookup.error),
+      ...(causeCode !== null ? { causeCode } : {}),
+    });
+  }
+  return null;
+}
+
 export async function fetchModelInferenceConfig(
   client: OpenRouter,
   spec: ModelConfigSpec,
@@ -140,37 +232,19 @@ export async function fetchModelInferenceConfig(
     });
   };
 
-  // `/models` transport/server/SDK failure → metadata_unavailable (the caller
-  // may serve a last-good config). A successful catalog that lacks the model is
-  // a distinct, hard `model_not_found`.
-  //
-  // SDK 1.1.13 returns a PAGE ITERATOR here (0.12.79 returned a single
-  // response with `.data`). The default page size is 500 and the live catalog
-  // is ~341 models, so page one holds everything today — but relying on that
-  // would turn future catalog growth into a spurious `model_not_found`, which
-  // is a HARD failure that stops the agent. Walk the pages until the model is
-  // found instead. The iterator fetches page 2+ lazily, so the common case
-  // still costs exactly one request.
-  let found: CatalogModelRow | undefined;
-  try {
-    const pages = await client.models.list({});
-    for await (const page of pages) {
-      const rows: ReadonlyArray<CatalogModelRow> = page.result.data ?? [];
-      found = rows.find((m) => m.id === spec.model);
-      if (found !== undefined) break;
-    }
-  } catch (err) {
-    logUnreachable(err);
+  const lookup = await findCatalogRow(client, spec.model);
+  if (lookup.kind === "metadata_unavailable") {
+    logUnreachable(lookup.error);
     return { kind: "metadata_unavailable" };
   }
-
-  if (!found) {
+  if (lookup.kind === "model_not_found") {
     logger.error("inference.openrouter.model_not_found", {
       model: spec.model,
       hint: "Check AGENT_MODEL or OpenRouter model availability",
     });
     return { kind: "model_not_found" };
   }
+  const found = lookup.row;
 
   let inputPricePerM = 0;
   let outputPricePerM = 0;
