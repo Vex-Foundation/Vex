@@ -135,7 +135,7 @@ describe("G2 - publicName mapping gate", () => {
     );
   });
 
-  it("the mapped surface is the whole 189-tool catalog (drift alarm, not a cap)", () => {
+  it("the mapped surface is the whole 190-tool catalog (drift alarm, not a cap)", () => {
     // Not a limit: a Batch-2 addition updates this number together with its
     // mapping row, so the count and the map can never diverge silently.
     // 137 before the Batch 2 near-duplicate merges (owner decision D7) retired
@@ -202,8 +202,9 @@ describe("G2 - publicName mapping gate", () => {
     // `lighter.technicalAnalysis`, a new identity with its own mapping row.
     // 186 -> 187 with its DexScreener sibling `dexscreener.technicalAnalysis`.
     // 187 -> 188 with `market.topMovers`, the first tool of the new `market`
-    // namespace, with its own mapping file; 188 -> 189 with `market.heatmap`.
-    expect(PROTOCOL_TOOLS.length).toBe(189);
+    // namespace, with its own mapping file; 188 -> 189 with `market.heatmap`;
+    // 189 -> 190 with `market.lookup`.
+    expect(PROTOCOL_TOOLS.length).toBe(190);
   });
 });
 

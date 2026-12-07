@@ -28,13 +28,14 @@ import type {
   TickerRow,
   UnavailableReason,
 } from "../../lib/market-overview/ticker.js";
+import { LOOKUP_MAX_MARKETS } from "../../lib/market-overview/result-schema.js";
 import type { VenuesSnapshot } from "../../tools/cex-public/venues.js";
 import { searchPairs } from "../../tools/dexscreener/endpoints/search.js";
 import { boundIssuerText, sanitizeIssuerText } from "../../tools/dexscreener/sanitize.js";
 import { projectPairRow } from "../../tools/dexscreener/screen-core/project.js";
 import type { DexScreenerTransport } from "../../tools/dexscreener/transport.js";
 
-export const LOOKUP_MAX_MARKETS = 8;
+export { LOOKUP_MAX_MARKETS };
 export const DEFAULT_POOL_LIQUIDITY_FLOOR_USD = 50_000;
 const SYMBOL_MAX_CHARS = 32;
 const NAME_MAX_CHARS = 96;

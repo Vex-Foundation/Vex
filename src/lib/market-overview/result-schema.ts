@@ -11,6 +11,9 @@
 import { z } from "zod";
 import { ASSET_CLASSES, MARKET_KINDS, MARKET_VENUES, UNAVAILABLE_REASONS } from "./ticker.js";
 
+/** The most markets a lookup lists; the rest are counted, not shown. */
+export const LOOKUP_MAX_MARKETS = 8;
+
 const finite = z.number().refine(Number.isFinite, "must be finite");
 const venue = z.enum(MARKET_VENUES);
 
@@ -98,3 +101,86 @@ export const heatmapResultSchema = z
   })
   .strict();
 export type HeatmapResult = z.infer<typeof heatmapResultSchema>;
+
+const issuerText = z.string().max(96).nullable();
+
+export const lookupExchangeMarketSchema = z
+  .object({
+    type: z.literal("exchange"),
+    venue,
+    kind: z.enum(MARKET_KINDS),
+    symbol: z.string().min(1).max(64),
+    base: z.string().min(1).max(64),
+    quote: z.string().min(1).max(64),
+    assetClass: z.enum(ASSET_CLASSES),
+    /** Price of one unit of the asset. */
+    price: finite.positive(),
+    changePct24h: finite,
+    volume24hUsd: finite.nonnegative(),
+    observedAt: z.number().int().nonnegative(),
+  })
+  .strict();
+
+export const lookupPoolMarketSchema = z
+  .object({
+    type: z.literal("pool"),
+    chainId: z.string().min(1).max(64),
+    dexId: z.string().min(1).max(64),
+    pairAddress: z.string().min(1).max(128),
+    tokenAddress: z.string().min(1).max(128),
+    symbol: z.string().max(32).nullable(),
+    name: issuerText,
+    quoteSymbol: z.string().max(32).nullable(),
+    priceUsd: finite.positive().nullable(),
+    liquidityUsd: finite.nonnegative(),
+    volume24hUsd: finite.nonnegative().nullable(),
+  })
+  .strict();
+
+export const lookupMarketSchema = z.discriminatedUnion("type", [
+  lookupExchangeMarketSchema,
+  lookupPoolMarketSchema,
+]);
+export type LookupMarketView = z.infer<typeof lookupMarketSchema>;
+
+export const lookupResultSchema = z
+  .object({
+    query: z.string().min(1).max(128),
+    queryKind: z.enum(["address", "text"]),
+    symbol: z.string().min(1).max(64).nullable(),
+    exchangeMatch: z.literal("symbol"),
+    markets: z.array(lookupMarketSchema).max(LOOKUP_MAX_MARKETS),
+    omittedMarkets: z.number().int().nonnegative(),
+    primary: z.object({ market: lookupMarketSchema, reason: z.string().min(1).max(300) }).strict().nullable(),
+    sameSymbolTokens: z.array(
+      z
+        .object({
+          chainId: z.string().min(1).max(64),
+          tokenAddress: z.string().min(1).max(128),
+          name: issuerText,
+          liquidityUsd: finite.nonnegative(),
+        })
+        .strict(),
+    ),
+    venues: z.array(
+      z
+        .object({
+          venue,
+          status: z.enum(["ok", "unavailable"]),
+          reason: z.enum(UNAVAILABLE_REASONS).optional(),
+        })
+        .strict(),
+    ),
+    pools: z.discriminatedUnion("status", [
+      z
+        .object({
+          status: z.literal("ok"),
+          providerCapped: z.boolean(),
+          belowLiquidityFloor: z.number().int().nonnegative(),
+        })
+        .strict(),
+      z.object({ status: z.literal("unavailable"), detail: z.string().max(300) }).strict(),
+    ]),
+  })
+  .strict();
+export type LookupResultView = z.infer<typeof lookupResultSchema>;

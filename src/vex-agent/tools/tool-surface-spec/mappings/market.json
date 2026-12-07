@@ -10,6 +10,11 @@
       "toolId": "market.heatmap",
       "publicName": "market__heatmap_get",
       "rationale": "One bounded picture of the whole market, not a pageable list, so the verb is get; the resource is the heatmap with its breadth."
+    },
+    {
+      "toolId": "market.lookup",
+      "publicName": "market__lookup_get",
+      "rationale": "One answer about one coin, its markets and its primary one, so the verb is get; `lookup` names the resource as the resolved set of places it trades."
     }
   ]
 }

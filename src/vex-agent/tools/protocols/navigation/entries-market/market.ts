@@ -19,7 +19,7 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
     "Use `dexscreener` for DEX pools and on-chain tokens, and `lighter` for a Lighter market's book, trades and orders.",
   declaration: {
     identity: "Keyless public tickers from Binance, Bybit, OKX, Lighter and Hyperliquid.",
-    read: "The top movers across exchanges: the biggest gainers and losers over 24 hours, merged by asset or one exchange at a time, and a heatmap of the most traded markets with the market's breadth.",
+    read: "The top movers across exchanges: the biggest gainers and losers over 24 hours, merged by asset or one exchange at a time, a heatmap of the most traded markets with the market's breadth, and where one coin trades.",
     quote: "Nothing here is priced for a trade; the prices are 24 hour ticker figures.",
     act: "Nothing; read-only.",
     whenItApplies: "Use it whenever the question is about what is moving across exchanges rather than in one DEX pool.",
@@ -34,6 +34,7 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
     facets: [
       "Top movers across exchanges",
       "Market heatmap and breadth",
+      "Where a coin trades",
     ],
     coverageNote: "Exchanges, not chains.",
   },
@@ -75,6 +76,16 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
         "market heatmap",
         "how is the market doing today",
         "is the market green or red",
+      ],
+    },
+    {
+      label: "Where a coin trades",
+      summary:
+        "The exchanges that list one coin and its DEX pools with real liquidity, at most 8 markets, deepest first, with one primary market and the reason; tokens that share the symbol are flagged, never merged.",
+      toolPrefixes: ["market.lookup"],
+      hints: [
+        "where does pepe trade",
+        "which exchanges list this coin",
       ],
     },
   ],

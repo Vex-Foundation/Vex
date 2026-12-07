@@ -43,6 +43,8 @@ one and not the other fails that test naming itself.
   across exchanges, read keyless from the desktop user's own machine.
 - `market.heatmap` (`market__heatmap_get`) - the most traded markets across
   exchanges with the market's breadth, read the same way.
+- `market.lookup` (`market__lookup_get`) - where one coin trades, on those
+  exchanges and in DEX pools.
 
 Reason, and it is a product decision rather than a filter of convenience: the
 locker is LOCAL to the desktop app. An external coding agent on the Studio MCP

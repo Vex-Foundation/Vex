@@ -119,6 +119,7 @@ export const NON_EXPORTED_PROTOCOL_TOOLS: ReadonlySet<string> = new Set([
   // in-app until that is decided on its own.
   "market.topMovers",
   "market.heatmap",
+  "market.lookup",
 ]);
 
 /**

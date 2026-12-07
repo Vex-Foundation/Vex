@@ -1378,6 +1378,17 @@
             "how is the market doing today",
             "is the market green or red"
           ]
+        },
+        {
+          "label": "Where a coin trades",
+          "summary": "The exchanges that list one coin and its DEX pools with real liquidity, at most 8 markets, deepest first, with one primary market and the reason; tokens that share the symbol are flagged, never merged.",
+          "toolPrefixes": [
+            "market.lookup"
+          ],
+          "hints": [
+            "where does pepe trade",
+            "which exchanges list this coin"
+          ]
         }
       ]
     }
@@ -1571,6 +1582,7 @@
     "launchpads.images": "526bef0dceed2e6b7dad0889fce6a3c5e8405c1d0c3acdb775f4cb11aec8382a",
     "launchpads.image_publish": "37705e0ed567a3f9cf2e91e1301a8611a471c875edef3b5667c4e1c3bd8e6b88",
     "market.topMovers": "6d1ad11eba3de486f48efb14d2478ab8dab381f4d53430c19a6c3b65a66bd9f4",
-    "market.heatmap": "e0f0eaa734bc9a762431b4e197bfefe66b934b3a5350927c57be55ba3b4e6f45"
+    "market.heatmap": "e0f0eaa734bc9a762431b4e197bfefe66b934b3a5350927c57be55ba3b4e6f45",
+    "market.lookup": "73aafd9ffb2aa43643c4cbc377d58d3e6c5e65ffec2c314bccb20dbec9062d08"
   }
 }
