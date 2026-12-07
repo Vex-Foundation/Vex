@@ -1,5 +1,7 @@
 /**
- * Prices for the watchlist, the alert service and the alert poller (F01).
+ * DEX token prices for the watchlist, the alert service and the alert poller
+ * (F01). Callers that also price Lighter markets go through `priceAssets`
+ * (`prices.ts`), which runs this source and the Lighter one side by side.
  *
  * The SAME price the `token_price` wake watch acts on: `readTokenPools` (the
  * keyless DexScreener public read, shared bucket and 30 s cache) plus

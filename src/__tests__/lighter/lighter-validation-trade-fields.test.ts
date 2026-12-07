@@ -201,6 +201,26 @@ describe("Lighter market detail validation for the margin and reference prices",
     expect(detail.index_price ?? null).toBeNull();
   });
 
+  it("accepts a spot market whose open interest is a decimal string, as both catalogues send it", () => {
+    // Measured live on Core and RHC (orderBookDetails?filter=all, 2026-12-07):
+    // every spot row carries open_interest "0.000000", every perp row a number.
+    const { mark_price, index_price, ...spot } = PERP_DETAIL;
+    void mark_price;
+    void index_price;
+    const parsed = validateLighterMarketDetails({
+      code: 200,
+      order_book_details: [{ ...PERP_DETAIL, open_interest: 297867.62 }],
+      spot_order_book_details: [{ ...spot, market_type: "spot", market_id: 2048, open_interest: "0.000000" }],
+    });
+    expect(parsed.order_book_details[0].open_interest).toBe(297867.62);
+    expect(parsed.spot_order_book_details[0].open_interest).toBe(0);
+    expect(() => validateLighterMarketDetails({
+      code: 200,
+      order_book_details: [],
+      spot_order_book_details: [{ ...spot, market_type: "spot", market_id: 2048, open_interest: "lots" }],
+    })).toThrow();
+  });
+
   it("refuses a mark price the provider sent as a number", () => {
     expect(() => validateLighterMarketDetails({
       code: 200,

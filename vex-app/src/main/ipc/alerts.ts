@@ -125,11 +125,16 @@ export function registerAlertsHandlers(): Array<() => void> {
             const removed = await service.removeFromWatchlist({ assetKey: input.assetKey });
             return removed.ok ? { ok: true, action: "remove", assetKey: removed.assetKey } : removed;
           }
-          const added = await service.addToWatchlist({
-            chain: input.chain,
-            tokenAddress: input.tokenAddress,
-            ...(input.label === undefined ? {} : { label: input.label }),
-          });
+          const added = await service.addToWatchlist(
+            input.venue === "lighter"
+              ? { venue: "lighter", environment: input.environment, market: input.market }
+              : {
+                venue: "dex",
+                chain: input.chain,
+                tokenAddress: input.tokenAddress,
+                ...(input.label === undefined ? {} : { label: input.label }),
+              },
+          );
           return added.ok ? { ok: true, action: "add", item: added.item, created: added.created } : added;
         }),
     }),
@@ -142,12 +147,17 @@ export function registerAlertsHandlers(): Array<() => void> {
       handle: (input, ctx): Promise<Result<SetPriceAlertResult>> =>
         withService(ctx, "setPriceAlert", (service) =>
           service.setPriceAlert({
-            chain: input.chain,
-            tokenAddress: input.tokenAddress,
+            ...(input.venue === "lighter"
+              ? { venue: "lighter" as const, environment: input.environment, market: input.market }
+              : {
+                venue: "dex" as const,
+                chain: input.chain,
+                tokenAddress: input.tokenAddress,
+                ...(input.label === undefined ? {} : { label: input.label }),
+              }),
             condition: input.condition,
             value: input.value,
             ...(input.note === undefined ? {} : { note: input.note }),
-            ...(input.label === undefined ? {} : { label: input.label }),
             // The page sets it: no session, `app` origin.
             origin: "app",
           }),

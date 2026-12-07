@@ -85,6 +85,32 @@
  *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
  *    mission run / restricted  measured 113,360 B over 37 tools  ceiling 114,400
  *
+ *  2026-12-07, Lighter markets on the watchlist. `Watchlist` and `PriceAlert`
+ *  gain `venue`, `environment` and `market`, and `PriceAlert` states what a
+ *  Lighter price is (the quote asset, NOT USD; mark on perps, last trade on
+ *  spot; the 1000x unit). Paid for inside the two tools: the shared field
+ *  descriptions and the repeated sentences were cut, so the pair grows from
+ *  3,437 B to 3,682 B and every ceiling and the count hold unchanged.
+ *
+ *    agent / restricted        measured 104,333 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 111,995 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,220 B over 36 tools  ceiling 114,400
+ *
+ *  Then `Watchlist` takes `assets` (1 to 10) and `assetKeys` (1 to 10) in
+ *  place of one asset per call: the asset fields move under `assets.items`,
+ *  157 B more. The restricted block is 110 B under its ceiling; the next byte
+ *  added to the hot set must be paid for or the ceiling raised by decision.
+ *
+ *    agent / restricted        measured 104,490 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 112,152 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,377 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, owner decision: the agent / restricted ceiling rises by 1,000 B
+ *  to 105,600. Profile and the Lighter watchlist each fit alone, but together
+ *  they measure 104,875 B, 275 B over the old ceiling, and the ask-user tool
+ *  still has to join the hot set. The new room covers all three. Full and
+ *  mission-run ceilings are unchanged.
+ *
  *  2026-12-07, Profile hidden in missions (owner decision). `Profile` now
  *  declares `hiddenInMissionSetup` and `hiddenInMissionRun`; its handler
  *  already refused there, so a running mission stops paying for a tool it could
@@ -119,7 +145,7 @@ const MODES = [
   {
     name: "agent / restricted",
     ctx: defaultVisibilityContext(),
-    ceiling: 104_600,
+    ceiling: 105_600,
   },
   {
     name: "agent / full",

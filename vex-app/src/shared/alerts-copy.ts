@@ -2,12 +2,17 @@
  * The words a fired price alert is shown in (F01), shared by main's OS
  * notification and the renderer's in-app notice so the two never disagree.
  *
+ * A token's prices are USD and written with `$`. A Lighter market's are in its
+ * own quote asset (USDC on Core perps, USDG on RHC perps, the pair's quote on
+ * spot) and NEVER carry `$`: USDC and USDG are not USD. A verified bundled
+ * market ("1000PEPE") states its unit ("per 1,000 PEPE").
+ *
  * Pure: no Electron, no DOM. Prices stay the exact decimal text the engine
  * recorded; only very long fractions are cut for display, never rounded up.
  */
 
 import { chainDisplayBySlug } from "./chains/display.js";
-import type { PriceAlertCondition } from "./schemas/alerts.js";
+import type { AlertAssetKind, PriceAlertCondition } from "./schemas/alerts.js";
 
 /** The OS notification body while the vault is locked: no token, no price. */
 export const LOCKED_PRICE_ALERT_BODY = "A price alert fired. Unlock Vex to see it.";
@@ -34,13 +39,79 @@ export function alertChainName(slug: string): string {
   return chainDisplayBySlug(slug).name;
 }
 
-/** The condition in words, with its level: "above $4000", "falls 5%". */
-export function alertConditionWords(condition: PriceAlertCondition, value: string): string {
+/**
+ * What an alert or a followed row is on. The Lighter fields are optional so a
+ * token caller can pass what it has; a missing kind is a token.
+ */
+export interface AlertAssetWords {
+  readonly label: string;
+  readonly chain: string;
+  readonly assetKind?: AlertAssetKind;
+  readonly quoteAsset?: string | null;
+  readonly bundleSize?: number | null;
+}
+
+export function isLighterAsset(asset: AlertAssetWords): boolean {
+  return asset.assetKind === "lighter_perp" || asset.assetKind === "lighter_spot";
+}
+
+/** "Core" or "RHC" for a Lighter environment. */
+export function lighterEnvironmentLabel(environment: string): string {
+  return environment === "rhc" ? "RHC" : environment === "core" ? "Core" : environment;
+}
+
+/** Where it trades: "Base", "Solana", "Lighter RHC". */
+export function alertPlaceName(asset: AlertAssetWords): string {
+  return isLighterAsset(asset) ? `Lighter ${lighterEnvironmentLabel(asset.chain)}` : alertChainName(asset.chain);
+}
+
+/** What it is: "WETH", "BTC perp", "ETH/USDG spot". */
+export function alertAssetName(asset: AlertAssetWords): string {
+  if (asset.assetKind === "lighter_perp") return `${asset.label} perp`;
+  if (asset.assetKind === "lighter_spot") return `${asset.label} spot`;
+  return asset.label;
+}
+
+/**
+ * "per 1,000 PEPE" on a verified bundled Lighter market, else `null`. The base
+ * is the label after its bundle prefix ("1000PEPE" -> "PEPE").
+ */
+export function alertUnitWords(asset: AlertAssetWords): string | null {
+  const size = asset.bundleSize ?? null;
+  if (!isLighterAsset(asset) || size === null) return null;
+  const prefix = String(size);
+  const base = asset.label.startsWith(prefix) && asset.label.length > prefix.length
+    ? asset.label.slice(prefix.length)
+    : asset.label;
+  return `per ${size.toLocaleString("en-US")} ${base}`;
+}
+
+/** A price in the asset's own terms: "$3500.25" on a token, "100000 USDG" on Lighter. */
+export function alertPriceWords(price: string, asset: AlertAssetWords): string {
+  const shown = formatAlertPrice(price);
+  if (!isLighterAsset(asset)) return `$${shown}`;
+  return `${shown} ${asset.quoteAsset ?? ""}`.trimEnd();
+}
+
+const TOKEN: AlertAssetWords = { label: "", chain: "" };
+
+/**
+ * The condition in words, with its level: "above $4000", "falls 5%"; on a
+ * Lighter market "above 100000 USDG", and on a bundled one "above 0.004 USDC
+ * per 1,000 PEPE".
+ */
+export function alertConditionWords(
+  condition: PriceAlertCondition,
+  value: string,
+  asset: AlertAssetWords = TOKEN,
+): string {
+  const unit = alertUnitWords(asset);
+  const level = `${alertPriceWords(value, asset)}${unit === null ? "" : ` ${unit}`}`;
   switch (condition) {
     case "above":
-      return `above $${formatAlertPrice(value)}`;
+      return `above ${level}`;
     case "below":
-      return `below $${formatAlertPrice(value)}`;
+      return `below ${level}`;
     case "rises_pct":
       return `rises ${formatAlertPrice(value)}%`;
     case "falls_pct":
@@ -48,9 +119,7 @@ export function alertConditionWords(condition: PriceAlertCondition, value: strin
   }
 }
 
-export interface FiredAlertWords {
-  readonly label: string;
-  readonly chain: string;
+export interface FiredAlertWords extends AlertAssetWords {
   readonly condition: PriceAlertCondition;
   readonly value: string;
   readonly triggeredPrice: string;
@@ -60,22 +129,28 @@ export interface FiredAlertWords {
 /**
  * One sentence for a fired alert: "WETH on Base went above $4000, at
  * $4012.5." A percentage alert names the move: "WETH on Base rose 5%, at
- * $3675." The note, when there is one, follows on its own.
+ * $3675." A Lighter market names its venue, environment, product and quote
+ * asset: "BTC perp on Lighter RHC went above 100000 USDG, at 100012 USDG."; a
+ * bundled one ends with its unit: "... at 0.0041 USDC (per 1,000 PEPE)." The
+ * note, when there is one, follows on its own.
  */
 export function firedAlertSentence(alert: FiredAlertWords): string {
-  const where = `${alert.label} on ${alertChainName(alert.chain)}`;
-  const at = `$${formatAlertPrice(alert.triggeredPrice)}`;
+  const where = `${alertAssetName(alert)} on ${alertPlaceName(alert)}`;
+  const at = alertPriceWords(alert.triggeredPrice, alert);
   const level = formatAlertPrice(alert.value);
+  const levelPrice = alertPriceWords(alert.value, alert);
+  const unit = alertUnitWords(alert);
+  const end = unit === null ? "." : ` (${unit}).`;
   const head = (() => {
     switch (alert.condition) {
       case "above":
-        return `${where} went above $${level}, at ${at}.`;
+        return `${where} went above ${levelPrice}, at ${at}${end}`;
       case "below":
-        return `${where} went below $${level}, at ${at}.`;
+        return `${where} went below ${levelPrice}, at ${at}${end}`;
       case "rises_pct":
-        return `${where} rose ${level}%, at ${at}.`;
+        return `${where} rose ${level}%, at ${at}${end}`;
       case "falls_pct":
-        return `${where} fell ${level}%, at ${at}.`;
+        return `${where} fell ${level}%, at ${at}${end}`;
     }
   })();
   return alert.note === null || alert.note.trim() === "" ? head : `${head} Note: ${alert.note.trim()}`;

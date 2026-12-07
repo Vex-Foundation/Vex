@@ -25,8 +25,11 @@ const WETH = "0x4200000000000000000000000000000000000006";
 const FIRED = {
   alertId: "6f1c2a4e-8b3d-4c5e-9f10-1a2b3c4d5e6f",
   assetKey: `base:${WETH}`,
+  assetKind: "token",
   chain: "base",
   label: "WETH",
+  quoteAsset: null,
+  bundleSize: null,
   condition: "above",
   value: "4000",
   direction: "above",
@@ -94,6 +97,40 @@ describe("price alert bridge", () => {
         body: "WETH on Base went above $4000, at $4012.5. Note: take profit",
       }),
     );
+  });
+
+  it("names a Lighter market's venue and quote asset, and its unit, with no dollar sign", async () => {
+    const { deps: d, broadcast, showNotice } = deps();
+    teardown = setupPriceAlertBridge(d);
+    const pepe = {
+      ...FIRED,
+      assetKey: "lighter:core:4",
+      assetKind: "lighter_perp",
+      chain: "core",
+      label: "1000PEPE",
+      quoteAsset: "USDC",
+      bundleSize: 1000,
+      condition: "below",
+      value: "0.0035",
+      direction: "below",
+      triggerPrice: "0.0035",
+      triggeredPrice: "0.00349",
+      note: null,
+    } as const;
+    emitPriceAlertFired(pepe);
+    await settle();
+    expect(broadcast).toHaveBeenCalledWith(EV.alerts.priceAlertFired, { type: "engine.alerts.price_alert_fired", ...pepe });
+    expect(showNotice).toHaveBeenCalledWith(expect.objectContaining({
+      body: "1000PEPE perp on Lighter Core went below 0.0035 USDC, at 0.00349 USDC (per 1,000 PEPE).",
+    }));
+  });
+
+  it("keeps the locked body for a Lighter alert too", async () => {
+    const { deps: d, showNotice } = deps({ isUnlocked: () => false });
+    teardown = setupPriceAlertBridge(d);
+    emitPriceAlertFired({ ...FIRED, assetKey: "lighter:rhc:1", assetKind: "lighter_perp", chain: "rhc", label: "BTC", quoteAsset: "USDG" });
+    await settle();
+    expect(showNotice).toHaveBeenCalledWith(expect.objectContaining({ body: LOCKED_PRICE_ALERT_BODY }));
   });
 
   it("hides the token and price while the vault is locked", async () => {
