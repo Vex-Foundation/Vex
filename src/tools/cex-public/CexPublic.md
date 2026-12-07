@@ -91,6 +91,42 @@ the unit multipliers. Two venues disagree on "24h" by up to about 1% of price
 because neither starts its window exactly 24 hours back; the merged change is
 always the deepest market's own figure, never a blend.
 
+## The three agent tools live, 2026-12-07 16:50 UTC
+
+`UV_THREADPOOL_SIZE=16 VEX_CEX_PUBLIC_EXPECT_UNAVAILABLE=binance-spot,binance-usdm,bybit,okx pnpm test:market:live`
+calls the real `market.topMovers`, `market.heatmap` and `market.lookup`
+handlers through the shared reader and the real DexScreener search. 4 of 4
+passed.
+
+- `market.topMovers {limit: 5}`: gainers ZETA +36.30% and AZTEC +33.97%
+  (Hyperliquid), SOPH +16.64%, SOXS +15.14% (Lighter), PONS +9.84%; losers
+  STRK -17.65%, SNDK -15.44% (Lighter), ALGO -14.90%, SOXL -14.90% (Lighter),
+  ZEC -12.19%. Every venue was named: Lighter and Hyperliquid `ok`, the other
+  four `unavailable (network)`.
+- `market.heatmap {}`: 30 cells, 5 up, 25 down, 0 flat, volume-weighted change
+  -0.345%; BTC 63.8% of the volume shown, ETH 17.5%, HYPE 5.9%, ZEC 3.7%,
+  SOL 3.7%.
+- `market.lookup {query: "PEPE"}`: primary Hyperliquid `kPEPE` ("the most 24
+  hour volume of the exchange markets found"), then Lighter `1000PEPE` and
+  three Ethereum pools above the 50000 USD floor (the deepest about 21.8M);
+  4 pools under the floor, 24 other tokens using the PEPE symbol listed apart,
+  and the search window reported as capped. The pools came from the public
+  JSON search: the site search needs the bridge only the desktop app mounts,
+  and the first run of this test found that a headless lookup had no pools at
+  all. The lookup now falls back as the Watchlist's token search does.
+- A venue blocked on purpose: every request to `api.bybit.com` failed the way
+  an unresolvable name does (the stand-in for a hosts-file block), and
+  `market.topMovers` named `bybit` `unavailable` with reason `network` and an
+  `unavailableNote` telling the model to say so. On this machine Bybit was
+  already unreachable, so this run shows the report, not a change from `ok`.
+
+The real-chat check, "top movers", "heatmap" and "where does PEPE trade" in
+the running app with `api.bybit.com` blocked in `/etc/hosts`, was NOT RUN: it
+needs a model key, which this build environment does not hold, and editing
+`/etc/hosts` needs the machine owner. It needs a desktop build with a model
+configured, the hosts entry `0.0.0.0 api.bybit.com`, the three prompts in one
+chat, and a transcript excerpt recorded here.
+
 ## Captured fixtures (`src/__tests__/cex-public/fixtures/`)
 
 Each `.json` is the unchanged response body with a `.provenance.json` beside
