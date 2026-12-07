@@ -51,6 +51,7 @@ import {
 } from "./ToolLedger/TechnicalAnalysisResult.js";
 import { MarketMoversResult, readMarketMoversResult } from "./ToolLedger/MarketMoversResult.js";
 import { MarketHeatmapResult, readMarketHeatmapResult } from "./ToolLedger/MarketHeatmapResult.js";
+import { MarketLookupResult, readMarketLookupResult } from "./ToolLedger/MarketLookupResult.js";
 import { ExplorerRefLinks } from "./ToolLedger/ExplorerRefLinks.js";
 import { ToolGroupRow } from "./ToolLedger/ToolGroupRow.js";
 import { ToolDisclosure } from "./ToolDisclosure.js";
@@ -708,6 +709,8 @@ function marketCardOf(act: ToolCallActView): JSX.Element | null {
   if (movers !== null) return <MarketMoversResult key={`mk-${act.toolCallId}`} result={movers} />;
   const heatmap = readMarketHeatmapResult(act);
   if (heatmap !== null) return <MarketHeatmapResult key={`mk-${act.toolCallId}`} result={heatmap} />;
+  const lookup = readMarketLookupResult(act);
+  if (lookup !== null) return <MarketLookupResult key={`mk-${act.toolCallId}`} result={lookup} />;
   return null;
 }
 

@@ -102,11 +102,11 @@ export function LookupResult({ lookup }: { readonly lookup: MarketLookupOutput }
   );
 }
 
-function marketKey(market: LookupMarketView): string {
+export function marketKey(market: LookupMarketView): string {
   return market.type === "exchange" ? `${market.venue}:${market.symbol}` : `${market.chainId}:${market.pairAddress}`;
 }
 
-function marketName(market: LookupMarketView): string {
+export function marketName(market: LookupMarketView): string {
   return market.type === "exchange"
     ? `${venueName(market.venue)} ${market.symbol}`
     : `${market.dexId} on ${market.chainId}, ${market.symbol ?? "?"}/${market.quoteSymbol ?? "?"}`;

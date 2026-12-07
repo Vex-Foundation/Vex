@@ -37,6 +37,7 @@ import { receiptTxRef } from "../ToolLedger/ReceiptCard.js";
 import { readTechnicalAnalysisResult } from "../ToolLedger/TechnicalAnalysisResult.js";
 import { readMarketMoversResult } from "../ToolLedger/MarketMoversResult.js";
 import { readMarketHeatmapResult } from "../ToolLedger/MarketHeatmapResult.js";
+import { readMarketLookupResult } from "../ToolLedger/MarketLookupResult.js";
 import type {
   ToolCallActView,
   TranscriptEntry,
@@ -115,7 +116,8 @@ export function actsCarryCards(entry: TranscriptEntry): boolean {
       readMissionStopResult(act) !== null ||
       readTechnicalAnalysisResult(act) !== null ||
       readMarketMoversResult(act) !== null ||
-      readMarketHeatmapResult(act) !== null,
+      readMarketHeatmapResult(act) !== null ||
+      readMarketLookupResult(act) !== null,
   );
 }
 
