@@ -163,6 +163,8 @@ describe("result barrel surface", () => {
       "market",
       // F01: a routing label only; alert refusals are values in the DTO.
       "alerts",
+      // Ask-user: a routing label only; refusals are values in the DTO.
+      "askUser",
       // Followed wallets: a routing label only; refusals are values in the DTO.
       "followedWallets",
       "studio",

@@ -72,10 +72,10 @@ describe("FollowedWallets", () => {
     expect(mockRead).not.toHaveBeenCalled();
   });
 
-  it("is a local write with no card, hidden in mission setup, with the own-words and privacy rules", () => {
+  it("is a local write with no card, hidden in mission setup and mission runs, with the own-words and privacy rules", () => {
     const def = TOOLS.find((t) => t.name === "FollowedWallets");
     expect(def).toMatchObject({ kind: "internal", mutating: false, actionKind: "local_write" });
-    expect(def?.visibility).toEqual({ hiddenInMissionSetup: true });
+    expect(def?.visibility).toEqual({ hiddenInMissionSetup: true, hiddenInMissionRun: true });
     expect(def?.description).toContain("NO card");
     expect(def?.description).toContain("user's own words");
     expect(def?.description).toContain("only to its chain's explorer or RPC");

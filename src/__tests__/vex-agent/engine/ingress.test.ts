@@ -131,6 +131,11 @@ vi.mock("../../../vex-agent/engine/core/runner.js", () => ({
   resumeMissionRun: (...a: unknown[]) => mockResumeMissionRun(...a),
 }));
 
+const mockDismissAskUser = vi.fn();
+vi.mock("../../../vex-agent/engine/core/ask-user-resume.js", () => ({
+  dismissAskUserByMessage: (...a: unknown[]) => mockDismissAskUser(...a),
+}));
+
 // The two WRITERS are mocked; `classifyOperatorInterruptDisposition` stays
 // REAL. It is the shared decision this route now defers to, and stubbing it
 // would let the route assert its own answer back at itself.
@@ -158,6 +163,7 @@ beforeEach(() => {
   mockCasFlipToRunning.mockResolvedValue("paused_wake");
   mockAddOperatorInstruction.mockResolvedValue(undefined);
   mockAddOperatorCue.mockResolvedValue(undefined);
+  mockDismissAskUser.mockResolvedValue({ outcome: "none_pending" });
 });
 
 describe("ingress.routeUserMessage", () => {
@@ -347,6 +353,38 @@ describe("ingress.routeUserMessage", () => {
     // 9-5a threads the chat-turn stop signal (undefined here) to the agent
     // turn; S6 threads the per-turn request options (undefined here) too.
     expect(mockProcessAgentTurn).toHaveBeenCalledWith("s1", "hi", undefined, undefined);
+  });
+
+  it("a typed message dismisses a waiting question BEFORE the agent turn writes the message", async () => {
+    mockGetActiveRunBySession.mockResolvedValue(null);
+    mockGetActiveMission.mockResolvedValue(null);
+    mockDismissAskUser.mockResolvedValue({ outcome: "dismissed", requestId: "q1" });
+
+    await routeUserMessage("s1", "actually, use Base");
+
+    expect(mockDismissAskUser).toHaveBeenCalledWith("s1", "message");
+    // The result row lands first; the turn that writes the user's message
+    // comes after, so the call is never left without its result.
+    expect(mockDismissAskUser).toHaveBeenCalledBefore(mockProcessAgentTurn as never);
+    expect(mockProcessAgentTurn).toHaveBeenCalledWith("s1", "actually, use Base", undefined, undefined);
+  });
+
+  it("a typed message in mission setup dismisses the question before the setup turn", async () => {
+    mockGetActiveRunBySession.mockResolvedValue(null);
+    mockGetActiveMission.mockResolvedValue({ id: "m1", status: "draft" });
+
+    await routeUserMessage("s1", "goal is x");
+
+    expect(mockDismissAskUser).toHaveBeenCalledWith("s1", "message");
+    expect(mockDismissAskUser).toHaveBeenCalledBefore(mockProcessMissionSetupTurn as never);
+  });
+
+  it("a message to a running mission never touches questions (none can be pending there)", async () => {
+    mockGetActiveRunBySession.mockResolvedValue({ id: "r1", status: "running", stopReason: null });
+
+    await routeUserMessage("s1", "steer");
+
+    expect(mockDismissAskUser).not.toHaveBeenCalled();
   });
 
   it("threads per-turn request options to the agent turn (S6)", async () => {

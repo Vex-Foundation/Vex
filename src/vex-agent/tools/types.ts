@@ -64,6 +64,14 @@ export interface ToolVisibility {
   /** True → hide during mission setup (`sessionKind === "mission"` and no active run). */
   hiddenInMissionSetup?: boolean;
   /**
+   * True → hide while a mission is running (`missionRunActive === true`).
+   * Agent sessions and mission setup still see the tool. For a tool that needs
+   * a person at the screen: nobody is waiting on a running mission's turn.
+   * This gate only controls what the LLM sees; the dispatcher does not enforce
+   * visibility, so a handler that must not run there refuses by itself too.
+   */
+  hiddenInMissionRun?: boolean;
+  /**
    * True → hide unless the session has active narrative memory chunks
    * (`ToolVisibilityContext.hasSessionMemory === true`). Used by
    * `SessionMemorySearch` / `SessionMemoryResolve` so they never appear in a
@@ -423,6 +431,23 @@ export interface ToolSpendabilityAmount {
   readonly symbol: string | null;
 }
 
+/**
+ * The human form a parked call waits on. The turn loop parks every kind the
+ * same way (no result recorded, rest of the batch not dispatched); `kind`
+ * decides only which form is announced to the user after the park commits.
+ */
+export type PendingUserForm =
+  | {
+      readonly kind: "launch";
+      /** The `token_launch_intents` row in `awaiting_user_form`. */
+      readonly intentId: string;
+    }
+  | {
+      readonly kind: "ask_user";
+      /** The `ask_user_requests` row in `pending`. */
+      readonly requestId: string;
+    };
+
 export interface ToolResult {
   /** Whether the tool executed successfully */
   success: boolean;
@@ -462,9 +487,10 @@ export interface ToolResult {
    *
    * A handler that sets this MUST have made the wait durable first (the
    * `awaiting_user_form` intent row), because the transcript deliberately does
-   * not carry "waiting" as a state. `intentId` names the row the resume answers.
+   * not carry "waiting" as a state. `kind` says which form is open, and the
+   * id beside it names the row the resume answers.
    */
-  pendingUserForm?: { readonly intentId: string };
+  pendingUserForm?: PendingUserForm;
   /**
    * Desktop-only handoff produced by an environment-fixed Lighter onboarding
    * shortcut after live status proves that the selected wallet has no Vex

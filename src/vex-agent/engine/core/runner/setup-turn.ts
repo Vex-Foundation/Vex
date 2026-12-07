@@ -9,9 +9,12 @@
  */
 
 import {
+  type ResumedTurnClaim,
   type TurnResult,
   type MissionStatus,
 } from "../../types.js";
+import type { InferenceConfig, InferenceProvider } from "@vex-agent/inference/types.js";
+import type { RunnerLeaseGuard } from "../../runtime/lease-guard.js";
 import { hydrateEngineSession } from "../hydrate.js";
 import type { TurnLoopConfig } from "../turn-loop.js";
 import { runTurnLoop } from "../turn-loop.js";
@@ -86,6 +89,46 @@ export async function processMissionSetupTurn(
       { source: "user", messageType: "mission_setup", visibility: "user" },
     );
 
+    return await runMissionSetupTurnUnderLease({
+      sessionId,
+      provider,
+      config,
+      runnerLease: sessionLease,
+      signal,
+      entryStartedAtMs,
+    });
+  } finally {
+    await releaseLeaseAndEmitControlState(sessionLease, sessionId);
+  }
+}
+
+export interface MissionSetupTurnUnderLeaseInput {
+  readonly sessionId: string;
+  readonly provider: InferenceProvider;
+  readonly config: InferenceConfig;
+  /** The session lease the CALLER holds. This function never releases it. */
+  readonly runnerLease: RunnerLeaseGuard;
+  /** Stop signal, threaded into both turn-loop positions. */
+  readonly signal?: AbortSignal;
+  /** The resumed-turn guard: checked once the transcript is loaded. */
+  readonly claimTurn?: ResumedTurnClaim;
+  readonly entryStartedAtMs?: number;
+}
+
+/**
+ * One mission-setup turn under a lease the caller already holds, with no new
+ * user message. `processMissionSetupTurn` appends the typed message and calls
+ * this; a form continuation (the tool result is already in the transcript)
+ * calls it directly, so a question asked during setup resumes as a setup turn
+ * and never as an agent turn.
+ */
+export async function runMissionSetupTurnUnderLease(
+  input: MissionSetupTurnUnderLeaseInput,
+): Promise<TurnResult> {
+  const { sessionId, provider, config, signal, entryStartedAtMs } = input;
+  const sessionLease = input.runnerLease;
+  const ownerId = sessionLease.ownerId;
+
   // Hydrate
   const hydrated = await hydrateEngineSession(sessionId);
   if (!hydrated) throw new Error(`Session ${sessionId} not found`);
@@ -159,7 +202,7 @@ export async function processMissionSetupTurn(
     // boundary action can PROVE ownership (equality against the live lease)
     // rather than adopting whatever owner the row currently names.
     runnerOwnerId: ownerId,
-    entryStartedAtMs,
+    ...(entryStartedAtMs === undefined ? {} : { entryStartedAtMs }),
   };
 
   const promptOptions: PromptStackOptions = {
@@ -169,6 +212,18 @@ export async function processMissionSetupTurn(
       warnings: setupState.warnings,
     } : undefined,
   };
+
+  // A resumed turn checks its guard once the transcript is loaded, before the
+  // model call, exactly as the agent runner does.
+  if (input.claimTurn !== undefined && !(await input.claimTurn())) {
+    return {
+      text: null,
+      toolCallsMade: 0,
+      pendingApprovals: [],
+      stopReason: null,
+      missionStatus: null,
+    };
+  }
 
   const startedAt = Date.now();
   const result = await runTurnLoop(
@@ -307,14 +362,11 @@ export async function processMissionSetupTurn(
     );
   }
 
-    return {
-      text,
-      toolCallsMade: result.toolCallsMade,
-      pendingApprovals: [],
-      stopReason: result.stopReason,
-      missionStatus,
-    };
-  } finally {
-    await releaseLeaseAndEmitControlState(sessionLease, sessionId);
-  }
+  return {
+    text,
+    toolCallsMade: result.toolCallsMade,
+    pendingApprovals: [],
+    stopReason: result.stopReason,
+    missionStatus,
+  };
 }

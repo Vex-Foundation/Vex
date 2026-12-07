@@ -13,6 +13,8 @@
  *     (`approvalId`), whose Reject takes the focus, as R3's header control
  *     did; it never leaves Studio for the backing session;
  *   - a mission opens its session;
+ *   - a waiting question opens its session, where the question card sits in
+ *     the composer's seat;
  *   - a withdrawal this app did not start opens the funding page.
  *
  * Nothing here approves anything: the REAL FUNDS decision stays in the card's
@@ -46,17 +48,16 @@ export function openNeedsYouItem(item: NeedsYouItem): void {
 
 /**
  * Whether an item's card is in the transcript beside the console: an approval
- * raised in the chat open in the agent shell. Its key points down at it. A
- * Studio project's approval never is: its backing session is no chat.
+ * raised in the chat open in the agent shell, or a question asked there. Its
+ * key points down at it. A Studio project's approval never is: its backing
+ * session is no chat.
  */
 export function needsYouItemIsHere(
   item: NeedsYouItem,
   where: { readonly runtimeMode: string; readonly activeSessionId: string | null },
 ): boolean {
-  return (
-    item.kind === "approval" &&
-    item.projectId === null &&
-    where.runtimeMode !== "studio" &&
-    item.sessionId === where.activeSessionId
-  );
+  if (where.runtimeMode === "studio" || item.sessionId !== where.activeSessionId) return false;
+  // A question's card is in the composer's seat of the chat that asked it.
+  if (item.kind === "question") return true;
+  return item.kind === "approval" && item.projectId === null;
 }

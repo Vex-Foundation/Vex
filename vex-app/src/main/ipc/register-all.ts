@@ -20,6 +20,7 @@ import {
 } from "../studio/approval-refusals.js";
 import { globalCleanup } from "../lifecycle/cleanup-registry.js";
 import { registerAlertsHandlers } from "./alerts.js";
+import { registerAskUserHandlers } from "./ask-user.js";
 import { registerFollowedWalletsHandlers } from "./followed-wallets.js";
 import { registerApprovalsHandlers } from "./approvals.js";
 import { registerCancelHandler } from "./cancel.js";
@@ -148,6 +149,9 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   // F01 Watchlist and price alerts: the page's channels over the one engine
   // service the chat tools share. Local rows only; nothing trades or signs.
   teardowns.push(...registerAlertsHandlers());
+  // Ask-user: the question card. Answers are checked against the stored row
+  // in the engine; nothing here approves, signs or moves funds.
+  teardowns.push(...registerAskUserHandlers());
   // Followed wallets: the page's channels over the one engine service the chat
   // tool shares. Local rows only; nothing signs or sends.
   teardowns.push(...registerFollowedWalletsHandlers());

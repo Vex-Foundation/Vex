@@ -67,6 +67,11 @@ vi.mock("../../../../lib/api/models.js", () => ({
 // Capsule seats (F3): the plan/export/context queries and their heavy leaf
 // surfaces are out of scope for the reasoning contract - stub them so the
 // composer mounts without a QueryClient.
+// The question card reads the session's questions; none waits in these tests.
+vi.mock("../../../../lib/api/ask-user.js", () => ({
+  useSessionQuestions: () => ({ data: undefined }),
+  pendingQuestionOf: () => null,
+}));
 vi.mock("../../../../lib/api/usage.js", () => ({
   useContextWindow: () => ({ data: undefined }),
 }));

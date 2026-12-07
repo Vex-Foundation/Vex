@@ -473,6 +473,11 @@ export async function syncTick(): Promise<void> {
         const expiryResult = await expireOverdueLaunchForms();
         const runId = await syncRepo.enqueueRun(job.id);
         await syncRepo.completeRun(runId, { ...expiryResult, periodic: true }, expiryResult.expired);
+      } else if (job.syncType === "ask_user_expiry") {
+        const { expireOverdueAskUserQuestions } = await import("./ask-user-expiry.js");
+        const askUserResult = await expireOverdueAskUserQuestions();
+        const runId = await syncRepo.enqueueRun(job.id);
+        await syncRepo.completeRun(runId, { ...askUserResult, periodic: true }, askUserResult.expired);
       } else if (job.syncType === "agentscan_report") {
         // AgentScan reporting lane — periodic driver, mirroring the branch
         // above exactly. Omitting it is the silent C1 defect the bridge sweep

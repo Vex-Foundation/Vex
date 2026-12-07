@@ -153,6 +153,6 @@ export async function poolsLaunchRequestFormHandler(
         + "Their submission is what authorizes the launch; nothing has been signed and nothing has been spent.",
     }),
     // The turn loop's user-form arm keys off THIS field, not off the tool id.
-    pendingUserForm: { intentId },
+    pendingUserForm: { kind: "launch" as const, intentId },
   };
 }

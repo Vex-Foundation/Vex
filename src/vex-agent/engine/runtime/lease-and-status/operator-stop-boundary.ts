@@ -48,7 +48,10 @@ import { executeWith, queryOneWith } from "../../../db/client.js";
 import { withControlTransaction } from "../../../db/control-pool.js";
 import * as controlRequestsRepo from "../../../db/repos/runtime-control-requests.js";
 import { INCOMPLETE_APPROVAL_LIFECYCLE_PREDICATE } from "../../../db/contracts/approval-lifecycle-predicates.js";
-import { OUTSTANDING_USER_FORM_PREDICATE } from "../../../db/contracts/user-form-lifecycle-predicates.js";
+import {
+  OUTSTANDING_ASK_USER_PREDICATE,
+  OUTSTANDING_USER_FORM_PREDICATE,
+} from "../../../db/contracts/user-form-lifecycle-predicates.js";
 import {
   ACTIVE_OR_PAUSED_RUN_STATUSES,
   TERMINAL_RUN_STATUSES,
@@ -301,7 +304,8 @@ async function hasIncompleteApprovalLifecycle(
 }
 
 /**
- * Is an agent turn parked on a user form and still owed an answer?
+ * Is an agent turn parked on a user form (a launch form or a question) and
+ * still owed its continuation?
  *
  * The predicate is the SHARED one — the same fact the Stop-availability
  * aggregate reads and the durable resume floor selects on. A parked form has no
@@ -319,6 +323,11 @@ async function hasOutstandingUserForm(
        FROM token_launch_intents
       WHERE session_id = $1
         AND ${OUTSTANDING_USER_FORM_PREDICATE}
+     UNION ALL
+     SELECT TRUE AS present
+       FROM ask_user_requests
+      WHERE session_id = $1
+        AND ${OUTSTANDING_ASK_USER_PREDICATE}
       LIMIT 1`,
     [sessionId],
   );

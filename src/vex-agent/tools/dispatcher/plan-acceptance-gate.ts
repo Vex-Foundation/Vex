@@ -25,13 +25,16 @@ import { isUserMcpToolName } from "@vex-agent/user-mcp/names.js";
  * verbatim from the tool it replaced; `MissionDraftUpdate` is a local
  * DB write with no fund-moving side effect - safe-listing it lets setup
  * co-author the contract and plan together without deadlocking once an
- * unaccepted plan exists, mirroring why `PlanWrite` is here).
+ * unaccepted plan exists, mirroring why `PlanWrite` is here). `AskUser` writes
+ * only the question row and parks the turn; asking the user is how a pending
+ * plan gets clarified, and an answer never accepts the plan.
  */
 const PLAN_GATE_SAFE_CONTROL: ReadonlySet<string> = new Set([
   "PlanWrite",
   "MissionStop",
   "CompactApply",
   "MissionDraftUpdate",
+  "AskUser",
 ]);
 
 /**

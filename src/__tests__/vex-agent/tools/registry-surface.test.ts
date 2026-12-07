@@ -10,7 +10,7 @@
  * that the four type-only re-exports compile.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 
 import * as registryFacade from "../../../vex-agent/tools/registry.js";
 
@@ -101,5 +101,62 @@ describe("registry façade — public surface", () => {
     const visible: VisibleToolMapCategory = { label: cat.label, toolNames: cat.toolNames };
     expect(base.permission).toBe(ctx.permission);
     expect(typeof visible.label).toBe("string");
+  });
+});
+
+/**
+ * `hiddenInMissionRun`: the tool is offered in agent chat and in mission setup,
+ * and withheld while a mission is running. No registered tool wears the flag
+ * yet, so the filter runs over a one-tool master array.
+ */
+describe("visibility: hiddenInMissionRun", () => {
+  async function visibleNames(
+    ctx: Partial<ToolVisibilityContext>,
+  ): Promise<string[]> {
+    vi.resetModules();
+    vi.doMock("../../../vex-agent/tools/registry/lookup.js", () => ({
+      TOOLS: [
+        {
+          name: "Flagged",
+          description: "test",
+          parameters: { type: "object", properties: {} },
+          mutating: false,
+          pressureSafety: "read_only",
+          visibility: { hiddenInMissionRun: true },
+        },
+        {
+          name: "Plain",
+          description: "test",
+          parameters: { type: "object", properties: {} },
+          mutating: false,
+          pressureSafety: "read_only",
+        },
+      ],
+    }));
+    try {
+      const visibility = await import("../../../vex-agent/tools/registry/visibility.js");
+      return visibility
+        .getVisibleToolDefs(visibility.defaultVisibilityContext(ctx))
+        .map((t) => t.name);
+    } finally {
+      vi.doUnmock("../../../vex-agent/tools/registry/lookup.js");
+      vi.resetModules();
+    }
+  }
+
+  it("shows the tool in agent chat", async () => {
+    expect(await visibleNames({ sessionKind: "agent" })).toEqual(["Flagged", "Plain"]);
+    expect(await visibleNames({ sessionKind: "agent", permission: "full" }))
+      .toEqual(["Flagged", "Plain"]);
+  });
+
+  it("shows the tool in mission setup", async () => {
+    expect(await visibleNames({ sessionKind: "mission", missionRunActive: false }))
+      .toEqual(["Flagged", "Plain"]);
+  });
+
+  it("hides the tool while a mission is running, and only that tool", async () => {
+    expect(await visibleNames({ sessionKind: "mission", missionRunActive: true }))
+      .toEqual(["Plain"]);
   });
 });

@@ -23,6 +23,7 @@
  */
 
 import type { EngineContext } from "../../types.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import * as missionRunsRepo from "@vex-agent/db/repos/mission-runs.js";
 import { withTransaction } from "@vex-agent/db/client.js";
 import {
@@ -30,12 +31,20 @@ import {
   gateOnOperatorStopWithClient,
 } from "@vex-agent/engine/runtime/lease-and-status.js";
 import { emitLaunchFormRequested } from "@vex-agent/engine/runtime/launch-form-bus.js";
+import { emitAskUserRequested } from "@vex-agent/engine/runtime/ask-user-bus.js";
+import * as askUserRequestsRepo from "@vex-agent/db/repos/ask-user-requests.js";
+import {
+  ASK_USER_ABANDONED_STOPPED_OUTPUT,
+  USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT,
+} from "./results.js";
 import logger from "@utils/logger.js";
 
 /**
- * `abandoned` is the dead-run arm: the drafted intent is left alone (it expires
- * on its own window) and the caller gives the call a truthful result instead,
- * so the transcript keeps its call/result pairing.
+ * `abandoned` is the dead-run arm: the caller gives the call a truthful result
+ * instead (`abandonedUserFormOutput`), so the transcript keeps its call/result
+ * pairing. A drafted launch intent is left alone (it expires on its own
+ * window). A drafted question is deleted in the same transaction: its call now
+ * has its one result, so nothing may later resume it with a second.
  */
 export type UserFormParkOutcome =
   | { readonly kind: "parked" }
@@ -43,9 +52,9 @@ export type UserFormParkOutcome =
 
 export async function parkTurnOnUserForm(args: {
   readonly context: EngineContext;
-  readonly intentId: string;
+  readonly form: PendingUserForm;
 }): Promise<UserFormParkOutcome> {
-  const { context, intentId } = args;
+  const { context, form } = args;
 
   const outcome = await withTransaction(async (client): Promise<UserFormParkOutcome> => {
     await acquireSessionControlLock(client, context.sessionId);
@@ -54,10 +63,13 @@ export async function parkTurnOnUserForm(args: {
       missionRunId: context.missionRunId ?? null,
     });
     if (stopGate.kind === "stopped") {
+      if (form.kind === "ask_user") {
+        await askUserRequestsRepo.deletePendingWith(client, form.requestId, context.sessionId);
+      }
       logger.warn("engine.user_form.abandoned_terminal_run", {
         sessionId: context.sessionId,
         missionRunId: context.missionRunId,
-        intentId,
+        form,
         runStatus: stopGate.runStatus,
       });
       return { kind: "abandoned", runStatus: stopGate.runStatus };
@@ -84,7 +96,37 @@ export async function parkTurnOnUserForm(args: {
   // longer recorded anywhere (that is the point of the stop), and a chat session
   // produces no run-control event at all.
   if (outcome.kind === "parked") {
-    emitLaunchFormRequested({ sessionId: context.sessionId, intentId });
+    announceParkedForm(context.sessionId, form);
   }
   return outcome;
+}
+
+/** Each form kind is announced on its own bus, never on another kind's. */
+function announceParkedForm(sessionId: string, form: PendingUserForm): void {
+  switch (form.kind) {
+    case "launch":
+      emitLaunchFormRequested({ sessionId, intentId: form.intentId });
+      return;
+    case "ask_user":
+      emitAskUserRequested({ sessionId, requestId: form.requestId });
+      return;
+    default: {
+      const unreachable: never = form;
+      throw new Error(`user-form-stop: unknown form ${JSON.stringify(unreachable)}`);
+    }
+  }
+}
+
+/** The truthful result for a call whose form was abandoned by a Stop. */
+export function abandonedUserFormOutput(form: PendingUserForm): string {
+  switch (form.kind) {
+    case "launch":
+      return USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT;
+    case "ask_user":
+      return ASK_USER_ABANDONED_STOPPED_OUTPUT;
+    default: {
+      const unreachable: never = form;
+      throw new Error(`user-form-stop: unknown form ${JSON.stringify(unreachable)}`);
+    }
+  }
 }

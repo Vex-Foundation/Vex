@@ -126,6 +126,12 @@ describe("execution gate", () => {
     }
   });
 
+  it("gates an answer to a question (it resumes a turn) and exempts the skip", async () => {
+    const { gate } = await load();
+    expect(gate.isExecutionGatedChannel(CH.askUser.answer)).toBe(true);
+    expect(gate.EXECUTION_GATE_EXEMPT_CHANNELS.has(CH.askUser.skip)).toBe(true);
+  });
+
   it("admits the same channels once the gate opens", async () => {
     const { gate, registerHandler } = await load();
     const body = registerProbe(registerHandler, CH.approvals.approve);
@@ -143,6 +149,8 @@ describe("execution gate", () => {
     const ungated = [
       ...gate.EXECUTION_GATE_EXEMPT_CHANNELS,
       CH.approvals.listPending,
+      CH.askUser.list,
+      CH.askUser.listPending,
       CH.runtime.getState,
       CH.system.runtimeStatus,
       CH.system.runtimeRetry,

@@ -28,6 +28,7 @@ The MCP server exports the tool surface EXCEPT the session-bound groups:
 | Watchlist and alerts | NO | watchlist, price_alert |
 | Profile | NO | profile |
 | Followed wallets | NO | followed_wallets |
+| Ask the user | NO | ask_user |
 | Knowledge | NO | already retired from the agent surface; stays retired in the export |
 | Meta / discovery | ToolSearch YES (read-only catalog search); execute_tool NO | see below and owner-decisions.md D2 |
 
@@ -126,6 +127,10 @@ The exclusion is enforced in one place and consumed by all three surfaces:
   notice when it makes new transactions. The notice is for the person at this
   machine, and the list of addresses they follow is personal data. Following
   never signs or sends. Not exported.
+- Ask the user (`AskUser`) parks the in-app turn on a question card that only
+  the person at this machine can answer, and the turn resumes in the app. An
+  external coding agent asks its own user in its own chat. An answer is never
+  an approval. Not exported.
 
 ## Design notes for the Studio phase (not Batch 1 work)
 

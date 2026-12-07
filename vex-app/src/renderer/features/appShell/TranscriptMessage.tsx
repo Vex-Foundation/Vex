@@ -49,6 +49,7 @@ import {
   TechnicalAnalysisResult,
   readTechnicalAnalysisResult,
 } from "./ToolLedger/TechnicalAnalysisResult.js";
+import { AskUserResult, readAskUserResult } from "./ToolLedger/AskUserResult.js";
 import { MarketMoversResult, readMarketMoversResult } from "./ToolLedger/MarketMoversResult.js";
 import { MarketHeatmapResult, readMarketHeatmapResult } from "./ToolLedger/MarketHeatmapResult.js";
 import { MarketLookupResult, readMarketLookupResult } from "./ToolLedger/MarketLookupResult.js";
@@ -600,6 +601,13 @@ export const TranscriptMessage = memo(function TranscriptMessage({
               <TechnicalAnalysisResult key={`ta-${call.toolCallId}`} result={analysis} />
             ) : null;
           })}
+          {/* Nor an asked question and what the user answered. */}
+          {(row.calls ?? []).map((call) => {
+            const asked = readAskUserResult(call);
+            return asked !== null ? (
+              <AskUserResult key={`ask-${call.toolCallId}`} result={asked} />
+            ) : null;
+          })}
           {/* Nor may the market read the user asked for. */}
           {(row.calls ?? []).map((call) => marketCardOf(call))}
         </div>
@@ -627,7 +635,8 @@ export const TranscriptMessage = memo(function TranscriptMessage({
  * The steps of one call row. One executed call is one step row; two or more
  * fold into one quiet row ("2 tool calls · Wallet balances, Market data")
  * that opens to the step rows (docs/design/R3-MINIMAL.md section 6). An
- * accepted MissionStop's result stays visible under the steps either way.
+ * accepted MissionStop's result, an analysis and an asked question stay
+ * visible under the steps either way.
  */
 function ToolSteps({
   row,
@@ -665,6 +674,10 @@ function ToolSteps({
     key: act.toolCallId,
     result: readTechnicalAnalysisResult(act),
   }));
+  const asked = acts.map((act) => ({
+    key: act.toolCallId,
+    result: readAskUserResult(act),
+  }));
   return (
     <>
       <TraceGroup anchorId={turnAnchorId} head={head}>
@@ -694,6 +707,9 @@ function ToolSteps({
       )}
       {analyses.map(({ key, result }) =>
         result !== null ? <TechnicalAnalysisResult key={`ta-${key}`} result={result} /> : null,
+      )}
+      {asked.map(({ key, result }) =>
+        result !== null ? <AskUserResult key={`ask-${key}`} result={result} /> : null,
       )}
       {acts.map((act) => marketCardOf(act))}
     </>

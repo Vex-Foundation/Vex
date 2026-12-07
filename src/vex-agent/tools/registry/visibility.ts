@@ -138,7 +138,8 @@ export function defaultVisibilityContext(
  *   1. `requiresEnv` / `showOnlyWhenEnvMissing` - env-var gates.
  *   2. `proactive` - hidden when `sessionKind === "agent"`.
  *   3. `passesVisibility` - band gate + mission-setup/run / agent-hidden /
- *      mission-setup-hidden / requiresMissionActiveRun gates.
+ *      mission-setup-hidden / mission-run-hidden / requiresMissionActiveRun
+ *      gates.
  *   4. `passesPressureSafety` - PR2 cutover catalog-level filter
  *      (drops `mutating` at barrier+, unless a live preparation bypasses it).
  */
@@ -247,6 +248,7 @@ function passesVisibility(
       && !ctx.missionRunActive) {
     return false;
   }
+  if (v.hiddenInMissionRun && ctx.missionRunActive) return false;
 
   // Session-memory gate - hide memory tools until Track-2 chunks exist for the
   // session (a fresh session has nothing to recall). Recomputed per turn.

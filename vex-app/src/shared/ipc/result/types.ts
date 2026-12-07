@@ -83,6 +83,12 @@ export type VexDomain =
    */
   | "alerts"
   /**
+   * Ask-user: the questions the agent asked mid-turn (`askUser.*`). A routing
+   * label only: an answer that does not fit, or a question already settled,
+   * is a value in the result DTO; DB unavailability is `internal.unexpected`.
+   */
+  | "askUser"
+  /**
    * Followed wallets (`followedWallets.*`). A routing and ownership label
    * only: refusals are values in the result DTO, and DB unavailability maps to
    * `internal.unexpected` like the other read domains.

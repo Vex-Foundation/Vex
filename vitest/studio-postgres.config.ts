@@ -82,6 +82,13 @@ export default defineConfig({
       // write that keeps every field the caller leaves out.
       "src/__tests__/integration/migrations/186-soul-user-timezone.int.test.ts",
       "src/__tests__/integration/repos/soul-user-profile.int.test.ts",
+      // Ask-user: the questions the agent asks the user (187): one row per
+      // tool call, one pending per session, answers only when answered.
+      "src/__tests__/integration/migrations/187-ask-user-requests.int.test.ts",
+      "src/__tests__/integration/repos/ask-user-requests.int.test.ts",
+      // Ask-user continuations: one result per call, one turn, no stranded
+      // lease, Stop while parked, and the setup continuation.
+      "src/__tests__/integration/engine/ask-user-continuation.int.test.ts",
       // Followed wallets (188): every CHECK, the two unique keys, the chain
       // carried by the composite foreign key, and the cascade on unfollow.
       "src/__tests__/integration/migrations/188-followed-wallets.int.test.ts",

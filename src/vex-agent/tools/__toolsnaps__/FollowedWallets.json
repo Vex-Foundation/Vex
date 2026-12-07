@@ -36,6 +36,7 @@
     "actionKind": "local_write",
     "gates": {
       "declaredVisibility": {
+        "hiddenInMissionRun": true,
         "hiddenInMissionSetup": true
       },
       "measured": {
@@ -49,6 +50,6 @@
     "kind": "internal",
     "mutating": false,
     "pressureSafety": "read_only",
-    "withheld": false
+    "withheld": true
   }
 }

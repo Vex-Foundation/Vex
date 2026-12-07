@@ -90,6 +90,17 @@ vi.mock("@vex-agent/engine/runtime/lease-and-status.js", () => ({
   acquireSessionControlLock: async () => undefined,
 }));
 
+// The chat dispatch picks its runner from these: no run and no mission in
+// setup means a launch form in a chat session resumes as an agent turn.
+vi.mock("@vex-agent/db/repos/mission-runs.js", async () => ({
+  ...(await vi.importActual<Record<string, unknown>>("@vex-agent/db/repos/mission-runs.js")),
+  getActiveRunBySession: async () => null,
+}));
+vi.mock("@vex-agent/db/repos/missions.js", async () => ({
+  ...(await vi.importActual<Record<string, unknown>>("@vex-agent/db/repos/missions.js")),
+  getActiveMission: async () => null,
+}));
+
 vi.mock("@vex-agent/engine/runtime/lease-handle.js", () => ({
   createLeaseHandle: (opts: { ownerId: string; lease: unknown }) => ({
     lease: opts.lease,

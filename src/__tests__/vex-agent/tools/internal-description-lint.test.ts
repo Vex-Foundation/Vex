@@ -82,7 +82,8 @@ describe("G2 - internal tool description lint", () => {
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
     // 46 -> 47: `Profile` (`registry/profile.ts`).
     // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
-    expect(SUBJECTS).toHaveLength(48);
+    // 48 -> 49: `AskUser` (`registry/ask-user.ts`).
+    expect(SUBJECTS).toHaveLength(49);
     expect(BASIC_LANE.size, "basic-lane coverage changed").toBe(23);
 
     // The 19 the basic rule never saw (18 + `BoardCompose`), and the 14 it
@@ -94,7 +95,8 @@ describe("G2 - internal tool description lint", () => {
     // 21 -> 23: `Watchlist` and `PriceAlert` sit outside the basic lane.
     // 23 -> 24: so does `Profile`.
     // 24 -> 25: so does `FollowedWallets`.
-    expect([...linted].filter((name) => !BASIC_LANE.has(name))).toHaveLength(25);
+    // 25 -> 26: so does `AskUser`.
+    expect([...linted].filter((name) => !BASIC_LANE.has(name))).toHaveLength(26);
   });
 
   // The blast radius of the split: without the overlap, no committed rule can

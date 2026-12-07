@@ -111,6 +111,16 @@
  *  still has to join the hot set. The new room covers all three. Full and
  *  mission-run ceilings are unchanged.
  *
+ *  2026-12-07, Profile hidden in missions (owner decision). `Profile` now
+ *  declares `hiddenInMissionSetup` and `hiddenInMissionRun`; its handler
+ *  already refused there, so a running mission stops paying for a tool it could
+ *  never use. The mission-run block falls by 385 B and its COUNT from 37 to
+ *  36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
+ *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
+ *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
  *  2026-12-07, followed wallets. `FollowedWallets` joins the hot set: an
  *  internal tool is always loaded. It costs 529 B on every turn: when to use
  *  it, notify only with no card, where an address goes, and the own-words
@@ -129,6 +139,29 @@
  *  followed wallets in, the restricted block measures 105,403 B and the full
  *  block 113,065 B, and the ask-user tool (707 B) still has to join both.
  *  The mission-run ceiling is unchanged: AskUser is hidden in running missions.
+ *
+ *  2026-12-07, ask the user (desktop update feature 4). `AskUser` joins the hot
+ *  set in agent chat and mission setup: an internal tool is always loaded. It
+ *  costs 724 B on every turn there: when to use it, that the turn waits and
+ *  returns the answers, and the guard that it never asks permission for an
+ *  action; its result shape lives in `returns`. Hidden in running missions,
+ *  so the mission-run block does not move. Measured after desktop-update was
+ *  merged in (Profile hidden in missions, FollowedWallets in the hot set).
+ *  No ceiling moves; the agent COUNT rises from 36 to 37.
+ *
+ *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
+ *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
+ *    mission run / restricted  measured 113,913 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, FollowedWallets hidden in mission runs (owner decision).
+ *  `FollowedWallets` now declares `hiddenInMissionRun` beside
+ *  `hiddenInMissionSetup`: no running mission needs to follow a wallet, so it
+ *  stops paying for one. The mission-run block falls by 528 B and its COUNT
+ *  from 37 to 36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
+ *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
+ *    mission run / restricted  measured 113,385 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
@@ -188,6 +221,6 @@ describe("always-loaded tool block byte ceilings", () => {
     // The COUNT, not only the bytes: a new always-loaded tool is a budget
     // decision even when it is small, because every one of them is paid on
     // every turn of every session.
-    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(36);
+    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(37);
   });
 });

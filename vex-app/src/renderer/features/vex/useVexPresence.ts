@@ -58,6 +58,7 @@ import {
 } from "./needs-you.js";
 import type { VexCloudWithdrawalNotice, VexCloudWithdrawalNoticesResult } from "@shared/schemas/vex-cloud-funding.js";
 import { useVexCloudWithdrawalNotices } from "../../lib/api/vex-cloud.js";
+import { usePendingQuestions } from "../../lib/api/ask-user.js";
 import {
   DONE_HOLD_MS,
   VEX_STATE_FILL,
@@ -127,6 +128,9 @@ function useNeedsYouResult(
 ): NeedsYouResult {
   const { data, isError, isFetching, refetch } = approvals;
   const withdrawals = useWithdrawalRead(notices);
+  // Questions the agent is waiting on, in chat sessions and mission setup.
+  const questionsData = usePendingQuestions().data;
+  const questions = questionsData !== undefined && questionsData.ok ? questionsData.data.requests : null;
   const model = useMemo(
     () =>
       needsYouModelOf({
@@ -134,9 +138,10 @@ function useNeedsYouResult(
         approvalsErrored: isError,
         sessions,
         withdrawals,
+        questions,
         nowMs: Date.now(),
       }),
-    [data, isError, sessions, withdrawals],
+    [data, isError, sessions, withdrawals, questions],
   );
   const refetchNotices = notices.refetch;
   return {

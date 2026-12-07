@@ -344,6 +344,17 @@ export const CH = {
   // engine database, then calls the one engine service the chat tools also
   // use, so the limits and refusals are identical from either path. A
   // refusal is a value the page shows by name, never an IPC error.
+  // Ask-user: the questions the agent asked in the middle of a turn. `list`
+  // is one session's questions (the transcript), `listPending` every waiting
+  // one (Needs you). `answer` and `skip` settle a question; main checks the
+  // answers against the stored row and the turn resumes. Never an approval.
+  askUser: {
+    list: "vex:askUser:list",
+    listPending: "vex:askUser:listPending",
+    answer: "vex:askUser:answer",
+    skip: "vex:askUser:skip",
+  },
+
   alerts: {
     getWatchlist: "vex:alerts:getWatchlist",
     editWatchlist: "vex:alerts:editWatchlist",
