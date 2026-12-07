@@ -17,7 +17,7 @@ import {
   startPriceAlertExecutor,
   type PriceAlertExecutorDeps,
 } from "@vex-agent/alerts/price-alert-executor.js";
-import type { PriceTokensResult, TokenQuote } from "@vex-agent/alerts/price-source.js";
+import type { AssetQuote, PriceAssetsResult } from "@vex-agent/alerts/prices.js";
 import { requireValue } from "../../helpers/require-value.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -50,11 +50,30 @@ function alert(over: Partial<PriceAlertRow> = {}): PriceAlertRow {
   };
 }
 
-function quote(assetKey: string, priceUsd: string): TokenQuote {
+function quote(assetKey: string, price: string): AssetQuote {
+  if (assetKey.startsWith("lighter:")) {
+    const [, environment, id] = assetKey.split(":");
+    return {
+      source: "lighter",
+      assetKey,
+      price,
+      priceDecimal: requireValue(parseBoundedDecimal(price)),
+      quoteAsset: environment === "rhc" ? "USDG" : "USDC",
+      priceKind: "mark",
+      change24hPct: null,
+      symbol: "BTC",
+      environment: environment === "rhc" ? "rhc" : "core",
+      marketId: Number(id),
+      kind: "lighter_perp",
+    };
+  }
   return {
+    source: "dex",
     assetKey,
-    priceUsd,
-    price: requireValue(parseBoundedDecimal(priceUsd)),
+    price,
+    priceDecimal: requireValue(parseBoundedDecimal(price)),
+    quoteAsset: "USD",
+    priceKind: "dex",
     change24hPct: null,
     pairAddress: "0xpair",
     dexId: "aerodrome",
@@ -62,8 +81,29 @@ function quote(assetKey: string, priceUsd: string): TokenQuote {
   };
 }
 
-function prices(entries: readonly (readonly [string, string])[], failed: readonly string[] = []): PriceTokensResult {
-  return { quotes: new Map(entries.map(([key, price]) => [key, quote(key, price)])), failed };
+function prices(
+  entries: readonly (readonly [string, string])[],
+  failed: { dex?: readonly string[]; lighter?: readonly string[] } = {},
+): PriceAssetsResult {
+  return {
+    quotes: new Map(entries.map(([key, price]) => [key, quote(key, price)])),
+    failed: { dex: failed.dex ?? [], lighter: failed.lighter ?? [] },
+  };
+}
+
+/** A Lighter perp alert on RHC BTC. */
+function lighterAlert(over: Partial<PriceAlertRow> = {}): PriceAlertRow {
+  return alert({
+    id: "44444444-4444-4444-8444-444444444444",
+    assetKind: "lighter_perp",
+    chain: "rhc",
+    address: "1",
+    assetKey: "lighter:rhc:1",
+    label: "BTC",
+    quoteAsset: "USDG",
+    triggerPrice: "100000",
+    ...over,
+  });
 }
 
 /** Deps recording the order of claims and announcements. */
@@ -79,7 +119,7 @@ function deps(over: Partial<PriceAlertExecutorDeps> = {}) {
   const built: PriceAlertExecutorDeps = {
     listActiveForPoll: vi.fn<PriceAlertExecutorDeps["listActiveForPoll"]>(async () => []),
     claimTriggered,
-    priceTokens: vi.fn<PriceAlertExecutorDeps["priceTokens"]>(async () => prices([])),
+    priceAssets: vi.fn<PriceAlertExecutorDeps["priceAssets"]>(async () => prices([])),
     emit,
     now: () => NOW,
     ...over,
@@ -95,14 +135,14 @@ describe("runPriceAlertTick", () => {
   it("reads no price when nothing is active", async () => {
     const { deps: d } = deps();
     const report = await runPriceAlertTick(d);
-    expect(report).toEqual({ active: 0, priced: 0, failed: 0, fired: 0, lostClaims: 0 });
-    expect(d.priceTokens).not.toHaveBeenCalled();
+    expect(report).toEqual({ active: 0, priced: 0, failed: { dex: 0, lighter: 0 }, fired: 0, lostClaims: 0 });
+    expect(d.priceAssets).not.toHaveBeenCalled();
   });
 
   it("claims an alert whose level was reached, then announces it", async () => {
     const { deps: d, order, emit } = deps({
       listActiveForPoll: vi.fn(async () => [alert()]),
-      priceTokens: vi.fn(async () => prices([[`base:${WETH}`, "4012.5"]])),
+      priceAssets: vi.fn(async () => prices([[`base:${WETH}`, "4012.5"]])),
     });
     const report = await runPriceAlertTick(d);
     expect(report.fired).toBe(1);
@@ -118,7 +158,7 @@ describe("runPriceAlertTick", () => {
   it("counts touching the level as reaching it", async () => {
     const { deps: d } = deps({
       listActiveForPoll: vi.fn(async () => [alert({ direction: "below", condition: "below", triggerPrice: "3500" })]),
-      priceTokens: vi.fn(async () => prices([[`base:${WETH}`, "3500"]])),
+      priceAssets: vi.fn(async () => prices([[`base:${WETH}`, "3500"]])),
     });
     expect((await runPriceAlertTick(d)).fired).toBe(1);
   });
@@ -126,7 +166,7 @@ describe("runPriceAlertTick", () => {
   it("leaves an alert short of its level active", async () => {
     const { deps: d, claimTriggered } = deps({
       listActiveForPoll: vi.fn(async () => [alert()]),
-      priceTokens: vi.fn(async () => prices([[`base:${WETH}`, "3999.99"]])),
+      priceAssets: vi.fn(async () => prices([[`base:${WETH}`, "3999.99"]])),
     });
     expect((await runPriceAlertTick(d)).fired).toBe(0);
     expect(claimTriggered).not.toHaveBeenCalled();
@@ -135,7 +175,7 @@ describe("runPriceAlertTick", () => {
   it("announces nothing for a lost claim", async () => {
     const { deps: d, emit } = deps({
       listActiveForPoll: vi.fn(async () => [alert()]),
-      priceTokens: vi.fn(async () => prices([[`base:${WETH}`, "4100"]])),
+      priceAssets: vi.fn(async () => prices([[`base:${WETH}`, "4100"]])),
       claimTriggered: vi.fn(async () => null),
     });
     const report = await runPriceAlertTick(d);
@@ -147,30 +187,63 @@ describe("runPriceAlertTick", () => {
     const aero = alert({ id: "22222222-2222-4222-8222-222222222222", address: AERO, assetKey: `base:${AERO}`, triggerPrice: "1" });
     const { deps: d, emit } = deps({
       listActiveForPoll: vi.fn(async () => [alert(), aero]),
-      priceTokens: vi.fn(async () => prices([[`base:${AERO}`, "1.2"]], [`base:${WETH}`])),
+      priceAssets: vi.fn(async () => prices([[`base:${AERO}`, "1.2"]], { dex: [`base:${WETH}`] })),
     });
     const report = await runPriceAlertTick(d);
-    expect(report).toMatchObject({ active: 2, priced: 1, failed: 1, fired: 1 });
+    expect(report).toMatchObject({ active: 2, priced: 1, failed: { dex: 1, lighter: 0 }, fired: 1 });
     expect(emit).toHaveBeenCalledTimes(1);
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({ alertId: "22222222-2222-4222-8222-222222222222" }));
   });
 
-  it("prices each token once, however many alerts it has", async () => {
-    const priceTokens = vi.fn<PriceAlertExecutorDeps["priceTokens"]>(async () => prices([]));
+  it("prices every alert's asset in one read, however many alerts each has", async () => {
+    const priceAssets = vi.fn<PriceAlertExecutorDeps["priceAssets"]>(async () => prices([]));
     const { deps: d } = deps({
-      listActiveForPoll: vi.fn(async () => [alert(), alert({ id: "33333333-3333-4333-8333-333333333333", triggerPrice: "5000" })]),
-      priceTokens,
+      listActiveForPoll: vi.fn(async () => [
+        alert(),
+        alert({ id: "33333333-3333-4333-8333-333333333333", triggerPrice: "5000" }),
+        lighterAlert(),
+      ]),
+      priceAssets,
     });
     await runPriceAlertTick(d);
-    expect(priceTokens).toHaveBeenCalledTimes(1);
-    const assets = requireValue(priceTokens.mock.calls[0])[0];
-    expect(assets.map((a) => a.address)).toEqual([WETH, WETH]);
+    expect(priceAssets).toHaveBeenCalledTimes(1);
+    const assets = requireValue(priceAssets.mock.calls[0])[0];
+    expect(assets).toEqual([
+      { kind: "token", chain: "base", address: WETH },
+      { kind: "token", chain: "base", address: WETH },
+      { kind: "lighter_perp", environment: "rhc", marketId: 1, symbol: "BTC" },
+    ]);
+  });
+
+  it("fires a Lighter alert at the market's own price", async () => {
+    const { deps: d, emit, claimTriggered } = deps({
+      listActiveForPoll: vi.fn(async () => [lighterAlert()]),
+      priceAssets: vi.fn(async () => prices([["lighter:rhc:1", "100000.5"]])),
+    });
+    const report = await runPriceAlertTick(d);
+    expect(report).toMatchObject({ fired: 1, priced: 1 });
+    expect(claimTriggered).toHaveBeenCalledWith("44444444-4444-4444-8444-444444444444", "100000.5", NOW);
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({
+      alertId: "44444444-4444-4444-8444-444444444444",
+      triggeredPrice: "100000.5",
+    }));
+  });
+
+  it("a Lighter read failure skips only the Lighter alerts", async () => {
+    const { deps: d, emit } = deps({
+      listActiveForPoll: vi.fn(async () => [alert(), lighterAlert({ triggerPrice: "1" })]),
+      priceAssets: vi.fn(async () => prices([[`base:${WETH}`, "4100"]], { lighter: ["lighter:rhc:1"] })),
+    });
+    const report = await runPriceAlertTick(d);
+    expect(report).toMatchObject({ active: 2, fired: 1, failed: { dex: 0, lighter: 1 } });
+    expect(emit).toHaveBeenCalledTimes(1);
+    expect(emit).toHaveBeenCalledWith(expect.objectContaining({ alertId: "11111111-1111-4111-8111-111111111111" }));
   });
 
   it("ends the tick when the price read throws, announcing nothing", async () => {
     const { deps: d, emit } = deps({
       listActiveForPoll: vi.fn(async () => [alert()]),
-      priceTokens: vi.fn(async () => {
+      priceAssets: vi.fn(async () => {
         throw new Error("provider down");
       }),
     });
@@ -201,9 +274,9 @@ describe("startPriceAlertExecutor", () => {
     let seen: AbortSignal | undefined;
     const { deps: d } = deps({
       listActiveForPoll: vi.fn(async () => [alert()]),
-      priceTokens: vi.fn((_assets, options) => {
+      priceAssets: vi.fn((_assets, options) => {
         seen = options?.signal;
-        return new Promise<PriceTokensResult>((resolve) => {
+        return new Promise<PriceAssetsResult>((resolve) => {
           options?.signal?.addEventListener("abort", () => resolve(prices([])));
         });
       }),

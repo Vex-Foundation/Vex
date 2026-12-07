@@ -22,7 +22,8 @@ import {
   runPriceAlertTick,
   type PriceAlertExecutorDeps,
 } from "@vex-agent/alerts/price-alert-executor.js";
-import { priceTokens, type PriceTokensResult } from "@vex-agent/alerts/price-source.js";
+import { priceTokens } from "@vex-agent/alerts/price-source.js";
+import type { PriceAssetsResult } from "@vex-agent/alerts/prices.js";
 import { requireValue } from "../../helpers/require-value.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -55,18 +56,21 @@ async function created(over: Partial<repo.NewPriceAlert> = {}): Promise<repo.Pri
   return result.alert;
 }
 
-function priced(priceUsd: string): PriceTokensResult {
+function priced(priceUsd: string): PriceAssetsResult {
   return {
     quotes: new Map([[ASSET_KEY, {
+      source: "dex",
       assetKey: ASSET_KEY,
-      priceUsd,
-      price: requireValue(parseBoundedDecimal(priceUsd)),
+      price: priceUsd,
+      priceDecimal: requireValue(parseBoundedDecimal(priceUsd)),
+      quoteAsset: "USD",
+      priceKind: "dex",
       change24hPct: null,
       pairAddress: "0xpair",
       dexId: "aerodrome",
       symbol: "WETH",
     }]]),
-    failed: [],
+    failed: { dex: [], lighter: [] },
   };
 }
 
@@ -74,7 +78,7 @@ function deps(priceUsd: string) {
   const emit = vi.fn<PriceAlertExecutorDeps["emit"]>();
   const built: PriceAlertExecutorDeps = {
     ...buildProductionPriceAlertDeps(),
-    priceTokens: async () => priced(priceUsd),
+    priceAssets: async () => priced(priceUsd),
     emit,
   };
   return { deps: built, emit };
@@ -140,7 +144,7 @@ describe.skipIf(!RUN_LIVE)("LIVE: price alert tick against DexScreener", () => {
     const emit = vi.fn<PriceAlertExecutorDeps["emit"]>();
     const report = await runPriceAlertTick({ ...buildProductionPriceAlertDeps(), emit });
 
-    expect(report).toMatchObject({ active: 1, priced: 1, failed: 0, fired: 1 });
+    expect(report).toMatchObject({ active: 1, priced: 1, failed: { dex: 0, lighter: 0 }, fired: 1 });
     expect(emit).toHaveBeenCalledTimes(1);
     const event = requireValue(emit.mock.calls[0])[0];
     expect(event.alertId).toBe(alert.id);
