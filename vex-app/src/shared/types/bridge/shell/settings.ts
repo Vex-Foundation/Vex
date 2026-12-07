@@ -12,7 +12,7 @@ import type { Result } from "../../../ipc/result.js";
 import type { AbortableInvocation } from "../common.js";
 import type { Preferences, SetNotificationPreferencesInput } from "../../../schemas/preferences.js";
 import type { SuperboardKeyStatus } from "../../../schemas/superboard-key.js";
-import type { UserProfile } from "../../../schemas/user-profile.js";
+import type { UserProfile, UserProfilePatch } from "../../../schemas/user-profile.js";
 import type {
   ForgetLighterCredentialConnectionInput,
   ForgetLighterCredentialConnectionResult,
@@ -116,7 +116,8 @@ export interface SettingsBridge {
   ) => Promise<Result<ApplyLighterLeverageResult>>;
   /** "Vex setup" user profile — DB-backed (soul singleton), replaces persona.md. */
   readonly getUserProfile: () => Promise<Result<UserProfile>>;
-  readonly setUserProfile: (profile: UserProfile) => Promise<Result<UserProfile>>;
+  /** Writes only the fields present; an absent field keeps its stored value. */
+  readonly setUserProfile: (patch: UserProfilePatch) => Promise<Result<UserProfile>>;
   readonly getSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;
   readonly generateSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;
   readonly rotateSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;

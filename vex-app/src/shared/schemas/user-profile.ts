@@ -5,14 +5,16 @@
  * injected into the system prompt as subordinate style guidance (see
  * `src/vex-agent/engine/prompts/identity.ts`).
  *
- * Two schemas. `userProfileSchema` reads (`vex.settings.getUserProfile`
- * output): it keeps only the length checks, so a name stored before the
- * one-line, no-link rule never breaks a read (the prompt drops such a name,
- * see `identity.ts`). `userProfileWriteSchema` is the
- * `vex.settings.setUserProfile` input: the display name must also be one
- * plain line with no link, and the time zone must be one `Intl` knows. A
- * `null` field (or, for `characteristics`, an empty array) clears the
- * stored value.
+ * Read and write schemas. `userProfileSchema` reads
+ * (`vex.settings.getUserProfile` output): it keeps only the length checks, so
+ * a name stored before the one-line, no-link rule never breaks a read (the
+ * prompt drops such a name, see `identity.ts`). `userProfileWriteSchema`
+ * holds the write rules: the display name must also be one plain line with
+ * no link, and the time zone must be one `Intl` knows.
+ * `userProfilePatchSchema`, its strict partial, is the
+ * `vex.settings.setUserProfile` input: an absent field keeps its stored
+ * value, and a `null` field (or, for `characteristics`, an empty array)
+ * clears it.
  *
  * The name and zone rules mirror `src/vex-agent/profile/rules.ts`, which
  * shared code may not import (process-boundary gate); a parity test in
@@ -144,4 +146,17 @@ export const userProfileWriteSchema = z
   })
   .strict();
 
-export type UserProfileWrite = z.infer<typeof userProfileWriteSchema>;
+/**
+ * The `vex.settings.setUserProfile` input: any subset of the write fields,
+ * with at least one present. A key that is absent (or `undefined`) keeps the
+ * stored value, so a Settings row that edits one field never clears another;
+ * `null` clears. Unknown keys are refused.
+ */
+export const userProfilePatchSchema = userProfileWriteSchema
+  .partial()
+  .strict()
+  .refine((patch) => Object.values(patch).some((value) => value !== undefined), {
+    message: "Nothing to save.",
+  });
+
+export type UserProfilePatch = z.infer<typeof userProfilePatchSchema>;
