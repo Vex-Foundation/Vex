@@ -75,8 +75,10 @@ export default defineConfig({
       // index, and the repo's locked limits under concurrent writers.
       "src/__tests__/integration/migrations/184-watchlist-price-alerts.int.test.ts",
       "src/__tests__/integration/repos/price-alerts.int.test.ts",
-      // Profile: the user's time zone on the soul row (186).
+      // Profile: the user's time zone on the soul row (186), and the profile
+      // write that keeps every field the caller leaves out.
       "src/__tests__/integration/migrations/186-soul-user-timezone.int.test.ts",
+      "src/__tests__/integration/repos/soul-user-profile.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
