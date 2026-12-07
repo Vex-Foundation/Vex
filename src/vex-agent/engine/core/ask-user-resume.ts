@@ -97,6 +97,11 @@ const EXPIRED_OUTPUT =
   + "Do not assume an answer. Ask again only if the user comes back to this. "
   + NOT_AN_APPROVAL;
 
+const DISMISSED_BY_MISSION_START_OUTPUT =
+  "The user did not answer your questions and started the mission instead. "
+  + "Do not assume an answer; follow the accepted mission contract. "
+  + NOT_AN_APPROVAL;
+
 const DISMISSED_BY_MESSAGE_OUTPUT =
   "The user did not answer your questions and typed a message instead. "
   + "Their message follows: read it as their reply. "
@@ -235,6 +240,73 @@ export async function skipAskUser(input: AskUserTarget): Promise<AskUserSettleRe
   const row = await readPending(input);
   if (!isRow(row)) return row;
   return settleWithResult(row, { status: "skipped" }, askUserUnansweredOutput("skipped"));
+}
+
+// ── Dismiss: the user moved on ──────────────────────────────────
+
+/** What the user did instead of answering. */
+export type AskUserDismissal = "message" | "mission_start";
+
+export type AskUserDismissResult =
+  | { readonly outcome: "none_pending" }
+  | { readonly outcome: "dismissed"; readonly requestId: string }
+  /** Answered or skipped a moment earlier; that settlement stands. */
+  | { readonly outcome: "already_settled"; readonly requestId: string };
+
+/**
+ * Settle the session's pending question as `dismissed_by_message`, because the
+ * user typed a message (or started the mission) instead of answering.
+ *
+ * ONE transaction: the honest result is appended, the row is settled and
+ * stamped, and the continuation is marked consumed. It runs BEFORE the user's
+ * message is written, so the call's result sits ahead of the message and the
+ * transcript needs no placeholder. No continuation turn is dispatched: the
+ * turn the user's own message starts is the one that reads the result.
+ */
+export async function dismissAskUserByMessage(
+  sessionId: string,
+  by: AskUserDismissal,
+): Promise<AskUserDismissResult> {
+  const row = await askUserRequestsRepo.getPendingForSession(sessionId);
+  if (row === null) return { outcome: "none_pending" };
+
+  const output = by === "mission_start"
+    ? DISMISSED_BY_MISSION_START_OUTPUT
+    : askUserUnansweredOutput("dismissed_by_message");
+
+  try {
+    await commitUserFormToolResult({
+      ref: refForRow(row),
+      success: false,
+      output,
+      stamp: async (client, resultMessageId) => {
+        const settled = await askUserRequestsRepo.settleIfPendingWith(
+          client,
+          row.id,
+          row.sessionId,
+          { status: "dismissed_by_message" },
+        );
+        if (settled === null) throw new AlreadySettledError();
+        const stamped = await askUserRequestsRepo.stampResultMessageWith(
+          client,
+          row.id,
+          row.sessionId,
+          resultMessageId,
+        );
+        if (!stamped) throw new AlreadySettledError();
+        await askUserRequestsRepo.markResumeConsumedWith(client, row.id, row.sessionId);
+      },
+    });
+  } catch (err) {
+    if (err instanceof AlreadySettledError) {
+      return { outcome: "already_settled", requestId: row.id };
+    }
+    throw err;
+  }
+
+  emitAskUserSettled({ sessionId: row.sessionId, requestId: row.id });
+  logger.info("engine.ask_user.dismissed", { sessionId, requestId: row.id, by });
+  return { outcome: "dismissed", requestId: row.id };
 }
 
 // ── Continue ────────────────────────────────────────────────────

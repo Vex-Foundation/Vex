@@ -17,6 +17,7 @@ import { resolve } from "node:path";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const getById = vi.fn();
+const getPendingForSession = vi.fn();
 const settleIfPendingWith = vi.fn();
 const stampResultMessageWith = vi.fn();
 const markResumeConsumedWith = vi.fn();
@@ -27,6 +28,7 @@ const emitAskUserSettled = vi.fn();
 
 vi.mock("@vex-agent/db/repos/ask-user-requests.js", () => ({
   getById,
+  getPendingForSession,
   settleIfPendingWith,
   stampResultMessageWith,
   markResumeConsumedWith,
@@ -45,6 +47,7 @@ const {
   answerAskUser,
   skipAskUser,
   continueAskUserTurn,
+  dismissAskUserByMessage,
   askUserUnansweredOutput,
   __resetAskUserRetriesForTests,
 } = await import("@vex-agent/engine/core/ask-user-resume.js");
@@ -87,6 +90,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   __resetAskUserRetriesForTests();
   getById.mockResolvedValue(row());
+  getPendingForSession.mockResolvedValue(row());
   settleIfPendingWith.mockImplementation(async (_c: unknown, id: string, sessionId: string, s: { status: string }) =>
     row({ id, sessionId, status: s.status }),
   );
@@ -221,6 +225,54 @@ describe("skip", () => {
     for (const status of ["skipped", "expired", "dismissed_by_message"] as const) {
       expect(askUserUnansweredOutput(status).endsWith("This is not approval of any action.")).toBe(true);
     }
+  });
+});
+
+describe("dismissed by a typed message", () => {
+  it("settles, appends the result, stamps it and marks the turn consumed in one commit, with no dispatch", async () => {
+    const result = await dismissAskUserByMessage("s1", "message");
+
+    expect(result).toEqual({ outcome: "dismissed", requestId: "q1" });
+    expect(getPendingForSession).toHaveBeenCalledWith("s1");
+    const commit = commitUserFormToolResult.mock.calls[0]![0] as {
+      ref: Record<string, unknown>; success: boolean; output: string;
+    };
+    expect(commit.ref).toEqual({ sessionId: "s1", missionRunId: null, toolCallId: "call_1" });
+    expect(commit.success).toBe(false);
+    expect(commit.output).toContain("typed a message instead");
+    expect(commit.output.endsWith("This is not approval of any action.")).toBe(true);
+    expect(settleIfPendingWith).toHaveBeenCalledWith(CLIENT, "q1", "s1", { status: "dismissed_by_message" });
+    expect(stampResultMessageWith).toHaveBeenCalledWith(CLIENT, "q1", "s1", 77);
+    expect(markResumeConsumedWith).toHaveBeenCalledWith(CLIENT, "q1", "s1");
+    // The user's own message starts the next turn; nothing is dispatched here.
+    expect(dispatchSessionContinuation).not.toHaveBeenCalled();
+    expect(emitAskUserSettled).toHaveBeenCalledWith({ sessionId: "s1", requestId: "q1" });
+  });
+
+  it("says the user started the mission when that is what happened", async () => {
+    await dismissAskUserByMessage("s1", "mission_start");
+
+    const commit = commitUserFormToolResult.mock.calls[0]![0] as { output: string };
+    expect(commit.output).toContain("started the mission instead");
+    expect(commit.output.endsWith("This is not approval of any action.")).toBe(true);
+  });
+
+  it("does nothing when no question is waiting", async () => {
+    getPendingForSession.mockResolvedValue(null);
+
+    expect(await dismissAskUserByMessage("s1", "message")).toEqual({ outcome: "none_pending" });
+    expect(commitUserFormToolResult).not.toHaveBeenCalled();
+  });
+
+  it("an answer that won the race stands: no second result, no consumption", async () => {
+    settleIfPendingWith.mockResolvedValue(null);
+
+    expect(await dismissAskUserByMessage("s1", "message")).toEqual({
+      outcome: "already_settled",
+      requestId: "q1",
+    });
+    expect(markResumeConsumedWith).not.toHaveBeenCalled();
+    expect(emitAskUserSettled).not.toHaveBeenCalled();
   });
 });
 

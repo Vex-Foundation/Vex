@@ -32,6 +32,7 @@ import {
 import { getLease } from "@vex-agent/db/repos/runner-leases.js";
 import logger from "@utils/logger.js";
 import { releaseLeaseAndEmitControlState } from "./runtime/release-and-emit.js";
+import { dismissAskUserByMessage } from "./core/ask-user-resume.js";
 
 /**
  * Whether a runner is demonstrably executing THIS work right now.
@@ -182,6 +183,12 @@ export async function routeUserMessage(
       missionStatus: "running",
     };
   }
+
+  // No active run, so a question the agent asked may be waiting. The typed
+  // message answers it instead: the question settles with an honest result
+  // written BEFORE this message, so the call keeps its one result and the
+  // transcript needs no placeholder. The turn below reads both.
+  await dismissAskUserByMessage(sessionId, "message");
 
   // No active run — distinguish agent / mission-setup by mission presence.
   const mission = await missionsRepo.getActiveMission(sessionId);
