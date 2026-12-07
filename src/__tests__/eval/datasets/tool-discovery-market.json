@@ -1,5 +1,5 @@
 {
-  "version": "market-v1",
+  "version": "market-v2",
   "description": "Retrieval-verification dataset for the market namespace: the market-wide view across centralised and perp exchanges, read keyless. Written from the manifests and the navigation entry only, so the query wording is independent of the retrieval index's own discovery text. Protocol-aware rows name an exchange the tool reads (Binance, Bybit, OKX, Hyperliquid); blind rows use plain words. The hard case is SEPARATION FROM THE DEX POOL SCREENERS: DexScreener also lists gainers and losers, so a query about exchanges must reach these tools and not the pool tools. Every expectation is the exact full dotted toolId.",
   "namespace": "market",
   "queries": [
@@ -56,6 +56,48 @@
       "expectedCoverageGroups": [
         [
           "market.topMovers"
+        ]
+      ]
+    },
+    {
+      "query": "show me a heatmap of the crypto market today",
+      "awareness": "blind",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.heatmap"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.heatmap"
+        ]
+      ]
+    },
+    {
+      "query": "how many coins are up versus down on Binance right now",
+      "awareness": "protocol-aware",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.heatmap"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.heatmap"
+        ]
+      ]
+    },
+    {
+      "query": "is the overall market green or red today",
+      "awareness": "blind",
+      "scenario": "workflow",
+      "intentShape": "single",
+      "expectedToolIds": [
+        "market.heatmap"
+      ],
+      "expectedCoverageGroups": [
+        [
+          "market.heatmap"
         ]
       ]
     }

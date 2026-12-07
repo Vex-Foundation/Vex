@@ -19,7 +19,7 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
     "Use `dexscreener` for DEX pools and on-chain tokens, and `lighter` for a Lighter market's book, trades and orders.",
   declaration: {
     identity: "Keyless public tickers from Binance, Bybit, OKX, Lighter and Hyperliquid.",
-    read: "The top movers across exchanges: the biggest gainers and losers over 24 hours, merged by asset or one exchange at a time.",
+    read: "The top movers across exchanges: the biggest gainers and losers over 24 hours, merged by asset or one exchange at a time, and a heatmap of the most traded markets with the market's breadth.",
     quote: "Nothing here is priced for a trade; the prices are 24 hour ticker figures.",
     act: "Nothing; read-only.",
     whenItApplies: "Use it whenever the question is about what is moving across exchanges rather than in one DEX pool.",
@@ -33,6 +33,7 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
     ],
     facets: [
       "Top movers across exchanges",
+      "Market heatmap and breadth",
     ],
     coverageNote: "Exchanges, not chains.",
   },
@@ -63,6 +64,17 @@ export const MARKET_NAVIGATION: ProtocolNamespaceNavigation = {
         "biggest gainers across exchanges",
         "top losers on okx",
         "what is pumping on hyperliquid",
+      ],
+    },
+    {
+      label: "Market heatmap and breadth",
+      summary:
+        "The most traded markets across exchanges, each sized by 24 hour volume and coloured by 24 hour change, with how many rose, fell or stayed flat and the volume-weighted change.",
+      toolPrefixes: ["market.heatmap"],
+      hints: [
+        "market heatmap",
+        "how is the market doing today",
+        "is the market green or red",
       ],
     },
   ],

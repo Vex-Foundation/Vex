@@ -12,6 +12,10 @@
  */
 
 import type { ProtocolToolManifest } from "../types.js";
+import { MARKET_HEATMAP_TOOLS } from "./manifests/heatmap.js";
 import { MARKET_TOP_MOVERS_TOOLS } from "./manifests/top-movers.js";
 
-export const MARKET_TOOLS: readonly ProtocolToolManifest[] = [...MARKET_TOP_MOVERS_TOOLS];
+export const MARKET_TOOLS: readonly ProtocolToolManifest[] = [
+  ...MARKET_TOP_MOVERS_TOOLS,
+  ...MARKET_HEATMAP_TOOLS,
+];

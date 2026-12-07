@@ -1,45 +1,45 @@
 {
-  "version": "market-v1",
+  "version": "market-v2",
   "mode": "lexical",
   "datasetId": "tool-discovery-market",
-  "datasetVersion": "market-v1",
+  "datasetVersion": "market-v2",
   "status": "captured",
-  "capturedAt": "2026-12-07T16:25:58.552Z",
+  "capturedAt": "2026-12-07T16:37:16.891Z",
   "metrics": {
     "overall": {
-      "count": 4,
-      "recall1": 0.5,
-      "recall5": 0.75,
-      "coverage5": 0.75,
-      "mrr5": 0.55,
-      "groupMrr5": 0.55
+      "count": 7,
+      "recall1": 0.286,
+      "recall5": 0.571,
+      "coverage5": 0.571,
+      "mrr5": 0.362,
+      "groupMrr5": 0.362
     },
     "awareness": {
       "blind": {
-        "count": 2,
-        "recall1": 0.5,
-        "recall5": 1,
-        "coverage5": 1,
-        "mrr5": 0.6,
-        "groupMrr5": 0.6
+        "count": 4,
+        "recall1": 0.25,
+        "recall5": 0.75,
+        "coverage5": 0.75,
+        "mrr5": 0.383,
+        "groupMrr5": 0.383
       },
       "protocolAware": {
-        "count": 2,
-        "recall1": 0.5,
-        "recall5": 0.5,
-        "coverage5": 0.5,
-        "mrr5": 0.5,
-        "groupMrr5": 0.5
+        "count": 3,
+        "recall1": 0.333,
+        "recall5": 0.333,
+        "coverage5": 0.333,
+        "mrr5": 0.333,
+        "groupMrr5": 0.333
       }
     },
     "intentShapes": {
       "single": {
-        "count": 4,
-        "recall1": 0.5,
-        "recall5": 0.75,
-        "coverage5": 0.75,
-        "mrr5": 0.55,
-        "groupMrr5": 0.55
+        "count": 7,
+        "recall1": 0.286,
+        "recall5": 0.571,
+        "coverage5": 0.571,
+        "mrr5": 0.362,
+        "groupMrr5": 0.362
       },
       "cross": {
         "count": 0,
@@ -164,18 +164,24 @@
         "groupMrr5": 0
       },
       "workflow": {
-        "count": 4,
-        "recall1": 0.5,
-        "recall5": 0.75,
-        "coverage5": 0.75,
-        "mrr5": 0.55,
-        "groupMrr5": 0.55
+        "count": 7,
+        "recall1": 0.286,
+        "recall5": 0.571,
+        "coverage5": 0.571,
+        "mrr5": 0.362,
+        "groupMrr5": 0.362
       }
     }
   },
   "notes": [
-    "dataset tool-discovery-market@market-v1, mode lexical, 4 cases evaluated.",
-    "overall recall@1 0.5, recall@5 0.75, coverage@5 0.75, mrr@5 0.55, groupMrr@5 0.55.",
-    "First capture: no previous baseline to measure a delta against."
-  ]
+    "dataset tool-discovery-market@market-v2, mode lexical, 7 cases evaluated.",
+    "overall recall@1 0.286, recall@5 0.571, coverage@5 0.571, mrr@5 0.362, groupMrr@5 0.362.",
+    "Measured delta vs previous baseline (market-v1, captured 2026-12-07T16:25:58.552Z): 30 metric values moved; overall recall@5 0.75 -> 0.571, overall mrr@5 0.55 -> 0.362, case count 4 -> 7."
+  ],
+  "reconciliation": {
+    "reconciledAt": "2026-12-07T16:37:16.891Z",
+    "previousVersion": "market-v1",
+    "previousCaseCount": 4,
+    "reason": "Previous baseline was captured against dataset market-v1 (4 cases) on 2026-12-07T16:25:58.552Z; the canonical dataset is now market-v2 (7 cases). The baseline was STALE: it was never recaptured after the dataset changed, so this update re-anchors it against the current dataset. The dataset contract and its quality floors were NOT changed."
+  }
 }

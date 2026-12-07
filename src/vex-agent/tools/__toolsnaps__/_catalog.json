@@ -122,6 +122,7 @@
     "lighter.withdraw.claim.prepare",
     "lighter.withdraw.prepare",
     "lighter.withdraw.status",
+    "market.heatmap",
     "market.topMovers",
     "morpho.market.borrow",
     "morpho.market.get",

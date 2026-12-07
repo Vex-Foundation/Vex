@@ -1366,6 +1366,18 @@
             "top losers on okx",
             "what is pumping on hyperliquid"
           ]
+        },
+        {
+          "label": "Market heatmap and breadth",
+          "summary": "The most traded markets across exchanges, each sized by 24 hour volume and coloured by 24 hour change, with how many rose, fell or stayed flat and the volume-weighted change.",
+          "toolPrefixes": [
+            "market.heatmap"
+          ],
+          "hints": [
+            "market heatmap",
+            "how is the market doing today",
+            "is the market green or red"
+          ]
         }
       ]
     }
@@ -1558,6 +1570,7 @@
     "pools.holder_rewards_distribute": "5ba185df48bacf69007b23f613e193de0e3f7775b6ac9d5ed6b9b251942441bb",
     "launchpads.images": "526bef0dceed2e6b7dad0889fce6a3c5e8405c1d0c3acdb775f4cb11aec8382a",
     "launchpads.image_publish": "37705e0ed567a3f9cf2e91e1301a8611a471c875edef3b5667c4e1c3bd8e6b88",
-    "market.topMovers": "6d1ad11eba3de486f48efb14d2478ab8dab381f4d53430c19a6c3b65a66bd9f4"
+    "market.topMovers": "6d1ad11eba3de486f48efb14d2478ab8dab381f4d53430c19a6c3b65a66bd9f4",
+    "market.heatmap": "e0f0eaa734bc9a762431b4e197bfefe66b934b3a5350927c57be55ba3b4e6f45"
   }
 }

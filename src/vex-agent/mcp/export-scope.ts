@@ -118,6 +118,7 @@ export const NON_EXPORTED_PROTOCOL_TOOLS: ReadonlySet<string> = new Set([
   // The update's rule is that no new tool is exported to Studio, so they stay
   // in-app until that is decided on its own.
   "market.topMovers",
+  "market.heatmap",
 ]);
 
 /**

@@ -41,6 +41,8 @@ one and not the other fails that test naming itself.
   staged in the Vex desktop app's local image locker.
 - `market.topMovers` (`market__top_movers_list`) - the biggest 24 hour movers
   across exchanges, read keyless from the desktop user's own machine.
+- `market.heatmap` (`market__heatmap_get`) - the most traded markets across
+  exchanges with the market's breadth, read the same way.
 
 Reason, and it is a product decision rather than a filter of convenience: the
 locker is LOCAL to the desktop app. An external coding agent on the Studio MCP

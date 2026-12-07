@@ -53,9 +53,10 @@ export function liveCatalogToolCount(): number {
  * new identity on an existing namespace and the baselines recaptured with it.
  * 188 with `market.topMovers` (2026-12-07), the first tool of the new keyless
  * `market` namespace: a pure +1, and every affected lexical baseline
- * recaptured in the same change.
+ * recaptured in the same change. 189 with `market.heatmap`, a pure +1 on that
+ * namespace, the baselines recaptured with it.
  */
-export const PINNED_LIVE_CATALOG_TOOL_COUNT = 188;
+export const PINNED_LIVE_CATALOG_TOOL_COUNT = 189;
 
 /**
  * The candidate count every dense and lexical measurement must have seen.

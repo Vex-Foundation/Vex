@@ -44,7 +44,9 @@ export function clampCells(count: number | undefined): number {
   return Math.min(MAX_HEATMAP_CELLS, Math.max(1, Math.floor(count)));
 }
 
-export function breadthOf(rows: readonly TickerRow[]): Breadth {
+export function breadthOf(
+  rows: readonly Pick<TickerRow, "changePct24h" | "quoteVolume24h">[],
+): Breadth {
   let up = 0;
   let down = 0;
   let flat = 0;

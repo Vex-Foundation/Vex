@@ -66,3 +66,35 @@ export const topMoversResultSchema = z
   })
   .strict();
 export type TopMoversResult = z.infer<typeof topMoversResultSchema>;
+
+export const heatmapCellSchema = moverRowSchema
+  .extend({
+    /** This cell's share of the volume shown, 0 to 1. */
+    weight: finite.min(0).max(1),
+  })
+  .strict();
+export type HeatmapCellView = z.infer<typeof heatmapCellSchema>;
+
+export const breadthSchema = z
+  .object({
+    up: z.number().int().nonnegative(),
+    down: z.number().int().nonnegative(),
+    flat: z.number().int().nonnegative(),
+    /** The change weighted by quote volume; null when there are no cells. */
+    volumeWeightedChangePct: finite.nullable(),
+    totalQuoteVolume24h: finite.nonnegative(),
+  })
+  .strict();
+
+export const heatmapResultSchema = z
+  .object({
+    scope: z.enum(MOVERS_SCOPES),
+    includeStocks: z.boolean(),
+    minVolume24h: finite.nonnegative(),
+    cells: z.array(heatmapCellSchema).max(100),
+    breadth: breadthSchema,
+    venues: z.array(venueStatusSchema),
+    observedAt: z.number().int().nonnegative(),
+  })
+  .strict();
+export type HeatmapResult = z.infer<typeof heatmapResultSchema>;

@@ -5,6 +5,11 @@
       "toolId": "market.topMovers",
       "publicName": "market__top_movers_list",
       "rationale": "A bounded list of gainers and losers, so the canonical verb is list; the resource is the movers across exchanges, not one market."
+    },
+    {
+      "toolId": "market.heatmap",
+      "publicName": "market__heatmap_get",
+      "rationale": "One bounded picture of the whole market, not a pageable list, so the verb is get; the resource is the heatmap with its breadth."
     }
   ]
 }

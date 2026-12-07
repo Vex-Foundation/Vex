@@ -4,7 +4,7 @@
   "datasetId": "tool-discovery-relay",
   "datasetVersion": "relay-v1",
   "status": "captured",
-  "capturedAt": "2026-12-07T16:26:14.871Z",
+  "capturedAt": "2026-12-07T16:37:27.010Z",
   "metrics": {
     "overall": {
       "count": 11,
