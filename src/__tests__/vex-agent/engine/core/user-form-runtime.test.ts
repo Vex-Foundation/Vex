@@ -24,8 +24,15 @@ const releaseLeaseAndEmitControlState = vi.fn();
 const gateOnOperatorStopWithClient = vi.fn();
 const claimSessionLease = vi.fn();
 const runStopGatedSessionTurn = vi.fn();
+const getActiveRunBySession = vi.fn();
+const getActiveMission = vi.fn();
 
-vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({ updateStatus, updateStatusIfNotTerminal }));
+vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({
+  updateStatus,
+  updateStatusIfNotTerminal,
+  getActiveRunBySession,
+}));
+vi.mock("@vex-agent/db/repos/missions.js", () => ({ getActiveMission }));
 vi.mock("@vex-agent/engine/runtime/lease-and-status.js", () => ({
   claimRunLeaseAndFlipToRunning,
   claimSessionLease,
@@ -68,6 +75,8 @@ beforeEach(() => {
     release: vi.fn(),
   }));
   gateOnOperatorStopWithClient.mockResolvedValue({ kind: "clear" });
+  getActiveRunBySession.mockResolvedValue(null);
+  getActiveMission.mockResolvedValue(null);
 });
 
 describe("parking", () => {
@@ -373,6 +382,46 @@ describe("chat-session continuation dispatch", () => {
     // The lease is handed back, not released: the close owns that.
     expect(outcome).toEqual({ kind: "dispatched", leaseHandle: turn["runnerLease"] });
     expect(releaseLeaseAndEmitControlState).not.toHaveBeenCalled();
+  });
+
+  it("continues an agent session with the agent runner", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+
+    await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope");
+
+    expect(runStopGatedSessionTurn.mock.calls[0]![0]).toMatchObject({ turn: "agent" });
+  });
+
+  it("continues a mission still in setup with the setup runner, not the agent runner", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+    getActiveMission.mockResolvedValue({ id: "m1", status: "draft" });
+
+    await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope");
+
+    expect(getActiveMission).toHaveBeenCalledWith("s1");
+    expect(runStopGatedSessionTurn.mock.calls[0]![0]).toMatchObject({ turn: "mission_setup" });
+  });
+
+  it("never continues as setup once the mission has a run", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+    getActiveRunBySession.mockResolvedValue({ id: "r1", status: "running" });
+    getActiveMission.mockResolvedValue({ id: "m1", status: "running" });
+
+    await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope");
+
+    expect(runStopGatedSessionTurn.mock.calls[0]![0]).toMatchObject({ turn: "agent" });
+  });
+
+  it("releases the session lease when the turn throws, then rethrows", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+    runStopGatedSessionTurn.mockRejectedValueOnce(new Error("provider down"));
+
+    await expect(
+      dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope"),
+    ).rejects.toThrow("provider down");
+
+    expect(releaseLeaseAndEmitControlState).toHaveBeenCalledTimes(1);
+    expect(releaseLeaseAndEmitControlState.mock.calls[0]![0]).toMatchObject({ ownerId: "owner_1" });
   });
 
   it("runs no turn when another runner holds the session lease", async () => {

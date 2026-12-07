@@ -44,6 +44,7 @@ import logger from "@utils/logger.js";
 
 import { withTransaction } from "../../db/client.js";
 import * as missionRunsRepo from "../../db/repos/mission-runs.js";
+import * as missionsRepo from "../../db/repos/missions.js";
 import { appendMessage } from "../events/index.js";
 import {
   acquireSessionControlLock,
@@ -259,12 +260,36 @@ export async function dispatchSessionContinuation(
   const { runStopGatedSessionTurn } = await import(
     "./runner/gated-session-turn.js"
   );
-  await runStopGatedSessionTurn({
-    sessionId: ref.sessionId,
-    runnerLease: handle,
-    logScope,
-  });
+  try {
+    const turn = await continuationTurnFor(ref.sessionId);
+    await runStopGatedSessionTurn({
+      sessionId: ref.sessionId,
+      runnerLease: handle,
+      logScope,
+      turn,
+    });
+  } catch (cause) {
+    // The lease is handed back only on success; on a throw nobody else holds
+    // the handle, so it is released here before the error propagates.
+    await releaseLeaseAndEmitControlState(handle, ref.sessionId);
+    throw cause;
+  }
   return { kind: "dispatched", leaseHandle: handle };
+}
+
+/**
+ * Which runner continues a chat-session form: the setup runner while the
+ * session's mission is still being set up, the agent runner otherwise. The
+ * same rule ingress applies to a typed message (no active run, and a mission
+ * that is not running), read under the session lease this dispatch holds.
+ */
+async function continuationTurnFor(
+  sessionId: string,
+): Promise<"agent" | "mission_setup"> {
+  const activeRun = await missionRunsRepo.getActiveRunBySession(sessionId);
+  if (activeRun !== null) return "agent";
+  const mission = await missionsRepo.getActiveMission(sessionId);
+  return mission !== null && mission.status !== "running" ? "mission_setup" : "agent";
 }
 
 /**
