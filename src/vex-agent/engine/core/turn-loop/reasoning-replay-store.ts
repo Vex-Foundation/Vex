@@ -30,12 +30,13 @@
  * message of this run and that tail is re-read once. That trade is exactly
  * what the switch must be measured on before it is turned on.
  *
- * OFF (`enabled` false, the shipped `REASONING_REPLAY_ENABLED`): records
- * nothing and `attach` returns the very envelope object it was given.
+ * OFF (`replaysReasoningFor` false for the model: every model while the
+ * provider's switch is off, and every model on a provider that does not
+ * replay): records nothing and `attach` returns the very envelope object it
+ * was given.
  */
 
 import type { ParsedToolCall, ReasoningReplayPayload } from "@vex-agent/inference/types.js";
-import { shouldReplayReasoning } from "@vex-agent/inference/openrouter/reasoning-replay.js";
 import type { TurnEnvelope } from "../turn-envelope.js";
 
 /** Rounds a run may hold. Later rounds go without replay; earlier ones stay. */
@@ -75,18 +76,24 @@ function keyOf(ids: readonly string[]): string | null {
   return JSON.stringify(ids);
 }
 
-export function createReasoningReplayStore(enabled: boolean): ReasoningReplayStore {
+/**
+ * `replaysReasoningFor` is the provider's answer
+ * (`InferenceProvider.replaysReasoningFor`): whether it hands reasoning back
+ * on a request for that model.
+ */
+export function createReasoningReplayStore(
+  replaysReasoningFor: (model: string) => boolean,
+): ReasoningReplayStore {
   const rounds = new Map<string, StoredRound>();
   let totalBytes = 0;
   let latestServingProvider: string | null = null;
 
   return {
     observeRound(round) {
-      if (!enabled) return;
       latestServingProvider = round.servingProvider ?? null;
       const payload = round.reasoningReplay ?? null;
       if (payload === null || latestServingProvider === null) return;
-      if (!shouldReplayReasoning(round.model, enabled)) return;
+      if (!replaysReasoningFor(round.model)) return;
       const key = keyOf((round.toolCalls ?? []).map((call) => call.id));
       if (key === null || rounds.has(key)) return;
       if (rounds.size >= MAX_REPLAY_ROUNDS_PER_RUN) return;
@@ -97,8 +104,8 @@ export function createReasoningReplayStore(enabled: boolean): ReasoningReplaySto
 
     attach(envelope, model) {
       const none = { envelope, attachedMessages: 0, attachedBytes: 0 };
-      if (!enabled || rounds.size === 0 || latestServingProvider === null) return none;
-      if (!shouldReplayReasoning(model, enabled)) return none;
+      if (rounds.size === 0 || latestServingProvider === null) return none;
+      if (!replaysReasoningFor(model)) return none;
       let attachedMessages = 0;
       let attachedBytes = 0;
       const providerMessages = envelope.providerMessages.map((message) => {
