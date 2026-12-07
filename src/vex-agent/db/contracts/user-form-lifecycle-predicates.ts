@@ -81,3 +81,15 @@ export const OUTSTANDING_USER_FORM_PREDICATE = `(
  * for. The stamp is the discriminator, and it is only ever read for that.
  */
 export const USER_FORM_RESULT_ALREADY_APPENDED = "result_message_id IS NOT NULL";
+
+/**
+ * The same fact for a QUESTION the agent asked (`ask_user_requests`, migration
+ * 187): the turn parked on it has not completed its continuation. Covers the
+ * pending row (the user can still answer) and the settled-but-unconsumed row
+ * (the result is written and only the dispatch remains), for the reason the
+ * launch predicate covers both: either way a turn is owed, so a Stop must be
+ * retained for that turn's gate and the Stop key must stay available.
+ *
+ * Names `ask_user_requests` columns UNQUALIFIED.
+ */
+export const OUTSTANDING_ASK_USER_PREDICATE = "resume_consumed_at IS NULL";

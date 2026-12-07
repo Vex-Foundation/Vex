@@ -52,7 +52,10 @@ import {
   engineStatusCodeSchema,
 } from "@shared/schemas/engine-error.js";
 import { INCOMPLETE_APPROVAL_LIFECYCLE_PREDICATE } from "@vex-agent/db/contracts/approval-lifecycle-predicates.js";
-import { OUTSTANDING_USER_FORM_PREDICATE } from "@vex-agent/db/contracts/user-form-lifecycle-predicates.js";
+import {
+  OUTSTANDING_ASK_USER_PREDICATE,
+  OUTSTANDING_USER_FORM_PREDICATE,
+} from "@vex-agent/db/contracts/user-form-lifecycle-predicates.js";
 import {
   runtimeDbError,
   withRuntimeDbClient,
@@ -128,8 +131,8 @@ export interface RuntimeControlFacts {
  *   - `hasIncompleteApprovalLifecycle` — an approved-but-unfinished lifecycle
  *     the reconciler will resume, including the abandoned `dispatching` row
  *     that makes every other fact false while still owing real work;
- *   - `hasOutstandingUserForm` — an agent turn parked on a launch form whose
- *     result was never appended. Same shape of hole as the one above, on the
+ *   - `hasOutstandingUserForm` — an agent turn parked on a launch form or on a
+ *     question (`ask_user_requests`) whose continuation has not completed. Same shape of hole as the one above, on the
  *     money path: no run, no lease, no wake, no approval, and a resume that
  *     will run a model turn as soon as the human answers.
  */
@@ -235,9 +238,12 @@ const CONTROL_FACTS_SQL = `
                   WHERE ai.session_id = s.session_id
                     AND ${INCOMPLETE_APPROVAL_LIFECYCLE_PREDICATE})
                                                          AS has_incomplete_approval_lifecycle,
-         EXISTS (SELECT 1 FROM token_launch_intents tli
-                  WHERE tli.session_id = s.session_id
-                    AND ${OUTSTANDING_USER_FORM_PREDICATE})
+         (EXISTS (SELECT 1 FROM token_launch_intents tli
+                   WHERE tli.session_id = s.session_id
+                     AND ${OUTSTANDING_USER_FORM_PREDICATE})
+          OR EXISTS (SELECT 1 FROM ask_user_requests aur
+                      WHERE aur.session_id = s.session_id
+                        AND ${OUTSTANDING_ASK_USER_PREDICATE}))
                                                          AS has_outstanding_user_form
     FROM (SELECT $1::text AS session_id) s
     LEFT JOIN runner_leases l ON l.session_id = s.session_id

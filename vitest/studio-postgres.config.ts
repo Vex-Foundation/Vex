@@ -86,6 +86,9 @@ export default defineConfig({
       // tool call, one pending per session, answers only when answered.
       "src/__tests__/integration/migrations/187-ask-user-requests.int.test.ts",
       "src/__tests__/integration/repos/ask-user-requests.int.test.ts",
+      // Ask-user continuations: one result per call, one turn, no stranded
+      // lease, Stop while parked, and the setup continuation.
+      "src/__tests__/integration/engine/ask-user-continuation.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
