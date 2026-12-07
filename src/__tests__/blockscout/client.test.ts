@@ -55,7 +55,11 @@ function response(
 function transportFor(
   implementation: BlockscoutTransport["fetchAddressTokenBalances"],
 ): BlockscoutTransport {
-  return { name: "electron_net", fetchAddressTokenBalances: implementation };
+  return {
+    name: "electron_net",
+    fetchAddressTokenBalances: implementation,
+    fetchAddressTransactions: async () => { throw new Error("address transactions are not read here"); },
+  };
 }
 
 let unregister: (() => void) | null = null;

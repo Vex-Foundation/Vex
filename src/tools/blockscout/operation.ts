@@ -51,8 +51,8 @@ export function validateBlockscoutAddress(address: string): string {
 }
 
 /**
- * Build the only provider operation this seam can perform, for one of the
- * chain ids {@link getBlockscoutBaseUrlForChain} resolves a host for.
+ * Build the token-balances operation, for one of the chain ids
+ * {@link getBlockscoutBaseUrlForChain} resolves a host for.
  *
  * There is intentionally no generic URL input and no query-string surface:
  * the chain id selects a host from the small built-in/override allow-list
@@ -66,8 +66,29 @@ export function buildBlockscoutTokenBalancesUrl(chainId: number, address: string
   );
 }
 
-/** Verify that Chromium did not move the request to any other URL. */
-export function isExactBlockscoutTokenBalancesUrl(
+/** The most bytes one address-transactions page may be: about 4x the measured 270 KB page. */
+export const BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES = 1024 * 1024;
+
+/**
+ * Build the address-transactions operation (BLOCKSCOUT.md §6): the newest
+ * page, never a cursor, filter or other query. Same host rules as
+ * {@link buildBlockscoutTokenBalancesUrl}: a chain id and an address, never a
+ * URL.
+ */
+export function buildBlockscoutAddressTransactionsUrl(chainId: number, address: string): URL {
+  const validated = validateBlockscoutAddress(address);
+  return new URL(
+    `api/v2/addresses/${validated}/transactions`,
+    `${getBlockscoutBaseUrlForChain(chainId)}/`,
+  );
+}
+
+/**
+ * Verify that Chromium did not move the request to any other URL. One check
+ * for every operation: the final URL must be the requested one exactly, with
+ * no query, fragment or credentials.
+ */
+export function isExactBlockscoutOperationUrl(
   finalUrl: string,
   requestedUrl: URL,
 ): boolean {

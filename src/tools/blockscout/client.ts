@@ -6,7 +6,7 @@ import {
 } from "./errors.js";
 import {
   buildBlockscoutTokenBalancesUrl,
-  isExactBlockscoutTokenBalancesUrl,
+  isExactBlockscoutOperationUrl,
   validateBlockscoutAddress,
 } from "./operation.js";
 import {
@@ -243,7 +243,7 @@ export async function readBlockscoutErc20IdentityCandidates(
       maxBytes: BLOCKSCOUT_TOKEN_BALANCES_MAX_BYTES,
     });
 
-    if (!isExactBlockscoutTokenBalancesUrl(response.finalUrl, requestedUrl)) {
+    if (!isExactBlockscoutOperationUrl(response.finalUrl, requestedUrl)) {
       throw blockscoutError(
         BlockscoutErrorCodes.REDIRECT_REFUSED,
         "The Blockscout response came from an unexpected URL",

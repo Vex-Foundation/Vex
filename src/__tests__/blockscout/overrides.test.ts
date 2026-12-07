@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const config = vi.hoisted(() => ({ blockscoutBaseUrls: {} as Record<string, string> }));
 vi.mock("@config/store.js", () => ({ loadConfig: () => config }));
 import { getUserBlockscoutOverrideForChain, validateBlockscoutBaseUrl } from "@config/chain-blockscout-overrides.js";
-import { buildBlockscoutTokenBalancesUrl, getBlockscoutBaseUrlForChain, isExactBlockscoutTokenBalancesUrl } from "@tools/blockscout/operation.js";
+import { buildBlockscoutTokenBalancesUrl, getBlockscoutBaseUrlForChain, isExactBlockscoutOperationUrl } from "@tools/blockscout/operation.js";
 import { readBlockscoutErc20IdentityCandidates } from "@tools/blockscout/client.js";
 import { registerBlockscoutTransport } from "@tools/blockscout/transport.js";
 afterEach(() => { config.blockscoutBaseUrls = {}; });
@@ -26,9 +26,9 @@ describe("user Blockscout overrides", () => {
     config.blockscoutBaseUrls["4663"] = base;
     const url = buildBlockscoutTokenBalancesUrl(ROBINHOOD_CHAIN_ID, address);
     expect(url.toString()).toBe(`${base}/api/v2/addresses/${address}/token-balances`);
-    expect(isExactBlockscoutTokenBalancesUrl(url.toString(), url)).toBe(true);
-    expect(isExactBlockscoutTokenBalancesUrl(`${url}?redirect=1`, url)).toBe(false);
-    expect(isExactBlockscoutTokenBalancesUrl(`https://other.example${url.pathname}`, url)).toBe(false);
+    expect(isExactBlockscoutOperationUrl(url.toString(), url)).toBe(true);
+    expect(isExactBlockscoutOperationUrl(`${url}?redirect=1`, url)).toBe(false);
+    expect(isExactBlockscoutOperationUrl(`https://other.example${url.pathname}`, url)).toBe(false);
   });
   it.each(["garbage", "https:example.com", "http://example.com", "https://user:private-value@example.com", "https://example.com?api_key=private-value", "https://example.com/#private-value", "file:///tmp/test", "https://bad host"])("refuses invalid input by name without echo: %s", (raw) => {
     expect(() => validateBlockscoutBaseUrl(raw)).toThrow(expect.objectContaining({ code: "BLOCKSCOUT_OVERRIDE_INVALID" }));
@@ -39,7 +39,7 @@ describe("user Blockscout overrides", () => {
     const release = registerBlockscoutTransport({ name: "electron_net", fetchAddressTokenBalances: async () => ({
       finalUrl: `https://proxy.example/rhc/api/v2/addresses/${address}/token-balances`, status: 200,
       contentType: "application/json", body: new TextEncoder().encode("[]"),
-    }) });
+    }), fetchAddressTransactions: async () => { throw new Error("address transactions are not read here"); } });
     try { expect((await readBlockscoutErc20IdentityCandidates(ROBINHOOD_CHAIN_ID, address)).inventoryComplete).toBe(true); }
     finally { release(); }
   });
