@@ -1,5 +1,6 @@
 import type { JSX } from "react";
 import type { EnvState } from "@shared/schemas/onboarding.js";
+import { OPENAI_COMPATIBLE_PRESETS } from "@shared/schemas/provider.js";
 import { SummaryCard } from "./SummaryCard.js";
 
 export interface ProviderCardProps {
@@ -14,6 +15,17 @@ export function ProviderCard({
   editDisabled,
 }: ProviderCardProps): JSX.Element {
   const p = envState.provider;
+  // The name users read: the preset ("Groq") for their own provider.
+  const name =
+    p.name === "openai-compatible"
+      ? p.preset != null
+        ? OPENAI_COMPATIBLE_PRESETS[p.preset].displayName
+        : "Your own provider"
+      : p.name === "vexcloud"
+        ? "Vex Inference"
+        : p.name === "openrouter"
+          ? "OpenRouter"
+          : null;
   // Optional-connections model: the provider never blocks finalize, but
   // it carries the strongest consequence - without it the agent cannot
   // run inference. Surface that as a warning, not a hard miss.
@@ -22,7 +34,7 @@ export function ProviderCard({
       title="Inference provider"
       status={p.configured ? "ok" : "warning"}
       statusLabel={
-        p.configured ? p.name ?? "configured" : "Agent can't run"
+        p.configured ? name ?? "configured" : "Agent can't run"
       }
       onEdit={onEdit}
       editDisabled={editDisabled}

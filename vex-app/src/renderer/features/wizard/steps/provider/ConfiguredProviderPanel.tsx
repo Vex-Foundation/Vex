@@ -24,11 +24,21 @@
  * `StateWord` (a fill and a word), the model id and a pinned tag in mono; the
  * actions are quiet keys in the step's footer, the primary last. The delta
  * form uses the same field groups as the first-run form.
+ *
+ * The user's own (OpenAI-compatible) provider shows the same three facts:
+ * whether a key is stored (or none is needed), the model, and the preset by
+ * name. It has no inline editor (its form already prefills the active setup
+ * and keeps a stored key when the field is left empty), so "Reconfigure"
+ * is its one way to change it.
  */
 
 import { useCallback, useRef, useState, type JSX, type ReactNode } from "react";
 import type { EnvState } from "@shared/schemas/onboarding.js";
-import type { ProviderName, ProviderPersistInput } from "@shared/schemas/provider.js";
+import {
+  OPENAI_COMPATIBLE_PRESETS,
+  type ProviderName,
+  type ProviderPersistInput,
+} from "@shared/schemas/provider.js";
 import { Button } from "../../../../components/ui/button.js";
 import { Label } from "../../../../components/ui/label.js";
 import { StateWord } from "../../../../components/ui/state-word.js";
@@ -249,10 +259,20 @@ export function ConfiguredProviderPanel({
   const routingIsTag =
     activeEndpointTag !== null && activeRoutingLabel === activeEndpointTag;
 
+  // The user's own provider: its preset's name, and whether a key is stored.
+  const ownPreset =
+    providerName === "openai-compatible" && env?.provider.preset != null
+      ? OPENAI_COMPATIBLE_PRESETS[env.provider.preset]
+      : null;
+  const ownProvider = providerName === "openai-compatible";
+  const ownKeyStored = env?.provider.keyStored === true;
+
   const description =
     providerName === "openrouter"
       ? "OpenRouter is active. Changes apply the next time the agent starts."
-      : "A provider is configured.";
+      : ownProvider
+        ? `${ownPreset?.displayName ?? "Your own provider"} is active. Changes apply the next time the agent starts.`
+        : "A provider is configured.";
 
   return (
     <WizardStepPanel
@@ -293,14 +313,16 @@ export function ConfiguredProviderPanel({
             >
               Reconfigure
             </Button>
-            <Button
-              variant="quiet"
-              onClick={startEditing}
-              disabled={continuePending}
-              data-vex-provider-edit
-            >
-              Edit configuration
-            </Button>
+            {ownProvider ? null : (
+              <Button
+                variant="quiet"
+                onClick={startEditing}
+                disabled={continuePending}
+                data-vex-provider-edit
+              >
+                Edit configuration
+              </Button>
+            )}
             <Button onClick={onContinue} disabled={continuePending}>
               {continuePending
                 ? "Continuing…"
@@ -374,7 +396,11 @@ export function ConfiguredProviderPanel({
         ) : (
           <div className="vex-wz-kvl">
             <StatusRow label="API key" testValue="apiKey">
-              <StateWord state="done" word="Configured" />
+              {ownProvider && !ownKeyStored ? (
+                <span>Not needed</span>
+              ) : (
+                <StateWord state="done" word="Configured" />
+              )}
             </StatusRow>
             {activeModel !== null ? (
               <StatusRow label="Active model" testValue="model">
@@ -391,7 +417,9 @@ export function ConfiguredProviderPanel({
               </StatusRow>
             ) : null}
             <StatusRow label="Provider" testValue="endpoint">
-              {routingIsTag ? (
+              {ownProvider ? (
+                (ownPreset?.displayName ?? "Your own provider")
+              ) : routingIsTag ? (
                 <code className="font-mono vex-num text-[13px]">
                   {activeRoutingLabel}
                 </code>

@@ -78,7 +78,7 @@ function renderForm(state: EnvState = env()) {
   return render(
     <OpenAICompatibleProviderForm
       env={state}
-      flowMode="first_pass"
+      flowMode="first-pass"
       choice={null}
       onSaved={onSaved}
       onContinueWithout={null}
