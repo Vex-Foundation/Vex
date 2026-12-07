@@ -12,6 +12,7 @@
  * layer at the END of the cache prefix (built in prompts/index.ts).
  */
 
+import { parseDisplayName } from "../../profile/rules.js";
 import type { EngineContext } from "../types.js";
 import { sanitizeUntrustedBlock } from "./sanitize.js";
 
@@ -103,8 +104,15 @@ export function buildIdentityPrompt(context: EngineContext): string {
     .map((token) => CHARACTERISTIC_COPY[token])
     .filter((trait): trait is string => trait !== undefined);
 
+  // The display name lands on one line of this static layer, so it is printed
+  // only when it passes the profile rule (one plain line, no link). A stored
+  // name that fails it (written before the rule existed) is dropped, never
+  // rendered or escaped into place.
+  const parsedName = parseDisplayName(context.userDisplayName);
+  const displayName = parsedName.ok ? parsedName.value : null;
+
   if (
-    isConfiguredProfileField(context.userDisplayName)
+    displayName !== null
     || isConfiguredProfileField(context.userWorkDescription)
     || isConfiguredProfileField(context.userInstructionsMd)
     || isConfiguredProfileField(context.userStylePreset)
@@ -116,8 +124,8 @@ export function buildIdentityPrompt(context: EngineContext): string {
     lines.push("The user configured the profile below. Apply it to your tone, address, and");
     lines.push("approach.");
     lines.push("");
-    if (isConfiguredProfileField(context.userDisplayName)) {
-      lines.push(`- Address the user as ${context.userDisplayName}.`);
+    if (displayName !== null) {
+      lines.push(`- Address the user as ${displayName}.`);
     }
     if (isConfiguredProfileField(context.userWorkDescription)) {
       lines.push(`- The user describes their work as: ${context.userWorkDescription}.`);
