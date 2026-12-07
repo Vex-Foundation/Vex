@@ -721,6 +721,12 @@ export const H3_NAV_GLYPHS = {
   "h3-missions": "cube",
   /** Markets (the Watchlist): three bars rising to the right. */
   "h3-markets": "rail-chart",
+  /**
+   * Market overview, desktop's own page beside the Watchlist (desktop update
+   * feature 6): four cells, one quieter, a heatmap in small. Filled like its
+   * neighbours, from the same set.
+   */
+  "h3-overview": "cells",
   /** Portfolio: the vault, its round door at the centre. */
   "h3-portfolio": "vault",
   /** Activity (Agent Scan): the list with a tick. */

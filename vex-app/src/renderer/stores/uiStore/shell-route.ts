@@ -388,16 +388,17 @@ export function assetsScopeKey(scope: AssetsRouteScope): string {
 
 /**
  * THE CHATS COLUMN'S NAV, as destinations (docs/design/H3-DESKTOP.md section
- * 4.6), in the nav's order: Chat, Missions, Watchlist, Portfolio, Agent Scan,
- * Lighter, Studio, Board, Settings (desktop keeps its page names where H3
- * says Markets and Activity). One `navigate(destination)` store action maps
+ * 4.6), in the nav's order: Chat, Missions, Watchlist, Overview, Portfolio,
+ * Agent Scan, Lighter, Studio, Board, Settings (desktop keeps its page names
+ * where H3 says Markets and Activity; Overview, the Market overview page, is
+ * desktop's own, feature 6). One `navigate(destination)` store action maps
  * each onto the store's existing mechanisms, so the nav adds no state of its
  * own:
  *
  *  - Chat: agent mode, no page.
  *  - Missions: agent mode, no page, the sessions filter on its Mission tab.
- *  - Watchlist, Portfolio, Board, Settings: their page routes, in the current
- *    mode.
+ *  - Watchlist, Overview, Portfolio, Board, Settings: their page routes, in
+ *    the current mode.
  *  - Agent Scan: its full global feed (the profile menu's own way in opens
  *    the same; Portfolio's activity card opens it narrowed).
  *  - Lighter, Studio: their runtime modes, no page.
@@ -406,6 +407,7 @@ export type NavDestination =
   | "chat"
   | "missions"
   | "watchlist"
+  | "marketOverview"
   | "portfolio"
   | "agentScan"
   | "lighter"
@@ -447,6 +449,8 @@ export function navigationTarget(
       return { mode: null, route: { kind: "board", origin }, sessionModeFilter: current };
     case "watchlist":
       return { mode: null, route: { kind: "watchlist", origin }, sessionModeFilter: current };
+    case "marketOverview":
+      return { mode: null, route: { kind: "marketOverview", origin }, sessionModeFilter: current };
     case "agentScan":
       return {
         mode: null,
@@ -507,6 +511,8 @@ export function selectNavDestination(
       return "board";
     case "watchlist":
       return "watchlist";
+    case "marketOverview":
+      return "marketOverview";
     default:
       return null;
   }

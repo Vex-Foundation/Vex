@@ -383,7 +383,7 @@ describe("the other sections", () => {
     expect(onSelectWelcome).not.toHaveBeenCalled();
   });
 
-  it("folds the nav to its Studio row, and the chevron unfolds the nine rows in place", async () => {
+  it("folds the nav to its Studio row, and the chevron unfolds the ten rows in place", async () => {
     const { useUiStore } = await import("../../../../../stores/uiStore.js");
     useUiStore.setState({ runtimeMode: "studio", shellRoute: { kind: "none" } });
     renderSidebar();
@@ -396,7 +396,7 @@ describe("the other sections", () => {
     // The key is the row's sibling, never inside its button.
     expect(unfold.closest(".vex-ls-nrow")).toBeNull();
     fireEvent.click(unfold);
-    expect(within(nav).getAllByRole("listitem")).toHaveLength(9);
+    expect(within(nav).getAllByRole("listitem")).toHaveLength(10);
     const fold = within(nav).getByRole("button", { name: "Show Studio alone" });
     expect(fold.getAttribute("aria-expanded")).toBe("true");
     fireEvent.click(fold);
@@ -962,7 +962,7 @@ describe("the collapsed rail", () => {
     renderSidebar({ collapsed: true, activeProjectId: project.id });
 
     // The rail's cells, in the open column's order: Expand, New project,
-    // Search, the nine nav keys. It lists no project: the column (or under
+    // Search, the ten nav keys. It lists no project: the column (or under
     // 1024 the drawer) does.
     expect(await screen.findByRole("button", { name: "New project" })).not.toBeNull();
     const rail = screen.getByLabelText("Studio projects sidebar");
@@ -977,7 +977,7 @@ describe("the collapsed rail", () => {
       screen.getByRole("button", { name: "Expand Studio sidebar" }),
     ).not.toBeNull();
     const nav = screen.getByRole("navigation", { name: "Main" });
-    expect(within(nav).getAllByRole("button")).toHaveLength(9);
+    expect(within(nav).getAllByRole("button")).toHaveLength(10);
     // The drawer's key is the band's: this rail can open into the column.
     expect(screen.queryByRole("button", { name: "Projects and files" })).toBeNull();
   });

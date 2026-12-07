@@ -123,7 +123,7 @@ beforeEach(() => {
 });
 
 describe("the nav", () => {
-  it("lists Chat, Missions, Watchlist, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
+  it("lists Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
     // docs/design/H3-DESKTOP.md section 4.6: H3's order, with desktop's own
     // page names where H3 says Markets and Activity (the owner's decision).
     // The words stay in sentence case in the source; the row's label style
@@ -133,6 +133,7 @@ describe("the nav", () => {
       "Chat",
       "Missions",
       "Watchlist",
+      "Overview",
       "Portfolio",
       "Agent Scan",
       "Lighter",
@@ -161,6 +162,7 @@ describe("the nav", () => {
       ["Chat", "h3-chat"],
       ["Missions", "h3-missions"],
       ["Watchlist", "h3-markets"],
+      ["Overview", "h3-overview"],
       ["Portfolio", "h3-portfolio"],
       ["Agent Scan", "h3-activity"],
       ["Lighter", "lighter"],
@@ -179,6 +181,12 @@ describe("the nav", () => {
     fireEvent.click(navRow("Watchlist"));
     expect(useUiStore.getState().shellRoute.kind).toBe("watchlist");
     expect(navRow("Watchlist").getAttribute("aria-current")).toBe("page");
+
+    // Market overview sits directly under it, and selects its own row.
+    fireEvent.click(navRow("Overview"));
+    expect(useUiStore.getState().shellRoute.kind).toBe("marketOverview");
+    expect(navRow("Overview").getAttribute("aria-current")).toBe("page");
+    expect(navRow("Watchlist").hasAttribute("aria-current")).toBe(false);
 
     fireEvent.click(navRow("Agent Scan"));
     const route = useUiStore.getState().shellRoute;
@@ -535,7 +543,7 @@ describe("the rail", () => {
     expect(screen.queryByRole("button", { name: "Chats" })).toBeNull();
     expect(screen.getByRole("button", { name: "New chat" }).textContent).toBe("");
     expect(navRow("Portfolio").textContent).toBe("");
-    expect(within(nav()).getAllByRole("button")).toHaveLength(9);
+    expect(within(nav()).getAllByRole("button")).toHaveLength(10);
     // No session rows on the rail; the account is the box alone.
     expect(document.querySelector("[data-vex-ls-item]")).toBeNull();
     expect(screen.getByTestId("account").getAttribute("data-open")).toBe("false");
