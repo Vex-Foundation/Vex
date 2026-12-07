@@ -36,6 +36,9 @@ import type { AddressInfo, Socket } from "node:net";
 export interface RecordedRequest {
   readonly index: number;
   readonly path: string;
+  readonly method: string;
+  /** The `authorization` header as sent, or `null` when there was none. */
+  readonly authorization: string | null;
   /** `true` for `stream: true` bodies, `false` for buffered ones. */
   readonly stream: boolean;
   readonly body: Record<string, unknown>;
@@ -290,6 +293,8 @@ export async function startSseChatServer(
       const request: RecordedRequest = {
         index: requests.length,
         path: req.url ?? "",
+        method: req.method ?? "",
+        authorization: req.headers.authorization ?? null,
         stream: body.stream === true,
         body,
         receivedAt: performance.now(),
