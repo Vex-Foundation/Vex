@@ -9,10 +9,12 @@ import { completeSetupInputSchema } from "../../shared/schemas/finalize.js";
 import type { CompleteSetupInput } from "../../shared/schemas/finalize.js";
 import {
   providerListModelsInputSchema,
+  providerListOpenAICompatibleModelsInputSchema,
   providerPersistInputSchema,
 } from "../../shared/schemas/provider.js";
 import type {
   ProviderListModelsInput,
+  ProviderListOpenAICompatibleModelsInput,
   ProviderPersistInput,
 } from "../../shared/schemas/provider.js";
 import { providerListEndpointsInputSchema } from "../../shared/schemas/provider-endpoints.js";
@@ -201,6 +203,15 @@ export const onboarding = {
       CH.onboarding.providerListEndpoints,
       input,
       providerListEndpointsInputSchema
+    );
+  },
+  // The user's own endpoint's models. A key typed in the form (not yet
+  // saved) rides this one call to main; a stored key never comes back.
+  providerListOpenAICompatibleModels(input: ProviderListOpenAICompatibleModelsInput) {
+    return invokeWithSchema(
+      CH.onboarding.providerListOpenAICompatibleModels,
+      input,
+      providerListOpenAICompatibleModelsInputSchema
     );
   },
   completeSetup(input: CompleteSetupInput) {
