@@ -17,11 +17,13 @@
  *   - the Enter-key choice round-trips through the composer submission
  *     policy's public API,
  *   - the notifications row round-trips through the typed uiStore slot,
- *   - Show Vex's help names the chord that opens and closes her.
+ *   - Show Vex's help names the chord that opens and closes her,
+ *   - the wallet activity switch reads main's setting and writes only its own
+ *     key, so the price alert switch is never reset.
  */
 
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactElement } from "react";
 import { useUiStore } from "../../../../stores/uiStore.js";
@@ -134,6 +136,7 @@ describe("SettingsPreferences", () => {
       "Enter key",
       "Notifications",
       "Price alert notifications",
+      "Wallet activity notifications",
       "Multi-line paste warning",
     ]);
   });
@@ -188,5 +191,31 @@ describe("SettingsPreferences", () => {
     expect(document.querySelector("[data-vex-settings-avatar-preview]")).toBeNull();
     expect(document.querySelector("[data-vex-area='vex-portrait-plate']")).toBeNull();
     expect(screen.queryByText("Looking at you")).toBeNull();
+  });
+});
+
+describe("wallet activity notifications", () => {
+  const prefs = (walletActivityOs: boolean) => ({
+    ok: true,
+    data: { notifications: { priceAlertsOs: true, walletActivityOs } },
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "vex");
+  });
+
+  it("reads main's setting and writes only its own switch", async () => {
+    const setNotificationPreferences = vi.fn(async () => prefs(true));
+    Object.defineProperty(window, "vex", {
+      value: { settings: { getPreferences: vi.fn(async () => prefs(false)), setNotificationPreferences } },
+      configurable: true,
+      writable: true,
+    });
+    renderGroup(<SettingsPreferences />);
+    const toggle = screen.getByRole("switch", { name: "Wallet activity notifications" });
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("false"));
+    fireEvent.click(toggle);
+    expect(setNotificationPreferences).toHaveBeenCalledWith({ walletActivityOs: true });
+    await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
   });
 });

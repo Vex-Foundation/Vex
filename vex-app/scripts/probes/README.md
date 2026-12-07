@@ -125,6 +125,31 @@ enforces (`e2e/fixtures/vex-stack.ts`, `assertIsolatedPgPort`) applies here: an
 isolated probe must never bind or address the developer's real compose
 Postgres.
 
+## 2. `blockscout-transactions.mjs` (followed wallets, live)
+
+Which Blockscout hosts answer `GET /api/v2/addresses/{address}/transactions`
+to the app's own request? A host goes into the followed-wallet chain table
+only if it passes here.
+
+```sh
+pnpm --dir vex-app probe:blockscout-tx
+```
+
+The one exception to the bare-`node` rule above: it runs under Electron,
+because Chromium's network stack is what the app uses and what passes
+Cloudflare where plain curl does not. It sends the headers of
+`src/main/blockscout-bridge/http.ts` (copied, so keep them in step),
+`redirect: "error"`, no credentials, a 15-second deadline and a 1 MiB cap, one
+request per host, sequentially, 2.5 s apart, keyless. Each address is a
+well-known public one, never a user's wallet. The body is run through the real
+parser (`src/tools/blockscout/transactions.ts`, loaded with tsx), so `pass`
+means the app would accept it. The artifact goes to
+`artifacts/blockscout-transactions.json` (or `--json PATH`).
+
+A verdict per host: `pass`, `unproven` (an empty page), or `drop` with the
+reason (Cloudflare challenge, redirect, HTTP status, over the cap, parser).
+Wrap it in `xvfb-run -a` on a headless Linux host.
+
 ## The rest of the owner-machine probe pack
 
 Scripts for these belong to later rounds; this section exists so the pack is

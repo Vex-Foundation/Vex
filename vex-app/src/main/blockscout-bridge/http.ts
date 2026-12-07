@@ -4,8 +4,10 @@ import {
   isBlockscoutError,
 } from "@tools/blockscout/errors.js";
 import {
+  BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+  buildBlockscoutAddressTransactionsUrl,
   buildBlockscoutTokenBalancesUrl,
-  isExactBlockscoutTokenBalancesUrl,
+  isExactBlockscoutOperationUrl,
 } from "@tools/blockscout/operation.js";
 import type {
   BlockscoutFetchOptions,
@@ -80,7 +82,7 @@ async function readBoundedBody(
   return body;
 }
 
-/** Perform the one allowed Blockscout operation through Chromium. */
+/** Perform the token-balances operation through Chromium. */
 export async function fetchBlockscoutAddressTokenBalances(
   fetcher: BlockscoutNetFetch,
   chainId: number,
@@ -89,11 +91,38 @@ export async function fetchBlockscoutAddressTokenBalances(
   lifecycleSignal?: AbortSignal,
 ): Promise<BlockscoutTransportResponse> {
   const requestedUrl = buildBlockscoutTokenBalancesUrl(chainId, address);
+  return fetchBlockscoutOperation(fetcher, requestedUrl, "inventory", options, lifecycleSignal);
+}
+
+/**
+ * Perform the address-transactions operation through Chromium: the newest
+ * page only, under the same redirect refusal and exact final-URL check, with
+ * the body capped at 1 MiB whatever the caller asks.
+ */
+export async function fetchBlockscoutAddressTransactions(
+  fetcher: BlockscoutNetFetch,
+  chainId: number,
+  address: string,
+  options: BlockscoutFetchOptions,
+  lifecycleSignal?: AbortSignal,
+): Promise<BlockscoutTransportResponse> {
+  const requestedUrl = buildBlockscoutAddressTransactionsUrl(chainId, address);
+  const capped = { ...options, maxBytes: Math.min(options.maxBytes, BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES) };
+  return fetchBlockscoutOperation(fetcher, requestedUrl, "transactions", capped, lifecycleSignal);
+}
+
+async function fetchBlockscoutOperation(
+  fetcher: BlockscoutNetFetch,
+  requestedUrl: URL,
+  what: "inventory" | "transactions",
+  options: BlockscoutFetchOptions,
+  lifecycleSignal: AbortSignal | undefined,
+): Promise<BlockscoutTransportResponse> {
   if (isAborted(options.signal)) {
     throw blockscoutError(
       BlockscoutErrorCodes.TRANSPORT_CANCELLED,
-      "The Blockscout inventory request was cancelled before it started",
-      "Issue a new read if the inventory is still needed.",
+      `The Blockscout ${what} request was cancelled before it started`,
+      `Issue a new read if the ${what} is still needed.`,
     );
   }
   if (isAborted(lifecycleSignal)) {
@@ -130,7 +159,7 @@ export async function fetchBlockscoutAddressTokenBalances(
     const finalUrl = response.url === "" ? requestedUrl.toString() : response.url;
     if (
       (response.status >= 300 && response.status < 400) ||
-      !isExactBlockscoutTokenBalancesUrl(finalUrl, requestedUrl)
+      !isExactBlockscoutOperationUrl(finalUrl, requestedUrl)
     ) {
       throw blockscoutError(
         BlockscoutErrorCodes.REDIRECT_REFUSED,
@@ -151,29 +180,29 @@ export async function fetchBlockscoutAddressTokenBalances(
     if (timedOut) {
       throw blockscoutError(
         BlockscoutErrorCodes.TRANSPORT_TIMEOUT,
-        `The Blockscout inventory request exceeded its ${options.timeoutMs}-millisecond deadline`,
-        "Keep the previous inventory and retry later.",
+        `The Blockscout ${what} request exceeded its ${options.timeoutMs}-millisecond deadline`,
+        "Keep the previous result and retry later.",
         { retryable: true },
       );
     }
     if (isAborted(options.signal)) {
       throw blockscoutError(
         BlockscoutErrorCodes.TRANSPORT_CANCELLED,
-        "The Blockscout inventory request was cancelled by its caller",
-        "Issue a new read if the inventory is still needed.",
+        `The Blockscout ${what} request was cancelled by its caller`,
+        `Issue a new read if the ${what} is still needed.`,
       );
     }
     if (isAborted(lifecycleSignal)) {
       throw blockscoutError(
         BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE,
-        "The Blockscout transport shut down before the inventory read completed",
+        `The Blockscout transport shut down before the ${what} read completed`,
         "Wait for the desktop runtime to finish restarting before reading again.",
       );
     }
     throw blockscoutError(
       BlockscoutErrorCodes.TRANSPORT_FAILED,
-      "The Blockscout inventory request produced no usable response",
-      "The host was unreachable, the connection failed, or a redirect was refused. Keep the previous inventory.",
+      `The Blockscout ${what} request produced no usable response`,
+      "The host was unreachable, the connection failed, or a redirect was refused. Keep the previous result.",
       { retryable: true },
     );
   } finally {

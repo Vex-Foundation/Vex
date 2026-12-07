@@ -35,6 +35,7 @@ vi.mock("../../database/engine-db-readiness.js", () => ({
 vi.mock("../../database/wake-db.js", () => ({ probeLoopWakeReady: vi.fn() }));
 vi.mock("../../database/sync-db.js", () => ({ probeProtocolSyncReady: vi.fn() }));
 vi.mock("../../database/price-alerts-db.js", () => ({ probePriceAlertsReady: vi.fn() }));
+vi.mock("../../database/followed-wallets-db.js", () => ({ probeFollowedWalletsReady: vi.fn() }));
 vi.mock("../../database/compaction-db.js", () => ({ probeCompactJobsReady: vi.fn() }));
 vi.mock("../../database/compaction-preparation-db.js", () => ({
   probeCompactionPreparationsReady: vi.fn(),
@@ -46,6 +47,7 @@ vi.mock("../../database/tool-embeddings-db.js", () => ({ probeToolEmbeddingsRead
 const { setupWakeWorker } = await import("../wake-worker.js");
 const { setupSyncWorker } = await import("../sync-worker.js");
 const { setupPriceAlertWorker } = await import("../price-alert-worker.js");
+const { setupWalletActivityWorker } = await import("../wallet-activity-worker.js");
 const { setupCompactWorker } = await import("../compact-worker.js");
 const { setupCompactionPreparationWorker } = await import(
   "../compaction-preparation-worker.js"
@@ -97,6 +99,11 @@ const WORKERS: readonly WorkerCase[] = [
     label: "[price-alert-worker]",
     start: ({ work, probeReady, ensureDbUrl }) =>
       setupPriceAlertWorker({ ensureDbUrl, probeReady, startExecutor: work, intervalMs: 20 }),
+  },
+  {
+    label: "[wallet-activity-worker]",
+    start: ({ work, probeReady, ensureDbUrl }) =>
+      setupWalletActivityWorker({ ensureDbUrl, probeReady, startExecutor: work, intervalMs: 20 }),
   },
   {
     label: "[compact-worker]",

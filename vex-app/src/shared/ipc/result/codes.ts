@@ -120,6 +120,7 @@ export const VEX_DOMAINS = [
   "portfolio",
   "market",
   "alerts",
+  "followedWallets",
   "studio",
   "images",
   "shellBackdrop",

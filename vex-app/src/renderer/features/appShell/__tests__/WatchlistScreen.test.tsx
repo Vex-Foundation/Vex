@@ -526,3 +526,19 @@ describe("WatchlistPage - follow a Lighter market", () => {
     expect((await screen.findByTestId("watchlist-add-refusal")).textContent).toBe("ETH/USDG on Lighter RHC is not active.");
   });
 });
+
+describe("WatchlistScreen - followed wallets", () => {
+  it("shows the Followed wallets section when the bridge is there", async () => {
+    const followedWallets = {
+      list: vi.fn(async () => ({
+        ok: true,
+        data: { wallets: [], chains: { available: [], unavailable: [] }, limits: { wallets: 10, labelChars: 40 }, unacknowledged: [] },
+      })),
+      onActivity: vi.fn(() => () => undefined),
+    };
+    Object.defineProperty(window, "vex", { value: { alerts, followedWallets }, configurable: true, writable: true });
+    renderPage();
+    expect(await screen.findByTestId("followed-wallets-empty")).toBeTruthy();
+    expect(screen.getByRole("heading", { level: 2, name: "Followed wallets" })).toBeTruthy();
+  });
+});

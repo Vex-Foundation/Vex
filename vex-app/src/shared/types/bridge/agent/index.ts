@@ -31,6 +31,7 @@ import type { BoardSpotlightBridge } from "./board-spotlight.js";
 import type { BoardChartBridge } from "./board-chart.js";
 import type { ImagesBridge } from "./images.js";
 import type { AlertsBridge } from "./alerts.js";
+import type { FollowedWalletsBridge } from "./followed-wallets.js";
 import type { PortfolioBridge } from "./portfolio.js";
 import type { ProjectsBridge } from "./projects.js";
 import type { RuntimeBridge } from "./runtime.js";
@@ -53,6 +54,7 @@ export type { BoardIconsBridge } from "./board-icons.js";
 export type { BoardLiveBridge } from "./board-live.js";
 export type { ImagesBridge } from "./images.js";
 export type { AlertsBridge } from "./alerts.js";
+export type { FollowedWalletsBridge } from "./followed-wallets.js";
 export type { PortfolioBridge } from "./portfolio.js";
 export type { ProjectsBridge } from "./projects.js";
 export type { RuntimeBridge } from "./runtime.js";
@@ -82,6 +84,8 @@ export interface VexAgentBridge {
   readonly portfolio: PortfolioBridge;
   /** The user's watchlist and price alerts (F01): local rows that notify, never trade. */
   readonly alerts: AlertsBridge;
+  /** Followed wallets: addresses the user follows for a notice when they transact; never signs or sends. */
+  readonly followedWallets: FollowedWalletsBridge;
   /**
    * Vex Studio projects (stage P): folder plus backing session. No filesystem
    * capability crosses this boundary - main owns the root and the folder name.
