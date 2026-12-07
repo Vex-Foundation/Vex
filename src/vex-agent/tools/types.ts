@@ -64,6 +64,14 @@ export interface ToolVisibility {
   /** True → hide during mission setup (`sessionKind === "mission"` and no active run). */
   hiddenInMissionSetup?: boolean;
   /**
+   * True → hide while a mission is running (`missionRunActive === true`).
+   * Agent sessions and mission setup still see the tool. For a tool that needs
+   * a person at the screen: nobody is waiting on a running mission's turn.
+   * This gate only controls what the LLM sees; the dispatcher does not enforce
+   * visibility, so a handler that must not run there refuses by itself too.
+   */
+  hiddenInMissionRun?: boolean;
+  /**
    * True → hide unless the session has active narrative memory chunks
    * (`ToolVisibilityContext.hasSessionMemory === true`). Used by
    * `SessionMemorySearch` / `SessionMemoryResolve` so they never appear in a
