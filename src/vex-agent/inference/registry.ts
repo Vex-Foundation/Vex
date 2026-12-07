@@ -29,6 +29,36 @@ const PROVIDER_FACTORIES: Record<string, () => Promise<InferenceProvider>> = {
   "vexcloud": createOpenRouterProvider,
 };
 
+// ── Fresh, uncached providers for background work ───────────────
+
+/**
+ * Build the provider the environment selects, FRESH on every call, with no
+ * cache and no singleton.
+ *
+ * For background work (compaction, the memory judge, entity extraction, the
+ * regime classifier): each call re-reads `process.env`, which the secret vault
+ * populates on unlock and scrubs on lock. Reusing a cached provider would pin
+ * the worker to whatever credentials and model existed at first use, so a
+ * vault unlock or a model change would not take effect until the app
+ * restarted.
+ *
+ * `AGENT_PROVIDER` picks the factory; unset means OpenRouter, exactly as the
+ * background callers' own `new OpenRouterProvider()` did. THROWS when the
+ * selected provider cannot be built (a missing credential or `AGENT_MODEL`, or
+ * an unknown provider name), so a background caller fails its item and
+ * retries rather than running on nothing. Callers ask
+ * `isInferenceConfigured()` first.
+ */
+export async function createProviderFromEnv(): Promise<InferenceProvider> {
+  const { agentProvider } = loadEnvConfig();
+  const name = agentProvider ?? "openrouter";
+  const factory = PROVIDER_FACTORIES[name];
+  if (!factory) {
+    throw new Error(`No inference provider factory for AGENT_PROVIDER="${name}"`);
+  }
+  return factory();
+}
+
 // ── Singleton cache with concurrency-safe dedup ─────────────────
 //
 // `cachedProvider` is the post-resolve happy-path read. `inFlight` dedups
