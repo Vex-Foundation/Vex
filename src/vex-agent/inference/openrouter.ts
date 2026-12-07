@@ -56,7 +56,7 @@ import { createInferenceClient, resolveInferenceConnection } from "./openrouter/
 import { emitMaxTokensClampNotice, noteVexInferenceTurn } from "./inference-notice-bus.js";
 
 import logger from "@utils/logger.js";
-import { normalizeOpenRouterError } from "./openrouter/errors.js";
+import { normalizeOpenRouterError, type OpenRouterBackendName } from "./openrouter/errors.js";
 import { isInferenceTimeout } from "./attempt-timing.js";
 import { nameAsInferenceTimeout } from "./inference-timeout.js";
 import { extractUsage, parseNonStreamingResponse } from "./openrouter/mappers.js";
@@ -110,7 +110,7 @@ interface LoadConfigOptions {
 export class OpenRouterProvider implements InferenceProvider {
   /** `openrouter` (bring your own key) or `vexcloud`; also stamped on every config. */
   readonly id: ProviderType;
-  readonly displayName: string;
+  readonly displayName: OpenRouterBackendName;
 
   private readonly model: string;
   private readonly contextLimit: number;
@@ -437,7 +437,7 @@ export class OpenRouterProvider implements InferenceProvider {
           // Normalized INSIDE the attempt: the failover classifier reads the
           // lean own-properties this attaches (`statusCode`, `limitSource`, …),
           // and a raw SDK error would carry none of them.
-          throw normalizeOpenRouterError(err, "chat completion");
+          throw normalizeOpenRouterError(err, "chat completion", this.displayName);
         }
       },
       config,
@@ -506,7 +506,7 @@ export class OpenRouterProvider implements InferenceProvider {
             "simple chat completion",
           );
         } catch (err) {
-          throw normalizeOpenRouterError(err, "simple chat completion");
+          throw normalizeOpenRouterError(err, "simple chat completion", this.displayName);
         }
       },
       config,
@@ -572,7 +572,7 @@ export class OpenRouterProvider implements InferenceProvider {
       // AND message redaction).
       yield* stream;
     } catch (err) {
-      const normalized = normalizeOpenRouterError(err, "streaming chat completion (mid-stream)");
+      const normalized = normalizeOpenRouterError(err, "streaming chat completion (mid-stream)", this.displayName);
       // A deadline that cuts the body off mid-stream reaches here as the
       // signal's own `TimeoutError`, which the SDK never wraps, so the
       // normalized error would be a plain `Error` and the attempt would be
@@ -627,7 +627,7 @@ export class OpenRouterProvider implements InferenceProvider {
         "streaming chat completion",
       );
     } catch (err) {
-      throw normalizeOpenRouterError(err, "streaming chat completion");
+      throw normalizeOpenRouterError(err, "streaming chat completion", this.displayName);
     }
   }
 
