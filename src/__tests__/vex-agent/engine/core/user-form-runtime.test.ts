@@ -412,6 +412,15 @@ describe("chat-session continuation dispatch", () => {
     expect(runStopGatedSessionTurn.mock.calls[0]![0]).toMatchObject({ turn: "agent" });
   });
 
+  it("passes a caller's resumed-turn guard through to the gated turn", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+    const claimTurn = async () => true;
+
+    await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope", claimTurn);
+
+    expect(runStopGatedSessionTurn.mock.calls[0]![0]).toMatchObject({ claimTurn });
+  });
+
   it("releases the session lease when the turn throws, then rethrows", async () => {
     claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
     runStopGatedSessionTurn.mockRejectedValueOnce(new Error("provider down"));

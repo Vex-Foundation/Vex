@@ -54,7 +54,7 @@ import {
 } from "../runtime/lease-and-status.js";
 import { createLeaseHandle, type LeaseHandle } from "../runtime/lease-handle.js";
 import { releaseLeaseAndEmitControlState } from "../runtime/release-and-emit.js";
-import type { MissionRunStatus } from "../types.js";
+import type { MissionRunStatus, ResumedTurnClaim } from "../types.js";
 import { emitToolResultAppended } from "./approval-runtime/post-tx/result-message.js";
 import { LEASE_TTL_MS, toIsoNow } from "./approval-runtime/helpers.js";
 
@@ -237,6 +237,12 @@ export async function dispatchSessionContinuation(
   ref: UserFormContinuationRef,
   ownerId: string,
   logScope: string,
+  /**
+   * Optional resumed-turn guard, read under the lease just before the model
+   * call. A caller whose durable floor can race its own in-process dispatch
+   * passes one, so the turn a result exists for runs once.
+   */
+  claimTurn?: ResumedTurnClaim,
 ): Promise<SessionContinuationDispatch> {
   const claim = await claimSessionLease({
     sessionId: ref.sessionId,
@@ -267,6 +273,7 @@ export async function dispatchSessionContinuation(
       runnerLease: handle,
       logScope,
       turn,
+      ...(claimTurn === undefined ? {} : { claimTurn }),
     });
   } catch (cause) {
     // The lease is handed back only on success; on a throw nobody else holds
