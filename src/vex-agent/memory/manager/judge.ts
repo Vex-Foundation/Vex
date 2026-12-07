@@ -1,9 +1,9 @@
 /**
  * LLM-judge call (S4 §7). Mirrors `engine/compact-jobs/chunker-call.ts`: the
- * SAME env-driven OpenRouter provider the in-turn agent uses, on-demand so a
+ * SAME env-selected provider the in-turn agent uses, built on demand so a
  * settings change after restart picks up the new model.
  *
- * Sequence: `new OpenRouterProvider()` → `loadConfig()` → resolve the session's
+ * Sequence: `createProviderFromEnv()` -> `loadConfig()` -> resolve the session's
  * current endpoint → `chatCompletionSimple` under a real deadline →
  * `indexOf('{')…lastIndexOf('}')` → `JSON.parse` → `judgeVerdictSchema.safeParse`.
  * On ANY malformed step it THROWS (never returns an empty/promoting verdict) so
@@ -26,31 +26,31 @@ import { z } from "zod";
 
 import { JUDGE_TIMEOUT_MS } from "@vex-agent/engine/memory-manager/policy.js";
 import { memLog } from "@vex-agent/memory/observability/logger.js";
-import {
-  endpointFailoverDepsFrom,
-  resolveSessionInferenceConfig,
-} from "@vex-agent/inference/openrouter/endpoint-failover.js";
-import type { InferenceConfig } from "@vex-agent/inference/types.js";
+import { resolveSessionConfig } from "@vex-agent/inference/session-routing.js";
+import { createProviderFromEnv } from "@vex-agent/inference/registry.js";
+import type { InferenceConfig, SessionRoutingHook } from "@vex-agent/inference/types.js";
 import { buildJudgeSystemPrompt, buildJudgeUserPrompt } from "./judge-prompt.js";
 import { judgeVerdictSchema, type JudgeVerdict } from "./judge-schema.js";
 import type { JudgeContext } from "./context-builder.js";
 import { withAuxReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 
 /**
- * The provider surface the judge needs — a structural supertype of
- * OpenRouterProvider (`usage.cost` is the provider's authoritative per-request
- * USD cost from `InferenceUsage`), so `new OpenRouterProvider()` is assignable
- * with no cast.
+ * The provider surface the judge needs: a structural supertype of
+ * `InferenceProvider` (`usage.cost` is the provider's authoritative
+ * per-request USD cost from `InferenceUsage`), so the registry's provider is
+ * assignable with no cast.
  */
 export interface JudgeProvider {
+  /** The provider's optional session routing (`InferenceProvider.sessionRouting`). */
+  readonly sessionRouting?: SessionRoutingHook;
   loadConfig(): Promise<unknown | null>;
   chatCompletionSimple(
     messages: ReadonlyArray<{ role: string; content: string }>,
     config: unknown,
     // Optional API-level response format. The judge always passes `undefined`
-    // (see the module header); the parameter stays declared because the
-    // concrete `OpenRouterProvider.chatCompletionSimple` has it and this
-    // interface must remain a structural supertype.
+    // (see the module header); the parameter stays declared because
+    // `InferenceProvider.chatCompletionSimple` has it and this interface must
+    // remain a structural supertype.
     responseFormat?: unknown,
     /**
      * Per-call deadline. Every background caller passes an
@@ -72,15 +72,13 @@ export interface JudgeCallResult {
 }
 
 /**
- * Default provider factory - constructs the env-driven provider, mode-aware
- * (bring-your-own-key OpenRouter or Vex Cloud, chosen inside the
- * constructor). The constructor THROWS when the active backend's credential or
- * AGENT_MODEL is absent (the executor's pre-claim `isInferenceConfigured()`
- * gate prevents reaching here without them).
+ * Default provider factory: the env-selected provider from the registry
+ * (`createProviderFromEnv`), built fresh per call. It THROWS when the active
+ * backend's credential or AGENT_MODEL is absent (the executor's pre-claim
+ * `isInferenceConfigured()` gate prevents reaching here without them).
  */
 async function defaultProvider(): Promise<JudgeProvider> {
-  const { OpenRouterProvider } = await import("@vex-agent/inference/openrouter.js");
-  return new OpenRouterProvider();
+  return createProviderFromEnv();
 }
 
 const costShape = z.object({ usage: z.object({ cost: z.number().nullable().optional() }).optional() });
@@ -121,11 +119,7 @@ export async function callJudge(
   // Run against the candidate's session CURRENT effective endpoint, not the
   // operator's pin. A no-op until that session has actually switched.
   const config = isInferenceConfig(loaded)
-    ? await resolveSessionInferenceConfig(
-        loaded,
-        ctx.sessionId,
-        endpointFailoverDepsFrom(provider),
-      )
+    ? await resolveSessionConfig(provider, loaded, ctx.sessionId)
     : loaded;
 
   const systemPrompt = buildJudgeSystemPrompt();
