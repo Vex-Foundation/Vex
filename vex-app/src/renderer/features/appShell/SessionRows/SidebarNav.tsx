@@ -36,7 +36,7 @@
  *
  * STUDIO FOLDS IT (our approved Studio plate, docs/design/H3-DESKTOP.md
  * section 4.9): its column folds the nav to the one row of its own mode,
- * with a chevron key that unfolds the nine rows in place (`fold`), so the
+ * with a chevron key that unfolds the ten rows in place (`fold`), so the
  * projects and the explorer keep the column's height. The fold is the
  * caller's state; the nav only draws it. A press on the row that is already
  * the current one goes to its owner (`onCurrent`), which is how Studio's row
@@ -49,6 +49,7 @@ import {
   LineH3Activity,
   LineH3Chat,
   LineH3Markets,
+  LineH3Overview,
   LineH3Missions,
   LineH3Portfolio,
   LineH3Settings,
@@ -74,6 +75,8 @@ const NAV_ROWS: readonly {
   { destination: "missions", label: "Missions", Icon: LineH3Missions },
   // H3's Markets row, under desktop's name, with H3's glyph.
   { destination: "watchlist", label: "Watchlist", Icon: LineH3Markets },
+  // Desktop's own Market overview (feature 6), directly under the Watchlist.
+  { destination: "marketOverview", label: "Overview", Icon: LineH3Overview },
   { destination: "portfolio", label: "Portfolio", Icon: LineH3Portfolio },
   // H3's Activity row, under desktop's name: Agent Scan's full feed.
   { destination: "agentScan", label: "Agent Scan", Icon: LineH3Activity },

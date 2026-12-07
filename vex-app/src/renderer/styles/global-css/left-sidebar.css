@@ -223,9 +223,9 @@ html:not([data-os="mac"]) .vex-shell-head > .vex-ls-head.vex-lights-start {
 .vex-ls-nrow--search:hover {
   color: var(--vex-alias-label-secondary);
 }
-/* THE NAV (sections 1.4 and 4.6): nine rows on the 40 pitch, the block 6 in
+/* THE NAV (sections 1.4 and 4.6): ten rows on the 40 pitch, the block 6 in
  * from the rule above it and from its own rule under it (at 1440 H3's seven
- * rows fill 179 to 472; desktop's nine run on to about 552). Each word is a
+ * rows fill 179 to 472; desktop's ten run on to about 592). Each word is a
  * label: 13, caps, tracked, in ink 2, its icon muted (VEX Cloud's
  * `.lc-sec a`). The selected row and the row under the pointer take the one
  * row gradient, from #1A1B1C at the row's left edge to transparent at its
@@ -674,7 +674,7 @@ html[data-os="mac"] .vex-ls-railhead {
  * CHAT 55 high on the cell fill; Search chats 48; the nav keys on the 40
  * pitch, the block 6 in from its rules, the selected key on the row
  * gradient; the account cell's disc centred at the foot. The rail scrolls
- * when a short window cannot hold the nine nav keys (section 4.6 leaves the
+ * when a short window cannot hold the ten nav keys (section 4.6 leaves the
  * short heights open). Studio's rail and the Lighter desk's share these
  * cells. */
 .vex-ls[data-rail] .vex-ls-body {

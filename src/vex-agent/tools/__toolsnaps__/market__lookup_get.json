@@ -1,0 +1,36 @@
+{
+  "definition": {
+    "function": {
+      "description": "Find where one coin trades: the exchanges that list it (Binance spot and USDⓈ-M futures, Bybit, OKX, Lighter, Hyperliquid) and its DEX pools with real liquidity, at most 8 markets, deepest first, with one `primary` market and the reason it was chosen (the exchange market with the most 24 hour volume, else the deepest pool). Pass a ticker (`PEPE`), a token name, or a token address. Exchanges are matched by SYMBOL, the only identity a ticker carries; pools by address on an address query. Pools under the liquidity floor (default 50000 USD) are left out and counted. Another token using the same symbol is listed in `sameSymbolTokens`, never merged in, so check it before trading. An exchange that did not answer is named in `venues`, and `notes` say what that leaves unchecked. Use when the user asks where a coin trades or where to buy it. Read-only and keyless; it places nothing. Returns `markets`, `primary`, `sameSymbolTokens`, `venues` and `pools`.",
+      "name": "market__lookup_get",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "minLiquidityUsd": {
+            "description": "Optional least pool liquidity, in USD, for a DEX pool to be listed (default 50000).",
+            "type": "number"
+          },
+          "query": {
+            "description": "The coin: a ticker such as `PEPE`, a token name, or a token contract address (EVM or Solana).",
+            "type": "string"
+          }
+        },
+        "required": [
+          "query"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  "metadata": {
+    "actionKind": "read",
+    "advertised": true,
+    "kind": "protocol",
+    "lifecycle": "active",
+    "mutating": false,
+    "namespace": "market",
+    "requiresEnv": null,
+    "toolId": "market.lookup"
+  }
+}

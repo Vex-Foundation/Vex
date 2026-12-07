@@ -1,0 +1,18 @@
+{
+  "fixture": "lighter-order-book-details-core-2026-12-07.json",
+  "encoding": "json",
+  "endpoint": "https://mainnet.zklighter.elliot.ai/api/v1/orderBookDetails",
+  "method": "GET",
+  "requestParams": {
+    "filter": "all"
+  },
+  "requestHeaders": {
+    "Accept": "application/json"
+  },
+  "capturedAt": "2026-12-07T14:00:02Z",
+  "httpStatus": 200,
+  "bytes": 435119,
+  "sha256": "958d51c88b06608aeefc1be3144b0fdd4afb62d2710fe678fcaa84836836693d",
+  "capturedBy": "live capture with curl from the build machine (CloudFront POP LOS50), 2026-12-07; the unchanged response body",
+  "note": "Lighter Core's whole catalogue in one call, the request getAllMarketDetails('core', { filter: 'all' }) sends: 254 perpetual rows and 12 spot rows, including inactive and _DELISTED markets, 1000-prefixed contracts and verified stock perpetuals."
+}

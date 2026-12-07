@@ -364,6 +364,12 @@ Characteristics and limits: You can never create, upload or supply a picture, on
 No chain of its own: the locker and its host are chain-agnostic, and one staged picture serves a launch on any chain.
 Contains mutating tools (may require approval).
 
+### market
+Keyless public tickers from Binance, Bybit, OKX, Lighter and Hyperliquid.
+Act: Nothing; read-only.
+Characteristics and limits: USD pairs with real volume only; an exchange that refuses this machine is reported unavailable, never empty.
+Exchanges, not chains.
+
 ## How Vex works a task
 
 ### Research

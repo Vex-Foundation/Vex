@@ -1554,6 +1554,57 @@
   line-height: 1.5;
   color: var(--vex-alias-label-tertiary);
 }
+/* Market overview (feature 6): the movers rows end in a figure column, not
+   keys, so their grid is narrower at the end; the venue notices are notes in
+   a plain list; the venue filter sits in the page bar beside the stamp. */
+.vex-mk__row--figs {
+  grid-template-columns: minmax(0, 1fr) 130px 110px 96px;
+}
+.vex-mk__notices {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vex-mk__filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+/* The heatmap: a tile's area follows its share of the volume shown
+   (--vex-heat-share, 0 to 1) and its fill the size of its move
+   (--vex-heat-strength, 0 to 1, full at a 10% move) in the trading colour. */
+.vex-mk__heat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vex-mk__tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 2px;
+  flex: calc(var(--vex-heat-share) * 1000) 1 calc(var(--vex-heat-share) * 1600px + 72px);
+  min-height: calc(var(--vex-heat-share) * 480px + 56px);
+  padding: 8px;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-interactive-solid);
+}
+/* The fill carries the direction; the words stay ink. */
+.vex-mk .vex-mk__tile[data-trade] {
+  color: var(--vex-alias-label-primary);
+}
+.vex-mk__tile[data-trade="up"] {
+  background: color-mix(in srgb, var(--vex-alias-trade-up) calc(var(--vex-heat-strength) * 70%), var(--vex-alias-interactive-solid));
+}
+.vex-mk__tile[data-trade="down"] {
+  background: color-mix(in srgb, var(--vex-alias-trade-down) calc(var(--vex-heat-strength) * 70%), var(--vex-alias-interactive-solid));
+}
 
 /* The Launchpad: square tiles on a 1px rule, then Add image and the launch. */
 .vex-pf-thumbs {

@@ -1,0 +1,50 @@
+{
+  "definition": {
+    "function": {
+      "description": "Get a market heatmap across centralised and perp exchanges: the most traded markets on Binance spot and USDⓈ-M futures, Bybit, OKX, Lighter and Hyperliquid, each cell sized by its 24 hour quote volume and coloured by its 24 hour change, plus the market's breadth (how many cells rose, fell or stayed flat, and the volume-weighted change, which says where the money moved). By default the venues are MERGED by asset, one cell per coin; pass `venue` for one exchange alone. Only USD-quoted pairs with at least 1M of 24 hour quote volume count; stock and other real-world contracts are left out unless `includeStocks` is true. Every venue appears in `venues` with its status, and an `unavailableNote` says which did not answer. Use when the user asks how the market as a whole is doing, or for a heatmap. Read-only and keyless. Returns `cells`, `breadth`, `venues` and `observedAt`.",
+      "name": "market__heatmap_get",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "includeStocks": {
+            "description": "Optional. True lets stock, index, commodity and currency contracts take cells beside coins (default false).",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Optional number of cells, the most traded first (1-100, default 30).",
+            "type": "number"
+          },
+          "minVolume24h": {
+            "description": "Optional least 24 hour quote volume, in USD, for a market to get a cell (default 1000000).",
+            "type": "number"
+          },
+          "venue": {
+            "description": "Optional. `merged` (the default) makes one cell per asset across every venue; a venue id maps that venue alone, one cell per market.",
+            "enum": [
+              "merged",
+              "binance-spot",
+              "binance-usdm",
+              "bybit",
+              "okx",
+              "lighter",
+              "hyperliquid"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  "metadata": {
+    "actionKind": "read",
+    "advertised": true,
+    "kind": "protocol",
+    "lifecycle": "active",
+    "mutating": false,
+    "namespace": "market",
+    "requiresEnv": null,
+    "toolId": "market.heatmap"
+  }
+}

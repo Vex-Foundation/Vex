@@ -49,6 +49,9 @@ import {
   TechnicalAnalysisResult,
   readTechnicalAnalysisResult,
 } from "./ToolLedger/TechnicalAnalysisResult.js";
+import { MarketMoversResult, readMarketMoversResult } from "./ToolLedger/MarketMoversResult.js";
+import { MarketHeatmapResult, readMarketHeatmapResult } from "./ToolLedger/MarketHeatmapResult.js";
+import { MarketLookupResult, readMarketLookupResult } from "./ToolLedger/MarketLookupResult.js";
 import { ExplorerRefLinks } from "./ToolLedger/ExplorerRefLinks.js";
 import { ToolGroupRow } from "./ToolLedger/ToolGroupRow.js";
 import { ToolDisclosure } from "./ToolDisclosure.js";
@@ -597,6 +600,8 @@ export const TranscriptMessage = memo(function TranscriptMessage({
               <TechnicalAnalysisResult key={`ta-${call.toolCallId}`} result={analysis} />
             ) : null;
           })}
+          {/* Nor may the market read the user asked for. */}
+          {(row.calls ?? []).map((call) => marketCardOf(call))}
         </div>
       );
     case "notice":
@@ -690,8 +695,23 @@ function ToolSteps({
       {analyses.map(({ key, result }) =>
         result !== null ? <TechnicalAnalysisResult key={`ta-${key}`} result={result} /> : null,
       )}
+      {acts.map((act) => marketCardOf(act))}
     </>
   );
+}
+
+/**
+ * The card a market tool's act carries under its steps (`market.topMovers`
+ * and the rest), or `null`: each reader fails closed on any other act.
+ */
+function marketCardOf(act: ToolCallActView): JSX.Element | null {
+  const movers = readMarketMoversResult(act);
+  if (movers !== null) return <MarketMoversResult key={`mk-${act.toolCallId}`} result={movers} />;
+  const heatmap = readMarketHeatmapResult(act);
+  if (heatmap !== null) return <MarketHeatmapResult key={`mk-${act.toolCallId}`} result={heatmap} />;
+  const lookup = readMarketLookupResult(act);
+  if (lookup !== null) return <MarketLookupResult key={`mk-${act.toolCallId}`} result={lookup} />;
+  return null;
 }
 
 /**
