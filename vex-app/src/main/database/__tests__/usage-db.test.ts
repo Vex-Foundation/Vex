@@ -91,6 +91,8 @@ describe("usage-db mapper", () => {
       currency: "USD",
       requestCount: 0,
       lastRequestAt: null,
+      unpricedCount: 0,
+      priceTableDate: null,
     });
   });
 
@@ -110,6 +112,8 @@ describe("usage-db mapper", () => {
       currency: "USD",
       requestCount: 0,
       lastRequestAt: null,
+      unpricedCount: 0,
+      priceTableDate: null,
     });
   });
 
@@ -255,7 +259,53 @@ describe("usage-db mapper", () => {
     expect(sql).toContain("source = 'user'");
     expect(sql).toContain("messages_archive");
     expect(sql).toContain("created_at >= COALESCE");
-    expect(params).toEqual([SESSION, "USD"]);
+    expect(params).toEqual([SESSION, "USD", "openai-compatible"]);
+  });
+
+  it("getLastTurn counts unpriced rounds and dates a table-priced turn", async () => {
+    mocks.query.mockResolvedValueOnce({
+      rows: [rollupRow({ provider: "openai-compatible", turn_cost: null, unpriced_count: "50", table_priced_count: "50" })],
+    });
+    const result = await getLastTurn(SESSION, "USD");
+    if (!result.ok || result.data === null) throw new Error("expected a turn");
+    // Every round unpriced: the cost is unknown, never $0.
+    expect(result.data.turnCost).toBeNull();
+    expect(result.data.unpricedRoundCount).toBe(50);
+    expect(result.data.priceTableDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+
+  it("getLastTurn has no table date for an OpenRouter turn", async () => {
+    mocks.query.mockResolvedValueOnce({ rows: [rollupRow({ unpriced_count: "0", table_priced_count: "0" })] });
+    const result = await getLastTurn(SESSION, "USD");
+    if (!result.ok || result.data === null) throw new Error("expected a turn");
+    expect(result.data.unpricedRoundCount).toBe(0);
+    expect(result.data.priceTableDate).toBeNull();
+  });
+
+  it("session totals sum the priced rows and count the unpriced ones", async () => {
+    mocks.query.mockResolvedValueOnce({
+      rows: [
+        {
+          total_prompt: "10",
+          total_completion: "5",
+          total_total: "15",
+          total_cached_tokens: "0",
+          total_cost: "0.25",
+          total_cached_savings: null,
+          request_count: "4",
+          last_request_at: "2026-12-07T10:00:00.000Z",
+          unpriced_count: "3",
+          table_priced_count: "4",
+        },
+      ],
+    });
+    const result = await getSessionTotals(SESSION, "USD");
+    if (!result.ok) throw new Error("expected totals");
+    expect(result.data.totalCost).toBe(0.25);
+    expect(result.data.unpricedCount).toBe(3);
+    expect(result.data.priceTableDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+    const [sql] = mocks.query.mock.calls[0] as [string];
+    expect(sql).toContain("FILTER (WHERE cost IS NULL)");
   });
 
   it("getLastTurn preserves NEGATIVE summed cached_savings (cache overhead) via toCost", async () => {
