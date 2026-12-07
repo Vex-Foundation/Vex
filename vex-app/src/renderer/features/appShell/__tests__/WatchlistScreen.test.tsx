@@ -406,3 +406,84 @@ describe("WatchlistPage - Lighter markets", () => {
     expect(foot).toContain("while Lighter is down");
   });
 });
+
+describe("WatchlistPage - follow a Lighter market", () => {
+  function market(marketId: number, symbol: string, marketType: "perp" | "spot", status: "active" | "inactive", quoteVolume: number) {
+    return {
+      marketId,
+      symbol,
+      marketType,
+      status,
+      baseAssetId: 1,
+      quoteAssetId: 3,
+      minBaseAmount: "0.001",
+      minQuoteAmount: "10",
+      orderQuoteLimit: "1000000",
+      decimals: { size: 4, price: 2, quote: 6 },
+      fees: { maker: "0", taker: "0", makerEnabled: false, takerEnabled: false, integratorMaker: null, integratorTaker: null },
+      activity24h: { tradesCount: 10, quoteVolume },
+    };
+  }
+  const listMarkets = vi.fn();
+
+  beforeEach(() => {
+    listMarkets.mockReset();
+    // The desk's channel returns a cancellable invocation, not a bare promise.
+    listMarkets.mockImplementation(({ environment }: { environment: "core" | "rhc" }) => ({
+      cancel: () => undefined,
+      promise: Promise.resolve({
+        ok: true,
+        data: {
+          environment,
+          retrievedAt: 1,
+          markets: [
+            market(1, "BTC", "perp", "active", 900),
+            market(2, "BTCX", "perp", "inactive", 5),
+            market(0, "ETH", "perp", "active", 800),
+            market(2048, "ETH/USDG", "spot", "active", 100),
+          ],
+        },
+      }),
+    }));
+    Object.defineProperty(window, "vex", { value: { alerts, lighterTrading: { listMarkets } }, configurable: true, writable: true });
+  });
+
+  it("switches to Lighter, picks an environment and an active market, and follows it by symbol", async () => {
+    alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "add", item: SNAPSHOT.items[0], created: true } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("combobox", { name: "Venue" }));
+    fireEvent.click(screen.getByRole("option", { name: "Lighter market" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Environment" }));
+    fireEvent.click(screen.getByRole("option", { name: "RHC (USDG)" }));
+    const field = screen.getByTestId("watchlist-add-market");
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "bt" } });
+    expect(screen.getByRole("button", { name: "Follow" })).toHaveProperty("disabled", true);
+    const options = await screen.findAllByTestId("watchlist-market-option");
+    expect(listMarkets).toHaveBeenCalledWith({ environment: "rhc" });
+    // The inactive market is not offered.
+    expect(options.map((option) => option.textContent)).toEqual(["BTCPerp"]);
+    fireEvent.keyDown(field, { key: "Enter" });
+    expect(screen.getByTestId("watchlist-add-picked").textContent).toContain("BTC perp on Lighter RHC");
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    await waitFor(() =>
+      expect(alerts.editWatchlist).toHaveBeenCalledWith({ action: "add", venue: "lighter", environment: "rhc", market: "BTC" }),
+    );
+  });
+
+  it("lists spot markets too, and shows a refusal by name", async () => {
+    alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: false, reason: "market_inactive", message: "ETH/USDG on Lighter RHC is not active." } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("combobox", { name: "Venue" }));
+    fireEvent.click(screen.getByRole("option", { name: "Lighter market" }));
+    const field = screen.getByTestId("watchlist-add-market");
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: "eth" } });
+    const options = await screen.findAllByTestId("watchlist-market-option");
+    expect(listMarkets).toHaveBeenCalledWith({ environment: "core" });
+    expect(options.map((option) => option.textContent)).toEqual(["ETHPerp", "ETH/USDGSpot"]);
+    fireEvent.mouseDown(options[1] as HTMLElement);
+    fireEvent.click(screen.getByRole("button", { name: "Follow" }));
+    expect((await screen.findByTestId("watchlist-add-refusal")).textContent).toBe("ETH/USDG on Lighter RHC is not active.");
+  });
+});
