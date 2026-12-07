@@ -11,6 +11,8 @@ import type { Result } from "@shared/ipc/result.js";
 import type {
   MarketHeatmapInput,
   MarketHeatmapOutput,
+  MarketLookupInput,
+  MarketLookupOutput,
   MarketMoversInput,
   MarketMoversOutput,
 } from "@shared/schemas/market-overview.js";
@@ -77,6 +79,55 @@ function heatmapAnswer(input: MarketHeatmapInput): MarketHeatmapOutput {
   };
 }
 
+const PEPE_ETH = "0x6982508145454Ce325dDbE47a25d4ec3d2311933";
+
+function lookupAnswer(input: MarketLookupInput): MarketLookupOutput {
+  const kpepe = {
+    type: "exchange" as const,
+    venue: "hyperliquid" as const,
+    kind: "perp" as const,
+    symbol: "kPEPE",
+    base: "PEPE",
+    quote: "USD",
+    assetClass: "crypto" as const,
+    price: 0.000003612,
+    changePct24h: 1.46,
+    volume24hUsd: 16_444_220,
+    observedAt: NOW,
+  };
+  return {
+    query: input.query,
+    queryKind: "text",
+    symbol: "PEPE",
+    exchangeMatch: "symbol",
+    markets: [
+      kpepe,
+      {
+        type: "pool",
+        chainId: "ethereum",
+        dexId: "uniswap",
+        pairAddress: "0xA43fe16908251ee70EF74718545e4FE6C5cCEc9f",
+        tokenAddress: PEPE_ETH,
+        symbol: "PEPE",
+        name: "Pepe",
+        quoteSymbol: "WETH",
+        priceUsd: 0.0000036,
+        liquidityUsd: 21_833_302,
+        volume24hUsd: 5_000_000,
+      },
+    ],
+    omittedMarkets: 0,
+    primary: { market: kpepe, reason: "the most 24 hour volume of the exchange markets found (hyperliquid kPEPE)" },
+    sameSymbolTokens: [{ chainId: "base", tokenAddress: "0x1111111111111111111111111111111111111111", name: "Pepe on Base", liquidityUsd: 400_000 }],
+    venues: [
+      { venue: "bybit", status: "unavailable", reason: "network" },
+      { venue: "hyperliquid", status: "ok" },
+    ],
+    pools: { status: "ok", providerCapped: true, belowLiquidityFloor: 4 },
+  };
+}
+
+const lookupCalls: MarketLookupInput[] = [];
 const heatmapCalls: MarketHeatmapInput[] = [];
 const calls: MarketMoversInput[] = [];
 const cancels: number[] = [];
@@ -84,6 +135,7 @@ const cancels: number[] = [];
 beforeEach(() => {
   calls.length = 0;
   heatmapCalls.length = 0;
+  lookupCalls.length = 0;
   cancels.length = 0;
   Object.defineProperty(window, "vex", {
     configurable: true,
@@ -98,6 +150,11 @@ beforeEach(() => {
         readOverviewHeatmap: (input: MarketHeatmapInput): AbortableInvocation<MarketHeatmapOutput> => {
           heatmapCalls.push(input);
           const result: Result<MarketHeatmapOutput> = { ok: true, data: heatmapAnswer(input) };
+          return { promise: Promise.resolve(result), cancel: () => undefined };
+        },
+        lookupOverview: (input: MarketLookupInput): AbortableInvocation<MarketLookupOutput> => {
+          lookupCalls.push(input);
+          const result: Result<MarketLookupOutput> = { ok: true, data: lookupAnswer(input) };
           return { promise: Promise.resolve(result), cancel: () => undefined };
         },
       },
@@ -184,5 +241,32 @@ describe("MarketOverviewScreen", () => {
     expect(tiles[1]?.getAttribute("data-trade")).toBe("down");
     expect(screen.getByTestId("overview-breadth").textContent).toBe("1 up, 1 down, 0 flat · volume-weighted -0.77% · $1.0B traded");
     expect(screen.getAllByTestId("overview-venue-notice").map((n) => n.getAttribute("data-venue"))).toEqual(["okx"]);
+  });
+
+  it("looks a coin up only when asked, with its primary market, other same-symbol tokens and a missing venue", async () => {
+    await renderPage();
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Lookup" }));
+      await Promise.resolve();
+    });
+    expect(lookupCalls).toEqual([]);
+    expect(screen.getByTestId("overview-lookup-hint")).toBeTruthy();
+    expect(screen.queryByTestId("overview-venue-filter")).toBeNull();
+
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText("Coin to look up"), { target: { value: " pepe " } });
+      fireEvent.submit(screen.getByTestId("overview-lookup-form"));
+      await Promise.resolve();
+    });
+    expect(lookupCalls).toEqual([{ query: "pepe" }]);
+    expect(screen.getByTestId("overview-lookup-primary").textContent).toBe(
+      "Primary: Hyperliquid kPEPE, the most 24 hour volume of the exchange markets found (hyperliquid kPEPE).",
+    );
+    const markets = screen.getAllByTestId("overview-lookup-market");
+    expect(markets.map((m) => m.getAttribute("data-type"))).toEqual(["exchange", "pool"]);
+    expect(markets[1]?.textContent).toContain("uniswap on ethereum, PEPE/WETH");
+    expect(markets[1]?.textContent).toContain("$21.8M liquidity");
+    expect(screen.getByTestId("overview-lookup-same-symbol").textContent).toContain("Pepe on Base on base");
+    expect(screen.getAllByTestId("overview-venue-notice").map((n) => n.getAttribute("data-venue"))).toEqual(["bybit"]);
   });
 });

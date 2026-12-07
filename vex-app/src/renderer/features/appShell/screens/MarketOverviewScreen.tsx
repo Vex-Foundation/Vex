@@ -1,6 +1,7 @@
 /**
  * Market overview: the market across exchanges, read keyless from this
- * machine. Movers and a heatmap; one venue filter for the whole page.
+ * machine. Movers and a heatmap, with one venue filter for both, and a
+ * lookup of where one coin trades.
  *
  * Every figure is the answer of the same handler the agent's `market.*` tool
  * runs, read in main over the cache the tools share, so the page and the chat
@@ -15,8 +16,14 @@ import { MARKET_VENUES, type MarketVenue } from "@vex-lib/market-overview/ticker
 import type { MoversScope } from "@vex-lib/market-overview/result-schema.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
-import { useOverviewHeatmap, useOverviewMovers, type OverviewPollState } from "../../../lib/api/market-overview.js";
+import {
+  useOverviewHeatmap,
+  useOverviewLookup,
+  useOverviewMovers,
+  type OverviewPollState,
+} from "../../../lib/api/market-overview.js";
 import { HeatmapTab } from "../marketOverview/HeatmapTab.js";
+import { LookupForm, LookupResult } from "../marketOverview/LookupTab.js";
 import { MoversTab } from "../marketOverview/MoversTab.js";
 import { venueName } from "../marketOverview/overview-format.js";
 import { VenueNotices } from "../marketOverview/VenueNotices.js";
@@ -24,11 +31,12 @@ import { PageBar, PageTabs } from "./PageBar.js";
 import { CoverRows, PageLoading } from "./PageLoading.js";
 import { ShellScreen } from "./ShellScreen.js";
 
-export type OverviewTab = "movers" | "heatmap";
+export type OverviewTab = "movers" | "heatmap" | "lookup";
 
 const TABS = [
   { key: "movers", label: "Movers" },
   { key: "heatmap", label: "Heatmap" },
+  { key: "lookup", label: "Lookup" },
 ] as const;
 
 export const MARKET_OVERVIEW_FOOTNOTE =
@@ -46,30 +54,41 @@ export function MarketOverviewScreen({
   // Only the tab on screen polls; the other is idle until it is chosen.
   const movers = useOverviewMovers({ venue, includeStocks: false }, tab === "movers");
   const heatmap = useOverviewHeatmap({ venue, includeStocks: false }, tab === "heatmap");
-  const current: OverviewPollState<{ readonly observedAt: number }> & { readonly refresh: () => void } =
-    tab === "movers" ? movers : heatmap;
+  const [lookupQuery, setLookupQuery] = useState<string | null>(null);
+  const lookup = useOverviewLookup(tab === "lookup" ? lookupQuery : null);
+  const current: OverviewPollState<{ readonly observedAt?: number }> & { readonly refresh: () => void } =
+    tab === "movers" ? movers : tab === "heatmap" ? heatmap : lookup;
 
   const answer = current.result?.ok === true ? current.result.data : null;
+  // A lookup is read once; its stamp is when that read settled.
+  const updatedAt = tab === "lookup" ? lookup.settledAt : (answer?.observedAt ?? null);
   return (
     <ShellScreen
       title="Market overview"
       origin={origin}
       onClose={onClose}
       chapter={null}
-      busy={current.result === undefined}
+      busy={current.reading && current.result === undefined}
       bar={
         <PageBar
           tabs={
             <PageTabs label="Market overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
           }
-          updatedAt={answer?.observedAt ?? null}
+          updatedAt={updatedAt}
           reading={current.reading && answer !== null}
-          keys={<VenueFilter venue={venue} onChange={setVenue} />}
+          keys={tab === "lookup" ? null : <VenueFilter venue={venue} onChange={setVenue} />}
         />
       }
     >
       <div className="vex-mk" data-testid="market-overview-page">
-        {current.result === undefined ? (
+        {tab === "lookup" ? (
+          <LookupForm initial={lookupQuery ?? ""} onSubmit={setLookupQuery} />
+        ) : null}
+        {tab === "lookup" && lookupQuery === null ? (
+          <p className="vex-mk__note" data-testid="overview-lookup-hint">
+            Name a coin to see which exchanges list it and where its deepest pools are.
+          </p>
+        ) : current.result === undefined ? (
           <PageLoading label="Reading the exchanges…">
             <CoverRows rows={5} />
           </PageLoading>
@@ -91,6 +110,8 @@ export function MarketOverviewScreen({
             <VenueNotices venues={heatmap.result.data.venues} />
             <HeatmapTab heatmap={heatmap.result.data} />
           </>
+        ) : tab === "lookup" && lookup.result?.ok === true ? (
+          <LookupResult lookup={lookup.result.data} />
         ) : null}
         <p className="vex-mk__foot" data-testid="market-overview-footnote">
           {MARKET_OVERVIEW_FOOTNOTE}
