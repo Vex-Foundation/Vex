@@ -25,6 +25,8 @@ import {
   commitEndpointSwitch,
   resetAllSessionEndpointState,
 } from "@vex-agent/inference/openrouter/endpoint-failover/session-endpoint-state.js";
+import { sessionRoutingFromFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import { fakeInferenceProvider } from "../../../helpers/inference-provider.js";
 
 const NARROW: EndpointCandidate = {
   tag: "baidu/fp8",
@@ -88,11 +90,14 @@ describe("resolveEffectiveInferenceConfig — the loop's per-iteration window", 
     supportsReasoningEffort: false,
   };
 
-  function provider(): InferenceProvider {
-    return {
+  /** A provider with OpenRouter's session routing over a fixed catalogue. */
+  function provider(candidates: readonly EndpointCandidate[] = [NARROW]): InferenceProvider {
+    return fakeInferenceProvider({
       id: "openrouter",
-      failoverDeps: () => ({ loadCandidates: async () => [NARROW] }),
-    } as unknown as InferenceProvider;
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+        loadCandidates: async () => candidates,
+      })),
+    });
   }
 
   it("hands the loop the SWITCHED endpoint's narrower window", async () => {
@@ -121,10 +126,7 @@ describe("resolveEffectiveInferenceConfig — the loop's per-iteration window", 
     resetAllSessionEndpointState();
     commitEndpointSwitch({ sessionId: "s3", model: "deepseek/deepseek-v4-flash" }, NARROW.tag);
     const wide = { ...NARROW, contextLength: 1_000_000 };
-    const effective = await resolveEffectiveInferenceConfig(baseConfig, 64_000, "s3", {
-      id: "openrouter",
-      failoverDeps: () => ({ loadCandidates: async () => [wide] }),
-    } as unknown as InferenceProvider);
+    const effective = await resolveEffectiveInferenceConfig(baseConfig, 64_000, "s3", provider([wide]));
     expect(effective.contextLimit).toBe(64_000);
   });
 
@@ -138,5 +140,18 @@ describe("resolveEffectiveInferenceConfig — the loop's per-iteration window", 
     );
     expect(effective.contextLimit).toBe(256_000);
     expect(effective.config.endpointTag).toBe("deepinfra/fp4");
+  });
+
+  it("passes the config through for a provider with no session routing", async () => {
+    resetAllSessionEndpointState();
+    commitEndpointSwitch({ sessionId: "s4", model: "deepseek/deepseek-v4-flash" }, NARROW.tag);
+    const effective = await resolveEffectiveInferenceConfig(
+      baseConfig,
+      256_000,
+      "s4",
+      fakeInferenceProvider(),
+    );
+    expect(effective.config).toBe(baseConfig);
+    expect(effective.contextLimit).toBe(256_000);
   });
 });

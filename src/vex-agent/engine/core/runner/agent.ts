@@ -17,7 +17,7 @@ import type {
 import { hydrateEngineSession } from "../hydrate.js";
 import * as sessionEffortRepo from "@vex-agent/db/repos/session-reasoning-effort.js";
 import * as sessionModelRepo from "@vex-agent/db/repos/session-model.js";
-import { clearSessionEndpointState } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import { clearSessionRouting } from "@vex-agent/inference/session-routing.js";
 import { loadSessionInferenceConfig, type SessionModelChoice } from "./session-model.js";
 import { clampReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import type { TurnLoopConfig } from "../turn-loop.js";
@@ -162,14 +162,14 @@ export async function processAgentTurn(
       await sessionEffortRepo.setSessionReasoningEffort(sessionId, options.reasoningEffort);
     }
     // Persist the operator's model pick (F06, migration 182) for the same
-    // reason. Moving off a model drops that model's in-memory failover state
-    // for the session, so no stale failure count survives a later return to
+    // reason. Moving off a model drops that model's in-memory routing state
+    // for the session (a provider without session routing has none), so no stale failure count survives a later return to
     // it (the durable switch row stays the authority).
     if (options?.model !== undefined) {
       const previous = await sessionModelRepo.getSessionModel(sessionId);
       await sessionModelRepo.setSessionModel(sessionId, options.model.provider, options.model.modelId);
       if (previous !== null && previous.modelId !== options.model.modelId) {
-        clearSessionEndpointState(sessionId, previous.modelId);
+        clearSessionRouting(provider, sessionId, previous.modelId);
       }
     }
 
