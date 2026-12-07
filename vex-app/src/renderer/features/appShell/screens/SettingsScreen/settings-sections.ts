@@ -9,6 +9,7 @@
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
+import type { UserProfile } from "@shared/schemas/user-profile.js";
 import type { NativeRuntimeStatus } from "@shared/schemas/system.js";
 import type { WizardStepId } from "@shared/schemas/wizard.js";
 import type { LineIconName } from "../../../../components/icons/line/index.js";
@@ -73,6 +74,14 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     icon: "key",
     name: "API keys",
     hint: "Jupiter, Tavily, Rettiwt, and chain endpoint overrides",
+  },
+  {
+    id: "profile",
+    group: "The agent",
+    icon: "user",
+    name: "Profile",
+    hint: "The name Vex calls you",
+    lead: "How Vex addresses you in every chat. Stored on this computer.",
   },
   {
     id: "inference",
@@ -256,13 +265,22 @@ export function userMcpRegisterStatus(list: UserMcpListDto | null): SettingsStat
   return { word: list.servers.length > 0 ? "None in use" : "None added", tone: "neutral" };
 }
 
+/** "Set" once the user named themselves or chose a zone; a dash until the profile loads. */
+export function profileRegisterStatus(profile: UserProfile | null): SettingsStatus {
+  if (profile === null) return { word: "-", tone: "neutral" };
+  const set = (profile.displayName ?? null) !== null || (profile.timezone ?? null) !== null;
+  return set ? { word: "Set", tone: "success" } : { word: "Not set", tone: "neutral" };
+}
+
 export function settingsSectionStatus(
   section: SettingsSection,
   env: EnvState | null,
   superboard: SuperboardKeyStatus | null = null,
   runtime: NativeRuntimeStatus | null = null,
   userMcp: UserMcpListDto | null = null,
+  profile: UserProfile | null = null,
 ): SettingsStatus {
+  if (section === "profile") return profileRegisterStatus(profile);
   if (section === "superboardKey") return superboardRegisterStatus(superboard);
   if (section === "userMcp") return userMcpRegisterStatus(userMcp);
   if (section === "localRuntime") return localRuntimeRegisterStatus(runtime);
