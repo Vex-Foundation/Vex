@@ -72,6 +72,17 @@
  *    agent / restricted        measured 104,088 B over 34 tools  ceiling 104,600
  *    agent / full              measured 111,750 B over 35 tools  ceiling 113,200
  *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, Lighter markets on the watchlist. `Watchlist` and `PriceAlert`
+ *  gain `venue`, `environment` and `market`, and `PriceAlert` states what a
+ *  Lighter price is (the quote asset, NOT USD; mark on perps, last trade on
+ *  spot; the 1000x unit). Paid for inside the two tools: the shared field
+ *  descriptions and the repeated sentences were cut, so the pair grows from
+ *  3,437 B to 3,682 B and every ceiling and the count hold unchanged.
+ *
+ *    agent / restricted        measured 104,333 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 111,995 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,220 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";

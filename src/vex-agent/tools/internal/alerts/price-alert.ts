@@ -4,7 +4,8 @@
  * A thin parser over `@vex-agent/alerts/service`, the same service the
  * Watchlist page calls. An alert never trades, so this is a local write with
  * no approval card (`actionKind: local_write`). A chat-set alert records
- * `origin: 'chat'` and the session it came from.
+ * `origin: 'chat'` and the session it came from. A token's level is USD; a
+ * Lighter market's is its own quote asset, and the result says which.
  */
 
 import { z } from "zod";
@@ -15,13 +16,12 @@ import type { ToolResult } from "../../types.js";
 import type { InternalToolContext } from "../types.js";
 import { fail, ok } from "../types.js";
 import { formatZodIssueForModel } from "../arg-validation.js";
-import { refusalText } from "./watchlist.js";
+import { ASSET_ARG_FIELDS, assetInputOf, refusalText } from "./watchlist.js";
 
 const PriceAlertArgs = z.discriminatedUnion("action", [
   z.object({
     action: z.literal("set"),
-    chain: z.string().trim().min(1, { message: "chain is required for set (e.g. 'base' or 'solana')" }),
-    tokenAddress: z.string().trim().min(1, { message: "tokenAddress is required for set" }),
+    ...ASSET_ARG_FIELDS,
     condition: z.enum(PRICE_ALERT_CONDITIONS),
     value: z.string().trim().min(1, { message: "value is required for set (a decimal string)" }),
     note: z.string().trim().min(1).optional(),
@@ -47,10 +47,10 @@ export async function handlePriceAlert(
     return cancelled.ok ? ok({ alert: cancelled.alert }) : fail(refusalText("PriceAlert", cancelled));
   }
 
+  const asset = assetInputOf(args, "set");
+  if (typeof asset === "string") return fail(`PriceAlert: ${asset}`);
   const result = await setPriceAlert({
-    venue: "dex",
-    chain: args.chain,
-    tokenAddress: args.tokenAddress,
+    ...asset,
     condition: args.condition,
     value: args.value,
     ...(args.note === undefined ? {} : { note: args.note }),

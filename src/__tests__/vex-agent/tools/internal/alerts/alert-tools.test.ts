@@ -91,6 +91,23 @@ describe("Watchlist", () => {
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
+  it("follows a Lighter market by environment and market", async () => {
+    mockAdd.mockResolvedValue({ ok: true, item: { assetKey: "lighter:rhc:1" }, created: true });
+    const result = await handleWatchlist({ action: "add", venue: "lighter", environment: "rhc", market: "BTC" }, context);
+    expect(mockAdd).toHaveBeenCalledWith({ venue: "lighter", environment: "rhc", market: "BTC" });
+    expect(JSON.parse(result.output)).toEqual({ item: { assetKey: "lighter:rhc:1" }, created: true });
+  });
+
+  it("refuses a Lighter add without its market, and mixed venue fields, before touching the service", async () => {
+    const missing = await handleWatchlist({ action: "add", venue: "lighter", environment: "core" }, context);
+    expect(missing.output).toBe("Watchlist: market is required for a Lighter add (e.g. 'BTC' or 'ETH/USDC')");
+    const mixed = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH, market: "BTC" }, context);
+    expect(mixed.output).toBe("Watchlist: environment and market are for venue 'lighter'; set venue 'lighter' for a Lighter market");
+    const crossed = await handleWatchlist({ action: "add", venue: "lighter", environment: "rhc", market: "BTC", chain: "base" }, context);
+    expect(crossed.success).toBe(false);
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
   it("refuses an unknown action", async () => {
     const result = await handleWatchlist({ action: "clear" }, context);
     expect(result.success).toBe(false);
@@ -116,6 +133,33 @@ describe("PriceAlert", () => {
       sessionId: SESSION,
     });
     expect(JSON.parse(result.output)).toEqual({ status: "created", alert: ALERT, priceUsd: "3950" });
+  });
+
+  it("sets a Lighter alert and returns the price in the market's quote asset", async () => {
+    const lighterAlert = { ...ALERT, assetKind: "lighter_perp", label: "1000PEPE", quoteAsset: "USDC", bundleSize: 1000 };
+    mockSet.mockResolvedValue({ ok: true, status: "created", alert: lighterAlert, price: "0.0036", quoteAsset: "USDC" });
+    const result = await handlePriceAlert(
+      { action: "set", venue: "lighter", environment: "core", market: "1000PEPE", condition: "below", value: "0.0035" },
+      context,
+    );
+    expect(mockSet).toHaveBeenCalledWith({
+      venue: "lighter",
+      environment: "core",
+      market: "1000PEPE",
+      condition: "below",
+      value: "0.0035",
+      origin: "chat",
+      sessionId: SESSION,
+    });
+    const output = JSON.parse(result.output);
+    expect(output).toEqual({ status: "created", alert: lighterAlert, price: "0.0036", quoteAsset: "USDC" });
+    expect(output).not.toHaveProperty("priceUsd");
+  });
+
+  it("refuses a Lighter set without its environment before touching the service", async () => {
+    const result = await handlePriceAlert({ action: "set", venue: "lighter", market: "BTC", condition: "above", value: "1" }, context);
+    expect(result.output).toBe("PriceAlert: environment is required for a Lighter set ('core' or 'rhc')");
+    expect(mockSet).not.toHaveBeenCalled();
   });
 
   it("returns the waiting alert on a repeat", async () => {
