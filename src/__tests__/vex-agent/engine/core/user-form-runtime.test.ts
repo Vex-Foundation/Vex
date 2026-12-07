@@ -22,12 +22,18 @@ const withTransaction = vi.fn();
 const createLeaseHandle = vi.fn();
 const releaseLeaseAndEmitControlState = vi.fn();
 const gateOnOperatorStopWithClient = vi.fn();
+const claimSessionLease = vi.fn();
+const runStopGatedSessionTurn = vi.fn();
 
 vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({ updateStatus, updateStatusIfNotTerminal }));
 vi.mock("@vex-agent/engine/runtime/lease-and-status.js", () => ({
   claimRunLeaseAndFlipToRunning,
+  claimSessionLease,
   acquireSessionControlLock,
   gateOnOperatorStopWithClient,
+}));
+vi.mock("@vex-agent/engine/core/runner/gated-session-turn.js", () => ({
+  runStopGatedSessionTurn,
 }));
 vi.mock("@vex-agent/engine/runtime/lease-handle.js", () => ({ createLeaseHandle }));
 vi.mock("@vex-agent/engine/runtime/release-and-emit.js", () => ({
@@ -45,6 +51,7 @@ const {
   claimUserFormResume,
   closeUserFormContinuation,
   commitUserFormToolResult,
+  dispatchSessionContinuation,
   parkRunForUserForm,
   userFormDismissalOutput,
 } = await import("@vex-agent/engine/core/user-form-runtime.js");
@@ -340,5 +347,41 @@ describe("closing the continuation leaves no orphaned Stop", () => {
     // The Stop is still retired — a continuation that ran without a lease of
     // its own can still be the last observer of one.
     expect(gateOnOperatorStopWithClient).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * The chat-session continuation dispatch, shared by every form kind. The model
+ * turn must not overlap another runner and must observe the operator's Stop, so
+ * the SESSION lease is claimed here and the turn runs stop-gated under it.
+ */
+describe("chat-session continuation dispatch", () => {
+  const CHAT_REF = { ...REF, missionRunId: null };
+
+  it("claims the session lease, then runs the stop-gated turn under it", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "claimed", lease: { sessionId: "s1" } });
+
+    const outcome = await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope");
+
+    expect(claimSessionLease).toHaveBeenCalledWith(
+      expect.objectContaining({ sessionId: "s1", ownerId: "owner_1", processKind: "electron_main" }),
+    );
+    expect(runStopGatedSessionTurn).toHaveBeenCalledTimes(1);
+    const turn = runStopGatedSessionTurn.mock.calls[0]![0] as Record<string, unknown>;
+    expect(turn).toMatchObject({ sessionId: "s1", logScope: "some_scope" });
+    expect(turn["runnerLease"]).toMatchObject({ ownerId: "owner_1" });
+    // The lease is handed back, not released: the close owns that.
+    expect(outcome).toEqual({ kind: "dispatched", leaseHandle: turn["runnerLease"] });
+    expect(releaseLeaseAndEmitControlState).not.toHaveBeenCalled();
+  });
+
+  it("runs no turn when another runner holds the session lease", async () => {
+    claimSessionLease.mockResolvedValue({ outcome: "lease_busy" });
+
+    const outcome = await dispatchSessionContinuation(CHAT_REF, "owner_1", "some_scope");
+
+    expect(outcome).toEqual({ kind: "lease_busy" });
+    expect(runStopGatedSessionTurn).not.toHaveBeenCalled();
+    expect(createLeaseHandle).not.toHaveBeenCalled();
   });
 });

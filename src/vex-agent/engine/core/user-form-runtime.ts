@@ -40,12 +40,15 @@
 
 import type { PoolClient } from "pg";
 
+import logger from "@utils/logger.js";
+
 import { withTransaction } from "../../db/client.js";
 import * as missionRunsRepo from "../../db/repos/mission-runs.js";
 import { appendMessage } from "../events/index.js";
 import {
   acquireSessionControlLock,
   claimRunLeaseAndFlipToRunning,
+  claimSessionLease,
   gateOnOperatorStopWithClient,
 } from "../runtime/lease-and-status.js";
 import { createLeaseHandle, type LeaseHandle } from "../runtime/lease-handle.js";
@@ -190,6 +193,78 @@ export async function commitUserFormToolResult(input: {
   });
 
   emitToolResultAppended(ref.sessionId, inserted, metadata);
+}
+
+/**
+ * Whether a chat-session continuation's turn got its chance to run, and the
+ * SESSION lease it ran under. The lease is handed back rather than released
+ * here: the closing decision (`closeUserFormContinuation`) has to happen while
+ * it is still held.
+ */
+export type SessionContinuationDispatch =
+  | { readonly kind: "dispatched"; readonly leaseHandle: LeaseHandle }
+  | { readonly kind: "lease_busy" };
+
+/**
+ * Run a CHAT session's next turn now that a form's result is in the transcript.
+ *
+ * ## Why this claims a lease and a gate, and why HERE
+ *
+ * The launch resume used to call `runAgentTurnUnderLease` (the
+ * LEASE-ALREADY-HELD runner) with no lease held at all, no operator-stop gate
+ * and no abort signal. Three consequences, all real:
+ *
+ *   - a full model turn could overlap a turn another runner was already
+ *     driving, because nothing excluded them;
+ *   - a Stop committed in the gap between the result being appended and this
+ *     dispatch was retired as "nothing will observe it" and the turn then ran
+ *     anyway;
+ *   - a Stop landing mid-turn had no controller to fire.
+ *
+ * The lease is claimed at DISPATCH rather than at claim time on purpose. The
+ * tool result is a durable write that must land whatever else is running. What
+ * must not overlap, and what must observe the operator's Stop, is the MODEL
+ * TURN. So the exclusion is placed exactly there.
+ *
+ * A busy lease is not an error: the result is already stamped, so the caller's
+ * durable floor finds the row again and a later dispatch is safe.
+ *
+ * The runner is imported dynamically: it imports the engine core back, and a
+ * static edge here is a cycle.
+ */
+export async function dispatchSessionContinuation(
+  ref: UserFormContinuationRef,
+  ownerId: string,
+  logScope: string,
+): Promise<SessionContinuationDispatch> {
+  const claim = await claimSessionLease({
+    sessionId: ref.sessionId,
+    ownerId,
+    processKind: "electron_main",
+    ttlMs: LEASE_TTL_MS,
+  });
+  if (claim.outcome === "lease_busy") {
+    logger.info("engine.user_form.dispatch_lease_busy", {
+      sessionId: ref.sessionId,
+      ownerId,
+    });
+    return { kind: "lease_busy" };
+  }
+
+  const handle = createLeaseHandle({
+    lease: claim.lease,
+    ownerId,
+    ttlMs: LEASE_TTL_MS,
+  });
+  const { runStopGatedSessionTurn } = await import(
+    "./runner/gated-session-turn.js"
+  );
+  await runStopGatedSessionTurn({
+    sessionId: ref.sessionId,
+    runnerLease: handle,
+    logScope,
+  });
+  return { kind: "dispatched", leaseHandle: handle };
 }
 
 /**
