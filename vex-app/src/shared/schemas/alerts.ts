@@ -166,15 +166,34 @@ export type WatchlistSnapshotDto = z.infer<typeof watchlistSnapshotSchema>;
 
 // ── editWatchlist ───────────────────────────────────────────────────
 
-export const editWatchlistInputSchema = z.discriminatedUnion("action", [
+/** A Lighter environment as the page names it. */
+export const lighterAlertEnvironmentSchema = z.enum(["core", "rhc"]);
+
+/**
+ * Where an asset is: a DEX token by chain and address (`venue` 'dex', the
+ * default, so the F01 shape still parses), or a Lighter market by
+ * environment and catalogue symbol ("BTC", "ETH/USDC").
+ */
+const dexAssetFields = {
+  venue: z.literal("dex").optional(),
+  chain: z.string().trim().min(1).max(64),
+  tokenAddress: z.string().trim().min(1).max(128),
+};
+const lighterAssetFields = {
+  venue: z.literal("lighter"),
+  environment: lighterAlertEnvironmentSchema,
+  market: z.string().trim().min(1).max(64),
+};
+
+export const editWatchlistInputSchema = z.union([
   z
     .object({
       action: z.literal("add"),
-      chain: z.string().trim().min(1).max(64),
-      tokenAddress: z.string().trim().min(1).max(128),
+      ...dexAssetFields,
       label: z.string().max(ALERT_LABEL_MAX_CHARS).optional(),
     })
     .strict(),
+  z.object({ action: z.literal("add"), ...lighterAssetFields }).strict(),
   z.object({ action: z.literal("remove"), assetKey }).strict(),
 ]);
 export type EditWatchlistInput = z.infer<typeof editWatchlistInputSchema>;
@@ -188,17 +207,20 @@ export type EditWatchlistResult = z.infer<typeof editWatchlistResultSchema>;
 
 // ── setPriceAlert ───────────────────────────────────────────────────
 
-export const setPriceAlertInputSchema = z
-  .object({
-    chain: z.string().trim().min(1).max(64),
-    tokenAddress: z.string().trim().min(1).max(128),
-    condition: priceAlertConditionSchema,
-    /** A USD price for above/below, a percent for rises_pct/falls_pct. */
-    value: z.string().trim().min(1).max(40),
-    note: z.string().max(ALERT_NOTE_MAX_CHARS).optional(),
-    label: z.string().max(ALERT_LABEL_MAX_CHARS).optional(),
-  })
-  .strict();
+const alertFields = {
+  condition: priceAlertConditionSchema,
+  /**
+   * A price for above/below (USD on a token; the market's quote asset, in its
+   * own units, on Lighter), a percent for rises_pct/falls_pct.
+   */
+  value: z.string().trim().min(1).max(40),
+  note: z.string().max(ALERT_NOTE_MAX_CHARS).optional(),
+};
+
+export const setPriceAlertInputSchema = z.union([
+  z.object({ ...dexAssetFields, ...alertFields, label: z.string().max(ALERT_LABEL_MAX_CHARS).optional() }).strict(),
+  z.object({ ...lighterAssetFields, ...alertFields }).strict(),
+]);
 export type SetPriceAlertInput = z.infer<typeof setPriceAlertInputSchema>;
 
 export const setPriceAlertResultSchema = z.union([
