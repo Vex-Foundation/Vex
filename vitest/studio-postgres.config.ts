@@ -90,6 +90,10 @@ export default defineConfig({
       "src/__tests__/integration/repos/followed-wallets.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
+      // The wallet activity tick: a silent first read, one notice per count,
+      // and a lost cursor race that announces nothing (plus an opt-in live
+      // Solana leg under VEX_FOLLOWED_WALLETS_LIVE=1).
+      "src/__tests__/integration/followed-wallets/*.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
       // concurrent admission, and 179 applied over a populated 178 schema.
       "src/__tests__/integration/repos/vex-inference-funding.int.test.ts",
