@@ -11,8 +11,10 @@
  *   - NO session routing hook: there is one endpoint, so a session's config
  *     passes through unchanged;
  *   - NO reasoning replay and NO balance read: neither is part of the dialect;
- *   - an UNKNOWN cost (`totalCost: null`) for every model it has no price for,
- *     never 0.
+ *   - window, price and tool support from the bundled, dated models.dev
+ *     snapshot (`model-data/lookup.ts`); a model the snapshot does not know
+ *     takes its window from `AGENT_MODEL_CONTEXT_WINDOW` and is UNPRICED: its
+ *     cost is unknown (`totalCost: null`), never 0.
  *
  * Malformed tool calls: the buffered path drops a call whose id or name is
  * missing or whose arguments are not valid JSON, and counts it in
@@ -22,6 +24,8 @@
  */
 
 import { loadEnvConfig, type EnvConfig } from "../config.js";
+import { lookupModel, type KnownModel } from "../model-data/lookup.js";
+import { computeRequestCost } from "../openrouter/cost.js";
 import { boundedFinishReason, boundedGenerationId } from "../openrouter/provider-signals.js";
 import { OPENAI_COMPATIBLE_KEY_ENV } from "../../../lib/secret-keys.js";
 import logger from "@utils/logger.js";
@@ -231,38 +235,52 @@ export class OpenAICompatibleProvider implements InferenceProvider {
     this.model = env.agentModel;
   }
 
+  /** The snapshot's facts for `model`, or `null` when it is unknown. */
+  private known(model: string): KnownModel | null {
+    return lookupModel(this.preset.id, model);
+  }
+
+  /** The window the snapshot gives, else the user's for the configured model. */
+  private windowOf(model: string, known: KnownModel | null): number | null {
+    return known?.contextWindow ?? (model === this.model ? this.env.modelContextWindow : null);
+  }
+
   async loadConfig(options?: { readonly model?: string }): Promise<InferenceConfig | null> {
     const model = options?.model ?? this.model;
-    const window = this.env.modelContextWindow;
+    const known = this.known(model);
+    const window = this.windowOf(model, known);
+    const price = known?.price ?? null;
+    const maxOutput = known?.maxOutputTokens ?? null;
     return {
       provider: this.id,
       model,
-      // The user-given window for an unknown model, never above the operator's
-      // own limit; otherwise the operator's limit.
+      // The model's real window, never above the operator's own limit.
       contextLimit: window !== null ? Math.min(window, this.env.contextLimit) : this.env.contextLimit,
       ...(this.env.temperature !== null && { temperature: this.env.temperature }),
       maxOutputTokens: this.env.maxOutputTokens,
+      ...(maxOutput !== null && { modelMaxCompletionTokens: maxOutput }),
       ...this.env.streamBounds,
-      // No price is known: the per-M fields are inert placeholders and
-      // `calculateCost` reports the cost as UNKNOWN, never as these zeros.
-      inputPricePerM: 0,
-      outputPricePerM: 0,
+      // An unpriced model's per-M fields are inert placeholders: `calculateCost`
+      // asks the snapshot again and reports the cost as UNKNOWN, never as 0.
+      inputPricePerM: price?.inputPerM ?? 0,
+      outputPricePerM: price?.outputPerM ?? 0,
       priceCurrency: "USD",
-      cachePricePerM: null,
-      cacheWritePricePerM: null,
+      cachePricePerM: price?.cacheReadPerM ?? null,
+      cacheWritePricePerM: price?.cacheWritePerM ?? null,
       reasoningPricePerM: null,
-      supportsReasoningEffort: false,
+      supportsReasoningEffort: known?.supportsReasoning === true,
     };
   }
 
   async describeModel(model: string): Promise<ModelInfo | null> {
+    const known = this.known(model);
     return {
       model,
-      contextWindow: model === this.model ? this.env.modelContextWindow : null,
-      maxOutputTokens: null,
-      price: null,
-      supportsTools: null,
-      supportsReasoning: null,
+      contextWindow: this.windowOf(model, known),
+      maxOutputTokens: known?.maxOutputTokens ?? null,
+      price: known?.price ?? null,
+      supportsTools: known?.supportsTools ?? null,
+      supportsReasoning: known?.supportsReasoning ?? null,
     };
   }
 
@@ -330,12 +348,16 @@ export class OpenAICompatibleProvider implements InferenceProvider {
     return null;
   }
 
-  calculateCost(_usage: InferenceUsage, config: InferenceConfig): RequestCost {
-    // No price for any model yet: the cost is UNKNOWN, never zero.
-    return {
-      totalCost: null,
-      currency: config.priceCurrency,
-      breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
-    };
+  calculateCost(usage: InferenceUsage, config: InferenceConfig): RequestCost {
+    // Priced only from the snapshot, never from the config's placeholders.
+    const price = this.known(config.model)?.price ?? null;
+    if (price === null) {
+      return {
+        totalCost: null,
+        currency: config.priceCurrency,
+        breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
+      };
+    }
+    return computeRequestCost(usage, config);
   }
 }

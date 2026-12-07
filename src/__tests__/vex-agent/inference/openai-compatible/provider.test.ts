@@ -13,6 +13,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { loadEnvConfig } from "@vex-agent/inference/config.js";
+import { lookupModel } from "@vex-agent/inference/model-data/lookup.js";
 import { OpenAICompatibleProvider } from "@vex-agent/inference/openai-compatible/provider.js";
 import { runStreamingInference } from "@vex-agent/inference/stream-consumer.js";
 import type { InferenceConfig, ProviderMessage, ToolDefinition } from "@vex-agent/inference/types.js";
@@ -172,5 +173,58 @@ describe("OpenAICompatibleProvider", () => {
     expect(result.content).toBe("{\"a\":\"b\"}");
     // Custom only knows `json_object`; the schema is downgraded, never dropped silently.
     expect(requireServer().requests[0]?.body).toMatchObject({ response_format: { type: "json_object" }, stream: false });
+  });
+});
+
+describe("OpenAICompatibleProvider: window and price from the snapshot", () => {
+  function groqProvider(model: string, window?: string): OpenAICompatibleProvider {
+    vi.stubEnv("AGENT_PROVIDER", "openai-compatible");
+    vi.stubEnv("AGENT_PROVIDER_PRESET", "groq");
+    vi.stubEnv("GROQ_API_KEY", "gsk-test");
+    vi.stubEnv("AGENT_MODEL", model);
+    vi.stubEnv("AGENT_CONTEXT_LIMIT", "2000000");
+    if (window !== undefined) vi.stubEnv("AGENT_MODEL_CONTEXT_WINDOW", window);
+    return new OpenAICompatibleProvider(loadEnvConfig());
+  }
+
+  it("a known model takes its window and price from the snapshot, and its cost is a number", async () => {
+    const known = lookupModel("groq", "llama-3.3-70b-versatile");
+    if (known === null || known.price === null || known.contextWindow === null) throw new Error("fixture model missing from snapshot");
+    const provider = groqProvider("llama-3.3-70b-versatile", "4096");
+    const config = await configOf(provider);
+
+    expect(config.contextLimit).toBe(known.contextWindow);
+    expect(config.inputPricePerM).toBe(known.price.inputPerM);
+    expect(config.outputPricePerM).toBe(known.price.outputPerM);
+    expect(await provider.describeModel("llama-3.3-70b-versatile")).toMatchObject({
+      contextWindow: known.contextWindow,
+      price: known.price,
+      supportsTools: known.supportsTools,
+    });
+
+    const cost = provider.calculateCost({ promptTokens: 1_000_000, completionTokens: 1_000_000, totalTokens: 2_000_000 }, config);
+    expect(cost.totalCost).toBeCloseTo(known.price.inputPerM + known.price.outputPerM);
+  });
+
+  it("an unknown model uses the user-given window and is unpriced", async () => {
+    const provider = groqProvider("brand-new-model", "65536");
+    const config = await configOf(provider);
+
+    expect(config.contextLimit).toBe(65_536);
+    expect(await provider.describeModel("brand-new-model")).toMatchObject({ contextWindow: 65_536, price: null, supportsTools: null });
+    expect(provider.calculateCost({ promptTokens: 1000, completionTokens: 10, totalTokens: 1010 }, config).totalCost).toBeNull();
+  });
+
+  it("an unknown model with no user-given window keeps the operator's limit, and is still unpriced", async () => {
+    const provider = groqProvider("brand-new-model");
+    const config = await configOf(provider);
+    expect(config.contextLimit).toBe(2_000_000);
+    expect(provider.calculateCost({ promptTokens: 1, completionTokens: 1, totalTokens: 2 }, config).totalCost).toBeNull();
+  });
+
+  it("never prices from the config: zero placeholders on a known-unpriced config stay unknown", async () => {
+    const provider = groqProvider("brand-new-model");
+    const config = { ...(await configOf(provider)), inputPricePerM: 3, outputPricePerM: 15 };
+    expect(provider.calculateCost({ promptTokens: 1000, completionTokens: 10, totalTokens: 1010 }, config).totalCost).toBeNull();
   });
 });
