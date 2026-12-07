@@ -96,6 +96,11 @@ const PURE_VEX_LIB_MODULES = new Set([
   // output; two copies would drift into a card that silently stops drawing a
   // result the engine still produces. Pure by construction: imports only zod.
   "@vex-lib/market-analysis/result-schema.js",
+  // Lighter's verified stock listings (`src/lib/lighter-stock-listings.ts`).
+  // ONE list across the Lighter desk's market classification and the market
+  // overview's ticker rows, so a market is a stock in both or in neither.
+  // Pure by construction: a constant map and a lookup, no imports at all.
+  "@vex-lib/lighter-stock-listings.js",
 ]);
 
 function isForbiddenRootAliasImport(spec) {
