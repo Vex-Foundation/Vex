@@ -5,10 +5,16 @@ import {
   isBlockscoutError,
 } from "./errors.js";
 import {
+  BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+  buildBlockscoutAddressTransactionsUrl,
   buildBlockscoutTokenBalancesUrl,
   isExactBlockscoutOperationUrl,
   validateBlockscoutAddress,
 } from "./operation.js";
+import {
+  parseBlockscoutAddressTransactions,
+  type BlockscoutAddressTransaction,
+} from "./transactions.js";
 import {
   getBlockscoutTransport,
   type BlockscoutTransport,
@@ -109,8 +115,11 @@ function validateTimeout(timeoutMs: number): void {
   }
 }
 
-function assertResponseContract(response: BlockscoutTransportResponse): void {
-  if (response.body.byteLength > BLOCKSCOUT_TOKEN_BALANCES_MAX_BYTES) {
+function assertResponseContract(
+  response: BlockscoutTransportResponse,
+  maxBytes: number = BLOCKSCOUT_TOKEN_BALANCES_MAX_BYTES,
+): void {
+  if (response.body.byteLength > maxBytes) {
     throw blockscoutError(
       BlockscoutErrorCodes.RESPONSE_OVER_CAP,
       "The Blockscout response exceeded the inventory byte limit",
@@ -187,33 +196,40 @@ function parseJsonBody(body: Uint8Array): unknown {
   }
 }
 
+/** The incomplete reason for a typed Blockscout failure; `null` for a code this seam does not map. */
+function typedFailureReason(error: VexError): BlockscoutInventoryIncompleteReason | null {
+  switch (error.code) {
+    case BlockscoutErrorCodes.CLOUDFLARE_CHALLENGE:
+      return "cloudflare_challenge";
+    case BlockscoutErrorCodes.RESPONSE_OVER_CAP:
+      return "over_cap";
+    case BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE:
+      return "transport_unavailable";
+    case BlockscoutErrorCodes.TRANSPORT_TIMEOUT:
+      return "timeout";
+    case BlockscoutErrorCodes.TRANSPORT_FAILED:
+      return "transport_failed";
+    case BlockscoutErrorCodes.REDIRECT_REFUSED:
+      return "redirect_refused";
+    case BlockscoutErrorCodes.PROVIDER_UNAVAILABLE:
+    case BlockscoutErrorCodes.PROVIDER_REFUSED:
+      return error.httpStatus === undefined ? "transport_failed" : `http_${error.httpStatus}`;
+    case BlockscoutErrorCodes.CONTENT_TYPE_INVALID:
+    case BlockscoutErrorCodes.RESPONSE_INVALID:
+      return "invalid_response";
+    default:
+      return null;
+  }
+}
+
 function mapTypedFailure(
   chainId: number,
   error: VexError,
   transport: BlockscoutTransport["name"] | null,
 ): BlockscoutInventoryResult {
-  switch (error.code) {
-    case BlockscoutErrorCodes.CLOUDFLARE_CHALLENGE:
-      return noRowsIncomplete(chainId, "cloudflare_challenge", error.code, transport);
-    case BlockscoutErrorCodes.RESPONSE_OVER_CAP:
-      return noRowsIncomplete(chainId, "over_cap", error.code, transport);
-    case BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE:
-      return noRowsIncomplete(chainId, "transport_unavailable", error.code, transport);
-    case BlockscoutErrorCodes.TRANSPORT_TIMEOUT:
-      return noRowsIncomplete(chainId, "timeout", error.code, transport);
-    case BlockscoutErrorCodes.TRANSPORT_FAILED:
-      return noRowsIncomplete(chainId, "transport_failed", error.code, transport);
-    case BlockscoutErrorCodes.REDIRECT_REFUSED:
-      return noRowsIncomplete(chainId, "redirect_refused", error.code, transport);
-    case BlockscoutErrorCodes.PROVIDER_UNAVAILABLE:
-    case BlockscoutErrorCodes.PROVIDER_REFUSED:
-      return noRowsIncomplete(chainId, error.httpStatus === undefined ? "transport_failed" : `http_${error.httpStatus}`, error.code, transport);
-    case BlockscoutErrorCodes.CONTENT_TYPE_INVALID:
-    case BlockscoutErrorCodes.RESPONSE_INVALID:
-      return noRowsIncomplete(chainId, "invalid_response", error.code, transport);
-    default:
-      throw error;
-  }
+  const reason = typedFailureReason(error);
+  if (reason === null) throw error;
+  return noRowsIncomplete(chainId, reason, error.code, transport);
 }
 
 /**
@@ -314,6 +330,81 @@ export async function readBlockscoutErc20IdentityCandidates(
     }
     if (isBlockscoutError(error)) {
       return mapTypedFailure(chainId, error, transport?.name ?? null);
+    }
+    throw error;
+  }
+}
+
+export const BLOCKSCOUT_ADDRESS_TRANSACTIONS_TIMEOUT_MS = 15_000;
+
+export type BlockscoutAddressTransactionsResult =
+  | {
+      readonly status: "ok";
+      readonly chainId: number;
+      /** Up to 50, newest first. */
+      readonly items: readonly BlockscoutAddressTransaction[];
+      /** Another page exists past this one. */
+      readonly hasMore: boolean;
+      readonly responseBytes: number;
+    }
+  | {
+      readonly status: "unavailable";
+      readonly chainId: number;
+      readonly reason: BlockscoutInventoryIncompleteReason;
+      readonly errorCode: string;
+    };
+
+/**
+ * Read an address's newest transactions (one page, up to 50) from the
+ * Blockscout host that serves `chainId`, through the mounted Electron
+ * transport. The address goes to that host and nowhere else.
+ *
+ * Never throws for a provider or transport failure: it returns
+ * `unavailable` with the same reasons the inventory read uses
+ * (`cloudflare_challenge`, `http_<status>`, `timeout`, `invalid_response`,
+ * ...). Only a caller's own cancellation and a bad argument throw.
+ */
+export async function readBlockscoutAddressTransactions(
+  chainId: number,
+  address: string,
+  options: BlockscoutInventoryOptions = {},
+): Promise<BlockscoutAddressTransactionsResult> {
+  validateBlockscoutAddress(address);
+  const timeoutMs = options.timeoutMs ?? BLOCKSCOUT_ADDRESS_TRANSACTIONS_TIMEOUT_MS;
+  validateTimeout(timeoutMs);
+  const unavailable = (reason: BlockscoutInventoryIncompleteReason, errorCode: string): BlockscoutAddressTransactionsResult => ({
+    status: "unavailable",
+    chainId,
+    reason,
+    errorCode,
+  });
+
+  try {
+    const transport = getBlockscoutTransport();
+    const requestedUrl = buildBlockscoutAddressTransactionsUrl(chainId, address);
+    const response = await transport.fetchAddressTransactions(chainId, address, {
+      timeoutMs,
+      signal: options.signal,
+      maxBytes: BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+    });
+    if (!isExactBlockscoutOperationUrl(response.finalUrl, requestedUrl)) {
+      return unavailable("redirect_refused", BlockscoutErrorCodes.REDIRECT_REFUSED);
+    }
+    assertResponseContract(response, BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES);
+    const parsed = parseBlockscoutAddressTransactions(parseJsonBody(response.body));
+    if (parsed.status !== "ok") return unavailable("invalid_response", BlockscoutErrorCodes.RESPONSE_INVALID);
+    return {
+      status: "ok",
+      chainId,
+      items: parsed.items,
+      hasMore: parsed.hasMore,
+      responseBytes: response.body.byteLength,
+    };
+  } catch (error) {
+    if (isBlockscoutError(error) && error.code === BlockscoutErrorCodes.TRANSPORT_CANCELLED) throw error;
+    if (isBlockscoutError(error)) {
+      const reason = typedFailureReason(error);
+      if (reason !== null) return unavailable(reason, error.code);
     }
     throw error;
   }
