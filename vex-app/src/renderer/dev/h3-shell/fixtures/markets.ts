@@ -51,7 +51,7 @@ const WATCHLIST: WatchlistSnapshotDto = fixture("watchlist", {
       label: "WETH",
       quoteAsset: null,
       createdAt: isoAt(-30 * HOUR),
-      quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool-weth", dexId: "uniswap" },
+      quote: { source: "dex", price: "3500.25", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool-weth", dexId: "uniswap" },
       priceStatus: "priced",
     },
     {
@@ -62,7 +62,7 @@ const WATCHLIST: WatchlistSnapshotDto = fixture("watchlist", {
       label: "BRETT",
       quoteAsset: null,
       createdAt: isoAt(-20 * HOUR),
-      quote: { priceUsd: "0.004663", change24hPct: 4.82, pairAddress: "0xpool-brett", dexId: "aerodrome" },
+      quote: { source: "dex", price: "0.004663", quoteAsset: "USD", priceKind: "dex", priceUsd: "0.004663", change24hPct: 4.82, pairAddress: "0xpool-brett", dexId: "aerodrome" },
       priceStatus: "priced",
     },
     {

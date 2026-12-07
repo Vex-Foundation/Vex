@@ -56,7 +56,8 @@ const chainSlug = z.string().min(1).max(64);
 const tokenAddress = z.string().min(1).max(128);
 const assetKey = z.string().min(3).max(200);
 /** What a price is in: `null` on a token (USD), a Lighter market's quote asset ("USDC", "USDG"). */
-const quoteAsset = z.string().regex(/^[A-Za-z0-9]{1,16}$/).nullable();
+const quoteAssetName = z.string().regex(/^[A-Za-z0-9]{1,16}$/);
+const quoteAsset = quoteAssetName.nullable();
 
 /** A refusal: a fixed code and a sentence the page shows as is. */
 export const alertRefusalSchema = z
@@ -94,15 +95,37 @@ export const priceAlertDtoSchema = z
   .strict();
 export type PriceAlertDto = z.infer<typeof priceAlertDtoSchema>;
 
-export const watchlistQuoteDtoSchema = z
-  .object({
-    priceUsd: decimalText,
-    /** Percent over 24 hours, or `null` when the pool cannot say it for this token. */
-    change24hPct: z.number().finite().nullable(),
-    pairAddress: z.string().min(1).max(128),
-    dexId: z.string().min(1).max(64),
-  })
-  .strict();
+/**
+ * A row's live price, by source. A token's is its USD price from the pool the
+ * wake watch acts on; a Lighter market's is the mark price on a perp and the
+ * last trade on spot, in the market's own quote asset (never USD).
+ */
+export const watchlistQuoteDtoSchema = z.discriminatedUnion("source", [
+  z
+    .object({
+      source: z.literal("dex"),
+      price: decimalText,
+      quoteAsset: z.literal("USD"),
+      priceKind: z.literal("dex"),
+      priceUsd: decimalText,
+      /** Percent over 24 hours, or `null` when the pool cannot say it for this token. */
+      change24hPct: z.number().finite().nullable(),
+      pairAddress: z.string().min(1).max(128),
+      dexId: z.string().min(1).max(64),
+    })
+    .strict(),
+  z
+    .object({
+      source: z.literal("lighter"),
+      price: decimalText,
+      quoteAsset: quoteAssetName,
+      priceKind: z.enum(["mark", "last_trade"]),
+      change24hPct: z.number().finite().nullable(),
+      marketId: z.number().int().min(0).max(65_535),
+    })
+    .strict(),
+]);
+export type WatchlistQuoteDto = z.infer<typeof watchlistQuoteDtoSchema>;
 
 export const watchlistItemDtoSchema = z
   .object({
@@ -179,7 +202,11 @@ export const setPriceAlertResultSchema = z.union([
       ok: z.literal(true),
       status: z.enum(["created", "already_set"]),
       alert: priceAlertDtoSchema,
-      priceUsd: decimalText,
+      /** The price read when it was set, in `quoteAsset`. */
+      price: decimalText,
+      quoteAsset: quoteAssetName,
+      /** The same price on a token; absent on a Lighter market. */
+      priceUsd: decimalText.optional(),
     })
     .strict(),
   alertRefusalSchema,

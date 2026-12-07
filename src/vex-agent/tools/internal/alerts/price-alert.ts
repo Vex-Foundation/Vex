@@ -57,6 +57,12 @@ export async function handlePriceAlert(
     sessionId: context.sessionId,
   });
   return result.ok
-    ? ok({ status: result.status, alert: result.alert, priceUsd: result.priceUsd })
+    ? ok({
+      status: result.status,
+      alert: result.alert,
+      price: result.price,
+      quoteAsset: result.quoteAsset,
+      ...(result.priceUsd === undefined ? {} : { priceUsd: result.priceUsd }),
+    })
     : fail(refusalText("PriceAlert", result));
 }

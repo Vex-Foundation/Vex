@@ -25,6 +25,7 @@ import {
 } from "@vex-agent/alerts/service.js";
 import { onPriceAlertFired, emitPriceAlertFired, type PriceAlertFiredEvent } from "@vex-agent/alerts/price-alert-bus.js";
 import type { PriceAlertRow, WatchlistItemRow } from "@vex-agent/db/repos/price-alerts.js";
+import type { AssetQuote } from "@vex-agent/alerts/prices.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 const KEY = `base:${WETH}`;
@@ -35,19 +36,35 @@ function deps(): AlertServiceDeps {
   const alerts: PriceAlertRow[] = [];
   return {
     now: () => NOW,
-    priceTokens: async () => ({
-      quotes: new Map([
+    priceAssets: async () => ({
+      quotes: new Map<string, AssetQuote>([
         [KEY, {
+          source: "dex",
           assetKey: KEY,
-          priceUsd: "3500.25",
-          price: { units: 350025n, scale: 2 },
+          price: "3500.25",
+          priceDecimal: { units: 350025n, scale: 2 },
+          quoteAsset: "USD",
+          priceKind: "dex",
           change24hPct: -1.25,
           pairAddress: "0xpool",
           dexId: "uniswap",
           symbol: "WETH",
         }],
+        ["lighter:rhc:1", {
+          source: "lighter",
+          assetKey: "lighter:rhc:1",
+          price: "90100.5",
+          priceDecimal: { units: 901005n, scale: 1 },
+          quoteAsset: "USDG",
+          priceKind: "mark",
+          change24hPct: 0.4,
+          symbol: "BTC",
+          environment: "rhc",
+          marketId: 1,
+          kind: "lighter_perp",
+        }],
       ]),
-      failed: [],
+      failed: { dex: [], lighter: [] },
     }),
     repo: {
       listWatchlist: async () => [...watchlist],
@@ -106,7 +123,7 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
     const snapshot = await readWatchlist({}, d);
     const parsed = watchlistSnapshotSchema.safeParse(snapshot);
     expect(parsed.success).toBe(true);
-    expect(snapshot.items[0]?.quote?.priceUsd).toBe("3500.25");
+    expect(snapshot.items[0]?.quote).toMatchObject({ source: "dex", price: "3500.25", priceUsd: "3500.25", quoteAsset: "USD" });
   });
 
   it("a Lighter market row carries its kind and quote asset through the snapshot", async () => {
@@ -119,6 +136,14 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
     const parsed = watchlistSnapshotSchema.safeParse(snapshot);
     expect(parsed.success).toBe(true);
     expect(snapshot.items[0]).toMatchObject({ assetKind: "lighter_perp", quoteAsset: "USDG", chain: "rhc" });
+    expect(snapshot.items[0]?.quote).toEqual({
+      source: "lighter",
+      price: "90100.5",
+      quoteAsset: "USDG",
+      priceKind: "mark",
+      change24hPct: 0.4,
+      marketId: 1,
+    });
     expect(watchlistSnapshotSchema.safeParse({
       ...snapshot,
       items: [{ ...snapshot.items[0], quoteAsset: "US DG" }],

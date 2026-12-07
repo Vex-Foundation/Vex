@@ -243,7 +243,7 @@ function TokenRow({
           <span className="vex-mk__label">{item.label}</span>
           <span className="vex-mk__sub">
             {alertChainName(item.chain)}
-            {item.quote === null ? "" : ` · ${item.quote.dexId}`}
+            {item.quote?.source === "dex" ? ` · ${item.quote.dexId}` : ""}
           </span>
         </span>
         <span className="vex-mk__r vex-mk__fig">

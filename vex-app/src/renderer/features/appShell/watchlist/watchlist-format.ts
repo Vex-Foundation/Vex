@@ -17,7 +17,7 @@ export const CONDITION_OPTIONS: ReadonlyArray<{ readonly value: PriceAlertCondit
 
 /** "$3500.25", or the reason there is no price. */
 export function itemPriceText(item: WatchlistItemDto): string {
-  if (item.quote !== null) return `$${formatAlertPrice(item.quote.priceUsd)}`;
+  if (item.quote !== null) return `$${formatAlertPrice(item.quote.price)}`;
   return item.priceStatus === "unavailable" ? "Price unavailable" : "No price yet";
 }
 

@@ -28,14 +28,15 @@ import {
   parseAlertValue,
   type PriceAlertCondition,
 } from "./condition.js";
+import { assetKeyOf, type PriceAsset } from "./price-source.js";
 import {
-  assetKeyOf,
-  priceTokens as readPrices,
-  type PriceAsset,
-  type PriceTokensOptions,
-  type PriceTokensResult,
-  type TokenQuote,
-} from "./price-source.js";
+  allFailed,
+  priceAssets as readPrices,
+  pricedAssetOfRow,
+  type AssetQuote,
+  type PricedAsset,
+  type PriceAssetsResult,
+} from "./prices.js";
 
 /** How many tokens may be followed, and how many alerts may wait at once. */
 export const WATCHLIST_LIMIT = 30;
@@ -67,13 +68,32 @@ export interface AlertRefusal {
 
 export type PriceAlertView = PriceAlertRow;
 
-export interface WatchlistQuoteView {
+/** A token's quote: its USD price from the pool the wake watch acts on. */
+export interface DexQuoteView {
+  readonly source: "dex";
+  /** Exact decimal text, in `quoteAsset`. */
+  readonly price: string;
+  readonly quoteAsset: "USD";
+  readonly priceKind: "dex";
+  /** The same price, kept under its F01 name. */
   readonly priceUsd: string;
   /** Percent over 24 hours, or `null` when the pool cannot say it for this token. */
   readonly change24hPct: number | null;
   readonly pairAddress: string;
   readonly dexId: string;
 }
+
+/** A Lighter market's quote: mark price on a perp, last trade on spot, in the market's quote asset. */
+export interface LighterQuoteView {
+  readonly source: "lighter";
+  readonly price: string;
+  readonly quoteAsset: string;
+  readonly priceKind: "mark" | "last_trade";
+  readonly change24hPct: number | null;
+  readonly marketId: number;
+}
+
+export type WatchlistQuoteView = DexQuoteView | LighterQuoteView;
 
 export type WatchlistPriceStatus = "priced" | "no_price" | "unavailable";
 
@@ -112,11 +132,18 @@ export interface AlertServiceDeps {
     | "acknowledgeFired"
     | "clearFired"
   >;
-  readonly priceTokens: (assets: readonly PriceAsset[], options?: PriceTokensOptions) => Promise<PriceTokensResult>;
+  readonly priceAssets: (
+    assets: readonly PricedAsset[],
+    options?: { readonly signal?: AbortSignal },
+  ) => Promise<PriceAssetsResult>;
   readonly now: () => Date;
 }
 
-const DEFAULT_DEPS: AlertServiceDeps = { repo: alertRepo, priceTokens: readPrices, now: () => new Date() };
+const DEFAULT_DEPS: AlertServiceDeps = {
+  repo: alertRepo,
+  priceAssets: (assets, options) => readPrices(assets, options),
+  now: () => new Date(),
+};
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -164,20 +191,38 @@ function ownLabel(raw: string | undefined): string | null | AlertRefusal {
   return trimmed;
 }
 
-function quoteView(quote: TokenQuote): WatchlistQuoteView {
+function quoteView(quote: AssetQuote): WatchlistQuoteView {
+  if (quote.source === "dex") {
+    return {
+      source: "dex",
+      price: quote.price,
+      quoteAsset: "USD",
+      priceKind: "dex",
+      priceUsd: quote.price,
+      change24hPct: quote.change24hPct,
+      pairAddress: quote.pairAddress,
+      dexId: quote.dexId,
+    };
+  }
   return {
-    priceUsd: quote.priceUsd,
+    source: "lighter",
+    price: quote.price,
+    quoteAsset: quote.quoteAsset,
+    priceKind: quote.priceKind,
     change24hPct: quote.change24hPct,
-    pairAddress: quote.pairAddress,
-    dexId: quote.dexId,
+    marketId: quote.marketId,
   };
 }
 
-function itemView(row: WatchlistItemRow, prices: PriceTokensResult): WatchlistItemView {
+function tokenAsset(asset: PriceAsset): PricedAsset {
+  return { kind: "token", chain: asset.chain, address: asset.address };
+}
+
+function itemView(row: WatchlistItemRow, prices: PriceAssetsResult): WatchlistItemView {
   const quote = prices.quotes.get(row.assetKey);
   const status: WatchlistPriceStatus = quote !== undefined
     ? "priced"
-    : prices.failed.includes(row.assetKey) ? "unavailable" : "no_price";
+    : allFailed(prices).includes(row.assetKey) ? "unavailable" : "no_price";
   return {
     assetKey: row.assetKey,
     assetKind: row.assetKind,
@@ -208,10 +253,11 @@ export async function readWatchlist(
     deps.repo.listAlerts({ status: "active", limit: ACTIVE_ALERT_LIMIT }),
     deps.repo.listAlerts({ status: "triggered", limit: options.firedLimit ?? FIRED_LIST_LIMIT }),
   ]);
-  const prices = await deps.priceTokens(
-    items.map((item) => ({ chain: item.chain, address: item.address })),
-    options.signal === undefined ? {} : { signal: options.signal },
-  );
+  const assets = items.flatMap((item) => {
+    const asset = pricedAssetOfRow(item);
+    return asset === null ? [] : [asset];
+  });
+  const prices = await deps.priceAssets(assets, options.signal === undefined ? {} : { signal: options.signal });
   return {
     items: items.map((item) => itemView(item, prices)),
     activeAlerts,
@@ -246,7 +292,7 @@ export async function addToWatchlist(
   const label = ownLabel(input.label);
   if (isRefusal(label)) return label;
 
-  const prices = await deps.priceTokens([asset]);
+  const prices = await deps.priceAssets([tokenAsset(asset)]);
   const quote = prices.quotes.get(asset.assetKey);
   const added = await deps.repo.addWatchlistItem(
     {
@@ -297,8 +343,11 @@ export type SetPriceAlertResult =
       /** `already_set`: the same alert was already waiting and is returned. */
       readonly status: "created" | "already_set";
       readonly alert: PriceAlertView;
-      /** The price read when the alert was set (or confirmed). */
-      readonly priceUsd: string;
+      /** The price read when the alert was set (or confirmed), in `quoteAsset`. */
+      readonly price: string;
+      readonly quoteAsset: string;
+      /** The same price on a token, under its F01 name; absent on a Lighter market. */
+      readonly priceUsd?: string;
     }
   | AlertRefusal;
 
@@ -327,23 +376,23 @@ export async function setPriceAlert(
   const label = ownLabel(input.label);
   if (isRefusal(label)) return label;
 
-  const prices = await deps.priceTokens([asset]);
+  const prices = await deps.priceAssets([tokenAsset(asset)]);
   const quote = prices.quotes.get(asset.assetKey);
-  if (quote === undefined || !isPositiveDecimal(quote.price)) {
+  if (quote === undefined || !isPositiveDecimal(quote.priceDecimal)) {
     return refuse(
       "no_price",
-      prices.failed.includes(asset.assetKey)
+      allFailed(prices).includes(asset.assetKey)
         ? "The price could not be read just now. Try again in a moment."
         : `No DEX pool prices this token on ${asset.chain}, so there is nothing to alert on. Check the address and chain.`,
     );
   }
-  if (alreadyPast(input.condition, value, quote.price)) {
+  if (alreadyPast(input.condition, value, quote.priceDecimal)) {
     return refuse(
       "already_past",
-      `The price is already ${input.condition} ${formatAlertDecimal(value)}: it is ${quote.priceUsd} USD now.`,
+      `The price is already ${input.condition} ${formatAlertDecimal(value)}: it is ${quote.price} ${quote.quoteAsset} now.`,
     );
   }
-  const level = alertLevel(input.condition, value, quote.price);
+  const level = alertLevel(input.condition, value, quote.priceDecimal);
   if (level === null) return refuse("invalid_value", VALUE_RULE);
 
   const created = await deps.repo.createAlert(
@@ -356,7 +405,7 @@ export async function setPriceAlert(
       quoteAsset: null,
       condition: input.condition,
       value: formatAlertDecimal(value),
-      referencePrice: quote.priceUsd,
+      referencePrice: quote.price,
       triggerPrice: formatAlertDecimal(level.triggerPrice),
       direction: level.direction,
       note: note.length === 0 ? null : note,
@@ -372,7 +421,9 @@ export async function setPriceAlert(
     ok: true,
     status: created.created ? "created" : "already_set",
     alert: created.alert,
-    priceUsd: quote.priceUsd,
+    price: quote.price,
+    quoteAsset: quote.quoteAsset,
+    ...(quote.source === "dex" ? { priceUsd: quote.price } : {}),
   };
 }
 

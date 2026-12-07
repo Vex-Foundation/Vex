@@ -105,7 +105,7 @@ const SNAPSHOT: WatchlistSnapshotDto = {
       label: "WETH",
       quoteAsset: null,
       createdAt: NOW,
-      quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
+      quote: { source: "dex", price: "3500.25", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",
     },
   ],
@@ -184,7 +184,7 @@ describe("vex.alerts handlers", () => {
   });
 
   it("sets an alert from the page with the app origin and no session", async () => {
-    mocks.setPriceAlert.mockResolvedValue({ ok: true, status: "created", alert: alertDto(), priceUsd: "3500.25" });
+    mocks.setPriceAlert.mockResolvedValue({ ok: true, status: "created", alert: alertDto(), price: "3500.25", quoteAsset: "USD", priceUsd: "3500.25" });
     const result = await call(CH.alerts.setPriceAlert, {
       chain: "base",
       tokenAddress: WETH,

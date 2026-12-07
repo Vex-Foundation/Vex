@@ -64,7 +64,7 @@ const SNAPSHOT: WatchlistSnapshotDto = {
       label: "WETH",
       quoteAsset: null,
       createdAt: NOW,
-      quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
+      quote: { source: "dex", price: "3500.25", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",
     },
   ],
@@ -185,7 +185,7 @@ describe("WatchlistPage", () => {
   });
 
   it("sets an alert from a row with the token's identity", async () => {
-    alerts.setPriceAlert.mockResolvedValue({ ok: true, data: { ok: true, status: "created", alert: alert({}), priceUsd: "3500.25" } });
+    alerts.setPriceAlert.mockResolvedValue({ ok: true, data: { ok: true, status: "created", alert: alert({}), price: "3500.25", quoteAsset: "USD", priceUsd: "3500.25" } });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: "Set alert" }));
     fireEvent.change(screen.getByTestId("watchlist-alert-value"), { target: { value: "4200" } });

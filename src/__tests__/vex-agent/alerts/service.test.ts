@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { PriceAlertRow, WatchlistItemRow } from "@vex-agent/db/repos/price-alerts.js";
-import type { PriceTokensResult, TokenQuote } from "@vex-agent/alerts/price-source.js";
+import type { AssetQuote, PriceAssetsResult } from "@vex-agent/alerts/prices.js";
 import {
   ACTIVE_ALERT_LIMIT,
   WATCHLIST_LIMIT,
@@ -26,8 +26,19 @@ function dec(raw: string): BoundedDecimal {
   return parsed;
 }
 
-function quote(assetKey: string, priceUsd: string, symbol: string | null = "WETH"): TokenQuote {
-  return { assetKey, priceUsd, price: dec(priceUsd), change24hPct: 1.5, pairAddress: "0xpool", dexId: "uniswap", symbol };
+function quote(assetKey: string, priceUsd: string, symbol: string | null = "WETH"): AssetQuote {
+  return {
+    source: "dex",
+    assetKey,
+    price: priceUsd,
+    priceDecimal: dec(priceUsd),
+    quoteAsset: "USD",
+    priceKind: "dex",
+    change24hPct: 1.5,
+    pairAddress: "0xpool",
+    dexId: "uniswap",
+    symbol,
+  };
 }
 
 interface Fake {
@@ -37,18 +48,21 @@ interface Fake {
   readonly acknowledgedIds: string[][];
 }
 
-function fake(prices: { quotes?: TokenQuote[]; failed?: string[] } = {}): Fake {
+function fake(prices: { quotes?: AssetQuote[]; failed?: string[] } = {}): Fake {
   const watchlist: WatchlistItemRow[] = [];
   const alerts: PriceAlertRow[] = [];
   const acknowledgedIds: string[][] = [];
   let seq = 0;
-  const priceResult = (): PriceTokensResult => ({
+  const priceResult = (): PriceAssetsResult => ({
     quotes: new Map((prices.quotes ?? []).map((q) => [q.assetKey, q])),
-    failed: prices.failed ?? [],
+    failed: {
+      dex: (prices.failed ?? []).filter((key) => !key.startsWith("lighter:")),
+      lighter: (prices.failed ?? []).filter((key) => key.startsWith("lighter:")),
+    },
   });
   const deps: AlertServiceDeps = {
     now: () => NOW,
-    priceTokens: async () => priceResult(),
+    priceAssets: async () => priceResult(),
     repo: {
       listWatchlist: async () => [...watchlist],
       addWatchlistItem: async (input, limit) => {
@@ -112,7 +126,7 @@ describe("setPriceAlert", () => {
   it("stores a level alert with the read price as its reference", async () => {
     const f = fake({ quotes: [quote(WETH_KEY, "3500")] });
     const result = await setPriceAlert(alertInput({ value: "4000.00", note: " take profit " }), f.deps);
-    expect(result).toMatchObject({ ok: true, status: "created", priceUsd: "3500" });
+    expect(result).toMatchObject({ ok: true, status: "created", price: "3500", quoteAsset: "USD", priceUsd: "3500" });
     expect(f.alerts[0]).toMatchObject({
       assetKey: WETH_KEY,
       value: "4000",
@@ -213,7 +227,11 @@ describe("watchlist", () => {
     expect(await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({
       ok: true,
       created: true,
-      item: { label: "WETH", priceStatus: "priced", quote: { priceUsd: "3500" } },
+      item: {
+        label: "WETH",
+        priceStatus: "priced",
+        quote: { source: "dex", price: "3500", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500", dexId: "uniswap" },
+      },
     });
     expect(await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({ ok: true, created: false });
   });
