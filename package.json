@@ -56,6 +56,7 @@
     "test:market:live": "VEX_MARKET_LIVE=1 vitest run src/__tests__/vex-agent/tools/protocols/market/market-live.test.ts",
     "test:followed-wallets:live": "VEX_FOLLOWED_WALLETS_LIVE=1 vitest run src/__tests__/followed-wallets/followed-wallets-live-solana.test.ts",
     "snapshot:models-dev": "tsx scripts/snapshot-models-dev.ts",
+    "test:ask-user:live": "VEX_ASK_USER_LIVE=1 vitest run --config vitest/integration.config.ts src/__tests__/integration/engine/ask-user-live.int.test.ts",
     "test:inference:live": "VEX_INFERENCE_LIVE=1 vitest run --config vitest/integration.config.ts src/__tests__/integration/inference/provider-seam-live.int.test.ts",
     "test:openai-compat:live": "VEX_OPENAI_COMPAT_LIVE=1 vitest run src/__tests__/vex-agent/inference/openai-compatible-live.test.ts",
     "test:lighter:live": "VEX_LIGHTER_LIVE=1 vitest run src/__tests__/lighter/lighter-live-market-data.test.ts",
