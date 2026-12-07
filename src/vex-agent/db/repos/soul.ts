@@ -38,6 +38,8 @@ export interface UserProfile {
   /** Never null at this layer — an unset/invalid stored value reads back as `[]`. */
   readonly characteristics: readonly string[];
   readonly riskAppetite: string | null;
+  /** The user's IANA time zone (186); null means follow this device's zone. */
+  readonly timezone: string | null;
 }
 
 interface UserProfileRow {
@@ -47,6 +49,7 @@ interface UserProfileRow {
   user_style_preset: string | null;
   user_risk_appetite: string | null;
   user_characteristics: unknown;
+  user_timezone: string | null;
 }
 
 /**
@@ -64,7 +67,8 @@ function parseCharacteristics(raw: unknown): readonly string[] {
 export async function getUserProfile(): Promise<UserProfile> {
   const row = await queryOne<UserProfileRow>(
     `SELECT user_display_name, user_instructions_md, user_work_description,
-            user_style_preset, user_risk_appetite, user_characteristics
+            user_style_preset, user_risk_appetite, user_characteristics,
+            user_timezone
        FROM soul WHERE id = 1`,
   );
   return {
@@ -74,6 +78,7 @@ export async function getUserProfile(): Promise<UserProfile> {
     stylePreset: row?.user_style_preset ?? null,
     riskAppetite: row?.user_risk_appetite ?? null,
     characteristics: parseCharacteristics(row?.user_characteristics ?? null),
+    timezone: row?.user_timezone ?? null,
   };
 }
 
@@ -103,6 +108,7 @@ const USER_PROFILE_COLUMNS: ReadonlyArray<{
   { key: "stylePreset", column: "user_style_preset" },
   { key: "riskAppetite", column: "user_risk_appetite" },
   { key: "characteristics", column: "user_characteristics", cast: "jsonb" },
+  { key: "timezone", column: "user_timezone" },
 ];
 
 /**

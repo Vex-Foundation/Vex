@@ -21,13 +21,15 @@ const FULL: UserProfile = {
   stylePreset: "frank",
   characteristics: ["warm", "emoji"],
   riskAppetite: "balanced",
+  timezone: "Africa/Lagos",
 };
 
 async function clearProfile(): Promise<void> {
   await execute(
     `UPDATE soul SET user_display_name = NULL, user_instructions_md = NULL,
        user_work_description = NULL, user_style_preset = NULL,
-       user_risk_appetite = NULL, user_characteristics = NULL
+       user_risk_appetite = NULL, user_characteristics = NULL,
+       user_timezone = NULL
      WHERE id = 1`,
   );
 }
@@ -73,5 +75,38 @@ describe("soul user profile: patch writes", () => {
     await setUserProfile(FULL);
     await expect(setUserProfile({})).rejects.toBeInstanceOf(EmptyUserProfilePatchError);
     expect(await getUserProfile()).toEqual(FULL);
+  });
+});
+
+describe("soul user profile: the time zone", () => {
+  it("reads null until a zone is stored", async () => {
+    expect((await getUserProfile()).timezone).toBeNull();
+  });
+
+  it("writes and reads a zone", async () => {
+    await setUserProfile({ timezone: "Europe/Warsaw" });
+    expect((await getUserProfile()).timezone).toBe("Europe/Warsaw");
+  });
+
+  it("a save from the setup dialog, which sends no zone, keeps the stored zone", async () => {
+    await setUserProfile({ timezone: "Africa/Lagos" });
+    // The dialog's write: every personalization field, and no timezone key.
+    await setUserProfile({
+      displayName: "Kuba",
+      instructionsMd: null,
+      workDescription: null,
+      stylePreset: null,
+      characteristics: [],
+      riskAppetite: null,
+    });
+    const profile = await getUserProfile();
+    expect(profile.displayName).toBe("Kuba");
+    expect(profile.timezone).toBe("Africa/Lagos");
+  });
+
+  it("a null zone clears it back to following the device", async () => {
+    await setUserProfile({ timezone: "Africa/Lagos" });
+    await setUserProfile({ timezone: null });
+    expect((await getUserProfile()).timezone).toBeNull();
   });
 });

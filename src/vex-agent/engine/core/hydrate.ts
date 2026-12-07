@@ -127,6 +127,7 @@ export async function hydrateEngineSession(sessionId: string): Promise<HydratedS
     stylePreset: null,
     characteristics: [],
     riskAppetite: null,
+    timezone: null,
   };
   try { userProfile = await getUserProfile(); } catch { /* degrade silently */ }
 
