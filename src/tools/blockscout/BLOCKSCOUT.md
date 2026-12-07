@@ -629,6 +629,40 @@ wanted it to:
   and none of it was probed. Nothing in this document may be assumed to hold
   for them.
 
+## Address transactions on public hosts, 2026-12-07
+
+Followed wallets read EVM activity from endpoint 6 only. Measured through the
+app's own request (Electron 42 `net.fetch`, the headers of
+`vex-app/src/main/blockscout-bridge/http.ts`, `redirect: "error"`, 15 s, 1 MiB
+cap) by `pnpm --dir vex-app probe:blockscout-tx`, darwin-arm64, one request per
+host, keyless. Artifact:
+`vex-app/scripts/probes/artifacts/blockscout-transactions.json`.
+
+| chain | host | HTTP | bytes | items | parser | verdict |
+| --- | --- | --- | --- | --- | --- | --- |
+| Robinhood 4663 | `robinhoodchain.blockscout.com` | 200 | 120836 | 50, more | pass | in |
+| Arc 5042 | `explorer.arc.io` | 200 | 40016 | 4, last page | pass | in |
+| Ethereum 1 | `eth.blockscout.com` | 200 | 520855 | 50, more | pass | in |
+| Base 8453 | `base.blockscout.com` | 200 | 527942 | 50, more | pass | in |
+| Arbitrum 42161 | `arbitrum.blockscout.com` | 200 | 536489 | 50, more | pass | in |
+| Optimism 10 | `optimism.blockscout.com` | 301 | - | - | - | dropped: redirects |
+| Optimism 10 | `explorer.optimism.io` | 200 | 527266 | 50, more | pass | in |
+| Polygon 137 | `polygon.blockscout.com` | 200 | 538022 | 50, more | pass | in |
+
+- No host answered with a Cloudflare challenge to this request, Arc included.
+  Arc's transactions endpoint, unproven before, returned real transactions in
+  the expected shape.
+- `optimism.blockscout.com` answers `301` to `explorer.optimism.io` (Optimism's
+  own Blockscout explorer) on the same path. The app refuses redirects, so the
+  `.blockscout.com` host is dropped and the redirect target, probed directly,
+  is the Optimism host.
+- A busy address's page 1 is about 530 KB on the big chains, about half the
+  1 MiB cap. Ten followed wallets read every 5 minutes is at most about 5.4 MB
+  a pass.
+- This widens the rule in "Why this exists": on these chains Blockscout is an
+  ACTIVITY source for followed wallets only. It is still not a balance source
+  outside Robinhood and Arc.
+
 ## Not verified
 
 Named explicitly so no reader mistakes silence for measurement.
