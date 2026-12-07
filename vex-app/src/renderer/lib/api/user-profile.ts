@@ -7,13 +7,23 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
+  type QueryClient,
   type UseMutationResult,
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
 import type { UserProfile, UserProfilePatch } from "@shared/schemas/user-profile.js";
 
-const USER_PROFILE_QUERY_KEY = ["userProfile"] as const;
+export const USER_PROFILE_QUERY_KEY = ["userProfile"] as const;
+
+/**
+ * Re-read the profile. The agent's Profile tool writes it from chat, outside
+ * this renderer's mutation, so Settings and the sidebar refresh when an
+ * approval resolves and when a tool result lands in the transcript.
+ */
+export function invalidateUserProfile(queryClient: QueryClient): Promise<void> {
+  return queryClient.invalidateQueries({ queryKey: USER_PROFILE_QUERY_KEY });
+}
 
 export function useUserProfile(): UseQueryResult<Result<UserProfile>> {
   return useQuery({
@@ -32,7 +42,7 @@ export function useSetUserProfile(): UseMutationResult<
   return useMutation({
     mutationFn: (patch: UserProfilePatch) => window.vex.settings.setUserProfile(patch),
     onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: USER_PROFILE_QUERY_KEY });
+      void invalidateUserProfile(queryClient);
     },
   });
 }

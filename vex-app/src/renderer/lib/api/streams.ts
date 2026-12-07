@@ -80,6 +80,7 @@ import {
 } from "../../stores/streamStore.js";
 import { useIsChatSubmitting } from "./chat.js";
 import { messagesKeys } from "./queryKeys.js";
+import { invalidateUserProfile } from "./user-profile.js";
 
 /** Clear an in-flight preview this long after the last delta (orphan net). */
 export const STREAM_PREVIEW_IDLE_MS = 60_000;
@@ -175,7 +176,15 @@ export function useStreamPreviewSync(sessionId: string | null): void {
     });
 
     const offAppend = window.vex.engine.onTranscriptAppend((event) => {
-      if (event.sessionId !== sessionId || event.role !== "assistant") return;
+      if (event.sessionId !== sessionId) return;
+      // A tool result may be the Profile tool's saved change (the engine
+      // writes it after the card is approved), so the name and zone that
+      // Settings and the sidebar show are re-read.
+      if (event.role === "tool") {
+        void invalidateUserProfile(queryClient);
+        return;
+      }
+      if (event.role !== "assistant") return;
       // The append carries no streamId. Capture the preview that is live NOW —
       // the just-finished stream, since IPC delivers this append before the
       // next stream's first delta. Wait for the persisted row to land in cache,
