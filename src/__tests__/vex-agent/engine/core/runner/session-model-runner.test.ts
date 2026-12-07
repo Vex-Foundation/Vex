@@ -35,10 +35,6 @@ vi.mock("@vex-agent/db/repos/session-reasoning-effort.js", () => ({
   setSessionReasoningEffort: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock("@vex-agent/inference/openrouter/endpoint-failover.js", () => ({
-  clearSessionEndpointState: (...a: unknown[]) => mockClearEndpointState(...a),
-}));
-
 vi.mock("@vex-agent/inference/registry.js", () => ({
   resolveProvider: () => mockResolveProvider(),
 }));
@@ -145,7 +141,14 @@ function provider(id: "openrouter" | "vexcloud" = "vexcloud") {
     const window = WINDOWS[model];
     return window === undefined ? null : config(model, window);
   });
-  return { id, displayName: id, loadConfig };
+  // The provider's own session routing hook: the runner asks it to forget a
+  // session's routing on the model it moves off.
+  const sessionRouting = {
+    resolve: async (c: unknown) => c,
+    switchedEndpointTag: () => null,
+    clear: (...a: unknown[]) => mockClearEndpointState(...a),
+  };
+  return { id, displayName: id, loadConfig, sessionRouting };
 }
 
 function hydrated() {
@@ -280,7 +283,8 @@ describe("the runner entry points run on the session's model", () => {
 
     expect(mockSetModel).toHaveBeenCalledWith("session-1", "vexcloud", PICKED_MODEL);
     expect(loopConfig().model).toBe(PICKED_MODEL);
-    // Moving off the previous pick drops its in-memory failover state.
+    // Moving off the previous pick drops its in-memory routing state, asked of
+    // the provider's session routing hook.
     expect(mockClearEndpointState).toHaveBeenCalledWith("session-1", "google/gemini-3.8-flash");
   });
 

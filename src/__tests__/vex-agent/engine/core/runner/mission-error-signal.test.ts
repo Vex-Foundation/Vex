@@ -13,6 +13,7 @@
 
 import { describe, it, expect } from "vitest";
 import { readMissionErrorSignal } from "../../../../../vex-agent/engine/core/runner/mission-error-signal.js";
+import { INFERENCE_ERROR_CLASSES } from "../../../../../vex-agent/inference/provider-error.js";
 
 describe("readMissionErrorSignal", () => {
   it("reads own-property status/code/causeCode/retryable/name", () => {
@@ -98,5 +99,23 @@ describe("readMissionErrorSignal", () => {
       errorClass: null,
       retryAfterSeconds: null,
     });
+  });
+});
+
+describe("readMissionErrorSignal: the provider-neutral error vocabulary", () => {
+  it("admits every class in the provider-neutral dictionary, and nothing else", () => {
+    for (const name of INFERENCE_ERROR_CLASSES) {
+      const e = Object.assign(new Error("x"), { errorClass: name });
+      expect(readMissionErrorSignal(e).errorClass).toBe(name);
+    }
+    const spoof = Object.assign(new Error("x"), { errorClass: "Error" });
+    expect(readMissionErrorSignal(spoof).errorClass).toBeNull();
+  });
+
+  it("bounds errorType with the provider-neutral label cap", () => {
+    const ok = Object.assign(new Error("x"), { errorType: "  rate_limit_exceeded  " });
+    const long = Object.assign(new Error("x"), { errorType: "x".repeat(65) });
+    expect(readMissionErrorSignal(ok).errorType).toBe("rate_limit_exceeded");
+    expect(readMissionErrorSignal(long).errorType).toBeNull();
   });
 });

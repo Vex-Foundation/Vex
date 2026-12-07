@@ -28,6 +28,7 @@ import {
 } from "./archived-prefix.js";
 import { withAuxReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import { isInferenceConfigured } from "@vex-agent/inference/config.js";
+import { createProviderFromEnv } from "@vex-agent/inference/registry.js";
 
 export const ChunkerOutputSchema = z.object({
   chunks: z.array(
@@ -58,8 +59,8 @@ export interface ChunkerCallResult {
 }
 
 /**
- * Default provider factory — constructs the env-driven OpenRouter provider,
- * fresh PER CALL.
+ * Default provider factory: the env-selected provider from the registry
+ * (`createProviderFromEnv`), fresh PER CALL.
  *
  * The per-call construction is deliberate, not an oversight: the constructor
  * reads the active backend's credential and `AGENT_MODEL` out of `process.env`, which the
@@ -69,8 +70,7 @@ export interface ChunkerCallResult {
  * change would not take effect until the app restarted.
  */
 async function defaultProvider(): Promise<JudgeProvider> {
-  const { OpenRouterProvider } = await import("@vex-agent/inference/openrouter.js");
-  return new OpenRouterProvider();
+  return createProviderFromEnv();
 }
 
 /** The `model` field we need off the otherwise-opaque provider config. */

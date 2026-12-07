@@ -12,6 +12,7 @@ export function fakeInferenceProvider(overrides: Partial<InferenceProvider> = {}
     id: "fake",
     displayName: "Fake",
     loadConfig: async () => null,
+    describeModel: async () => null,
     chatCompletion: vi.fn<InferenceProvider["chatCompletion"]>(),
     chatCompletionSimple: vi.fn<InferenceProvider["chatCompletionSimple"]>(),
     chatCompletionStream: async function* (): AsyncGenerator<StreamChunk> {},

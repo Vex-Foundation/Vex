@@ -31,7 +31,10 @@ vi.mock("../../../vex-agent/inference/openrouter/reasoning-replay.js", async (im
   return { ...actual, REASONING_REPLAY_ENABLED: true };
 });
 
-import { replayFromCompleteDetails } from "@vex-agent/inference/openrouter/reasoning-replay.js";
+import {
+  replayFromCompleteDetails,
+  shouldReplayReasoning,
+} from "@vex-agent/inference/openrouter/reasoning-replay.js";
 import { buildOpenRouterParams } from "@vex-agent/inference/openrouter/params.js";
 import { createReasoningReplayStore } from "@vex-agent/engine/core/turn-loop/reasoning-replay-store.js";
 import type { ProviderMessage, ReasoningReplayPayload } from "@vex-agent/inference/types.js";
@@ -91,7 +94,7 @@ async function simulate(replayOn: boolean): Promise<AttemptRow[]> {
   });
 
   // Run 1: tool, tool, answer. One store for the run, as in `runTurnLoop`.
-  const run1 = createReasoningReplayStore(replayOn);
+  const run1 = createReasoningReplayStore((model) => shouldReplayReasoning(model, replayOn));
   const script = [
     { id: "call-1", output: "{\"usd\":12}" },
     { id: "call-2", output: "{\"sol\":151.2}" },
@@ -117,7 +120,7 @@ async function simulate(replayOn: boolean): Promise<AttemptRow[]> {
 
   // Run 2: the next user turn. A fresh store, as a fresh `runTurnLoop` has.
   tape.push({ role: "user", content: "And ETH?" });
-  const run2 = createReasoningReplayStore(replayOn);
+  const run2 = createReasoningReplayStore((model) => shouldReplayReasoning(model, replayOn));
   const envelope = run2.attach(envelopeOf(tape), MODEL).envelope;
   rows.push({ run: 2, iteration: 0, ...(await provider.bill(envelope.providerMessages)) });
   return rows;

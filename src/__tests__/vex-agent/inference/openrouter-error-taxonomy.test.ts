@@ -23,6 +23,13 @@ import {
   OPENROUTER_ERROR_CLASSES,
 } from "../../../vex-agent/inference/openrouter/error-class.js";
 import { retryAfterSecondsFromHeaders } from "../../../vex-agent/inference/openrouter/retry-after.js";
+import {
+  attachProviderName,
+  boundedErrorType,
+  INFERENCE_ERROR_CLASSES,
+  readProviderErrorSignal,
+} from "../../../vex-agent/inference/provider-error.js";
+import { boundedErrorType as openRouterBoundedErrorType } from "../../../vex-agent/inference/openrouter/provider-signals.js";
 import { readMissionErrorSignal } from "../../../vex-agent/engine/core/runner/mission-error-signal.js";
 
 function field(err: Error, key: string): unknown {
@@ -229,5 +236,79 @@ describe("readMissionErrorSignal — widened taxonomy", () => {
     expect(signal.errorType).toBeNull();
     expect(signal.errorClass).toBeNull();
     expect(signal.retryAfterSeconds).toBeNull();
+  });
+});
+
+describe("provider-neutral error signal: the provider is named", () => {
+  it("names OpenRouter by default", () => {
+    const normalized = normalizeOpenRouterError(new Error("boom"), "chat completion");
+    expect(field(normalized, "providerName")).toBe("OpenRouter");
+    expect(readProviderErrorSignal(normalized).providerName).toBe("OpenRouter");
+  });
+
+  it("names Vex Inference when that backend raised it", () => {
+    const raw = new Error("payment required");
+    raw.name = "PaymentRequiredResponseError";
+    Object.assign(raw, { statusCode: 402 });
+
+    const normalized = normalizeOpenRouterError(raw, "chat completion", "Vex Inference");
+    const signal = readProviderErrorSignal(normalized);
+    expect(signal.providerName).toBe("Vex Inference");
+    expect(signal.status).toBe(402);
+    expect(signal.errorClass).toBe("PaymentRequiredResponseError");
+  });
+
+  it("names the provider on a non-object throw too", () => {
+    const normalized = normalizeOpenRouterError("socket hang up", "chat completion", "Vex Inference");
+    expect(field(normalized, "providerName")).toBe("Vex Inference");
+  });
+
+  it("keeps the provider name across re-normalization", () => {
+    const once = normalizeOpenRouterError(new Error("x"), "streaming chat completion", "Vex Inference");
+    const twice = normalizeOpenRouterError(once, "streaming chat completion (mid-stream)", "Vex Inference");
+    expect(field(twice, "providerName")).toBe("Vex Inference");
+  });
+
+  it("attaches the name non-enumerably, so a serializer never carries it", () => {
+    const err = attachProviderName(new Error("x"), "OpenRouter");
+    expect(Object.keys(err)).not.toContain("providerName");
+  });
+
+  it("rejects an unusable name rather than attaching it", () => {
+    const err = attachProviderName(new Error("x"), "n".repeat(200));
+    expect(field(err, "providerName")).toBeUndefined();
+    expect(readProviderErrorSignal(err).providerName).toBeNull();
+  });
+
+  it("reads all-null off a non-Error", () => {
+    expect(readProviderErrorSignal("nope")).toEqual({
+      providerName: null,
+      status: null,
+      errorClass: null,
+      errorType: null,
+      retryAfterSeconds: null,
+    });
+  });
+
+  it("re-validates what it reads: an arbitrary throw cannot widen the vocabulary", () => {
+    const err = new Error("x");
+    Object.assign(err, {
+      providerName: 42,
+      errorClass: "AttackerSuppliedClass",
+      retryAfterSeconds: 1.5,
+      statusCode: Number.NaN,
+    });
+    expect(readProviderErrorSignal(err)).toEqual({
+      providerName: null,
+      status: null,
+      errorClass: null,
+      errorType: null,
+      retryAfterSeconds: null,
+    });
+  });
+
+  it("owns the class dictionary and the error-type bound the OpenRouter modules re-export", () => {
+    expect(OPENROUTER_ERROR_CLASSES).toBe(INFERENCE_ERROR_CLASSES);
+    expect(openRouterBoundedErrorType).toBe(boundedErrorType);
   });
 });

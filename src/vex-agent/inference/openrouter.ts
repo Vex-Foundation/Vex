@@ -35,6 +35,9 @@ import type {
   InferenceRequestContext,
   InferenceResponse,
   InferenceUsage,
+  ModelInfo,
+  RequestBodyMeasureArgs,
+  SessionRoutingHook,
   StreamChunk,
   ProviderBalance,
   ProviderMessage,
@@ -55,7 +58,7 @@ import { createInferenceClient, resolveInferenceConnection } from "./openrouter/
 import { emitMaxTokensClampNotice, noteVexInferenceTurn } from "./inference-notice-bus.js";
 
 import logger from "@utils/logger.js";
-import { normalizeOpenRouterError } from "./openrouter/errors.js";
+import { normalizeOpenRouterError, type OpenRouterBackendName } from "./openrouter/errors.js";
 import { isInferenceTimeout } from "./attempt-timing.js";
 import { nameAsInferenceTimeout } from "./inference-timeout.js";
 import { extractUsage, parseNonStreamingResponse } from "./openrouter/mappers.js";
@@ -63,18 +66,21 @@ import { buildOpenRouterParams } from "./openrouter/params.js";
 import { REASONING_REPLAY_ENABLED, shouldReplayReasoning } from "./openrouter/reasoning-replay.js";
 import { computeRequestCost } from "./openrouter/cost.js";
 import { consumeOpenRouterStream } from "./openrouter/stream.js";
+import { measureOpenRouterRequestBodyBytes } from "./openrouter/request-bytes.js";
 import { requireNonEmptyOpenRouterStream } from "./openrouter/non-empty-stream.js";
 import { withRoundSignal, type RoundObservers } from "./openrouter/round-fetch.js";
 import type { MaxTokensClamp } from "./openrouter/max-tokens-clamp.js";
 import { asChatResult, asEventStream } from "./openrouter/chat-send.js";
 import {
   fetchModelInferenceConfig,
+  fetchModelInfo,
   type ModelConfigFetchResult,
 } from "./openrouter/model-catalog.js";
 import { observeRoutingMetadata } from "./openrouter/routing-metadata.js";
 import { composeRequestDeadline } from "./openrouter/request-deadline.js";
 import {
   sendWithEndpointFailover,
+  sessionRoutingFromFailoverDeps,
   type EndpointFailoverDeps,
 } from "./openrouter/endpoint-failover.js";
 import { loadEndpointCandidates } from "./openrouter/endpoint-failover/endpoint-candidates.js";
@@ -108,7 +114,7 @@ interface LoadConfigOptions {
 export class OpenRouterProvider implements InferenceProvider {
   /** `openrouter` (bring your own key) or `vexcloud`; also stamped on every config. */
   readonly id: ProviderType;
-  readonly displayName: string;
+  readonly displayName: OpenRouterBackendName;
 
   private readonly model: string;
   private readonly contextLimit: number;
@@ -119,6 +125,15 @@ export class OpenRouterProvider implements InferenceProvider {
   /** Pinned endpoint tag from `OPENROUTER_ENDPOINT_TAG`; undefined ⇒ Auto. */
   private readonly endpointTag: string | undefined;
   private readonly client: OpenRouter;
+
+  /**
+   * Session routing over the endpoint failover: where a session currently
+   * runs, after a capacity switch. Built from `failoverDeps()`, read per call,
+   * so Vex Cloud (routing disabled) passes every config through unchanged.
+   */
+  readonly sessionRouting: SessionRoutingHook = sessionRoutingFromFailoverDeps(() =>
+    this.failoverDeps(),
+  );
 
   // ── loadConfig cache (F4, keyed by model for F06) ───────────────
   // `loadConfig()` is called once per turn but `/models` pricing is stable.
@@ -377,6 +392,30 @@ export class OpenRouterProvider implements InferenceProvider {
     });
   }
 
+  // ── describeModel (uncached catalogue read) ─────────────────────
+  //
+  // The provider-neutral model read: the same `/models` row `loadConfig`
+  // reads, reported as the catalogue states it. No operator clamp, no price
+  // fallback to zero, no cache: callers ask rarely (setup, Settings, a model
+  // switch), and an answer that is an hour stale would be worse than one
+  // more catalogue request.
+
+  async describeModel(model: string): Promise<ModelInfo | null> {
+    return fetchModelInfo(this.client, model);
+  }
+
+  // ── request size and reasoning replay (asked by the engine) ─────
+
+  /** The OpenRouter wire body's exact size (`openrouter/request-bytes.ts`). */
+  measureRequestBodyBytes(args: RequestBodyMeasureArgs): number | null {
+    return measureOpenRouterRequestBodyBytes(args);
+  }
+
+  /** The R-7 family gate with the shipped switch (`openrouter/reasoning-replay.ts`). */
+  replaysReasoningFor(model: string): boolean {
+    return shouldReplayReasoning(model, REASONING_REPLAY_ENABLED);
+  }
+
   // ── chatCompletion (non-streaming, with tools) ──────────────────
 
   async chatCompletion(
@@ -423,7 +462,7 @@ export class OpenRouterProvider implements InferenceProvider {
           // Normalized INSIDE the attempt: the failover classifier reads the
           // lean own-properties this attaches (`statusCode`, `limitSource`, …),
           // and a raw SDK error would carry none of them.
-          throw normalizeOpenRouterError(err, "chat completion");
+          throw normalizeOpenRouterError(err, "chat completion", this.displayName);
         }
       },
       config,
@@ -492,7 +531,7 @@ export class OpenRouterProvider implements InferenceProvider {
             "simple chat completion",
           );
         } catch (err) {
-          throw normalizeOpenRouterError(err, "simple chat completion");
+          throw normalizeOpenRouterError(err, "simple chat completion", this.displayName);
         }
       },
       config,
@@ -558,7 +597,7 @@ export class OpenRouterProvider implements InferenceProvider {
       // AND message redaction).
       yield* stream;
     } catch (err) {
-      const normalized = normalizeOpenRouterError(err, "streaming chat completion (mid-stream)");
+      const normalized = normalizeOpenRouterError(err, "streaming chat completion (mid-stream)", this.displayName);
       // A deadline that cuts the body off mid-stream reaches here as the
       // signal's own `TimeoutError`, which the SDK never wraps, so the
       // normalized error would be a plain `Error` and the attempt would be
@@ -613,7 +652,7 @@ export class OpenRouterProvider implements InferenceProvider {
         "streaming chat completion",
       );
     } catch (err) {
-      throw normalizeOpenRouterError(err, "streaming chat completion");
+      throw normalizeOpenRouterError(err, "streaming chat completion", this.displayName);
     }
   }
 

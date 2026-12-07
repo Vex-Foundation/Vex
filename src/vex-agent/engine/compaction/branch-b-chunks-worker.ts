@@ -52,7 +52,7 @@ import logger from "@utils/logger.js";
 import { emitPreparationBranchPermanentlyFailedBug } from "./bug-emit.js";
 import { emitPreparationCommitted } from "./preparation-event-emit.js";
 import { hasBranchProviderConfig, type BranchProviderFactory } from "./branch-provider-call.js";
-import type { EndpointFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
 import { startBranchHeartbeat, type BranchLeaseHeartbeat } from "./branch-heartbeat.js";
 import { buildBudgetValidChunksSnapshot } from "./chunks-budget-guard.js";
 import {
@@ -72,8 +72,8 @@ export type ChunksTickOutcome =
 
 export interface ChunksTickDeps {
   readonly makeProvider?: BranchProviderFactory;
-  /** Endpoint-candidate source for the session's effective endpoint. */
-  readonly failoverDeps?: EndpointFailoverDeps;
+  /** Session routing for the session's effective endpoint (test seam). */
+  readonly sessionRouting?: SessionRoutingHook;
 }
 
 export async function runChunksBranchTick(

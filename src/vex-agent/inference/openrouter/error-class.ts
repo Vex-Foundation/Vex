@@ -25,40 +25,15 @@
  * minification).
  */
 
+import { INFERENCE_ERROR_CLASSES } from "../provider-error.js";
+
 /**
- * Closed set of SDK error class names. 15 status-mapped response errors, the
- * base + default fallback, 2 validation errors, and 5 status-less transports.
+ * Closed set of SDK error class names. The dictionary itself now lives in the
+ * provider-neutral `provider-error.ts`, so callers outside the inference layer
+ * read it without importing OpenRouter internals; this name stays for the
+ * OpenRouter modules and tests that already use it.
  */
-export const OPENROUTER_ERROR_CLASSES: ReadonlySet<string> = new Set([
-  // 15 status-mapped response errors
-  "BadRequestResponseError",
-  "UnauthorizedResponseError",
-  "PaymentRequiredResponseError",
-  "ForbiddenResponseError",
-  "NotFoundResponseError",
-  "RequestTimeoutResponseError",
-  "ConflictResponseError",
-  "PayloadTooLargeResponseError",
-  "UnprocessableEntityResponseError",
-  "TooManyRequestsResponseError",
-  "InternalServerResponseError",
-  "BadGatewayResponseError",
-  "ServiceUnavailableResponseError",
-  "EdgeNetworkTimeoutResponseError",
-  "ProviderOverloadedResponseError",
-  // base + the real catch-all for any other 4XX/5XX
-  "OpenRouterError",
-  "OpenRouterDefaultError",
-  // validation — "the provider answered, we could not read it"
-  "ResponseValidationError",
-  "SDKValidationError",
-  // transport — status-less, distinguished ONLY by name
-  "UnexpectedClientError",
-  "InvalidRequestError",
-  "RequestAbortedError",
-  "RequestTimeoutError",
-  "ConnectionError",
-]);
+export const OPENROUTER_ERROR_CLASSES: ReadonlySet<string> = INFERENCE_ERROR_CLASSES;
 
 /**
  * Read the SDK error class name off a thrown value, admitting ONLY members of

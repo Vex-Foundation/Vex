@@ -67,6 +67,9 @@ const { executeTurn } = await import("../../../../vex-agent/engine/core/turn.js"
 const { commitEndpointSwitch, resetAllSessionEndpointState } = await import(
   "../../../../vex-agent/inference/openrouter/endpoint-failover/session-endpoint-state.js"
 );
+const { sessionRoutingFromFailoverDeps } = await import(
+  "../../../../vex-agent/inference/openrouter/endpoint-failover.js"
+);
 const { streamDeltaBus } = await import("../../../../vex-agent/engine/events/index.js");
 
 describe("turn", () => {
@@ -509,7 +512,9 @@ describe("turn — cost is priced against the switched endpoint (owner decision 
         currency: "USD",
         breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
       }),
-      failoverDeps: () => ({ loadCandidates: async () => [SWITCHED] }),
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+        loadCandidates: async () => [SWITCHED],
+      })),
     };
   }
 
@@ -597,6 +602,8 @@ describe("turn - inference attempt timing", () => {
 
   function streaming(chunks: StreamChunk[], opts: { throwAfter?: Error } = {}): InferenceProvider {
     return fakeInferenceProvider({
+      // OpenRouter's session routing, so the recorder can read a switch.
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({ loadCandidates: async () => [] })),
       chatCompletionStream: async function* (): AsyncGenerator<StreamChunk> {
         for (const chunk of chunks) yield chunk;
         if (opts.throwAfter) throw opts.throwAfter;

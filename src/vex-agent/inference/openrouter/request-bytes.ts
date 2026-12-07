@@ -28,12 +28,7 @@
  */
 
 import { ChatRequest$outboundSchema } from "@openrouter/sdk/models/chatrequest.js";
-import type {
-  InferenceConfig,
-  InferenceRequestContext,
-  ProviderMessage,
-  ToolDefinition,
-} from "../types.js";
+import type { RequestBodyMeasureArgs } from "../types.js";
 import { buildOpenRouterParams } from "./params.js";
 
 /**
@@ -53,13 +48,11 @@ const MEASURE_WITH_STREAM = false;
  * `null` is a fail-closed signal, not an error to swallow into a number: the
  * caller must not proceed as if it had measured anything. Rejection here means
  * the request itself would fail at send time.
+ *
+ * `OpenRouterProvider.measureRequestBodyBytes` answers with this, so the
+ * engine asks the provider rather than importing it.
  */
-export function measureOpenRouterRequestBodyBytes(args: {
-  readonly messages: ProviderMessage[];
-  readonly tools: ToolDefinition[];
-  readonly config: InferenceConfig;
-  readonly context?: InferenceRequestContext;
-}): number | null {
+export function measureOpenRouterRequestBodyBytes(args: RequestBodyMeasureArgs): number | null {
   const params = buildOpenRouterParams(
     args.messages,
     args.tools,

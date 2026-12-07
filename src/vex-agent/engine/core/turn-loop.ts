@@ -75,7 +75,6 @@ import {
 import { classifyInferenceError } from "@vex-agent/inference/attempt-timing.js";
 import { withPersistTiming } from "./turn-loop/persist-timing.js";
 import { createReasoningReplayStore } from "./turn-loop/reasoning-replay-store.js";
-import { REASONING_REPLAY_ENABLED } from "@vex-agent/inference/openrouter/reasoning-replay.js";
 
 // Per-iteration helpers (pure async; thread state explicitly through args/returns):
 import { runCriticalBandStep } from "./turn-loop/critical-band-step.js";
@@ -288,7 +287,11 @@ async function runTurnLoopBody(
   // Provider reasoning handed back within THIS run's tool loop (Kairos R-7).
   // Memory only and scoped to this loop; switched off it records nothing and
   // leaves every envelope untouched. See `turn-loop/reasoning-replay-store.ts`.
-  const reasoningReplay = createReasoningReplayStore(REASONING_REPLAY_ENABLED);
+  // Replay is the provider's to offer: one without `replaysReasoningFor` never
+  // replays, and the store then records nothing.
+  const reasoningReplay = createReasoningReplayStore(
+    (model) => provider.replaysReasoningFor?.(model) ?? false,
+  );
   // A text answer the output limit cut short, held back (not persisted) while
   // ONE continuation call finishes it. See `runner/cutoff-continuation.ts`.
   let cutoff: CutOffAnswer | null = null;
@@ -581,6 +584,7 @@ async function runTurnLoopBody(
       missionRunId: context.missionRunId ?? null,
       sessionPermission: context.sessionPermission,
       preparationBypassesBarrier: stack.preparationBypassesBarrier,
+      provider,
       providerMessages: envelope.providerMessages,
       tools: stack.tools,
       config: callConfig,

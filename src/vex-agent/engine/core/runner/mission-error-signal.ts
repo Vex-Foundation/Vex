@@ -6,7 +6,8 @@
  * duplicates the same reader idiom locally instead of importing this module).
  *
  * Own-properties ONLY — this never walks `.cause`. The OpenRouter normalizer
- * contract (`inference/openrouter/errors.ts`) guarantees a normalized error
+ * contract (each provider's normalizer; OpenRouter's is
+ * `inference/openrouter/errors.ts`) guarantees a normalized error
  * carries no `.cause` (walking would re-open the exact PII/body re-leak path
  * the normalizer exists to close), and walking an arbitrary caller's `.cause`
  * chain here would let something like `ABORT_ERR` buried at depth 1+ get
@@ -14,8 +15,10 @@
  * at this layer.
  */
 
-import { OPENROUTER_ERROR_CLASSES } from "../../../inference/openrouter/error-class.js";
-import { boundedErrorType } from "../../../inference/openrouter/provider-signals.js";
+import {
+  boundedErrorClassName,
+  boundedErrorType,
+} from "../../../inference/provider-error.js";
 
 /** Validated own-property signals read off a thrown value's transport shape. */
 export interface MissionErrorSignal {
@@ -31,8 +34,9 @@ export interface MissionErrorSignal {
    */
   readonly errorType: string | null;
   /**
-   * SDK error class name from the CLOSED dictionary in
-   * `inference/openrouter/error-class.ts`. The only discriminator for the six
+   * SDK error class name from the CLOSED dictionary in the provider-neutral
+   * `inference/provider-error.ts` (an unknown value is rejected, the opposite
+   * posture to `errorType`, whose open enum survives verbatim). The only discriminator for the six
    * status-less SDK shapes, which would otherwise arrive here as `status:
    * null` and be indistinguishable from an unclassifiable failure.
    */
@@ -92,16 +96,6 @@ function causeCodeField(err: Error, key: string): string | null {
   return typeof v === "string" && ERRNO_SHAPE.test(v) ? v : null;
 }
 
-/**
- * `errorClass` is a CLOSED dictionary, so an unknown value is rejected — the
- * opposite posture to `errorType`, whose open enum must survive verbatim.
- */
-function boundedErrorClassName(value: unknown): string | null {
-  return typeof value === "string" && OPENROUTER_ERROR_CLASSES.has(value)
-    ? value
-    : null;
-}
-
 /** Positive whole seconds only — the same bound the inference layer applied. */
 function retryAfterSecondsField(err: Error, key: string): number | null {
   const v = field(err, key);
@@ -127,7 +121,7 @@ export function readMissionErrorSignal(err: unknown): MissionErrorSignal {
     retryable: booleanField(err, "retryable"),
     name: stringField(err, "name"),
     // Re-validated here rather than trusted: this reader is fed by arbitrary
-    // thrown values, not only by `normalizeOpenRouterError` output.
+    // thrown values, not only by a provider normalizer's output.
     errorType: boundedErrorType(field(err, "errorType")),
     errorClass: boundedErrorClassName(field(err, "errorClass")),
     retryAfterSeconds: retryAfterSecondsField(err, "retryAfterSeconds"),

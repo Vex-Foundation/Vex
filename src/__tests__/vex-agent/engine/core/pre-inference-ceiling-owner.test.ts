@@ -37,6 +37,12 @@ vi.mock("../../../../vex-agent/db/repos/compaction-preparations/index.js", () =>
     mockReadPreparationState(...a),
 }));
 
+const { measureOpenRouterRequestBodyBytes } = await import(
+  "../../../../vex-agent/inference/openrouter/request-bytes.js"
+);
+/** The OpenRouter provider's own measure, as `OpenRouterProvider` exposes it. */
+const OPENROUTER = { measureRequestBodyBytes: measureOpenRouterRequestBodyBytes };
+
 const { checkPreInferenceGate } = await import(
   "../../../../vex-agent/engine/core/turn-loop/pre-inference-ceiling.js"
 );
@@ -87,6 +93,7 @@ describe("pre-inference ceiling — lease ownership reaches the critical ladder"
       missionRunId: null,
       sessionPermission: "restricted",
       preparationBypassesBarrier: true,
+      provider: OPENROUTER,
       providerMessages: MESSAGES,
       tools: TOOLS,
       config: CONFIG,
@@ -117,6 +124,7 @@ describe("pre-inference ceiling — lease ownership reaches the critical ladder"
       missionRunId: null,
       sessionPermission: "restricted",
       preparationBypassesBarrier: true,
+      provider: OPENROUTER,
       providerMessages: MESSAGES,
       tools: TOOLS,
       config: CONFIG,

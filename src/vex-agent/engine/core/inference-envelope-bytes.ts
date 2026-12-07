@@ -15,11 +15,12 @@
  *
  * TWO CONSERVATIVE STEPS, BOTH JUSTIFIED
  *
- * 1. BYTES: `measureInferenceEnvelopeBytes` does not estimate. It serializes
- *    the request exactly as the provider SDK does (see
- *    `inference/openrouter/request-bytes.ts`), so the byte count is the real
- *    body, including tool definitions, normalized schemas, routing, reasoning,
- *    tool choice and sticky session id.
+ * 1. BYTES: `measureInferenceEnvelopeBytes` does not estimate. It asks the
+ *    provider for the size of the body it would send
+ *    (`InferenceProvider.measureRequestBodyBytes`; OpenRouter serializes the
+ *    request exactly as its SDK does), so the byte count is the real body,
+ *    including tool definitions, normalized schemas, routing, reasoning, tool
+ *    choice and sticky session id.
  *
  * 2. BYTES → TOKENS: `BYTES_PER_TOKEN_LOWER_BOUND = 1`. Every token the
  *    provider bills for is drawn from text present in that body, and no token
@@ -39,11 +40,11 @@
 
 import type {
   InferenceConfig,
+  InferenceProvider,
   InferenceRequestContext,
   ProviderMessage,
   ToolDefinition,
 } from "@vex-agent/inference/types.js";
-import { measureOpenRouterRequestBodyBytes } from "@vex-agent/inference/openrouter/request-bytes.js";
 
 /**
  * Minimum UTF-8 bytes a billed prompt token can occupy. See the module doc —
@@ -70,31 +71,31 @@ export type PreInferenceCeilingOutcome =
   | { readonly kind: "ok"; readonly projectedTokensLowerBound: number }
   | { readonly kind: "breach"; readonly projectedTokensLowerBound: number };
 
+/** The provider surface the measurement needs: its own, optional, measure. */
+export type RequestBodyMeasurer = Pick<InferenceProvider, "measureRequestBodyBytes">;
+
 /**
  * Measure the request that WOULD be sent for this envelope.
  *
- * Provider-specific by necessity — the byte count is only meaningful against a
- * real wire format. Both providers in `inference/registry.ts` send the
- * OpenRouter wire format through the same `buildOpenRouterParams` (Vex Cloud
- * is an OpenRouter-dialect gateway), so both are measured by it; any other
- * provider must add its own exact measurement here rather than inherit
- * OpenRouter's, and until it does it measures as `unmeasurable`, which fails
- * closed to the ordinary barrier instead of guessing its wire size.
+ * Provider-specific by necessity: the byte count is only meaningful against a
+ * real wire format, so the PROVIDER answers it. OpenRouter (and Vex Cloud, an
+ * OpenRouter-dialect gateway) measures through the same `buildOpenRouterParams`
+ * it sends with. A provider with no measure of its own is `unmeasurable`,
+ * which fails closed to the ordinary barrier instead of guessing its wire
+ * size; so is a request the provider could not encode.
  */
-/** Providers whose requests are built by `buildOpenRouterParams`. */
-const OPENROUTER_WIRE_PROVIDERS: ReadonlySet<string> = new Set(["openrouter", "vexcloud"]);
-
 export function measureInferenceEnvelopeBytes(args: {
+  readonly provider: RequestBodyMeasurer;
   readonly providerMessages: ProviderMessage[];
   readonly tools: ToolDefinition[];
   readonly config: InferenceConfig;
   readonly context?: InferenceRequestContext;
 }): EnvelopeMeasurement {
-  if (!OPENROUTER_WIRE_PROVIDERS.has(args.config.provider)) {
+  if (args.provider.measureRequestBodyBytes === undefined) {
     return { kind: "unmeasurable", provider: args.config.provider };
   }
 
-  const bytes = measureOpenRouterRequestBodyBytes({
+  const bytes = args.provider.measureRequestBodyBytes({
     messages: args.providerMessages,
     tools: args.tools,
     config: args.config,
