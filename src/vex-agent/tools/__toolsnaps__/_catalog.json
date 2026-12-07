@@ -20,7 +20,6 @@
     "AgentScan",
     "Watchlist",
     "PriceAlert",
-    "FollowedWallets",
     "MissionStop",
     "LoopDefer",
     "ChainRead",
@@ -46,7 +45,7 @@
     "BoardCompose"
   ],
   "maxDiscoveredToolsPerSession": 41,
-  "maxSimultaneousModelVisibleTools": 84,
+  "maxSimultaneousModelVisibleTools": 83,
   "protocolToolIds": [
     "dexscreener.candles",
     "dexscreener.chains",

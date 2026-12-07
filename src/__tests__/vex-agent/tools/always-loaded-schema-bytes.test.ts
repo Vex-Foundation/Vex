@@ -152,6 +152,16 @@
  *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
  *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
  *    mission run / restricted  measured 113,913 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, FollowedWallets hidden in mission runs (owner decision).
+ *  `FollowedWallets` now declares `hiddenInMissionRun` beside
+ *  `hiddenInMissionSetup`: no running mission needs to follow a wallet, so it
+ *  stops paying for one. The mission-run block falls by 528 B and its COUNT
+ *  from 37 to 36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
+ *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
+ *    mission run / restricted  measured 113,385 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";

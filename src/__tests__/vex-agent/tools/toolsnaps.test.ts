@@ -155,8 +155,11 @@ describe("tool contract snapshots", () => {
     // and mission runs, and the baseline is an active run.
     // 42 -> 43, worst case 83 -> 84: `FollowedWallets` is hidden in mission
     // setup only, so the baseline's active run still offers it.
-    expect(internalVisibleOrder).toHaveLength(43);
-    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(84);
+    // 43 -> 42, worst case 84 -> 83: `FollowedWallets` is now hidden in
+    // mission runs too (owner decision). `AskUser` is hidden there from the
+    // start, so it never entered this count.
+    expect(internalVisibleOrder).toHaveLength(42);
+    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(83);
   });
 
   it("derives its env gates from the live catalogs", () => {
