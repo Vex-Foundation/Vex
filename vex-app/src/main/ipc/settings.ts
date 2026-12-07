@@ -376,8 +376,16 @@ export function registerSettingsHandlers(): Array<() => void> {
       domain: "settings",
       inputSchema: setNotificationPreferencesInputSchema,
       outputSchema: preferencesSchema,
-      handle: async ({ priceAlertsOs }): Promise<Result<Preferences>> => {
-        const next = await preferencesStore.update({ notifications: { priceAlertsOs } });
+      handle: async (input): Promise<Result<Preferences>> => {
+        // `update` merges one level deep, so the switch left out is read back
+        // and kept rather than reset.
+        const { notifications } = await preferencesStore.load();
+        const next = await preferencesStore.update({
+          notifications: {
+            priceAlertsOs: input.priceAlertsOs ?? notifications.priceAlertsOs,
+            walletActivityOs: input.walletActivityOs ?? notifications.walletActivityOs,
+          },
+        });
         return ok(next);
       },
     })

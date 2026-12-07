@@ -8,6 +8,9 @@ import {
   alertUnitWords,
   firedAlertSentence,
   formatAlertPrice,
+  LOCKED_WALLET_ACTIVITY_BODY,
+  shortWalletAddress,
+  walletActivitySentence,
 } from "../alerts-copy.js";
 
 describe("alerts copy", () => {
@@ -82,5 +85,39 @@ describe("alerts copy on Lighter markets", () => {
 
   it("gives a token no unit, whatever bundle size it is handed", () => {
     expect(alertUnitWords({ label: "WETH", chain: "base", bundleSize: 1000 })).toBeNull();
+  });
+});
+
+describe("followed wallet copy", () => {
+  const EVM = "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045";
+
+  it("says the count, the direction and the chain, with the user's label", () => {
+    expect(walletActivitySentence({ chain: "base", address: EVM, label: "Vitalik", count: 3, capped: false, direction: "received" })).toBe(
+      "Vitalik on Base: 3 new transactions, the newest received.",
+    );
+    expect(walletActivitySentence({ chain: "ethereum", address: EVM, label: "Vitalik", count: 1, capped: false, direction: "sent" })).toBe(
+      "Vitalik on Ethereum: 1 new transaction, the newest sent.",
+    );
+    expect(walletActivitySentence({ chain: "base", address: EVM, label: "Me", count: 2, capped: false, direction: "self" })).toBe(
+      "Me on Base: 2 new transactions, the newest to itself.",
+    );
+  });
+
+  it("says 50+ for a lower bound, and no direction on Solana", () => {
+    expect(
+      walletActivitySentence({ chain: "solana", address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM", label: null, count: 50, capped: true, direction: null }),
+    ).toBe("9WzDXw...AWWM on Solana: 50+ new transactions.");
+  });
+
+  it("shortens an address with no label", () => {
+    expect(shortWalletAddress(EVM)).toBe("0xd8dA...6045");
+    expect(walletActivitySentence({ chain: "base", address: EVM, label: null, count: 2, capped: false, direction: "sent" })).toContain(
+      "0xd8dA...6045 on Base",
+    );
+  });
+
+  it("keeps the locked text free of any wallet detail", () => {
+    expect(LOCKED_WALLET_ACTIVITY_BODY).toBe("A wallet you follow made new transactions. Unlock Vex to see it.");
+    expect(LOCKED_WALLET_ACTIVITY_BODY).not.toMatch(/0x|\d/);
   });
 });

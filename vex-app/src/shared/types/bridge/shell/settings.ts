@@ -52,7 +52,7 @@ export interface SettingsBridge {
   readonly setTelemetryConsent: (input: {
     readonly enabled: boolean;
   }) => Promise<Result<Preferences>>;
-  /** The OS notifications main raises outside a turn (F01 price alerts). */
+  /** The OS notifications main raises outside a turn: price alerts and followed-wallet activity. Either switch, or both. */
   readonly setNotificationPreferences: (
     input: SetNotificationPreferencesInput,
   ) => Promise<Result<Preferences>>;

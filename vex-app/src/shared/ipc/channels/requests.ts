@@ -416,7 +416,8 @@ export const CH = {
     recheckUserMcpServer: "vex:settings:recheckUserMcpServer",
     getPreferences: "vex:settings:getPreferences",
     setTelemetryConsent: "vex:settings:setTelemetryConsent",
-    // The OS notifications main raises outside a turn (F01 price alerts).
+    // The OS notifications main raises outside a turn (F01 price alerts,
+    // followed-wallet activity).
     setNotificationPreferences: "vex:settings:setNotificationPreferences",
     getLighterIntegration: "vex:settings:getLighterIntegration",
     setLighterIntegration: "vex:settings:setLighterIntegration",
