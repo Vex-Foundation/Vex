@@ -31,11 +31,19 @@
 import { CH } from "@shared/ipc/channels.js";
 import { err, type Result } from "@shared/ipc/result.js";
 import {
+  OPENAI_COMPATIBLE_KEY_NAMES,
   providerPersistInputSchema,
   providerPersistResultSchema,
+  type OpenAICompatiblePersistInput,
   type ProviderPersistResult,
   type VexCloudPersistInput,
 } from "@shared/schemas/provider.js";
+import { checkBaseUrl } from "@vex-agent/inference/openai-compatible/base-url.js";
+import { getOpenAICompatiblePreset } from "@vex-agent/inference/openai-compatible/presets.js";
+import { lookupModel } from "@vex-agent/inference/model-data/lookup.js";
+import { verifyOpenAICompatibleConnection } from "../../onboarding/openai-compatible-test-client.js";
+import { readEnvValue } from "../../onboarding/env-state.js";
+import { ENV_FILE } from "../../paths/config-dir.js";
 import { loadProviderModelCatalog } from "../../onboarding/provider-model-catalog.js";
 import { readVexCloudAccount } from "../../vex-cloud/account.js";
 import { vexCloudRefusalError } from "../../vex-cloud/outcome.js";
@@ -162,6 +170,144 @@ async function persistVexCloud(
   };
 }
 
+function onboardingError(
+  code: "provider.api_key_required" | "provider.context_window_required" | "validation.invalid_input",
+  message: string,
+  correlationId: string,
+): Result<never> {
+  return err({
+    code,
+    domain: "onboarding",
+    message,
+    retryable: true,
+    userActionable: true,
+    redacted: true,
+    correlationId,
+  });
+}
+
+/**
+ * Verify-then-persist for an OpenAI-compatible provider.
+ *
+ *   0. The address: the preset's own, or the Custom address re-checked here
+ *      with the engine's rule (https anywhere, http only on localhost).
+ *   1. The context window: a model the bundled price table does not know
+ *      MUST come with the user's window, or the engine would size every turn
+ *      to `AGENT_CONTEXT_LIMIT`. Refused by name before any call is made.
+ *   2. The key: supplied, or the one stored for THIS preset. A Custom key is
+ *      kept only for the address it was saved with, so a stored key never
+ *      follows a changed address. A preset that needs a key and has none is
+ *      refused by name.
+ *   3. ONE real tool-carrying call. Nothing is written unless it succeeds.
+ *   4. Write under the env lock, reload `.env`, reset the engine's provider.
+ *
+ * The key never crosses IPC back to the renderer and is never logged.
+ */
+async function persistOpenAICompatible(
+  input: OpenAICompatiblePersistInput,
+  ctx: HandlerContext,
+): Promise<Result<ProviderPersistResult>> {
+  const preset = getOpenAICompatiblePreset(input.preset);
+  const model = input.model.trim();
+
+  let baseUrl = preset.baseUrl;
+  if (baseUrl === null) {
+    const checked = checkBaseUrl(input.baseUrl ?? "");
+    if (!checked.ok) {
+      return onboardingError(
+        "validation.invalid_input",
+        `The endpoint address is not allowed (${checked.reason}). Use https, or http only for localhost or 127.0.0.1.`,
+        ctx.requestId,
+      );
+    }
+    baseUrl = checked.url;
+  }
+
+  const known = lookupModel(preset.id, model);
+  const windowKnown = known !== null && known.contextWindow !== null;
+  if (!windowKnown && input.contextWindow === undefined) {
+    log.info(
+      `[ipc:vex:onboarding:providerPersist] errCode=provider.context_window_required correlationId=${ctx.requestId}`,
+    );
+    return onboardingError(
+      "provider.context_window_required",
+      `Vex does not know this model's context window. Enter it (in tokens) from the ${preset.displayName} model page, then save.`,
+      ctx.requestId,
+    );
+  }
+
+  const keyName = OPENAI_COMPATIBLE_KEY_NAMES[preset.id];
+  let apiKey: string | null = input.apiKey ?? null;
+  if (apiKey === null) {
+    const stored = await readUnlockedSecret(keyName);
+    if (!stored.ok) return stored;
+    apiKey = stored.data;
+    if (apiKey !== null && preset.id === "custom") {
+      const savedUrl = await readEnvValue(ENV_FILE, "AGENT_BASE_URL");
+      const saved = savedUrl === null ? null : checkBaseUrl(savedUrl);
+      if (saved === null || !saved.ok || saved.url !== baseUrl) {
+        return onboardingError(
+          "provider.api_key_required",
+          "The stored key was saved for a different address. Enter the key for this address, then save.",
+          ctx.requestId,
+        );
+      }
+    }
+    if (apiKey === null && preset.keyRequirement === "required") {
+      return onboardingError(
+        "provider.api_key_required",
+        `No ${preset.displayName} API key is stored yet. Enter your key to save this configuration.`,
+        ctx.requestId,
+      );
+    }
+  }
+
+  const verify = await verifyOpenAICompatibleConnection(
+    { preset, baseUrl, apiKey, model },
+    { correlationId: ctx.requestId, signal: ctx.signal },
+  );
+  if (!verify.ok) {
+    log.info(
+      `[ipc:vex:onboarding:providerPersist] errCode=${verify.error.code} correlationId=${ctx.requestId}`,
+    );
+    return verify;
+  }
+
+  const toSave: OpenAICompatiblePersistInput = {
+    provider: "openai-compatible",
+    preset: preset.id,
+    model,
+    ...(preset.id === "custom" && { baseUrl }),
+    ...(input.apiKey !== undefined && { apiKey: input.apiKey }),
+    // A known window comes from the table; only an unknown model's is saved.
+    ...(!windowKnown && input.contextWindow !== undefined && { contextWindow: input.contextWindow }),
+  };
+  const persistResult = await withEnvWriteLock(async () => {
+    const result = await writeProvider(toSave);
+    if (result.ok) {
+      loadProviderDotenv({ overwrite: true });
+      if (getRuntimeMode() === "native") applyNativeEmbeddingEnv();
+      const { resetProvider } = await import("@vex-agent/inference/registry.js");
+      resetProvider();
+    }
+    return result;
+  });
+  if (!persistResult.ok) {
+    log.info(
+      `[ipc:vex:onboarding:providerPersist] errCode=${persistResult.error.code} correlationId=${ctx.requestId}`,
+    );
+    return persistResult;
+  }
+  log.info(
+    `[ipc:vex:onboarding:providerPersist] provider=openai-compatible preset=${preset.id} modelSet=true ` +
+      `toolCallSeen=${verify.data.toolCallSeen} latencyMs=${verify.data.latencyMs} correlationId=${ctx.requestId}`,
+  );
+  return {
+    ok: true,
+    data: { fieldsWritten: persistResult.data.fieldsWritten, verifiedLatencyMs: verify.data.latencyMs },
+  };
+}
+
 export function registerProviderHandler(): () => void {
   return registerHandler({
     channel: CH.onboarding.providerPersist,
@@ -170,6 +316,7 @@ export function registerProviderHandler(): () => void {
     outputSchema: providerPersistResultSchema,
     handle: async (input, ctx): Promise<Result<ProviderPersistResult>> => {
       if (input.provider === "vexcloud") return persistVexCloud(input, ctx);
+      if (input.provider === "openai-compatible") return persistOpenAICompatible(input, ctx);
       // Step 0: resolve the key to verify with. The renderer may OMIT
       // `apiKey` to mean "keep the stored one" (delta save from the
       // configured screen), because the stored key never travels to the

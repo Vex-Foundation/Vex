@@ -19,8 +19,11 @@
 import { appendMultipleToDotenvFile } from "@vex-lib/dotenv.js";
 import { err, ok, type Result } from "@shared/ipc/result.js";
 import {
+  OPENAI_COMPATIBLE_KEY_NAMES,
   PROVIDER_ENDPOINT_TAG_ENV_KEY,
   PROVIDER_PERSIST_CANONICAL_ORDER,
+  checkOpenAICompatibleBaseUrl,
+  type OpenAICompatiblePersistInput,
   type ProviderPersistFieldName,
   type ProviderPersistInput,
   type VexCloudPersistInput,
@@ -29,6 +32,7 @@ import { ENV_FILE } from "../paths/config-dir.js";
 import { log } from "../logger/index.js";
 import { writeUnlockedSecrets } from "../secrets/session.js";
 import { stripManagedSecretsFromDotenvFile } from "@vex-lib/local-secret-vault.js";
+import type { VaultSecretKey } from "@vex-lib/secret-keys.js";
 
 export interface ProviderWriterOptions {
   /** Override `ENV_FILE` for tests; production callers omit. */
@@ -77,6 +81,74 @@ async function writeVexCloudProvider(
   return ok({ fieldsWritten: ["AGENT_MODEL", "AGENT_PROVIDER"] });
 }
 
+const OPENAI_COMPATIBLE_AGENT_VALUE = "openai-compatible";
+
+/**
+ * OpenAI-compatible selection. The caller has already verified it with one
+ * real call and decided whether the context window is needed: `contextWindow`
+ * present means "the price table does not know this model, save the user's
+ * answer"; absent means "known model", and any stale value is removed.
+ *
+ *   - The key, when supplied, goes to the vault under THIS preset's own name
+ *     (`OPENAI_COMPATIBLE_KEY_NAMES`), never to `.env`. Absent: the stored key
+ *     is left untouched, as on the OpenRouter keep-key path.
+ *   - `AGENT_BASE_URL` is written only for Custom, normalised by the address
+ *     rule; every other preset removes it, since its address is fixed.
+ *   - The OpenRouter key and pin are left alone, so switching back restores
+ *     them (the pin is ignored while this provider is active).
+ */
+async function writeOpenAICompatibleProvider(
+  input: OpenAICompatiblePersistInput,
+  targetFile: string,
+): Promise<Result<ProviderWriteResult>> {
+  const keyName = OPENAI_COMPATIBLE_KEY_NAMES[input.preset];
+  let baseUrl: string | null = null;
+  if (input.preset === "custom") {
+    const checked = checkOpenAICompatibleBaseUrl(input.baseUrl ?? "");
+    // The caller checked it already; refuse rather than write a bad address.
+    if (!checked.ok) return persistFailed();
+    baseUrl = checked.url;
+  }
+  const contextWindow = input.contextWindow ?? null;
+
+  try {
+    if (input.apiKey !== undefined) {
+      const update: Partial<Record<VaultSecretKey, string>> = {};
+      update[keyName] = input.apiKey;
+      const secretWrite = await writeUnlockedSecrets(update);
+      if (!secretWrite.ok) return secretWrite;
+    }
+    stripManagedSecretsFromDotenvFile(targetFile);
+    appendMultipleToDotenvFile(
+      {
+        AGENT_MODEL: input.model,
+        AGENT_PROVIDER: OPENAI_COMPATIBLE_AGENT_VALUE,
+        AGENT_PROVIDER_PRESET: input.preset,
+        AGENT_BASE_URL: baseUrl,
+        AGENT_MODEL_CONTEXT_WINDOW: contextWindow === null ? null : String(contextWindow),
+      },
+      targetFile,
+    );
+    // `loadProviderDotenv` only SETS keys the file has, so a removed value
+    // would otherwise survive in this process and keep steering the engine.
+    if (baseUrl === null) delete process.env.AGENT_BASE_URL;
+    if (contextWindow === null) delete process.env.AGENT_MODEL_CONTEXT_WINDOW;
+  } catch (cause) {
+    log.error(`[provider-writer] failed to persist OpenAI-compatible provider keys to ${targetFile}`, cause);
+    return persistFailed();
+  }
+  log.info(`[provider-writer] persisted OpenAI-compatible provider keys to ${targetFile}`);
+  const fieldsWritten: ProviderPersistFieldName[] = [
+    ...(input.apiKey !== undefined ? [keyName] : []),
+    "AGENT_MODEL",
+    "AGENT_PROVIDER",
+    "AGENT_PROVIDER_PRESET",
+    ...(baseUrl !== null ? (["AGENT_BASE_URL"] as const) : []),
+    ...(contextWindow !== null ? (["AGENT_MODEL_CONTEXT_WINDOW"] as const) : []),
+  ];
+  return ok({ fieldsWritten });
+}
+
 export interface ProviderWriteResult {
   readonly fieldsWritten: ReadonlyArray<ProviderPersistFieldName>;
 }
@@ -92,6 +164,7 @@ export async function writeProvider(
 ): Promise<Result<ProviderWriteResult>> {
   const targetFile = options.envFile ?? ENV_FILE;
   if (input.provider === "vexcloud") return writeVexCloudProvider(input, targetFile);
+  if (input.provider === "openai-compatible") return writeOpenAICompatibleProvider(input, targetFile);
 
   // Delta-save: an ABSENT `apiKey` means "keep the stored key". The vault
   // entry is then left completely untouched — we do not read-then-rewrite it,
