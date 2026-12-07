@@ -361,6 +361,12 @@ export const CH = {
     // engine the protocol tools use, with the same loaders. Read-only; it
     // starts no agent turn, tool dispatch or signature.
     readTechnicalAnalysis: "vex:market:readTechnicalAnalysis",
+    // The Market overview page: keyless exchange tickers and one coin's
+    // markets, read in main by the handlers the agent's `market.*` tools run,
+    // over their shared 60 second cache. One read in flight per view.
+    readOverviewMovers: "vex:market:readOverviewMovers",
+    readOverviewHeatmap: "vex:market:readOverviewHeatmap",
+    lookupOverview: "vex:market:lookupOverview",
   },
 
   // Light it up - bounded Lighter reads. Main owns every provider request;

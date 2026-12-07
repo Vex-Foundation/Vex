@@ -21,6 +21,18 @@ import {
   technicalAnalysisReadOutputSchema,
   type TechnicalAnalysisReadOutput,
 } from "@shared/schemas/technical-analysis.js";
+import {
+  marketHeatmapInputSchema,
+  marketHeatmapOutputSchema,
+  marketLookupInputSchema,
+  marketLookupOutputSchema,
+  marketMoversInputSchema,
+  marketMoversOutputSchema,
+  type MarketHeatmapOutput,
+  type MarketLookupOutput,
+  type MarketMoversOutput,
+} from "@shared/schemas/market-overview.js";
+import { getMarketOverviewService } from "../market/market-overview-service.js";
 import { getCurrentSnapshot } from "../market/snapshot-cache.js";
 import { readTechnicalAnalysis } from "../market/technical-analysis-read.js";
 import { registerHandler } from "./register-handler.js";
@@ -46,6 +58,32 @@ export function registerMarketHandlers(): Array<() => void> {
       outputSchema: technicalAnalysisReadOutputSchema,
       handle: async (input, ctx): Promise<Result<TechnicalAnalysisReadOutput>> =>
         ok(await readTechnicalAnalysis(input, ctx.signal)),
+    }),
+    // The Market overview page. Not execution-gated: keyless public reads
+    // that start no agent turn, tool dispatch or signature.
+    registerHandler({
+      channel: CH.market.readOverviewMovers,
+      domain: "market",
+      inputSchema: marketMoversInputSchema,
+      outputSchema: marketMoversOutputSchema,
+      handle: async (input, ctx): Promise<Result<MarketMoversOutput>> =>
+        ok(await getMarketOverviewService().readMovers(input, ctx.signal)),
+    }),
+    registerHandler({
+      channel: CH.market.readOverviewHeatmap,
+      domain: "market",
+      inputSchema: marketHeatmapInputSchema,
+      outputSchema: marketHeatmapOutputSchema,
+      handle: async (input, ctx): Promise<Result<MarketHeatmapOutput>> =>
+        ok(await getMarketOverviewService().readHeatmap(input, ctx.signal)),
+    }),
+    registerHandler({
+      channel: CH.market.lookupOverview,
+      domain: "market",
+      inputSchema: marketLookupInputSchema,
+      outputSchema: marketLookupOutputSchema,
+      handle: async (input, ctx): Promise<Result<MarketLookupOutput>> =>
+        ok(await getMarketOverviewService().lookup(input, ctx.signal)),
     }),
   ];
 }

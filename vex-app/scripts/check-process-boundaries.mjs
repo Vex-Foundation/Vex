@@ -101,6 +101,11 @@ const PURE_VEX_LIB_MODULES = new Set([
   // overview's ticker rows, so a market is a stock in both or in neither.
   // Pure by construction: a constant map and a lookup, no imports at all.
   "@vex-lib/lighter-stock-listings.js",
+  // The market overview result contract (`src/lib/market-overview/`). ONE
+  // definition across the `market.*` tools, the Market overview channels and
+  // the chat cards that parse a tool act's output. Pure by construction: it
+  // imports only zod and the ticker contract beside it, which imports only zod.
+  "@vex-lib/market-overview/result-schema.js",
 ]);
 
 function isForbiddenRootAliasImport(spec) {
