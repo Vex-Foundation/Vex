@@ -1,6 +1,6 @@
 /**
  * Market overview: the market across exchanges, read keyless from this
- * machine. Movers first; one venue filter for the whole page.
+ * machine. Movers and a heatmap; one venue filter for the whole page.
  *
  * Every figure is the answer of the same handler the agent's `market.*` tool
  * runs, read in main over the cache the tools share, so the page and the chat
@@ -15,7 +15,8 @@ import { MARKET_VENUES, type MarketVenue } from "@vex-lib/market-overview/ticker
 import type { MoversScope } from "@vex-lib/market-overview/result-schema.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
-import { useOverviewMovers } from "../../../lib/api/market-overview.js";
+import { useOverviewHeatmap, useOverviewMovers, type OverviewPollState } from "../../../lib/api/market-overview.js";
+import { HeatmapTab } from "../marketOverview/HeatmapTab.js";
 import { MoversTab } from "../marketOverview/MoversTab.js";
 import { venueName } from "../marketOverview/overview-format.js";
 import { VenueNotices } from "../marketOverview/VenueNotices.js";
@@ -23,9 +24,12 @@ import { PageBar, PageTabs } from "./PageBar.js";
 import { CoverRows, PageLoading } from "./PageLoading.js";
 import { ShellScreen } from "./ShellScreen.js";
 
-export type OverviewTab = "movers";
+export type OverviewTab = "movers" | "heatmap";
 
-const TABS = [{ key: "movers", label: "Movers" }] as const;
+const TABS = [
+  { key: "movers", label: "Movers" },
+  { key: "heatmap", label: "Heatmap" },
+] as const;
 
 export const MARKET_OVERVIEW_FOOTNOTE =
   "Read from each exchange's public data on this machine, without a key, and refreshed every minute while this page is open. \"24h\" is each venue's own rolling window, so two venues can differ a little for the same coin. Only USD and stablecoin pairs with at least $1M of 24 hour volume are listed.";
@@ -39,46 +43,55 @@ export function MarketOverviewScreen({
 }): JSX.Element {
   const [tab, setTab] = useState<OverviewTab>("movers");
   const [venue, setVenue] = useState<MoversScope>("merged");
+  // Only the tab on screen polls; the other is idle until it is chosen.
   const movers = useOverviewMovers({ venue, includeStocks: false }, tab === "movers");
+  const heatmap = useOverviewHeatmap({ venue, includeStocks: false }, tab === "heatmap");
+  const current: OverviewPollState<{ readonly observedAt: number }> & { readonly refresh: () => void } =
+    tab === "movers" ? movers : heatmap;
 
-  const answer = movers.result?.ok === true ? movers.result.data : null;
+  const answer = current.result?.ok === true ? current.result.data : null;
   return (
     <ShellScreen
       title="Market overview"
       origin={origin}
       onClose={onClose}
       chapter={null}
-      busy={movers.result === undefined}
+      busy={current.result === undefined}
       bar={
         <PageBar
           tabs={
             <PageTabs label="Market overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
           }
           updatedAt={answer?.observedAt ?? null}
-          reading={movers.reading && answer !== null}
+          reading={current.reading && answer !== null}
           keys={<VenueFilter venue={venue} onChange={setVenue} />}
         />
       }
     >
       <div className="vex-mk" data-testid="market-overview-page">
-        {movers.result === undefined ? (
+        {current.result === undefined ? (
           <PageLoading label="Reading the exchanges…">
             <CoverRows rows={5} />
           </PageLoading>
-        ) : movers.result.ok ? (
-          <>
-            <VenueNotices venues={movers.result.data.venues} />
-            <MoversTab movers={movers.result.data} />
-          </>
-        ) : (
+        ) : !current.result.ok ? (
           <EmptyBlock
             scope="Market overview"
             state="error"
             title="The exchanges could not be read."
-            detail={movers.result.error.message}
-            action={{ label: "Try again", onClick: movers.refresh }}
+            detail={current.result.error.message}
+            action={{ label: "Try again", onClick: current.refresh }}
           />
-        )}
+        ) : tab === "movers" && movers.result?.ok === true ? (
+          <>
+            <VenueNotices venues={movers.result.data.venues} />
+            <MoversTab movers={movers.result.data} />
+          </>
+        ) : tab === "heatmap" && heatmap.result?.ok === true ? (
+          <>
+            <VenueNotices venues={heatmap.result.data.venues} />
+            <HeatmapTab heatmap={heatmap.result.data} />
+          </>
+        ) : null}
         <p className="vex-mk__foot" data-testid="market-overview-footnote">
           {MARKET_OVERVIEW_FOOTNOTE}
         </p>

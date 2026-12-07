@@ -8,7 +8,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import type { Result } from "@shared/ipc/result.js";
-import type { MarketMoversInput, MarketMoversOutput } from "@shared/schemas/market-overview.js";
+import type {
+  MarketHeatmapInput,
+  MarketHeatmapOutput,
+  MarketMoversInput,
+  MarketMoversOutput,
+} from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
 import { MarketOverviewScreen } from "../screens/MarketOverviewScreen.js";
 
@@ -51,11 +56,34 @@ function answer(input: MarketMoversInput): MarketMoversOutput {
   };
 }
 
+function heatmapAnswer(input: MarketHeatmapInput): MarketHeatmapOutput {
+  const cell = (base: string, change: number, volume: number, weight: number) => ({
+    ...mover(base, "hyperliquid", change),
+    quoteVolume24h: volume,
+    weight,
+  });
+  return {
+    scope: input.venue,
+    includeStocks: input.includeStocks,
+    minVolume24h: 1_000_000,
+    cells: [cell("BTC", 0.6, 800_000_000, 0.8), cell("HYPE", -6.27, 200_000_000, 0.2)],
+    breadth: { up: 1, down: 1, flat: 0, volumeWeightedChangePct: -0.774, totalQuoteVolume24h: 1_000_000_000 },
+    venues: [
+      { venue: "okx", status: "unavailable", reason: "network", detail: "the venue could not be reached", observedAt: NOW },
+      { venue: "hyperliquid", status: "ok", observedAt: NOW },
+    ],
+    observedAt: NOW,
+    window: "24 hour figures as each venue defines them.",
+  };
+}
+
+const heatmapCalls: MarketHeatmapInput[] = [];
 const calls: MarketMoversInput[] = [];
 const cancels: number[] = [];
 
 beforeEach(() => {
   calls.length = 0;
+  heatmapCalls.length = 0;
   cancels.length = 0;
   Object.defineProperty(window, "vex", {
     configurable: true,
@@ -66,6 +94,11 @@ beforeEach(() => {
           const index = calls.length;
           const result: Result<MarketMoversOutput> = { ok: true, data: answer(input) };
           return { promise: Promise.resolve(result), cancel: () => cancels.push(index) };
+        },
+        readOverviewHeatmap: (input: MarketHeatmapInput): AbortableInvocation<MarketHeatmapOutput> => {
+          heatmapCalls.push(input);
+          const result: Result<MarketHeatmapOutput> = { ok: true, data: heatmapAnswer(input) };
+          return { promise: Promise.resolve(result), cancel: () => undefined };
         },
       },
     },
@@ -134,5 +167,22 @@ describe("MarketOverviewScreen", () => {
       vi.advanceTimersByTime(5 * 60_000);
     });
     expect(calls.length).toBe(before);
+  });
+
+  it("draws the heatmap's tiles by volume share, with the breadth, only once its tab is chosen", async () => {
+    await renderPage();
+    expect(heatmapCalls).toEqual([]);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Heatmap" }));
+      await Promise.resolve();
+    });
+    expect(heatmapCalls).toEqual([{ venue: "merged", includeStocks: false }]);
+    expect(screen.queryByTestId("overview-movers")).toBeNull();
+    const tiles = screen.getAllByTestId("overview-heat-tile");
+    expect(tiles.map((t) => t.getAttribute("data-base"))).toEqual(["BTC", "HYPE"]);
+    expect(tiles[0]?.style.getPropertyValue("--vex-heat-share")).toBe("0.8");
+    expect(tiles[1]?.getAttribute("data-trade")).toBe("down");
+    expect(screen.getByTestId("overview-breadth").textContent).toBe("1 up, 1 down, 0 flat · volume-weighted -0.77% · $1.0B traded");
+    expect(screen.getAllByTestId("overview-venue-notice").map((n) => n.getAttribute("data-venue"))).toEqual(["okx"]);
   });
 });
