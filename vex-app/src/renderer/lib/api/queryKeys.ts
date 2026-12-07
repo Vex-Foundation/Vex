@@ -310,6 +310,18 @@ export const marketKeys = {
  * fresh by a 60 s refetch while the page is open, by every mutation, and by
  * the main-pushed `EV.alerts.priceAlertFired` event.
  */
+/**
+ * Ask-user: the questions the agent asked mid-turn. `session` is one
+ * session's questions (the card and the transcript rows); `pending` is every
+ * waiting question across sessions (Needs you). Both are re-read on the
+ * main-pushed `EV.askUser.changed` signal.
+ */
+export const askUserKeys = {
+  all: ["askUser"] as const,
+  session: (sessionId: string) => ["askUser", "session", sessionId] as const,
+  pending: () => ["askUser", "pending"] as const,
+};
+
 export const alertsKeys = {
   all: ["alerts"] as const,
   watchlist: () => ["alerts", "watchlist"] as const,
