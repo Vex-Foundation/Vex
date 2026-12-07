@@ -351,6 +351,17 @@ export const CH = {
     searchTokens: "vex:alerts:searchTokens",
   },
 
+  // Followed wallets. Addresses the user follows for a notice when they
+  // transact; nothing here signs, sends or creates an approval. Main waits for
+  // the engine database, then calls the one engine service the chat tool also
+  // uses. A refusal is a value the page shows by name, never an IPC error.
+  followedWallets: {
+    list: "vex:followedWallets:list",
+    follow: "vex:followedWallets:follow",
+    unfollow: "vex:followedWallets:unfollow",
+    acknowledgeActivity: "vex:followedWallets:acknowledgeActivity",
+  },
+
   // Market - read-only live VEX token metrics for the welcome-screen price
   // widget (T1). `getVexSnapshot` returns main's in-memory cache (no network
   // call from the handler); the live poll + `EV.market.vex` broadcast are owned

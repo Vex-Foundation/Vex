@@ -162,6 +162,8 @@ describe("result barrel surface", () => {
       "market",
       // F01: a routing label only; alert refusals are values in the DTO.
       "alerts",
+      // Followed wallets: a routing label only; refusals are values in the DTO.
+      "followedWallets",
       "studio",
       "images",
       // The user's own wallpaper: a preference with a byte store behind it,
