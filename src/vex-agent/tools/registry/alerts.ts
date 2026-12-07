@@ -7,7 +7,7 @@
  * user, which is why neither tool raises an approval card.
  */
 
-import type { ToolDef } from "../types.js";
+import type { JsonSchemaProperty, ToolDef } from "../types.js";
 import { READ_ONLY_NO_VEX_FEE } from "../vex-fee-notes.js";
 
 /** Cloud's guard: a write without a card must come from the user's own words. */
@@ -22,11 +22,11 @@ const LATENCY_SENTENCE =
 const LIGHTER_PRICE_SENTENCE =
   "Tokens: USD, from DexScreener. Lighter: the market's quote asset, NOT USD (core perps USDC, rhc perps USDG, spot the pair's quote); mark price on perps, last trade on spot; a 1000x market (1000PEPE) is per 1,000 units.";
 
-const VENUE = { type: "string", enum: ["dex", "lighter"], description: "dex (default): chain + tokenAddress; lighter: environment + market." } as const;
-const CHAIN = { type: "string", description: "dex: chain alias or id ('base', '8453', 'solana')." } as const;
-const TOKEN_ADDRESS = { type: "string", description: "dex: token ADDRESS or Solana mint; resolve a symbol with TokenFind first." } as const;
-const ENVIRONMENT = { type: "string", enum: ["core", "rhc"], description: "lighter." } as const;
-const MARKET = { type: "string", description: "lighter: 'BTC' (perp) or 'ETH/USDC' (spot)." } as const;
+const VENUE: JsonSchemaProperty = { type: "string", enum: ["dex", "lighter"], description: "dex (default): chain + tokenAddress; lighter: environment + market." };
+const CHAIN: JsonSchemaProperty = { type: "string", description: "dex: chain alias or id ('base', '8453', 'solana')." };
+const TOKEN_ADDRESS: JsonSchemaProperty = { type: "string", description: "dex: token ADDRESS or Solana mint; resolve a symbol with TokenFind first." };
+const ENVIRONMENT: JsonSchemaProperty = { type: "string", enum: ["core", "rhc"], description: "lighter." };
+const MARKET: JsonSchemaProperty = { type: "string", description: "lighter: 'BTC' (perp) or 'ETH/USDC' (spot)." };
 
 export const PRICE_ALERT_TOOLS: readonly ToolDef[] = [
   {
