@@ -150,3 +150,21 @@ export function buildTickerRow(candidate: TickerRow): TickerRow | undefined {
   const parsed = tickerRowSchema.safeParse(candidate);
   return parsed.success ? parsed.data : undefined;
 }
+
+const NUMERIC_UNIT_PREFIX = /^(100|1000|10000|100000|1000000)([A-Z][A-Z0-9]*)$/;
+const MILLION_UNIT_PREFIX = /^1M([A-Z][A-Z0-9]+)$/;
+
+/**
+ * A contract quoted in a multiple of its asset, such as `1000PEPE` or
+ * `1MBABYDOGE`, split into the asset and the multiple. Anything else is its
+ * own asset with a multiple of 1, so `1INCH` stays `1INCH`.
+ */
+export function splitUnitMultiplier(base: string): { base: string; unitMultiplier: number } {
+  const numeric = NUMERIC_UNIT_PREFIX.exec(base);
+  if (numeric?.[1] !== undefined && numeric[2] !== undefined) {
+    return { base: numeric[2], unitMultiplier: Number(numeric[1]) };
+  }
+  const million = MILLION_UNIT_PREFIX.exec(base);
+  if (million?.[1] !== undefined) return { base: million[1], unitMultiplier: 1_000_000 };
+  return { base, unitMultiplier: 1 };
+}

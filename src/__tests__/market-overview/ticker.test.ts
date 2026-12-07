@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  splitUnitMultiplier,
   tickerRowSchema,
   venueAnswerSchema,
   venueRows,
@@ -107,5 +108,23 @@ describe("venue answers", () => {
         observedAt: 1,
       }).success,
     ).toBe(false);
+  });
+});
+
+describe("splitUnitMultiplier", () => {
+  it.each([
+    ["1000PEPE", "PEPE", 1000],
+    ["10000LADYS", "LADYS", 10000],
+    ["1000000MOG", "MOG", 1_000_000],
+    ["100BONK", "BONK", 100],
+    ["1MBABYDOGE", "BABYDOGE", 1_000_000],
+    ["1INCH", "1INCH", 1],
+    ["BTC", "BTC", 1],
+    ["0G", "0G", 1],
+    ["2Z", "2Z", 1],
+    ["1000", "1000", 1],
+    ["1M", "1M", 1],
+  ])("reads %s as %s times %i", (input, base, unitMultiplier) => {
+    expect(splitUnitMultiplier(input)).toEqual({ base, unitMultiplier });
   });
 });
