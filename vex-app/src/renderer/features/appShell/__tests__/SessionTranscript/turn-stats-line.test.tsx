@@ -19,7 +19,10 @@ import { TurnStatsLine } from "../../SessionTranscript/TurnStatsLine.js";
 import type { TurnUsageRollupDto } from "@shared/schemas/usage.js";
 
 const useLastTurnUsage = vi.hoisted(() => vi.fn());
-vi.mock("../../../../lib/api/usage.js", () => ({ useLastTurnUsage }));
+vi.mock("../../../../lib/api/usage.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../../lib/api/usage.js")>()),
+  useLastTurnUsage,
+}));
 
 function usage(over: Partial<TurnUsageRollupDto> = {}): TurnUsageRollupDto {
   return {

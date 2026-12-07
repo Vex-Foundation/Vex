@@ -155,3 +155,50 @@ export function firedAlertSentence(alert: FiredAlertWords): string {
   })();
   return alert.note === null || alert.note.trim() === "" ? head : `${head} Note: ${alert.note.trim()}`;
 }
+
+// ── Followed wallets ────────────────────────────────────────────────
+
+/** The OS notification body while the vault is locked: no address, no label, no count. */
+export const LOCKED_WALLET_ACTIVITY_BODY = "A wallet you follow made new transactions. Unlock Vex to see it.";
+
+/** The OS notification title. */
+export const WALLET_ACTIVITY_TITLE = "Vex wallet activity";
+
+/** What a followed-wallet notice says. Public facts only: no amount, no secret. */
+export interface WalletActivityWords {
+  readonly chain: string;
+  readonly address: string;
+  readonly label: string | null;
+  readonly count: number;
+  /** The count is a lower bound ("50+"). */
+  readonly capped: boolean;
+  /** The newest one's direction on EVM; `null` on Solana. */
+  readonly direction: "sent" | "received" | "self" | null;
+}
+
+/** "0xd8dA...6045": an address short enough for a notice. */
+export function shortWalletAddress(address: string): string {
+  return address.length <= 13 ? address : `${address.slice(0, 6)}...${address.slice(-4)}`;
+}
+
+/** The user's label, else the short address. */
+export function walletName(wallet: { readonly label: string | null; readonly address: string }): string {
+  return wallet.label ?? shortWalletAddress(wallet.address);
+}
+
+const DIRECTION_WORDS = {
+  sent: "the newest sent",
+  received: "the newest received",
+  self: "the newest to itself",
+} as const;
+
+/**
+ * "Vitalik on Base: 3 new transactions, the newest received."
+ * "0x1234...abcd on Solana: 50+ new transactions."
+ */
+export function walletActivitySentence(activity: WalletActivityWords): string {
+  const count = activity.capped ? "50+" : String(activity.count);
+  const noun = !activity.capped && activity.count === 1 ? "transaction" : "transactions";
+  const direction = activity.direction === null ? "" : `, ${DIRECTION_WORDS[activity.direction]}`;
+  return `${walletName(activity)} on ${alertChainName(activity.chain)}: ${count} new ${noun}${direction}.`;
+}

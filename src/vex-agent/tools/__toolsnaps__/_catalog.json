@@ -1,5 +1,5 @@
 {
-  "internalRegisteredCount": 47,
+  "internalRegisteredCount": 48,
   "internalVisibleOrder": [
     "ToolSearch",
     "lighter_rhc_onboarding_status",
@@ -20,6 +20,7 @@
     "AgentScan",
     "Watchlist",
     "PriceAlert",
+    "FollowedWallets",
     "MissionStop",
     "LoopDefer",
     "ChainRead",
@@ -45,7 +46,7 @@
     "BoardCompose"
   ],
   "maxDiscoveredToolsPerSession": 41,
-  "maxSimultaneousModelVisibleTools": 83,
+  "maxSimultaneousModelVisibleTools": 84,
   "protocolToolIds": [
     "dexscreener.candles",
     "dexscreener.chains",
@@ -122,6 +123,9 @@
     "lighter.withdraw.claim.prepare",
     "lighter.withdraw.prepare",
     "lighter.withdraw.status",
+    "market.heatmap",
+    "market.lookup",
+    "market.topMovers",
     "morpho.market.borrow",
     "morpho.market.get",
     "morpho.market.quote",

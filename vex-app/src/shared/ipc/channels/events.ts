@@ -183,6 +183,16 @@ export const EV = {
     openWatchlist: "vex:event:alerts:openWatchlist",
   },
   /**
+   * Followed wallets. `activity` carries one notice, broadcast to every window
+   * AFTER the poller's write stored it, validated with
+   * `walletActivityEventSchema` at both boundaries. The renderer raises the
+   * in-app notice and re-reads the list; a click on the OS notification opens
+   * the Watchlist through `alerts.openWatchlist`.
+   */
+  followedWallets: {
+    activity: "vex:event:wallets:followedActivity",
+  },
+  /**
    * Vex Studio terminals (stage B2).
    *
    * `port` is NOT an ordinary event: it is the channel main uses to TRANSFER a

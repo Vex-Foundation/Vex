@@ -139,6 +139,12 @@ export const STUDIO_NAMESPACE_FEES: Readonly<Record<string, StudioNamespaceFee>>
       + "charges anything. The launch a picture is FOR is charged by its own launchpad namespace.",
     freeLanes: ["src/vex-agent/tools/protocols/launchpads"],
   },
+  market: {
+    map: "none",
+    // Keyless public ticker reads; nothing here trades, so nothing is charged.
+    line: "none; every tool here is a read of public exchange tickers.",
+    freeLanes: ["src/vex-agent/tools/protocols/market", "src/tools/cex-public"],
+  },
   uniswap: {
     map: "25 bps swap input",
     line:
@@ -264,7 +270,10 @@ export function renderStudioProtocolBlocks(
     ...alwaysLoadedKeyLines(environment),
   ];
 
-  for (const navigation of getAdvertisedProtocolNavigation()) {
+  // "Every protocol below is exposed": a namespace with no exported tool is
+  // not, so it gets no block.
+  const exported = new Set(buildStudioInventory().map((tool) => tool.namespace));
+  for (const navigation of getAdvertisedProtocolNavigation().filter((n) => exported.has(n.namespace))) {
     const { namespace, declaration } = navigation;
     const coverage = getProtocolNamespaceCoverage(namespace)?.line
       ?? declaration.coverageNote;

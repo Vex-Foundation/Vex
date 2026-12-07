@@ -407,6 +407,41 @@ describe("MemoryPanel", () => {
     ).not.toBeNull();
   });
 
+  it("names the user's own provider by its preset, and says when it runs on this computer", async () => {
+    longMemoryListMock.mockResolvedValue(ok([]));
+    modelsListMock.mockResolvedValue(
+      ok({
+        source: "global_default",
+        models: [
+          {
+            providerId: "openai-compatible",
+            modelId: "qwen3:8b",
+            displayName: "qwen3:8b",
+            brand: null,
+            contextLength: 32_768,
+            pricingInputPerMillion: null,
+            pricingOutputPerMillion: null,
+            reasoning: null,
+            isDefault: true,
+          },
+        ],
+        fetchedAt: null,
+      }),
+    );
+    setVex();
+    const getEnvState = vi.fn().mockResolvedValue(
+      ok({ provider: { configured: true, name: "openai-compatible", modelLabel: "qwen3:8b", endpointTag: null, preset: "ollama", keyStored: false } }),
+    );
+    (window as unknown as { vex: Record<string, unknown> }).vex.onboarding = { getEnvState };
+    render(createElement(MemoryPanel), { wrapper: makeWrapper(freshClient()) });
+
+    await waitFor(() => {
+      expect(screen.getByText(/via Ollama, on this computer/i)).not.toBeNull();
+    });
+    expect(screen.getByText(/to your Ollama model/i)).not.toBeNull();
+    expect(screen.queryByText(/OpenRouter/)).toBeNull();
+  });
+
   it("shows the memory builder as idle when no model is configured (7-4)", async () => {
     longMemoryListMock.mockResolvedValue(ok([]));
     modelsListMock.mockResolvedValue(
@@ -417,7 +452,7 @@ describe("MemoryPanel", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText(/idle until an OpenRouter model is configured/i),
+        screen.getByText(/idle until a model provider is configured/i),
       ).not.toBeNull();
     });
   });

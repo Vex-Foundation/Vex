@@ -25,6 +25,7 @@ import { LIGHTER_NAVIGATION } from "./entries-market/lighter.js";
 import { VIRTUALS_NAVIGATION } from "./entries-market/virtuals.js";
 import { POOLS_NAVIGATION } from "./entries-market/pools.js";
 import { LAUNCHPADS_NAVIGATION } from "./entries-market/launchpads.js";
+import { MARKET_NAVIGATION } from "./entries-market/market.js";
 
 export const MARKET_PROTOCOL_NAVIGATION: readonly ProtocolNamespaceNavigation[] = [
   KHALANI_NAVIGATION,
@@ -39,4 +40,5 @@ export const MARKET_PROTOCOL_NAVIGATION: readonly ProtocolNamespaceNavigation[] 
   VIRTUALS_NAVIGATION,
   POOLS_NAVIGATION,
   LAUNCHPADS_NAVIGATION,
+  MARKET_NAVIGATION,
 ] as const;

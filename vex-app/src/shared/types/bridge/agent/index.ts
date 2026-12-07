@@ -32,6 +32,7 @@ import type { BoardChartBridge } from "./board-chart.js";
 import type { ImagesBridge } from "./images.js";
 import type { AlertsBridge } from "./alerts.js";
 import type { AskUserBridge } from "./ask-user.js";
+import type { FollowedWalletsBridge } from "./followed-wallets.js";
 import type { PortfolioBridge } from "./portfolio.js";
 import type { ProjectsBridge } from "./projects.js";
 import type { RuntimeBridge } from "./runtime.js";
@@ -55,6 +56,7 @@ export type { BoardLiveBridge } from "./board-live.js";
 export type { ImagesBridge } from "./images.js";
 export type { AlertsBridge } from "./alerts.js";
 export type { AskUserBridge } from "./ask-user.js";
+export type { FollowedWalletsBridge } from "./followed-wallets.js";
 export type { PortfolioBridge } from "./portfolio.js";
 export type { ProjectsBridge } from "./projects.js";
 export type { RuntimeBridge } from "./runtime.js";
@@ -84,6 +86,8 @@ export interface VexAgentBridge {
   readonly portfolio: PortfolioBridge;
   /** The user's watchlist and price alerts (F01): local rows that notify, never trade. */
   readonly alerts: AlertsBridge;
+  /** Followed wallets: addresses the user follows for a notice when they transact; never signs or sends. */
+  readonly followedWallets: FollowedWalletsBridge;
   /**
    * The questions the agent asked mid-turn: list them, answer or skip. Answers
    * are checked against the stored row in main; never an approval.

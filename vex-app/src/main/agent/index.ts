@@ -34,6 +34,7 @@ import { setupActivityResolvedBridge } from "./activity-resolved-bridge.js";
 import { setupAskUserBridge } from "./ask-user-bridge.js";
 import { setupMissionUpdateBridge } from "./mission-update-bridge.js";
 import { setupPriceAlertBridge } from "./price-alert-bridge.js";
+import { setupWalletActivityBridge } from "./wallet-activity-bridge.js";
 import { setupStreamBridge } from "./stream-bridge.js";
 import { setupStudioSettlementBridge } from "./studio-settlement-bridge.js";
 import { setupTranscriptBridge } from "./transcript-bridge.js";
@@ -93,6 +94,9 @@ export function setupAgentBridges(): () => Promise<void> {
   // F01 - a price alert fired. The in-app notice and, with no window focused,
   // an OS notification; without it a fired alert waits for the next page read.
   teardowns.push(setupPriceAlertBridge());
+  // A followed wallet made new transactions: the in-app notice and, with no
+  // window focused, an OS notification.
+  teardowns.push(setupWalletActivityBridge());
 
   // Puzzle 03 — install the production BugReportSink for engine emit
   // points (turn-loop / wake / compact). Teardown resets to noop.

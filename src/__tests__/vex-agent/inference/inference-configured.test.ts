@@ -28,6 +28,19 @@ describe("isInferenceConfigured", () => {
     ["a whitespace key", { OPENROUTER_API_KEY: "  ", AGENT_MODEL: MODEL }, false],
     ["a locked vault (no credential at all)", { AGENT_PROVIDER: "vexcloud", AGENT_MODEL: MODEL }, false],
     ["an unknown provider", { AGENT_PROVIDER: "bogus", OPENROUTER_API_KEY: "sk-or-x", AGENT_MODEL: MODEL }, false],
+    ["OpenAI with its key", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "openai", OPENAI_API_KEY: "sk-x", AGENT_MODEL: MODEL }, true],
+    ["OpenAI without its key", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "openai", AGENT_MODEL: MODEL }, false],
+    ["Groq with only another vendor's key", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "groq", OPENAI_API_KEY: "sk-x", AGENT_MODEL: MODEL }, false],
+    ["Groq with only an OpenRouter key", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "groq", OPENROUTER_API_KEY: "sk-or-x", AGENT_MODEL: MODEL }, false],
+    ["Ollama with no key (keyless preset)", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "ollama", AGENT_MODEL: MODEL }, true],
+    ["an OpenAI-compatible choice with no preset", { AGENT_PROVIDER: "openai-compatible", OPENAI_API_KEY: "sk-x", AGENT_MODEL: MODEL }, false],
+    ["an unknown preset", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "bogus", AGENT_MODEL: MODEL }, false],
+    ["an OpenAI-compatible choice with no model", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "ollama" }, false],
+    ["Custom on https", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "https://models.example.org/v1", AGENT_MODEL: MODEL }, true],
+    ["Custom on http localhost", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "http://127.0.0.1:8080/v1", AGENT_MODEL: MODEL }, true],
+    ["Custom on http off this machine", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "http://localhost.evil.com/v1", AGENT_MODEL: MODEL }, false],
+    ["Custom with a userinfo address", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "https://localhost@evil.com/v1", AGENT_MODEL: MODEL }, false],
+    ["Custom with no address", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_MODEL: MODEL }, false],
   ] as const)("%s -> %s", (_name, env, expected) => {
     expect(isInferenceConfigured(env)).toBe(expected);
   });
@@ -38,5 +51,6 @@ describe("resolveInferenceMode", () => {
     expect(resolveInferenceMode({})).toBe("openrouter");
     expect(resolveInferenceMode({ AGENT_PROVIDER: "vexcloud" })).toBe("vexcloud");
     expect(resolveInferenceMode({ AGENT_PROVIDER: "bogus" })).toBeNull();
+    expect(resolveInferenceMode({ AGENT_PROVIDER: "openai-compatible" })).toBe("openai-compatible");
   });
 });

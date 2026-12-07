@@ -30,7 +30,11 @@ import type { ProviderModelOption } from "@shared/schemas/provider.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
 import { resolveReasoningCapability } from "./reasoning-capability-resolver.js";
-import { activeInferenceProviderMode } from "../vex-cloud/active-mode.js";
+import {
+  activeInferenceProviderMode,
+  activeOpenAICompatibleEndpoint,
+} from "../vex-cloud/active-mode.js";
+import { usdDecimalFromNumber } from "@shared/usd-per-million.js";
 
 const MODEL_ID_MAX = 200;
 const PROVIDER_ID_MAX = 64;
@@ -93,6 +97,61 @@ function envOption(
   };
 }
 
+/**
+ * The user's own (OpenAI-compatible) provider: the configured model first,
+ * with the window the table knows or the one the user gave at setup, then the
+ * endpoint's other models that the bundled table knows BOTH the window and
+ * tool support of (the same rule `chat.submit` applies to a pick), so no
+ * session can run on a guessed window. An unreadable endpoint degrades to the
+ * configured model alone.
+ */
+async function buildOpenAICompatibleResult(
+  model: string,
+  defaultReasoning: ModelOptionDto["reasoning"],
+  signal: AbortSignal,
+): Promise<ModelsListAvailableResult> {
+  const endpoint = activeOpenAICompatibleEndpoint();
+  const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
+  const known = endpoint === null ? null : lookupModel(endpoint.preset.id, model);
+  const userWindow = Number.parseInt(process.env.AGENT_MODEL_CONTEXT_WINDOW ?? "", 10);
+  const first: ModelOptionDto = {
+    ...envOption("openai-compatible", model, defaultReasoning),
+    brand: endpoint?.preset.id ?? "openai-compatible",
+    contextLength: known?.contextWindow ?? (Number.isInteger(userWindow) && userWindow > 0 ? userWindow : null),
+    pricingInputPerMillion: known?.price ? usdDecimalFromNumber(known.price.inputPerM) : null,
+    pricingOutputPerMillion: known?.price ? usdDecimalFromNumber(known.price.outputPerM) : null,
+  };
+  if (endpoint === null) return { source: "global_default", models: [first], fetchedAt: null };
+  try {
+    const { loadOpenAICompatibleModelCatalog } = await import(
+      "../onboarding/openai-compatible-model-catalog.js"
+    );
+    const catalog = await loadOpenAICompatibleModelCatalog({ ...endpoint, signal });
+    const others: ModelOptionDto[] = catalog.models
+      .filter((row) => row.modelId !== model && row.contextLength !== null && row.toolSupport === "supported")
+      .map((row) => ({
+        providerId: "openai-compatible",
+        modelId: row.modelId,
+        displayName: row.modelId,
+        brand: endpoint.preset.id,
+        contextLength: row.contextLength,
+        pricingInputPerMillion: row.pricingInputPerMillion,
+        pricingOutputPerMillion: row.pricingOutputPerMillion,
+        reasoning: null,
+        isDefault: false,
+      }));
+    return { source: "catalog", models: [first, ...others], fetchedAt: new Date().toISOString() };
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    // The error is the transport's lean, scrubbed one; still logged by name only.
+    log.warn(
+      `[ipc:vex:models:listAvailable] ${endpoint.preset.id} model list unavailable; default only ` +
+        `class=${cause instanceof Error ? cause.name : typeof cause}`,
+    );
+    return { source: "global_default", models: [first], fetchedAt: null };
+  }
+}
+
 async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResult> {
   const { provider, model } = readEnvDefault();
   if (provider === null || model === null) {
@@ -100,6 +159,7 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
   }
   const { reasoning: defaultReasoning } = await resolveReasoningCapability(model, signal);
   const backend = activeInferenceProviderMode();
+  if (backend === "openai-compatible") return buildOpenAICompatibleResult(model, defaultReasoning, signal);
 
   let rows: readonly ProviderModelOption[];
   let capabilityOf: (modelId: string) => Promise<ModelOptionDto["reasoning"]>;

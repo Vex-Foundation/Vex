@@ -25,6 +25,7 @@ const CAPABILITY_PHRASES: Readonly<Record<ProtocolNamespace, readonly string[]>>
   relay: ["cross-chain bridge"],
   solana: ["swaps", "lending", "borrowing", "prediction markets"],
   launchpads: ["image locker", "public content-addressed host"],
+  market: ["Keyless public tickers"],
   uniswap: ["spot-swap"],
   virtuals: ["agent tokens", "bonding-curve trading"],
 };
@@ -76,7 +77,11 @@ function mapCoverage(navigation: ProtocolNamespaceNavigation): string {
 /** One row per advertised namespace, with installation key names, never values. */
 export function renderStudioProtocolMap(environment: StudioInstallationEnvironment): string {
   const inventory = buildStudioInventory();
-  const rows = getAdvertisedProtocolNavigation().map((navigation) => {
+  // A namespace none of whose tools this surface exports (the in-app market
+  // overview, for one) is not a protocol this project can call, so it has no
+  // row here.
+  const exported = new Set(inventory.map((tool) => tool.namespace));
+  const rows = getAdvertisedProtocolNavigation().filter((navigation) => exported.has(navigation.namespace)).map((navigation) => {
     const { namespace, declaration } = navigation;
     const phrases = CAPABILITY_PHRASES[namespace];
     if (phrases === undefined || phrases.some((phrase) => !declaration.identity.includes(phrase))) {

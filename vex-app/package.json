@@ -53,6 +53,7 @@
     "probe:node-pty": "electron scripts/probe-node-pty.mjs",
     "probe:node-pty:packaged": "electron scripts/probe-node-pty.mjs --packaged",
     "probe:pg-connect": "node scripts/probes/pg-connect-latency.mjs",
+    "probe:blockscout-tx": "electron scripts/probes/blockscout-transactions.mjs",
     "check:boundaries": "node scripts/check-process-boundaries.mjs",
     "check:no-docker": "node scripts/check-no-docker.mjs",
     "check:no-docker:update": "node scripts/check-no-docker.mjs --update",

@@ -1,0 +1,50 @@
+{
+  "definition": {
+    "function": {
+      "description": "List the biggest 24 hour gainers and losers across centralised and perp exchanges: Binance spot and USDⓈ-M futures, Bybit, OKX, Lighter and Hyperliquid. By default the venues are MERGED by asset, so one coin is one row: its price and change come from its deepest market (the most 24 hour quote volume) and the other venues that list it are named. Pass `venue` to rank one venue alone. Only USD-quoted pairs with at least 1M of 24 hour quote volume rank, so thin pairs cannot top the list; stock and other real-world contracts are left out unless `includeStocks` is true. Every venue appears in `venues` with its status: a venue that did not answer from this machine is named with its reason, and an `unavailableNote` then says what the list does not cover. Use when the user asks what is moving across exchanges, or on one exchange; use `dexscreener` for DEX pool gainers. Read-only and keyless. Returns `gainers`, `losers`, `venues` and `observedAt`.",
+      "name": "market__top_movers_list",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "includeStocks": {
+            "description": "Optional. True lets stock, index, commodity and currency contracts rank beside coins (default false). They can show moves made while their own market was closed.",
+            "type": "boolean"
+          },
+          "limit": {
+            "description": "Optional number of gainers and of losers to return (1-25, default 10).",
+            "type": "number"
+          },
+          "minVolume24h": {
+            "description": "Optional least 24 hour quote volume, in USD, for a market to rank (default 1000000). On a merged list it applies to the asset's volume across venues.",
+            "type": "number"
+          },
+          "venue": {
+            "description": "Optional. `merged` (the default) ranks every venue together, one row per asset; a venue id ranks that venue alone, one row per market.",
+            "enum": [
+              "merged",
+              "binance-spot",
+              "binance-usdm",
+              "bybit",
+              "okx",
+              "lighter",
+              "hyperliquid"
+            ],
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  "metadata": {
+    "actionKind": "read",
+    "advertised": true,
+    "kind": "protocol",
+    "lifecycle": "active",
+    "mutating": false,
+    "namespace": "market",
+    "requiresEnv": null,
+    "toolId": "market.topMovers"
+  }
+}

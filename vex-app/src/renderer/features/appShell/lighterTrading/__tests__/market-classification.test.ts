@@ -5,6 +5,10 @@ import {
   marketProductLabel,
   marketSectionFor,
 } from "../market-classification.js";
+import {
+  VERIFIED_LIGHTER_STOCKS,
+  verifiedLighterStockTicker,
+} from "@vex-lib/lighter-stock-listings.js";
 
 const AAPL_SPOT = market({
   marketId: 2049,
@@ -79,6 +83,16 @@ describe("Lighter market classification", () => {
     expect(classifyLighterMarket(environment as "core" | "rhc", changed)).toMatchObject({
       assetClass: "unclassified",
       section: changed.marketType,
+    });
+  });
+
+  it("reads the verified list the engine also reads", () => {
+    expect(VERIFIED_LIGHTER_STOCKS.size).toBe(102);
+    expect(verifiedLighterStockTicker("core", market({ marketId: 110, symbol: "NVDA" }))).toBe("NVDA");
+    expect(classifyLighterMarket("core", market({ marketId: 110, symbol: "NVDA" }))).toMatchObject({
+      assetClass: "stock",
+      section: "stocks",
+      ticker: "NVDA",
     });
   });
 

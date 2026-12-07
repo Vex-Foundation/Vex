@@ -125,6 +125,38 @@ describe("envStateSchema", () => {
     expect(envStateSchema.safeParse(state).success).toBe(true);
   });
 
+  it("accepts an OpenAI-compatible provider with its preset, address and window", () => {
+    const state: EnvState = {
+      ...validState,
+      provider: {
+        configured: true,
+        name: "openai-compatible",
+        modelLabel: "qwen3:8b",
+        endpointTag: null,
+        preset: "ollama",
+        baseUrl: "http://localhost:11434/v1",
+        contextWindow: 32_768,
+        keyStored: false,
+      },
+    };
+    expect(envStateSchema.safeParse(state).success).toBe(true);
+  });
+
+  it("rejects an unknown preset and an out-of-range context window", () => {
+    const provider = {
+      configured: true,
+      name: "openai-compatible",
+      modelLabel: "m",
+      endpointTag: null,
+    } as const;
+    expect(
+      envStateSchema.safeParse({ ...validState, provider: { ...provider, preset: "anthropic" } }).success,
+    ).toBe(false);
+    expect(
+      envStateSchema.safeParse({ ...validState, provider: { ...provider, contextWindow: 10 } }).success,
+    ).toBe(false);
+  });
+
   it("rejects unknown provider name enum", () => {
     const result = envStateSchema.safeParse({
       ...validState,

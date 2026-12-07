@@ -1,8 +1,10 @@
 /**
  * The provider choice at the top of the provider step, in onboarding and in
  * Settings: Vex Inference (internally `vexcloud`, paid in VEX, owner decision
- * D1) listed first and marked Recommended, then OpenRouter with your own key.
- * Two option rows in one quiet frame (the picker rows, R3 Minimal): the
+ * D1) listed first and marked Recommended, then OpenRouter with your own key,
+ * then your own provider (any OpenAI-compatible endpoint: OpenAI, DeepSeek,
+ * Groq, Mistral, xAI, a model on this computer, or a custom address).
+ * The option rows sit in one quiet frame (the picker rows, R3 Minimal): the
  * pressed one takes the selection fill and its name blue 500. Choosing does
  * not save anything; each branch saves itself.
  *
@@ -44,6 +46,12 @@ const OPTIONS: ReadonlyArray<ProviderOption> = [
     recommended: true,
   },
   { value: "openrouter", label: "OpenRouter (your key)", line: null, recommended: false },
+  {
+    value: "openai-compatible",
+    label: "Your own provider",
+    line: "OpenAI, DeepSeek, Groq, a model on this computer, or any OpenAI-compatible address.",
+    recommended: false,
+  },
 ];
 
 /**

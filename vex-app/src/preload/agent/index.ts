@@ -34,6 +34,7 @@ import { boardChart } from "./board-chart.js";
 import { images } from "./images.js";
 import { alerts } from "./alerts.js";
 import { askUser } from "./ask-user.js";
+import { followedWallets } from "./followed-wallets.js";
 import { portfolio } from "./portfolio.js";
 import { projects } from "./projects.js";
 import { runtime } from "./runtime.js";
@@ -59,6 +60,7 @@ export const agentBridge = {
   portfolio,
   alerts,
   askUser,
+  followedWallets,
   projects,
   images,
   boardIcons,

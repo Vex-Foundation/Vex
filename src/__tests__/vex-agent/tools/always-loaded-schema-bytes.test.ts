@@ -120,6 +120,25 @@
  *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
  *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
  *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, followed wallets. `FollowedWallets` joins the hot set: an
+ *  internal tool is always loaded. It costs 529 B on every turn: when to use
+ *  it, notify only with no card, where an address goes, and the own-words
+ *  guard; its result shape lives in `returns`. It is hidden in
+ *  mission setup only, so a mission run pays for it too. Every byte ceiling
+ *  holds unchanged; the COUNT rises from 35 to 36, which is the decision this
+ *  entry records. What is left for the ask-user tool: 197 B restricted, 135 B
+ *  full, 110 B in a mission run.
+ *
+ *    agent / restricted        measured 105,403 B over 36 tools  ceiling 105,600
+ *    agent / full              measured 113,065 B over 37 tools  ceiling 113,200
+ *    mission run / restricted  measured 114,290 B over 38 tools  ceiling 114,400
+ *
+ *  2026-12-07, owner decision: the agent / restricted ceiling rises another
+ *  1,000 B to 106,600 and the agent / full ceiling 1,000 B to 114,200. With
+ *  followed wallets in, the restricted block measures 105,403 B and the full
+ *  block 113,065 B, and the ask-user tool (707 B) still has to join both.
+ *  The mission-run ceiling is unchanged: AskUser is hidden in running missions.
  */
 
 import { describe, it, expect } from "vitest";
@@ -145,12 +164,12 @@ const MODES = [
   {
     name: "agent / restricted",
     ctx: defaultVisibilityContext(),
-    ceiling: 105_600,
+    ceiling: 106_600,
   },
   {
     name: "agent / full",
     ctx: defaultVisibilityContext({ permission: "full" }),
-    ceiling: 113_200,
+    ceiling: 114_200,
   },
   {
     name: "mission run / restricted",
@@ -179,6 +198,6 @@ describe("always-loaded tool block byte ceilings", () => {
     // The COUNT, not only the bytes: a new always-loaded tool is a budget
     // decision even when it is small, because every one of them is paid on
     // every turn of every session.
-    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(35);
+    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(36);
   });
 });

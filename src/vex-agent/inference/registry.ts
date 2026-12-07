@@ -22,11 +22,18 @@ async function createOpenRouterProvider(): Promise<InferenceProvider> {
   return new OpenRouterProvider();
 }
 
+async function createOpenAICompatibleProvider(): Promise<InferenceProvider> {
+  const { OpenAICompatibleProvider } = await import("./openai-compatible/provider.js");
+  return new OpenAICompatibleProvider();
+}
+
 const PROVIDER_FACTORIES: Record<string, () => Promise<InferenceProvider>> = {
   "openrouter": createOpenRouterProvider,
   // Same class, mode-aware construction: the constructor reads
   // AGENT_PROVIDER=vexcloud and builds the Vex Cloud client.
   "vexcloud": createOpenRouterProvider,
+  // Any Chat Completions endpoint, chosen by AGENT_PROVIDER_PRESET.
+  "openai-compatible": createOpenAICompatibleProvider,
 };
 
 // ── Fresh, uncached providers for background work ───────────────

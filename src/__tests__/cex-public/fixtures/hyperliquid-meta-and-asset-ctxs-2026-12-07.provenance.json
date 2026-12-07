@@ -1,0 +1,18 @@
+{
+  "fixture": "hyperliquid-meta-and-asset-ctxs-2026-12-07.json",
+  "encoding": "json",
+  "endpoint": "https://api.hyperliquid.xyz/info",
+  "method": "POST",
+  "requestParams": {},
+  "requestBody": "{\"type\":\"metaAndAssetCtxs\"}",
+  "requestHeaders": {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  "capturedAt": "2026-12-07T14:05:48Z",
+  "httpStatus": 200,
+  "bytes": 72756,
+  "sha256": "32e3db34d81b1c81053b133121f52564b930b92bc188089ae4ee438e162567cc",
+  "capturedBy": "live capture with curl from the build machine (CloudFront POP LOS50), 2026-12-07; the unchanged response body; keyless, read-only info endpoint",
+  "note": "The main perp exchange: universe and asset contexts aligned by index, including delisted contracts (isDelisted) and k-prefixed thousand-unit contracts such as kPEPE."
+}

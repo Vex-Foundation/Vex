@@ -161,3 +161,25 @@ export function readProviderErrorSignal(err: unknown): ProviderErrorSignal {
         : null,
   };
 }
+
+/**
+ * Mark an error raised AFTER the request may have reached the vendor (it was
+ * sent, or a connection dropped without saying how far it got). Such a call
+ * may already be billed, so no layer may answer it by sending the same request
+ * again: the stream consumer's buffered fallback reads this mark and lets the
+ * error propagate instead. Lean, non-enumerable, like the other signals.
+ */
+export function attachRequestMayHaveRun(target: Error): Error {
+  Object.defineProperty(target, "requestMayHaveRun", {
+    value: true,
+    enumerable: false,
+    writable: false,
+    configurable: true,
+  });
+  return target;
+}
+
+/** True when `err` carries the {@link attachRequestMayHaveRun} mark. */
+export function requestMayHaveRun(err: unknown): boolean {
+  return err instanceof Error && ownField(err, "requestMayHaveRun") === true;
+}

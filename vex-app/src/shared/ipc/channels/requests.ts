@@ -93,6 +93,8 @@ export const CH = {
     agentCoreConfigure: "vex:onboarding:agentCoreConfigure",
     providerListModels: "vex:onboarding:providerListModels",
     providerListEndpoints: "vex:onboarding:providerListEndpoints",
+    /** The user's own (OpenAI-compatible) endpoint's tool-capable models. */
+    providerListOpenAICompatibleModels: "vex:onboarding:providerListOpenAICompatibleModels",
     providerTest: "vex:onboarding:providerTest",
     providerPersist: "vex:onboarding:providerPersist",
     completeSetup: "vex:onboarding:completeSetup",
@@ -362,6 +364,17 @@ export const CH = {
     searchTokens: "vex:alerts:searchTokens",
   },
 
+  // Followed wallets. Addresses the user follows for a notice when they
+  // transact; nothing here signs, sends or creates an approval. Main waits for
+  // the engine database, then calls the one engine service the chat tool also
+  // uses. A refusal is a value the page shows by name, never an IPC error.
+  followedWallets: {
+    list: "vex:followedWallets:list",
+    follow: "vex:followedWallets:follow",
+    unfollow: "vex:followedWallets:unfollow",
+    acknowledgeActivity: "vex:followedWallets:acknowledgeActivity",
+  },
+
   // Market - read-only live VEX token metrics for the welcome-screen price
   // widget (T1). `getVexSnapshot` returns main's in-memory cache (no network
   // call from the handler); the live poll + `EV.market.vex` broadcast are owned
@@ -372,6 +385,12 @@ export const CH = {
     // engine the protocol tools use, with the same loaders. Read-only; it
     // starts no agent turn, tool dispatch or signature.
     readTechnicalAnalysis: "vex:market:readTechnicalAnalysis",
+    // The Market overview page: keyless exchange tickers and one coin's
+    // markets, read in main by the handlers the agent's `market.*` tools run,
+    // over their shared 60 second cache. One read in flight per view.
+    readOverviewMovers: "vex:market:readOverviewMovers",
+    readOverviewHeatmap: "vex:market:readOverviewHeatmap",
+    lookupOverview: "vex:market:lookupOverview",
   },
 
   // Light it up - bounded Lighter reads. Main owns every provider request;
@@ -416,7 +435,8 @@ export const CH = {
     recheckUserMcpServer: "vex:settings:recheckUserMcpServer",
     getPreferences: "vex:settings:getPreferences",
     setTelemetryConsent: "vex:settings:setTelemetryConsent",
-    // The OS notifications main raises outside a turn (F01 price alerts).
+    // The OS notifications main raises outside a turn (F01 price alerts,
+    // followed-wallet activity).
     setNotificationPreferences: "vex:settings:setNotificationPreferences",
     getLighterIntegration: "vex:settings:getLighterIntegration",
     setLighterIntegration: "vex:settings:setLighterIntegration",

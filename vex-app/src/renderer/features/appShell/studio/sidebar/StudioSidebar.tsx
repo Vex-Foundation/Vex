@@ -14,7 +14,7 @@
  *   Search files   the 48 cell; it opens ONE field over the projects and the
  *                  open project's files (below)
  *   the nav        FOLDED to its Studio row, with a chevron key that unfolds
- *                  the nine rows in place and folds them again (the fold is
+ *                  the ten rows in place and folds them again (the fold is
  *                  this column's own state, `SidebarNav`'s `fold`). The
  *                  Studio row, pressed where it is current, returns to
  *                  Studio's start (the welcome); the Chat row is the way back
@@ -40,7 +40,7 @@
  *
  * Folded to the 76px rail, the column keeps one key per control, each the
  * rail's whole width in the open column's order: the Expand key (where the
- * column can open, from 1280 up), New project, Search, the nine nav keys.
+ * column can open, from 1280 up), New project, Search, the ten nav keys.
  * Tooltips and accessible names carry the words. Under 1280 the column never
  * opens (docs/design/H3-DESKTOP.md section 4.12: no track changes there), so
  * the rail ends in a Projects and files key instead: it opens the same
@@ -633,7 +633,7 @@ export function StudioSidebar({
     />
   );
 
-  // The chevron key beside the Studio row: unfolds the nine rows in place,
+  // The chevron key beside the Studio row: unfolds the ten rows in place,
   // and folds them back.
   const navFoldKey = (
     <Tooltip label={navFolded ? STUDIO_NAV_UNFOLD_LABEL : STUDIO_NAV_FOLD_LABEL}>
@@ -750,7 +750,7 @@ export function StudioSidebar({
         <div className="vex-ls-body">
           {/* The rail's cells, the open column's in the same order, each 76
             * wide: the Expand key where the column can open, New project,
-            * Search, the nine nav keys; under 1024 the Projects and files
+            * Search, the ten nav keys; under 1024 the Projects and files
             * key at the end instead. */}
           {expandable ? (
             <Tooltip label={STUDIO_SIDEBAR_EXPAND_LABEL}>

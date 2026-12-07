@@ -98,10 +98,11 @@ export const LEGACY_MISSION_DEFAULT_REASONING_EFFORT: MissionReasoningEffort = "
 
 /**
  * The inference backends a mission's model may name (F06): bring-your-own-key
- * OpenRouter and Vex Inference. Declared here because this module imports
- * nothing outside `engine/types/`; the same two values as `ProviderType`.
+ * OpenRouter, Vex Inference and the user's own OpenAI-compatible provider.
+ * Declared here because this module imports nothing outside `engine/types/`;
+ * the same three values as `ProviderType`.
  */
-export const MISSION_MODEL_PROVIDERS = ["openrouter", "vexcloud"] as const;
+export const MISSION_MODEL_PROVIDERS = ["openrouter", "vexcloud", "openai-compatible"] as const;
 
 /** A mission's model: the backend it is chosen under and the catalogue id. */
 export interface MissionModelChoice {

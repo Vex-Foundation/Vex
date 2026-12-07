@@ -4,7 +4,7 @@
   "datasetId": "tool-discovery-kyberswap",
   "datasetVersion": "kyberswap-v2",
   "status": "captured",
-  "capturedAt": "2026-10-06T22:47:16.058Z",
+  "capturedAt": "2026-12-07T16:45:45.520Z",
   "metrics": {
     "overall": {
       "count": 23,
@@ -176,7 +176,6 @@
   "notes": [
     "dataset tool-discovery-kyberswap@kyberswap-v2, mode lexical, 23 cases evaluated.",
     "overall recall@1 0.174, recall@5 0.478, coverage@5 0.478, mrr@5 0.258, groupMrr@5 0.258.",
-    "Measured delta vs previous baseline (kyberswap-v2, captured 2026-09-07T18:07:45.596Z): 8 metric values moved; overall recall@5 0.478 -> 0.478, overall mrr@5 0.256 -> 0.258, case count 23 -> 23.",
-    "Restored the truthful multi-DEX aggregation rationale after the routed-price query fell outside the top five. It now ranks fourth instead of the historical fifth; all other 528 measured query rankings remain unchanged."
+    "Measured delta: none, metrics are identical to the previous baseline."
   ]
 }

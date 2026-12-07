@@ -14,6 +14,11 @@
  */
 
 import { z } from "zod";
+import {
+  modelContextWindowSchema,
+  openAICompatiblePresetIdSchema,
+  providerNameSchema,
+} from "./provider.js";
 
 export const walletPresenceSchema = z.enum(["present", "missing"]);
 export type WalletPresence = z.infer<typeof walletPresenceSchema>;
@@ -81,7 +86,7 @@ export type ApiKeysState = z.infer<typeof apiKeysStateSchema>;
 export const providerStateSchema = z
   .object({
     configured: z.boolean(),
-    name: z.enum(["openrouter", "vexcloud"]).nullable(),
+    name: providerNameSchema.nullable(),
     modelLabel: z.string().max(200).nullable(),
     /**
      * The pinned OpenRouter endpoint tag (`OPENROUTER_ENDPOINT_TAG`), or
@@ -91,6 +96,20 @@ export const providerStateSchema = z
      * edit form — no key material is added to this shape.
      */
     endpointTag: z.string().max(200).nullable(),
+    /**
+     * OpenAI-compatible only (absent or `null` otherwise): the preset in
+     * effect (`AGENT_PROVIDER_PRESET`), the address requests go to (the
+     * preset's own, or the Custom `AGENT_BASE_URL`; userinfo, query and
+     * fragment are refused at save, so no credential rides in it), and the
+     * context window the user gave for a model the price table does not know
+     * (`AGENT_MODEL_CONTEXT_WINDOW`). NON-SECRET: the key is only ever
+     * reported as present or not, never returned.
+     */
+    preset: openAICompatiblePresetIdSchema.nullable().optional(),
+    baseUrl: z.string().max(2048).nullable().optional(),
+    contextWindow: modelContextWindowSchema.nullable().optional(),
+    /** OpenAI-compatible only: a key for the preset is in the vault. */
+    keyStored: z.boolean().optional(),
   })
   .strict();
 

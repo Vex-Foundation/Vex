@@ -94,6 +94,9 @@ function mission(constraintsJson: Record<string, unknown>): Mission {
 describe("normalizeMissionModel / frozenMissionModel", () => {
   it("reads a well-formed choice and nothing else", () => {
     expect(normalizeMissionModel(SONNET)).toEqual(SONNET);
+    // The user's own provider is a backend a mission may name.
+    const own = { provider: "openai-compatible", modelId: "qwen3:8b" } as const;
+    expect(normalizeMissionModel(own)).toEqual(own);
     expect(normalizeMissionModel({ provider: "anthropic", modelId: "x/y" })).toBeNull();
     expect(normalizeMissionModel({ provider: "vexcloud", modelId: "-bad id" })).toBeNull();
     expect(normalizeMissionModel("anthropic/claude")).toBeNull();

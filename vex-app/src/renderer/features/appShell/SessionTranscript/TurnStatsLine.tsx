@@ -6,6 +6,10 @@
  * chat-transcript.css). Mounted only while no turn is in flight; an empty or
  * unresolved usage read renders nothing (never an error surface).
  *
+ * A round on a model with no known price makes the cost read "Cost unknown"
+ * (every round) or "+ N unpriced" (some rounds), never $0; a cost priced from
+ * the bundled table carries the table's date ("prices of 2026-12-07").
+ *
  * The figures are a ROLLUP across the turn's rounds, not one `usage_log` row:
  * input is the last round's snapshot, output and cost are turn sums. See
  * `turnUsageRollupDtoSchema` for why the two sides are deliberately asymmetric.

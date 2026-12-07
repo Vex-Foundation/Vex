@@ -98,6 +98,7 @@ function mountBlockscout(implementation: TransportImplementation): void {
   unregisterTransport = registerBlockscoutTransport({
     name: "electron_net",
     fetchAddressTokenBalances: implementation,
+    fetchAddressTransactions: async () => { throw new Error("address transactions are not read here"); },
   });
 }
 

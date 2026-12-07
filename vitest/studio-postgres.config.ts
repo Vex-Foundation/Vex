@@ -89,8 +89,18 @@ export default defineConfig({
       // Ask-user continuations: one result per call, one turn, no stranded
       // lease, Stop while parked, and the setup continuation.
       "src/__tests__/integration/engine/ask-user-continuation.int.test.ts",
+      // Followed wallets (188): every CHECK, the two unique keys, the chain
+      // carried by the composite foreign key, and the cascade on unfollow.
+      "src/__tests__/integration/migrations/188-followed-wallets.int.test.ts",
+      // The followed wallet repo: the limit under two concurrent follows, one
+      // notice per wallet and newest transaction, and the cursor's compare-and-set.
+      "src/__tests__/integration/repos/followed-wallets.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
+      // The wallet activity tick: a silent first read, one notice per count,
+      // and a lost cursor race that announces nothing (plus an opt-in live
+      // Solana leg under VEX_FOLLOWED_WALLETS_LIVE=1).
+      "src/__tests__/integration/followed-wallets/*.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
       // concurrent admission, and 179 applied over a populated 178 schema.
       "src/__tests__/integration/repos/vex-inference-funding.int.test.ts",

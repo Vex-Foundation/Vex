@@ -149,6 +149,7 @@ export const LineH3NewChat = make("h3-new-chat");
 export const LineH3Chat = make("h3-chat");
 export const LineH3Missions = make("h3-missions");
 export const LineH3Markets = make("h3-markets");
+export const LineH3Overview = make("h3-overview");
 export const LineH3Portfolio = make("h3-portfolio");
 export const LineH3Activity = make("h3-activity");
 export const LineH3Settings = make("h3-settings");
@@ -255,6 +256,7 @@ export const LINE_ICONS: { readonly [K in LineIconName]: LineIconComponent } = {
   "h3-chat": LineH3Chat,
   "h3-missions": LineH3Missions,
   "h3-markets": LineH3Markets,
+  "h3-overview": LineH3Overview,
   "h3-portfolio": LineH3Portfolio,
   "h3-activity": LineH3Activity,
   "h3-settings": LineH3Settings,

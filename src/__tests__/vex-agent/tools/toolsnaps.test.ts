@@ -110,7 +110,8 @@ describe("tool contract snapshots", () => {
     // (`registry/vex-inference.ts`), offered only under that provider.
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
     // 46 -> 47: `Profile` (`registry/profile.ts`), the user's name and zone.
-    expect(internal).toHaveLength(47);
+    // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
+    expect(internal).toHaveLength(48);
 
     // The TOTAL is asserted STRUCTURALLY - every registered tool and every
     // manifest gets exactly one contract, and nothing else does. A literal was
@@ -151,8 +152,10 @@ describe("tool contract snapshots", () => {
     // 42 -> 43, worst case 83 -> 84: `Profile` joined with no visibility gate.
     // 43 -> 42, worst case 84 -> 83: `Profile` is now hidden in mission setup
     // and mission runs, and the baseline is an active run.
-    expect(internalVisibleOrder).toHaveLength(42);
-    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(83);
+    // 42 -> 43, worst case 83 -> 84: `FollowedWallets` is hidden in mission
+    // setup only, so the baseline's active run still offers it.
+    expect(internalVisibleOrder).toHaveLength(43);
+    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(84);
   });
 
   it("derives its env gates from the live catalogs", () => {

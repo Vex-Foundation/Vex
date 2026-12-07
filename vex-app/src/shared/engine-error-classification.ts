@@ -257,9 +257,14 @@ export type EngineErrorRemedy = (typeof ENGINE_ERROR_REMEDIES)[number];
  * Which backend produced the failure. The same status means a different
  * action per backend: an OpenRouter 402 is "top up provider credits", a Vex
  * Cloud 402 is "top up VEX"; a Vex Cloud 401 is an expired session, never a
- * bad key. Pure data, safe in the renderer.
+ * bad key. `openai-compatible` is the user's own provider (a preset or a
+ * custom address): its 401, 402 and 429 mean the same actions as OpenRouter's
+ * (fix the key, add credit, wait), taken at that vendor, so it shares the
+ * generic remedies and main's copy names the preset. Pure data, safe in the
+ * renderer.
  */
-export type InferenceProviderMode = "openrouter" | "vexcloud";
+export const INFERENCE_PROVIDER_MODES = ["openrouter", "vexcloud", "openai-compatible"] as const;
+export type InferenceProviderMode = (typeof INFERENCE_PROVIDER_MODES)[number];
 
 /** The Vex Cloud remedy for a status the gateway owns, or `null` to fall back. */
 function vexCloudRemedy(signals: EngineFailureSignals): EngineErrorRemedy | null {

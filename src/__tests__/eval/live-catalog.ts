@@ -51,8 +51,13 @@ export function liveCatalogToolCount(): number {
  * pure +1, and every affected lexical baseline recaptured in the same change.
  * 187 with its DexScreener sibling `dexscreener.technicalAnalysis`, again one
  * new identity on an existing namespace and the baselines recaptured with it.
+ * 188 with `market.topMovers` (2026-12-07), the first tool of the new keyless
+ * `market` namespace: a pure +1, and every affected lexical baseline
+ * recaptured in the same change. 189 with `market.heatmap`, a pure +1 on that
+ * namespace, the baselines recaptured with it; 190 with `market.lookup`, again
+ * a pure +1 with the baselines recaptured.
  */
-export const PINNED_LIVE_CATALOG_TOOL_COUNT = 187;
+export const PINNED_LIVE_CATALOG_TOOL_COUNT = 190;
 
 /**
  * The candidate count every dense and lexical measurement must have seen.

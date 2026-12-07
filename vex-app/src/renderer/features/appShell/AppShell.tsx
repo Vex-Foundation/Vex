@@ -106,6 +106,7 @@ import { useInferenceNoticeRetentionSync } from "../../lib/api/inference-notices
 import { useUserMcpNotices } from "../../lib/user-mcp-notices.js";
 import { usePriceAlertNotices } from "../../lib/api/alerts.js";
 import { useAskUserLiveSync } from "../../lib/api/ask-user.js";
+import { useWalletActivityNotices } from "../../lib/api/followed-wallets.js";
 import {
   useActivityProgressInvalidation,
   useActivityResolvedInvalidation,
@@ -143,6 +144,7 @@ function AppShellContent(): JSX.Element {
   // Ask-user: a question asked or settled in any session re-reads the card and
   // Needs you, so a question in a background session still surfaces.
   useAskUserLiveSync();
+  useWalletActivityNotices();
   // App-wide activity pushes (settled and progress) refresh the portfolio
   // queries wherever the user is, not only on the Portfolio page. Mounted
   // once, here (the page mounts none of its own), so each push invalidates

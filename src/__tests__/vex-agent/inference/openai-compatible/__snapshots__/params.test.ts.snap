@@ -1,0 +1,672 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`buildOpenAICompatibleBody > custom: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "type": "json_object",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > custom: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > deepseek: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "type": "json_object",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > deepseek: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > groq: the buffered wire request with structured output 1`] = `
+{
+  "max_completion_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "type": "json_object",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > groq: the streamed wire request with tools 1`] = `
+{
+  "max_completion_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > lmstudio: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "json_schema": {
+      "name": "out",
+      "schema": {
+        "properties": {
+          "a": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "strict": true,
+    },
+    "type": "json_schema",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > lmstudio: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > mistral: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "json_schema": {
+      "name": "out",
+      "schema": {
+        "properties": {
+          "a": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "strict": true,
+    },
+    "type": "json_schema",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > mistral: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > ollama: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "type": "json_object",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > ollama: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > openai: the buffered wire request with structured output 1`] = `
+{
+  "max_completion_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "json_schema": {
+      "name": "out",
+      "schema": {
+        "properties": {
+          "a": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "strict": true,
+    },
+    "type": "json_schema",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > openai: the streamed wire request with tools 1`] = `
+{
+  "max_completion_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;
+
+exports[`buildOpenAICompatibleBody > xai: the buffered wire request with structured output 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "Return JSON.",
+      "role": "user",
+    },
+  ],
+  "model": "test-model",
+  "response_format": {
+    "json_schema": {
+      "name": "out",
+      "schema": {
+        "properties": {
+          "a": {
+            "type": "string",
+          },
+        },
+        "type": "object",
+      },
+      "strict": true,
+    },
+    "type": "json_schema",
+  },
+  "stream": false,
+}
+`;
+
+exports[`buildOpenAICompatibleBody > xai: the streamed wire request with tools 1`] = `
+{
+  "max_tokens": 4096,
+  "messages": [
+    {
+      "content": "SYS",
+      "role": "system",
+    },
+    {
+      "content": "what is my SOL balance?",
+      "role": "user",
+    },
+    {
+      "content": undefined,
+      "role": "assistant",
+      "tool_calls": [
+        {
+          "function": {
+            "arguments": "{"chain":"solana"}",
+            "name": "wallet_balances",
+          },
+          "id": "call_1",
+          "type": "function",
+        },
+      ],
+    },
+    {
+      "content": "{"sol":1.5}",
+      "role": "tool",
+      "tool_call_id": "call_1",
+    },
+  ],
+  "model": "test-model",
+  "stream": true,
+  "stream_options": {
+    "include_usage": true,
+  },
+  "tool_choice": "auto",
+  "tools": [
+    {
+      "function": {
+        "description": "Read balances",
+        "name": "wallet_balances",
+        "parameters": {
+          "additionalProperties": false,
+          "properties": {
+            "chain": {
+              "type": "string",
+            },
+          },
+          "required": [
+            "chain",
+          ],
+          "type": "object",
+        },
+      },
+      "type": "function",
+    },
+  ],
+}
+`;

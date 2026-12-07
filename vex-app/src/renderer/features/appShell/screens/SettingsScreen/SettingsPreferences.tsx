@@ -29,7 +29,10 @@ import {
   useSubmitKeyBehavior,
   type SubmitKeyBehavior,
 } from "../../../../lib/composer-submission-policy.js";
-import { usePriceAlertsOsSetting } from "../../../../lib/api/notification-preferences.js";
+import {
+  usePriceAlertsOsSetting,
+  useWalletActivityOsSetting,
+} from "../../../../lib/api/notification-preferences.js";
 import { studioPlatform } from "../../studio/keybindings-labels.js";
 import { vexToggleShortcutLabel } from "../../../vex/vex-toggle-shortcut.js";
 import { SettingsHead } from "./SettingsHead.js";
@@ -218,6 +221,26 @@ function PriceAlertNotificationsRow(): JSX.Element {
   );
 }
 
+/**
+ * Followed wallets: an OS notification when a followed wallet makes new
+ * transactions and no Vex window is focused. Main keeps the setting, because
+ * main raises the notification; the in-app notice always shows.
+ */
+function WalletActivityNotificationsRow(): JSX.Element {
+  const { enabled, busy, setEnabled } = useWalletActivityOsSetting();
+  return (
+    <SwitchRow
+      title="Wallet activity notifications"
+      help="Show a system notification when a wallet you follow makes new transactions and Vex is in the background. While the vault is locked it says only that a followed wallet moved."
+      enabled={enabled}
+      onToggle={() => {
+        if (!busy) setEnabled(!enabled);
+      }}
+      seam="data-vex-settings-wallet-activity-notifications"
+    />
+  );
+}
+
 function TerminalPasteWarningRow(): JSX.Element {
   const enabled = useUiStore((state) => state.terminalPasteWarning);
   const setEnabled = useUiStore((state) => state.setTerminalPasteWarning);
@@ -251,6 +274,7 @@ export function SettingsPreferences(): JSX.Element {
         <SubmitKeyRow />
         <NotificationsRow />
         <PriceAlertNotificationsRow />
+        <WalletActivityNotificationsRow />
         <TerminalPasteWarningRow />
       </div>
     </section>

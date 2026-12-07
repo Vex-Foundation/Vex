@@ -21,6 +21,7 @@ import {
 import { globalCleanup } from "../lifecycle/cleanup-registry.js";
 import { registerAlertsHandlers } from "./alerts.js";
 import { registerAskUserHandlers } from "./ask-user.js";
+import { registerFollowedWalletsHandlers } from "./followed-wallets.js";
 import { registerApprovalsHandlers } from "./approvals.js";
 import { registerCancelHandler } from "./cancel.js";
 import { registerCapabilitiesHandler } from "./capabilities.js";
@@ -62,7 +63,10 @@ import { registerApiKeysHandler } from "./onboarding/api-keys.js";
 import { registerEmbeddingHandler } from "./onboarding/embedding.js";
 import { registerFinalizeHandler } from "./onboarding/finalize.js";
 import { registerProviderHandler } from "./onboarding/provider.js";
-import { registerProviderModelsHandler } from "./onboarding/provider-models.js";
+import {
+  registerOpenAICompatibleModelsHandler,
+  registerProviderModelsHandler,
+} from "./onboarding/provider-models.js";
 import { registerProviderEndpointsHandler } from "./onboarding/provider-endpoints.js";
 import { registerWalletHandlers } from "./onboarding/wallets.js";
 import { registerRuntimeHandlers } from "./runtime.js";
@@ -117,6 +121,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   teardowns.push(registerAgentCoreHandler());
   teardowns.push(registerProviderHandler());
   teardowns.push(registerProviderModelsHandler());
+  teardowns.push(registerOpenAICompatibleModelsHandler());
   teardowns.push(registerProviderEndpointsHandler());
   teardowns.push(registerFinalizeHandler());
   teardowns.push(registerSessionsCreateHandler());
@@ -147,6 +152,9 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   // Ask-user: the question card. Answers are checked against the stored row
   // in the engine; nothing here approves, signs or moves funds.
   teardowns.push(...registerAskUserHandlers());
+  // Followed wallets: the page's channels over the one engine service the chat
+  // tool shares. Local rows only; nothing signs or sends.
+  teardowns.push(...registerFollowedWalletsHandlers());
   teardowns.push(...registerImagesHandlers());
   teardowns.push(...registerBoardIconHandlers());
   // T4: the board's LIVE lease. Unlike every other push channel here, its

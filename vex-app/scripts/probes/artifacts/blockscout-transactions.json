@@ -1,0 +1,188 @@
+{
+  "probe": "blockscout-transactions",
+  "capturedAt": "2026-12-07T17:54:07.060Z",
+  "electron": "42.0.0",
+  "platform": "darwin-arm64",
+  "request": {
+    "timeoutMs": 15000,
+    "maxBytes": 1048576,
+    "gapMs": 2500,
+    "redirect": "error",
+    "credentials": "omit"
+  },
+  "results": [
+    {
+      "chain": "robinhood",
+      "chainId": 4663,
+      "host": "robinhoodchain.blockscout.com",
+      "address": "0x8Ff92566f2e81BDd68EDfAa8cde73942A723796b",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 120836,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x0b554743a26d98d5a19f0442785b6adf679a45b55e72c58143805d2f3713a118",
+        "timestamp": "2026-12-07T15:06:33.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 1644,
+      "verdict": "pass"
+    },
+    {
+      "chain": "arc",
+      "chainId": 5042,
+      "host": "explorer.arc.io",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 40016,
+      "overCap": false,
+      "itemCount": 4,
+      "hasMore": false,
+      "newest": {
+        "hash": "0xff1f268a929ac42770c11671db45e3db73d4aa9ddefae2c5dcb6ebfe94bc66fa",
+        "timestamp": "2026-10-06T06:02:48.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 1093,
+      "verdict": "pass"
+    },
+    {
+      "chain": "ethereum",
+      "chainId": 1,
+      "host": "eth.blockscout.com",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 520855,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x599ba65d7aac899ca626e28350d08b8d9a73c82c7b74c58d37c1d804764405cc",
+        "timestamp": "2026-12-07T04:50:35.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 1946,
+      "verdict": "pass"
+    },
+    {
+      "chain": "base",
+      "chainId": 8453,
+      "host": "base.blockscout.com",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 527942,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x2a9a005b56a0982f0f453a95290718f1adf56b896853146bc0955cf7d8fa4d17",
+        "timestamp": "2026-11-25T13:11:58.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 2427,
+      "verdict": "pass"
+    },
+    {
+      "chain": "arbitrum",
+      "chainId": 42161,
+      "host": "arbitrum.blockscout.com",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 536489,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x9afc2a7841a1827fdcc217d87cecf036c6dffb1a229eed272654b284baeaabb3",
+        "timestamp": "2026-10-31T09:58:23.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 1958,
+      "verdict": "pass"
+    },
+    {
+      "chain": "optimism",
+      "chainId": 10,
+      "host": "optimism.blockscout.com",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": null,
+      "contentType": null,
+      "cfMitigated": null,
+      "finalUrlExact": null,
+      "bytes": null,
+      "overCap": false,
+      "itemCount": null,
+      "hasMore": null,
+      "newest": null,
+      "parser": "not_run",
+      "error": "Error: Attempted to redirect, but redirect policy was 'error'",
+      "ms": 3,
+      "verdict": "drop (Error: Attempted to redirect, but redirect policy was 'error')"
+    },
+    {
+      "chain": "optimism",
+      "chainId": 10,
+      "host": "explorer.optimism.io",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 527266,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x3a9fee2ac49d062823808c9e112aa16e548279724165d7b5167fb2163583a539",
+        "timestamp": "2026-11-30T18:20:15.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 2214,
+      "verdict": "pass"
+    },
+    {
+      "chain": "polygon",
+      "chainId": 137,
+      "host": "polygon.blockscout.com",
+      "address": "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+      "status": 200,
+      "contentType": "application/json; charset=utf-8",
+      "cfMitigated": null,
+      "finalUrlExact": true,
+      "bytes": 538022,
+      "overCap": false,
+      "itemCount": 50,
+      "hasMore": true,
+      "newest": {
+        "hash": "0x741784a01e9a4283b2132c8b62227c6153df69f1bd374f7319ab3773044fb579",
+        "timestamp": "2026-12-03T01:26:45.000000Z"
+      },
+      "parser": "pass",
+      "error": null,
+      "ms": 1898,
+      "verdict": "pass"
+    }
+  ]
+}

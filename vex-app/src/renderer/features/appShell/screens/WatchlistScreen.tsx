@@ -54,6 +54,7 @@ import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
 import { invalidateWatchlist, useWatchlist } from "../../../lib/api/alerts.js";
 import { FilteredRows } from "../watchlist/FilteredRows.js";
+import { FollowedWalletsSection } from "../watchlist/FollowedWalletsSection.js";
 import { SetAlertForm } from "../watchlist/SetAlertForm.js";
 import { WatchlistAddRow } from "../watchlist/WatchlistAddRow.js";
 import {
@@ -211,6 +212,7 @@ function WatchlistBody({ snapshot }: { readonly snapshot: WatchlistSnapshotDto }
               <WatchlistAddRow full={items.length >= limits.watchlist} />
             </div>
           </section>
+          <FollowedWalletsSection />
         </div>
         <div className="vex-mk__col">
           <ActiveAlerts alerts={activeAlerts} max={limits.activeAlerts} />

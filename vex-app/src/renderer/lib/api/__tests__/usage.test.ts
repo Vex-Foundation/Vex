@@ -17,7 +17,12 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { createElement } from "react";
 
-import { useUsageLiveSync, USAGE_LIVE_FALLBACK_POLL_MS } from "../usage.js";
+import {
+  COST_UNKNOWN_LABEL,
+  turnCostParts,
+  useUsageLiveSync,
+  USAGE_LIVE_FALLBACK_POLL_MS,
+} from "../usage.js";
 import { isUsageQueryForSession, usageKeys } from "../queryKeys.js";
 
 type TranscriptListener = (event: TranscriptAppendEvent) => void;
@@ -154,5 +159,32 @@ describe("useUsageLiveSync", () => {
     unmount();
     vi.advanceTimersByTime(USAGE_LIVE_FALLBACK_POLL_MS);
     expect(invalidateSpy).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("turnCostParts", () => {
+  const fmt = (cost: number | null): string | null => (cost === null ? null : `$${cost.toFixed(4)}`);
+  const base = { turnCost: 0.5, currency: "USD", roundCount: 2 } as const;
+
+  it("is the plain cost when every round was priced, with no date off the table", () => {
+    expect(turnCostParts({ ...base, unpricedRoundCount: 0, priceTableDate: null }, fmt)).toEqual({
+      cost: "$0.5000",
+      priceTable: null,
+    });
+    // An older main that sends neither field reads the same.
+    expect(turnCostParts(base, fmt)).toEqual({ cost: "$0.5000", priceTable: null });
+  });
+
+  it("is 'Cost unknown' when every round was unpriced", () => {
+    expect(
+      turnCostParts({ ...base, turnCost: null, unpricedRoundCount: 2, priceTableDate: "2026-12-07" }, fmt),
+    ).toEqual({ cost: COST_UNKNOWN_LABEL, priceTable: null });
+  });
+
+  it("names the unpriced rounds beside a partial sum, with the table date", () => {
+    expect(turnCostParts({ ...base, unpricedRoundCount: 1, priceTableDate: "2026-12-07" }, fmt)).toEqual({
+      cost: "$0.5000 + 1 unpriced",
+      priceTable: "prices of 2026-12-07",
+    });
   });
 });

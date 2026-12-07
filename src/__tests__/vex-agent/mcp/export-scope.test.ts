@@ -71,6 +71,7 @@ const DOC_NAME_TO_LIVE_NAME: Readonly<Record<string, string>> = {
   watchlist: "Watchlist",
   price_alert: "PriceAlert",
   profile: "Profile",
+  followed_wallets: "FollowedWallets",
   lighter_rhc_onboarding_status: "lighter_rhc_onboarding_status",
   lighter_core_onboarding_status: "lighter_core_onboarding_status",
   session_memory_search: "SessionMemorySearch",
@@ -301,7 +302,8 @@ describe("Studio MCP export scope - the protocol exclusion set matches the docum
     const untilNextHeading = section.split("\n## ")[0] ?? "";
     const ids: string[] = [];
     for (const line of untilNextHeading.split("\n")) {
-      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)`/.exec(line);
+      // camelCase segments too: `market.topMovers` is a dotted toolId.
+      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-zA-Z0-9_]+)+)`/.exec(line);
       if (match?.[1] !== undefined) ids.push(match[1]);
     }
     return ids;

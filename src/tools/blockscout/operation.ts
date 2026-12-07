@@ -22,10 +22,27 @@ export const ARC_CHAIN_ID = 5042;
 export const ARC_BLOCKSCOUT_HOST = "explorer.arc.io";
 export const ARC_BLOCKSCOUT_ORIGIN = `https://${ARC_BLOCKSCOUT_HOST}`;
 
+/**
+ * Public Blockscout hosts for the big EVM chains, each measured on 2026-12-07
+ * to answer the app's address-transactions request with real transactions
+ * (BLOCKSCOUT.md, "Address transactions on public hosts"). They serve followed
+ * wallets' activity only: the balance read stays limited to chains with
+ * `hasBlockscoutIndexer`. Optimism's is its own explorer, because
+ * `optimism.blockscout.com` redirects there and the transport refuses redirects.
+ */
+export const PUBLIC_BLOCKSCOUT_ORIGINS: Readonly<Record<number, string>> = {
+  1: "https://eth.blockscout.com",
+  8453: "https://base.blockscout.com",
+  42161: "https://arbitrum.blockscout.com",
+  10: "https://explorer.optimism.io",
+  137: "https://polygon.blockscout.com",
+};
+
 /** Built-in (non-override) Blockscout hosts, one per chain that has one. */
 const BUILTIN_BLOCKSCOUT_ORIGINS: Readonly<Record<number, string>> = {
   [ROBINHOOD_CHAIN_ID]: ROBINHOOD_BLOCKSCOUT_ORIGIN,
   [ARC_CHAIN_ID]: ARC_BLOCKSCOUT_ORIGIN,
+  ...PUBLIC_BLOCKSCOUT_ORIGINS,
 };
 
 export function getBlockscoutBaseUrlForChain(chainId: number): string {
@@ -51,8 +68,8 @@ export function validateBlockscoutAddress(address: string): string {
 }
 
 /**
- * Build the only provider operation this seam can perform, for one of the
- * chain ids {@link getBlockscoutBaseUrlForChain} resolves a host for.
+ * Build the token-balances operation, for one of the chain ids
+ * {@link getBlockscoutBaseUrlForChain} resolves a host for.
  *
  * There is intentionally no generic URL input and no query-string surface:
  * the chain id selects a host from the small built-in/override allow-list
@@ -66,8 +83,29 @@ export function buildBlockscoutTokenBalancesUrl(chainId: number, address: string
   );
 }
 
-/** Verify that Chromium did not move the request to any other URL. */
-export function isExactBlockscoutTokenBalancesUrl(
+/** The most bytes one address-transactions page may be: about 4x the measured 270 KB page. */
+export const BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES = 1024 * 1024;
+
+/**
+ * Build the address-transactions operation (BLOCKSCOUT.md §6): the newest
+ * page, never a cursor, filter or other query. Same host rules as
+ * {@link buildBlockscoutTokenBalancesUrl}: a chain id and an address, never a
+ * URL.
+ */
+export function buildBlockscoutAddressTransactionsUrl(chainId: number, address: string): URL {
+  const validated = validateBlockscoutAddress(address);
+  return new URL(
+    `api/v2/addresses/${validated}/transactions`,
+    `${getBlockscoutBaseUrlForChain(chainId)}/`,
+  );
+}
+
+/**
+ * Verify that Chromium did not move the request to any other URL. One check
+ * for every operation: the final URL must be the requested one exactly, with
+ * no query, fragment or credentials.
+ */
+export function isExactBlockscoutOperationUrl(
   finalUrl: string,
   requestedUrl: URL,
 ): boolean {
