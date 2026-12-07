@@ -85,6 +85,9 @@ export default defineConfig({
       // Followed wallets (188): every CHECK, the two unique keys, the chain
       // carried by the composite foreign key, and the cascade on unfollow.
       "src/__tests__/integration/migrations/188-followed-wallets.int.test.ts",
+      // The followed wallet repo: the limit under two concurrent follows, one
+      // notice per wallet and newest transaction, and the cursor's compare-and-set.
+      "src/__tests__/integration/repos/followed-wallets.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
