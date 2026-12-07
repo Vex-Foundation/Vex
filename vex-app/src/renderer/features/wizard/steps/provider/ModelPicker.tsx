@@ -1,5 +1,7 @@
 /**
- * Editable OpenRouter model combobox with a bounded catalogue panel.
+ * Editable model combobox with a bounded catalogue panel: OpenRouter's and
+ * Vex Inference's catalogues, and the user's own endpoint's list (which names
+ * its source and marks a model whose tool support is unknown).
  *
  * R3: the open panel is `.vex-wz-picker` (a blue frame under its field, no top
  * edge). A row carries the name, the mono id under it and the mono meta at the
@@ -42,6 +44,10 @@ export interface ModelPickerProps {
   readonly disabled?: boolean;
   readonly onChange: (modelId: string) => void;
   readonly onRetry: () => void;
+  /** Where the list comes from, as users read it. Defaults to OpenRouter. */
+  readonly sourceName?: string;
+  /** A short note beside a row (and the selected model), e.g. "tool support unknown". */
+  readonly noteFor?: (model: ProviderModelOption) => string | null;
 }
 
 export function ModelPicker({
@@ -53,6 +59,8 @@ export function ModelPicker({
   disabled = false,
   onChange,
   onRetry,
+  sourceName = "OpenRouter",
+  noteFor,
 }: ModelPickerProps): JSX.Element {
   const listboxId = useId();
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -193,6 +201,9 @@ export function ModelPicker({
               · {formatModelMeta(selected)}
             </span>
           ) : null}
+          {noteFor?.(selected) ? (
+            <span data-vex-model-note="">· {noteFor(selected)}</span>
+          ) : null}
         </p>
       ) : null}
 
@@ -200,12 +211,12 @@ export function ModelPicker({
         <div
           id={listboxId}
           role="listbox"
-          aria-label="OpenRouter models"
+          aria-label={`${sourceName} models`}
           className="vex-wz-picker absolute left-0 right-0 top-full z-20 max-h-56 overflow-y-auto"
         >
           {loading ? (
             <p className="px-3 py-2.5 text-[12.5px] text-ink-tertiary">
-              Loading tool-capable models from OpenRouter…
+              Loading tool-capable models from {sourceName}…
             </p>
           ) : failed ? (
             <div className="flex items-center justify-between gap-3 px-3 py-2.5">
@@ -229,7 +240,8 @@ export function ModelPicker({
             filtered.map((model, index) => {
               const isActive = index === activeIndex;
               const isSelected = model.modelId === value.trim();
-              const meta = formatModelMeta(model);
+              const note = noteFor?.(model) ?? null;
+              const meta = [formatModelMeta(model), note].filter((part) => part !== null && part.length > 0).join(" · ");
               return (
                 <div
                   key={model.modelId}

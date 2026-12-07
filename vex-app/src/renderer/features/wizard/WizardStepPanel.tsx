@@ -72,7 +72,7 @@ export interface WizardStepPanelFormProps {
    * ProviderStep carries `data-vex-wizard-provider-form="openrouter"` on its
    * `<form>`; forwarded verbatim when present.
    */
-  readonly providerFormAttr?: "openrouter" | "vexcloud";
+  readonly providerFormAttr?: "openrouter" | "vexcloud" | "openai-compatible";
 }
 
 export interface WizardStepPanelProps {
