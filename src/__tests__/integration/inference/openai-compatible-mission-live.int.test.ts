@@ -96,8 +96,8 @@ describe.skipIf(!LIVE)("OpenAI-compatible provider, live mission and compaction"
       "SELECT provider, cost FROM usage_log WHERE session_id = $1",
       [sessionId],
     );
-    expect(rows.rows.length).toBeGreaterThanOrEqual(1);
-    for (const row of rows.rows) {
+    expect(rows.length).toBeGreaterThanOrEqual(1);
+    for (const row of rows) {
       expect(row.provider).toBe("openai-compatible");
       // Unknown is NULL, never a 0 that reads as free.
       if (priced) expect(row.cost).not.toBeNull();
