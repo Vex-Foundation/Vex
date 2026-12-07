@@ -231,7 +231,7 @@ async function resolveAsset(input: AlertAssetInput, deps: AlertServiceDeps): Pro
 }
 
 /** Base units per market unit, for a Lighter row on a verified bundled market. */
-function bundleSizeOf(row: { readonly assetKind: AlertAssetKind; readonly chain: string; readonly address: string; readonly label: string }): number | null {
+export function bundleSizeOf(row: { readonly assetKind: AlertAssetKind; readonly chain: string; readonly address: string; readonly label: string }): number | null {
   if (row.assetKind === "token") return null;
   return lighterBundleUnit(row.chain, row.address, row.label)?.size ?? null;
 }

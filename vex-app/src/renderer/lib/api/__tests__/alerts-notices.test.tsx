@@ -109,8 +109,11 @@ describe("usePriceAlertNotices", () => {
       type: "engine.alerts.price_alert_fired",
       alertId: PUSHED,
       assetKey: `base:${WETH}`,
+      assetKind: "token",
       chain: "base",
       label: "WETH",
+      quoteAsset: null,
+      bundleSize: null,
       condition: "rises_pct",
       value: "5",
       direction: "above",
@@ -124,5 +127,29 @@ describe("usePriceAlertNotices", () => {
     if (notice === undefined) return;
     notifications.close(notice.id, "user");
     await waitFor(() => expect(alerts.acknowledgeFired).toHaveBeenCalledWith({ alertIds: [PUSHED], clear: false }));
+  });
+
+  it("raises a pushed Lighter alert in its quote asset, with no dollar sign", async () => {
+    mount();
+    await waitFor(() => expect(pushed).not.toBeNull());
+    pushed?.({
+      type: "engine.alerts.price_alert_fired",
+      alertId: PUSHED,
+      assetKey: "lighter:rhc:1",
+      assetKind: "lighter_perp",
+      chain: "rhc",
+      label: "BTC",
+      quoteAsset: "USDG",
+      bundleSize: null,
+      condition: "above",
+      value: "100000",
+      direction: "above",
+      triggerPrice: "100000",
+      triggeredPrice: "100012.5",
+      triggeredAt: NOW,
+      note: null,
+    });
+    const notice = priceNotices().find((n) => n.message.startsWith("BTC perp on Lighter RHC"));
+    expect(notice?.message).toBe("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
   });
 });

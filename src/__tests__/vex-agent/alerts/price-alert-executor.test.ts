@@ -215,8 +215,20 @@ describe("runPriceAlertTick", () => {
     ]);
   });
 
-  it("fires a Lighter alert at the market's own price", async () => {
-    const { deps: d, emit, claimTriggered } = deps({
+  it("fires a Lighter alert at the market's own price, and the event names its kind, quote and unit", async () => {
+    const claimTriggered = vi.fn<PriceAlertExecutorDeps["claimTriggered"]>(async (id, price, at) => lighterAlert({
+        id,
+        label: "1000PEPE",
+        chain: "core",
+        address: "4",
+        assetKey: "lighter:core:4",
+        quoteAsset: "USDC",
+        status: "triggered",
+        triggeredPrice: price,
+        triggeredAt: at.toISOString(),
+      }));
+    const { deps: d, emit } = deps({
+      claimTriggered,
       listActiveForPoll: vi.fn(async () => [lighterAlert()]),
       priceAssets: vi.fn(async () => prices([["lighter:rhc:1", "100000.5"]])),
     });
@@ -226,6 +238,9 @@ describe("runPriceAlertTick", () => {
     expect(emit).toHaveBeenCalledWith(expect.objectContaining({
       alertId: "44444444-4444-4444-8444-444444444444",
       triggeredPrice: "100000.5",
+      assetKind: "lighter_perp",
+      quoteAsset: "USDC",
+      bundleSize: 1000,
     }));
   });
 

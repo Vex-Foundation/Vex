@@ -187,8 +187,11 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
     emitPriceAlertFired({
       alertId: "6f1c2a4e-8b3d-4c5e-9f10-1a2b3c4d5e6f",
       assetKey: KEY,
+      assetKind: "token",
       chain: "base",
       label: "WETH",
+      quoteAsset: null,
+      bundleSize: null,
       condition: "rises_pct",
       value: "10",
       direction: "above",

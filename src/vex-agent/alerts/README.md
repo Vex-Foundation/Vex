@@ -67,7 +67,8 @@ active.
 
 `emitPriceAlertFired(event)` and `onPriceAlertFired(listener)` (returns the
 unsubscribe). Event type `engine.alerts.price_alert_fired`, payload
-`PriceAlertFiredEvent`: `alertId`, `assetKey`, `chain`, `label`, `condition`,
+`PriceAlertFiredEvent`: `alertId`, `assetKey`, `assetKind`, `chain`, `label`,
+`quoteAsset`, `bundleSize`, `condition`,
 `value`, `direction`, `triggerPrice`, `triggeredPrice`, `triggeredAt`, `note`.
 
 ## App contract

@@ -31,7 +31,7 @@ import type { PriceAlertRow } from "../db/repos/price-alerts.js";
 import { alertFires } from "./condition.js";
 import { emitPriceAlertFired } from "./price-alert-bus.js";
 import { priceAssets, pricedAssetOfRow, type PricedAsset } from "./prices.js";
-import { ACTIVE_ALERT_LIMIT } from "./service.js";
+import { ACTIVE_ALERT_LIMIT, bundleSizeOf } from "./service.js";
 
 export const PRICE_ALERT_POLL_INTERVAL_MS = 30_000;
 export const PRICE_ALERT_POLL_JITTER_MS = 2_000;
@@ -130,8 +130,11 @@ function firedEvent(row: PriceAlertRow): Parameters<typeof emitPriceAlertFired>[
   return {
     alertId: row.id,
     assetKey: row.assetKey,
+    assetKind: row.assetKind,
     chain: row.chain,
     label: row.label,
+    quoteAsset: row.quoteAsset,
+    bundleSize: bundleSizeOf(row),
     condition: row.condition,
     value: row.value,
     direction: row.direction,
