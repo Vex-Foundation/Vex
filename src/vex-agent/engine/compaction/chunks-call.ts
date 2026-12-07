@@ -20,7 +20,7 @@ import {
   defaultBranchProvider,
   type BranchProviderFactory,
 } from "./branch-provider-call.js";
-import type { EndpointFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
 import { CHUNKS_CALL_TIMEOUT_MS } from "./policy.js";
 import { MEMORY_CHUNK_MODEL_BUDGET_CHARS } from "@vex-agent/embeddings/document-size-budget.js";
 import type { ProviderMessage } from "@vex-agent/inference/types.js";
@@ -106,12 +106,12 @@ function buildChunksInstruction(input: ChunksCallInput): string {
 export async function callChunksLLM(
   input: ChunksCallInput,
   makeProvider: BranchProviderFactory = defaultBranchProvider,
-  failoverDeps?: EndpointFailoverDeps,
+  sessionRouting?: SessionRoutingHook,
 ): Promise<ChunksCallResult> {
   const result = await callBranchProvider({
     label: "compaction_chunks",
     sessionId: input.sessionId,
-    ...(failoverDeps ? { failoverDeps } : {}),
+    ...(sessionRouting ? { sessionRouting } : {}),
     prefix: input.prefix,
     systemPrompt: buildChunksSystemPrompt(),
     instruction: buildChunksInstruction(input),
@@ -172,12 +172,12 @@ function buildChunksRepairInstruction(
 export async function callChunksRepairLLM(
   input: ChunksRepairCallInput,
   makeProvider: BranchProviderFactory = defaultBranchProvider,
-  failoverDeps?: EndpointFailoverDeps,
+  sessionRouting?: SessionRoutingHook,
 ): Promise<ChunksCallResult> {
   const result = await callBranchProvider({
     label: "compaction_chunks_repair",
     sessionId: input.sessionId,
-    ...(failoverDeps ? { failoverDeps } : {}),
+    ...(sessionRouting ? { sessionRouting } : {}),
     prefix: [],
     systemPrompt: buildChunksSystemPrompt(),
     instruction: buildChunksRepairInstruction(input),
