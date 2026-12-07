@@ -230,4 +230,95 @@ describe("loadEnvConfig", () => {
     process.env.AGENT_DB_STATEMENT_TIMEOUT_MS = "45000";
     expect(() => loadEnvConfig()).not.toThrow();
   });
+
+  // ── OpenAI-compatible ────────────────────────────────────────────
+
+  describe("openai-compatible", () => {
+    const KEYS = ["OPENAI_API_KEY", "GROQ_API_KEY", "OLLAMA_API_KEY", "CUSTOM_MODEL_API_KEY"];
+    beforeEach(() => {
+      for (const key of KEYS) delete process.env[key];
+      process.env.AGENT_PROVIDER = "openai-compatible";
+    });
+
+    it("reads a hosted preset's address and only that preset's key", () => {
+      process.env.AGENT_PROVIDER_PRESET = "Groq";
+      process.env.GROQ_API_KEY = "gsk-test";
+      process.env.OPENAI_API_KEY = "sk-other-vendor";
+      const config = loadEnvConfig();
+      expect(config.agentProvider).toBe("openai-compatible");
+      expect(config.providerPreset).toBe("groq");
+      expect(config.baseUrl).toBe("https://api.groq.com/openai/v1");
+      expect(config.openAICompatibleApiKey).toBe("gsk-test");
+    });
+
+    it("never hands one vendor's key to another preset", () => {
+      process.env.AGENT_PROVIDER_PRESET = "custom";
+      process.env.AGENT_BASE_URL = "https://models.example.org/v1";
+      process.env.OPENAI_API_KEY = "sk-openai";
+      expect(loadEnvConfig().openAICompatibleApiKey).toBeNull();
+    });
+
+    it("a non-Custom preset ignores AGENT_BASE_URL", () => {
+      process.env.AGENT_PROVIDER_PRESET = "ollama";
+      process.env.AGENT_BASE_URL = "https://elsewhere.example.org/v1";
+      expect(loadEnvConfig().baseUrl).toBe("http://localhost:11434/v1");
+    });
+
+    it("Custom takes a checked, normalised address", () => {
+      process.env.AGENT_PROVIDER_PRESET = "custom";
+      process.env.AGENT_BASE_URL = "http://LOCALHOST:8080/v1/";
+      expect(loadEnvConfig().baseUrl).toBe("http://localhost:8080/v1");
+    });
+
+    it("Custom refuses plain http off this machine and never echoes the address", () => {
+      process.env.AGENT_PROVIDER_PRESET = "custom";
+      for (const raw of ["http://localhost.evil.com/v1", "http://user:sk-secret@localhost/v1"]) {
+        process.env.AGENT_BASE_URL = raw;
+        let message = "";
+        try {
+          loadEnvConfig();
+        } catch (err) {
+          message = err instanceof Error ? err.message : String(err);
+        }
+        expect(message).toContain("AGENT_BASE_URL");
+        expect(message).not.toContain("evil.com");
+        expect(message).not.toContain("sk-secret");
+      }
+    });
+
+    it("Custom without an address fails startup", () => {
+      process.env.AGENT_PROVIDER_PRESET = "custom";
+      expect(() => loadEnvConfig()).toThrow("AGENT_BASE_URL");
+    });
+
+    it("requires a known preset", () => {
+      expect(() => loadEnvConfig()).toThrow("AGENT_PROVIDER_PRESET");
+      process.env.AGENT_PROVIDER_PRESET = "openrouter";
+      expect(() => loadEnvConfig()).toThrow("AGENT_PROVIDER_PRESET");
+    });
+
+    it("parses the user-given context window within the context-limit bounds", () => {
+      process.env.AGENT_PROVIDER_PRESET = "ollama";
+      expect(loadEnvConfig().modelContextWindow).toBeNull();
+      process.env.AGENT_MODEL_CONTEXT_WINDOW = "32768";
+      expect(loadEnvConfig().modelContextWindow).toBe(32_768);
+      for (const raw of ["999", "2000001", "32k", "1e5", "-4096"]) {
+        process.env.AGENT_MODEL_CONTEXT_WINDOW = raw;
+        expect(() => loadEnvConfig()).toThrow("AGENT_MODEL_CONTEXT_WINDOW");
+      }
+    });
+
+    it("leaves the OpenAI-compatible fields empty for other providers, even with stale values", () => {
+      process.env.AGENT_PROVIDER = "openrouter";
+      process.env.AGENT_PROVIDER_PRESET = "bogus";
+      process.env.AGENT_BASE_URL = "http://evil.example.org";
+      process.env.AGENT_MODEL_CONTEXT_WINDOW = "nope";
+      process.env.OPENAI_API_KEY = "sk-openai";
+      const config = loadEnvConfig();
+      expect(config.providerPreset).toBeNull();
+      expect(config.baseUrl).toBeNull();
+      expect(config.openAICompatibleApiKey).toBeNull();
+      expect(config.modelContextWindow).toBeNull();
+    });
+  });
 });

@@ -14,6 +14,19 @@ export const VAULT_SECRET_KEYS = [
   // Vex Cloud client reads it the same way, and scrubbed on relock with every
   // other managed key. Never in a URL, a log, or a renderer payload.
   "VEX_CLOUD_SESSION_TOKEN",
+  // OpenAI-compatible model keys, ONE PER PRESET (see
+  // `OPENAI_COMPATIBLE_KEY_ENV` below). A key is stored under the preset it was
+  // verified against, so switching presets never sends one vendor's key to
+  // another vendor's endpoint, and a Custom address never inherits a hosted
+  // vendor's key. Mirrored and scrubbed like the OpenRouter key.
+  "OPENAI_API_KEY",
+  "DEEPSEEK_API_KEY",
+  "GROQ_API_KEY",
+  "MISTRAL_API_KEY",
+  "XAI_API_KEY",
+  "OLLAMA_API_KEY",
+  "LMSTUDIO_API_KEY",
+  "CUSTOM_MODEL_API_KEY",
   // Polymarket integration removed (Agent Scan §4.6): the 4 POLYMARKET_* keys
   // were dropped from this registry deliberately. Any already-vaulted values
   // are NOT migrated or purged here - the vault's `extraSecrets` retention
@@ -30,6 +43,22 @@ export const VAULT_SECRET_KEYS = [
 ] as const;
 
 export type VaultSecretKey = (typeof VAULT_SECRET_KEYS)[number];
+
+/**
+ * The vault key each OpenAI-compatible preset reads its model key from,
+ * keyed by preset id (`vex-agent/inference/openai-compatible/presets.ts`).
+ * Shared here so the engine and the app's provider writer agree on one name.
+ */
+export const OPENAI_COMPATIBLE_KEY_ENV = {
+  openai: "OPENAI_API_KEY",
+  deepseek: "DEEPSEEK_API_KEY",
+  groq: "GROQ_API_KEY",
+  mistral: "MISTRAL_API_KEY",
+  xai: "XAI_API_KEY",
+  ollama: "OLLAMA_API_KEY",
+  lmstudio: "LMSTUDIO_API_KEY",
+  custom: "CUSTOM_MODEL_API_KEY",
+} as const satisfies Readonly<Record<string, VaultSecretKey>>;
 
 /**
  * Former vault-backed environment names that must remain scrubbed forever.

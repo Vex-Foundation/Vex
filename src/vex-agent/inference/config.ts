@@ -27,7 +27,16 @@ import {
   parseApprovalDispatchBackgroundEnv,
   type AgentStreamBounds,
 } from "../../lib/agent-config.js";
+import { OPENAI_COMPATIBLE_KEY_ENV } from "../../lib/secret-keys.js";
 import logger from "@utils/logger.js";
+import { checkBaseUrl } from "./openai-compatible/base-url.js";
+import {
+  OPENAI_COMPATIBLE_PRESET_IDS,
+  getOpenAICompatiblePreset,
+  isOpenAICompatiblePresetId,
+  type OpenAICompatiblePreset,
+  type OpenAICompatiblePresetId,
+} from "./openai-compatible/presets.js";
 
 // ── ENV-loaded config (validated at startup) ─────────────────────
 
@@ -37,8 +46,10 @@ import logger from "@utils/logger.js";
  * paid in VEX. Both speak the OpenRouter dialect through one client
  * (`openrouter/client-factory.ts`); they differ in base URL, bearer, and the
  * OpenRouter-only levers (endpoint pins, failover candidates, balance).
+ * `openai-compatible` is any Chat Completions endpoint, chosen by a preset
+ * (`AGENT_PROVIDER_PRESET`) and, for Custom, a checked `AGENT_BASE_URL`.
  */
-export type ProviderType = "openrouter" | "vexcloud";
+export type ProviderType = "openrouter" | "vexcloud" | "openai-compatible";
 
 export interface EnvConfig {
   /** Explicit provider choice — auto-detected if not set */
@@ -84,15 +95,90 @@ export interface EnvConfig {
   maxOutputTokens: number;
   /** Kairos stream bounds (Phase 2B), ms; 0 disables a bound. */
   streamBounds: AgentStreamBounds;
+  /**
+   * OpenAI-compatible preset (`AGENT_PROVIDER_PRESET`). `null` unless the
+   * provider is `openai-compatible`.
+   */
+  providerPreset: OpenAICompatiblePresetId | null;
+  /**
+   * The normalised address the OpenAI-compatible provider calls: the preset's
+   * own, or for Custom the `AGENT_BASE_URL` the address rule accepted
+   * (`openai-compatible/base-url.ts`). `null` unless the provider is
+   * `openai-compatible`.
+   */
+  baseUrl: string | null;
+  /**
+   * The selected preset's model key, read from that preset's own vault key
+   * (`OPENAI_COMPATIBLE_KEY_ENV`). A SECRET: never logged, never in a URL.
+   * `null` when absent, which only a keyless preset accepts.
+   */
+  openAICompatibleApiKey: string | null;
+  /**
+   * The context window the user gave for a model the bundled price table does
+   * not know (`AGENT_MODEL_CONTEXT_WINDOW`). `null` when not set. Read only by
+   * the OpenAI-compatible provider.
+   */
+  modelContextWindow: number | null;
 }
 
-const VALID_PROVIDERS = new Set<string>(["openrouter", "vexcloud"]);
+const VALID_PROVIDERS = new Set<string>(["openrouter", "vexcloud", "openai-compatible"]);
+
+/** Bounds for `AGENT_MODEL_CONTEXT_WINDOW`: the same as `AGENT_CONTEXT_LIMIT`. */
+const MODEL_CONTEXT_WINDOW_MIN = AGENT_CONTEXT_LIMIT.min;
+const MODEL_CONTEXT_WINDOW_MAX = AGENT_CONTEXT_LIMIT.max;
+
+/** Longest echo of a bad preset value in a startup error. */
+const MAX_ECHOED_VALUE_CHARS = 64;
 
 type EnvReader = Readonly<Record<string, string | undefined>>;
 
 function presentValue(env: EnvReader, key: string): string | null {
   const value = env[key]?.trim();
   return value === undefined || value.length === 0 ? null : value;
+}
+
+/** The preset `AGENT_PROVIDER_PRESET` names, or `null` when unset or unknown. */
+function presetFromEnv(env: EnvReader): OpenAICompatiblePreset | null {
+  const raw = presentValue(env, "AGENT_PROVIDER_PRESET")?.toLowerCase() ?? null;
+  return isOpenAICompatiblePresetId(raw) ? getOpenAICompatiblePreset(raw) : null;
+}
+
+/**
+ * The address an OpenAI-compatible preset calls: its own fixed one, or for
+ * Custom the `AGENT_BASE_URL` the address rule accepts (https anywhere, http
+ * only on `localhost` or `127.0.0.1`). `null` when Custom has no acceptable
+ * address. A non-Custom preset ignores `AGENT_BASE_URL`: its address is part
+ * of the preset.
+ */
+export function resolveOpenAICompatibleBaseUrl(
+  preset: OpenAICompatiblePreset,
+  env: EnvReader = process.env,
+): string | null {
+  if (preset.baseUrl !== null) return preset.baseUrl;
+  const raw = presentValue(env, "AGENT_BASE_URL");
+  if (raw === null) return null;
+  const checked = checkBaseUrl(raw);
+  return checked.ok ? checked.url : null;
+}
+
+/** The selected preset's model key from its own vault key, or `null`. */
+export function openAICompatibleApiKey(
+  preset: OpenAICompatiblePreset,
+  env: EnvReader = process.env,
+): string | null {
+  return presentValue(env, OPENAI_COMPATIBLE_KEY_ENV[preset.id]);
+}
+
+/**
+ * Whether the OpenAI-compatible selection can run: a known preset, an
+ * address (Custom's must pass the address rule) and, for a preset that needs
+ * one, its own key.
+ */
+function isOpenAICompatibleConfigured(env: EnvReader): boolean {
+  const preset = presetFromEnv(env);
+  if (preset === null) return false;
+  if (resolveOpenAICompatibleBaseUrl(preset, env) === null) return false;
+  return preset.keyRequirement === "optional" || openAICompatibleApiKey(preset, env) !== null;
 }
 
 /**
@@ -113,7 +199,9 @@ export function resolveInferenceMode(env: EnvReader = process.env): ProviderType
  *
  *   - a model is always required (`AGENT_MODEL`);
  *   - OpenRouter needs its key (`OPENROUTER_API_KEY`);
- *   - Vex Cloud needs a session bearer (`VEX_CLOUD_SESSION_TOKEN`).
+ *   - Vex Cloud needs a session bearer (`VEX_CLOUD_SESSION_TOKEN`);
+ *   - OpenAI-compatible needs a known preset (`AGENT_PROVIDER_PRESET`), an
+ *     acceptable address, and the preset's own key when the preset needs one.
  *
  * Both credentials live in the vault and are mirrored into env only while it
  * is unlocked, so a locked vault answers `false` and the workers stay idle
@@ -127,6 +215,8 @@ export function isInferenceConfigured(env: EnvReader = process.env): boolean {
       return presentValue(env, "OPENROUTER_API_KEY") !== null;
     case "vexcloud":
       return presentValue(env, "VEX_CLOUD_SESSION_TOKEN") !== null;
+    case "openai-compatible":
+      return isOpenAICompatibleConfigured(env);
     case null:
       return false;
   }
@@ -146,7 +236,7 @@ export function loadEnvConfig(): EnvConfig {
   let agentProvider: ProviderType | null = null;
   if (rawProvider !== null) {
     if (!VALID_PROVIDERS.has(rawProvider)) {
-      errors.push(`AGENT_PROVIDER="${rawProvider}" is invalid. Must be: openrouter or vexcloud`);
+      errors.push(`AGENT_PROVIDER="${rawProvider}" is invalid. Must be: openrouter, vexcloud or openai-compatible`);
     } else {
       agentProvider = rawProvider as ProviderType;
     }
@@ -202,6 +292,55 @@ export function loadEnvConfig(): EnvConfig {
     }
   }
 
+  // OpenAI-compatible selection: preset, address, key and the user-given
+  // context window. Read only when that provider is chosen, so a stale value
+  // left behind by an earlier choice never stops OpenRouter or Vex Cloud.
+  let providerPreset: OpenAICompatiblePresetId | null = null;
+  let baseUrl: string | null = null;
+  let openAICompatibleKey: string | null = null;
+  let modelContextWindow: number | null = null;
+  if (agentProvider === "openai-compatible") {
+    const rawPreset = process.env.AGENT_PROVIDER_PRESET?.trim().toLowerCase() ?? "";
+    if (rawPreset.length === 0) {
+      errors.push("AGENT_PROVIDER_PRESET is required when AGENT_PROVIDER=openai-compatible");
+    } else if (!isOpenAICompatiblePresetId(rawPreset)) {
+      errors.push(
+        `AGENT_PROVIDER_PRESET="${rawPreset.slice(0, MAX_ECHOED_VALUE_CHARS)}" is invalid. ` +
+          `Must be one of: ${OPENAI_COMPATIBLE_PRESET_IDS.join(", ")}`,
+      );
+    } else {
+      const preset = getOpenAICompatiblePreset(rawPreset);
+      providerPreset = preset.id;
+      if (preset.baseUrl !== null) {
+        baseUrl = preset.baseUrl;
+      } else {
+        // Never echo the address: a userinfo address carries a credential.
+        const rawBaseUrl = process.env.AGENT_BASE_URL?.trim() ?? "";
+        const checked = checkBaseUrl(rawBaseUrl);
+        if (checked.ok) baseUrl = checked.url;
+        else errors.push(`AGENT_BASE_URL is invalid for the Custom endpoint (${checked.reason})`);
+      }
+      openAICompatibleKey = openAICompatibleApiKey(preset);
+    }
+
+    const rawWindow = process.env.AGENT_MODEL_CONTEXT_WINDOW?.trim() ?? "";
+    if (rawWindow.length > 0) {
+      const parsed = /^\d+$/.test(rawWindow) ? Number(rawWindow) : Number.NaN;
+      if (
+        !Number.isSafeInteger(parsed) ||
+        parsed < MODEL_CONTEXT_WINDOW_MIN ||
+        parsed > MODEL_CONTEXT_WINDOW_MAX
+      ) {
+        errors.push(
+          `AGENT_MODEL_CONTEXT_WINDOW="${rawWindow.slice(0, MAX_ECHOED_VALUE_CHARS)}" is invalid. ` +
+            `Must be ${MODEL_CONTEXT_WINDOW_MIN}-${MODEL_CONTEXT_WINDOW_MAX}`,
+        );
+      } else {
+        modelContextWindow = parsed;
+      }
+    }
+  }
+
   // Background-call reasoning effort (E-1). Read per call by
   // `reasoning-effort.ts`; validated here so a typo fails startup loudly.
   const auxEffortParse = parseAuxReasoningEffortEnv(process.env);
@@ -224,6 +363,10 @@ export function loadEnvConfig(): EnvConfig {
     temperature: agentParse.value.temperature,
     maxOutputTokens: agentParse.value.maxOutputTokens,
     streamBounds: boundsParse.value,
+    providerPreset,
+    baseUrl,
+    openAICompatibleApiKey: openAICompatibleKey,
+    modelContextWindow,
   };
 }
 
