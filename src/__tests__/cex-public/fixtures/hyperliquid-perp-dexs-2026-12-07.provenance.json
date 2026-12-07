@@ -1,0 +1,18 @@
+{
+  "fixture": "hyperliquid-perp-dexs-2026-12-07.json",
+  "encoding": "json",
+  "endpoint": "https://api.hyperliquid.xyz/info",
+  "method": "POST",
+  "requestParams": {},
+  "requestBody": "{\"type\":\"perpDexs\"}",
+  "requestHeaders": {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  "capturedAt": "2026-12-07T14:05:47Z",
+  "httpStatus": 200,
+  "bytes": 23155,
+  "sha256": "b3f66797b5e01456ed90021920898da05a12bef18221970a016e350a2d4962b0",
+  "capturedBy": "live capture with curl from the build machine (CloudFront POP LOS50), 2026-12-07; the unchanged response body; keyless, read-only info endpoint",
+  "note": "The builder-deployed perp exchanges Hyperliquid lists: index 0 is null (the main exchange), then ten named exchanges. `xyz` (XYZ) is the one whose contracts are stocks and other real-world assets."
+}
