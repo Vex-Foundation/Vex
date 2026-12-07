@@ -52,6 +52,7 @@ import { isInferenceTimeout, type InferenceAttemptTimer } from "./attempt-timing
 import type { InferenceStallKind } from "./inference-timeout.js";
 import { createRoundGuard, roundBoundsFrom, STALLED, type RoundGuard } from "./round-guard.js";
 import { isAbortError } from "@utils/cancellation.js";
+import { requestMayHaveRun } from "./provider-error.js";
 
 export type { InferenceStallKind } from "./inference-timeout.js";
 
@@ -322,6 +323,8 @@ function httpStatusOf(err: unknown): number | null {
  */
 function isStreamIncompatibility(err: unknown): boolean {
   if (isInferenceTimeout(err) || isAbortError(err)) return false;
+  // A request that may already have run (and been billed) is never resent.
+  if (requestMayHaveRun(err)) return false;
   const name = err instanceof Error ? err.name : undefined;
   if (name === "RequestAbortedError") return false;
   if (err instanceof OpenRouterEmptyStreamError) return true;

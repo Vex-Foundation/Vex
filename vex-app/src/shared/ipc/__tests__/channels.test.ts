@@ -36,6 +36,13 @@ describe("CH / EV channel constants", () => {
     }
   });
 
+  it("lists the user's own provider's models on a channel of its own", () => {
+    expect(CH.onboarding.providerListOpenAICompatibleModels).toBe(
+      "vex:onboarding:providerListOpenAICompatibleModels",
+    );
+    expect(CH.onboarding.providerListOpenAICompatibleModels).not.toBe(CH.onboarding.providerListModels);
+  });
+
   it("CH.cancel uses the dedicated cancellation channel", () => {
     expect(CH.cancel).toBe("vex:cancel");
   });

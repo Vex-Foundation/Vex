@@ -67,6 +67,7 @@ import { ProviderErrorAlert } from "./provider/ProviderErrorAlert.js";
 import { RAIL_WARNING_CHROME } from "./step-chrome.js";
 import { defaultProviderChoice, ProviderChoice } from "./provider/ProviderChoice.js";
 import { VexCloudProviderForm } from "./provider/VexCloudProviderForm.js";
+import { OpenAICompatibleProviderForm } from "./provider/OpenAICompatibleProviderForm.js";
 
 export interface ProviderStepProps {
   readonly completedSteps: ReadonlyArray<WizardStepId>;
@@ -273,6 +274,29 @@ export function ProviderStep({
         flowMode={flowMode}
         choice={<ProviderChoice value={choice} onChange={onChoose} />}
         activeModel={effectiveName === "vexcloud" ? effectiveModel : null}
+        onSaved={advanceToReview}
+        onContinueWithout={
+          flowMode === "first-pass"
+            ? () => {
+                void advanceToReview();
+              }
+            : null
+        }
+        advancePending={stepAdvance.isPending}
+        advanceError={clientError}
+      />
+    );
+  }
+
+  if (choice === "openai-compatible" && !showConfigured) {
+    // The user's own provider has its own form: preset, address, key, model
+    // and (for a model the table does not know) its context window. It
+    // prefills the active setup and keeps a stored key left empty.
+    return (
+      <OpenAICompatibleProviderForm
+        env={env}
+        flowMode={flowMode}
+        choice={<ProviderChoice value={choice} onChange={onChoose} />}
         onSaved={advanceToReview}
         onContinueWithout={
           flowMode === "first-pass"

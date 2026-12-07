@@ -18,15 +18,16 @@ import {
 import { buildExtractionSystemPrompt, buildExtractionUserPrompt } from "./prompt.js";
 import type { ExtractionLesson } from "./types.js";
 import { withAuxReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
+import { createProviderFromEnv } from "@vex-agent/inference/registry.js";
 
 /**
- * Default provider factory - the SAME env-driven, mode-aware provider the judge
- * uses (constructor THROWS when the active backend's credential or AGENT_MODEL
- * is absent; `buildGraphPlan`'s fail-open catch absorbs it).
+ * Default provider factory - the SAME env-selected provider the judge uses,
+ * from the registry (`createProviderFromEnv`, which THROWS when the active
+ * backend's credential or AGENT_MODEL is absent; `buildGraphPlan`'s fail-open
+ * catch absorbs it).
  */
 async function defaultProvider(): Promise<JudgeProvider> {
-  const { OpenRouterProvider } = await import("@vex-agent/inference/openrouter.js");
-  return new OpenRouterProvider();
+  return createProviderFromEnv();
 }
 
 /**

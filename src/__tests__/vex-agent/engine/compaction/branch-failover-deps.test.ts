@@ -8,9 +8,9 @@
  * window silently fell back to model-level values — a switched session's
  * compaction call reading the wrong endpoint's numbers.
  *
- * Nothing here touches a live OpenRouter: the stub exposes the same
- * `failoverDeps()` producer the real `OpenRouterProvider` does, which is
- * exactly the contract `endpointFailoverDepsFrom` detects.
+ * Nothing here touches a live OpenRouter: the stub carries the same session
+ * routing hook the real `OpenRouterProvider` does (built from its failover
+ * deps), which is what `session-routing.ts` asks.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -21,6 +21,7 @@ import { callBranchProvider } from "@vex-agent/engine/compaction/branch-provider
 import {
   endpointFailoverDepsFrom,
   resetAllSessionEndpointState,
+  sessionRoutingFromFailoverDeps,
 } from "@vex-agent/inference/openrouter/endpoint-failover.js";
 // Reached through the internal module, not the gate: committing a switch is a
 // POLICY decision the failover owns, so the public gate deliberately does not
@@ -60,8 +61,11 @@ function loadedConfig(): InferenceConfig {
   };
 }
 
-/** Stub shaped like `OpenRouterProvider`: it exposes its own deps producer. */
-function providerWithCatalogue(seenConfigs: InferenceConfig[]): JudgeProvider {
+/** Stub shaped like `OpenRouterProvider`: it carries its session routing hook. */
+function providerWithCatalogue(
+  seenConfigs: InferenceConfig[],
+  candidates: readonly EndpointCandidate[] = [SWITCHED],
+): JudgeProvider {
   return {
     loadConfig: async () => loadedConfig(),
     chatCompletionSimple: async (
@@ -71,7 +75,9 @@ function providerWithCatalogue(seenConfigs: InferenceConfig[]): JudgeProvider {
       seenConfigs.push(config as InferenceConfig);
       return { content: JSON.stringify({ ok: true }), usage: { cost: 0.001 } };
     },
-    failoverDeps: () => ({ loadCandidates: async () => [SWITCHED] }),
+    sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+      loadCandidates: async () => candidates,
+    })),
   } as unknown as JudgeProvider;
 }
 
@@ -132,10 +138,22 @@ describe("branch provider call — failover deps come from the provider", () => 
     expect(seen[0]?.inputPricePerM).toBe(0.5);
   });
 
-  it("still honours the switched TAG when the provider offers no catalogue", async () => {
-    // Degraded, not broken: a stub or a non-OpenRouter provider yields no
-    // candidates, and owner decision 4 (route to the switched endpoint) still
-    // holds — only the numbers fall back.
+  it("still honours the switched TAG when the provider's catalogue cannot list it", async () => {
+    // Degraded, not broken: OpenRouter's catalogue no longer lists the
+    // endpoint, and owner decision 4 (route to the switched endpoint) still
+    // holds; only the numbers fall back.
+    commitEndpointSwitch({ sessionId: SESSION_ID, model: "deepseek/deepseek-v4-flash" }, SWITCHED.tag);
+    const seen: InferenceConfig[] = [];
+
+    await runBranch(providerWithCatalogue(seen, []));
+
+    expect(seen[0]?.endpointTag).toBe(SWITCHED.tag);
+    expect(seen[0]?.inputPricePerM).toBe(0.5);
+  });
+
+  it("runs on the provider's own config when it has no session routing", async () => {
+    // A provider without the hook routes upstream itself: a switch recorded
+    // for the session (under OpenRouter) is not its to apply.
     commitEndpointSwitch({ sessionId: SESSION_ID, model: "deepseek/deepseek-v4-flash" }, SWITCHED.tag);
     const seen: InferenceConfig[] = [];
 
@@ -148,9 +166,9 @@ describe("branch provider call — failover deps come from the provider", () => 
         seen.push(config as InferenceConfig);
         return { content: JSON.stringify({ ok: true }) };
       },
-    } as unknown as JudgeProvider);
+    });
 
-    expect(seen[0]?.endpointTag).toBe(SWITCHED.tag);
+    expect(seen[0]?.endpointTag).toBe("deepinfra/fp4");
     expect(seen[0]?.inputPricePerM).toBe(0.5);
   });
 });

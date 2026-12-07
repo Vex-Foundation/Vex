@@ -25,7 +25,7 @@ import {
 } from "../database/sessions-db.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
-import { activeInferenceProviderMode } from "../vex-cloud/active-mode.js";
+import { activeInferenceProviderMode, activeProviderDisplayName } from "../vex-cloud/active-mode.js";
 import { checkModelPick } from "./chat/model-pick.js";
 
 export function registerChatSubmitHandler(): () => void {
@@ -135,7 +135,7 @@ export function registerChatSubmitHandler(): () => void {
         log.warn(
           `[ipc:vex:chat:submit] failed kind=${kind}${detail} correlationId=${ctx.requestId}`,
         );
-        return err(classifyEngineError(cause, ctx.requestId, activeInferenceProviderMode()));
+        return err(classifyEngineError(cause, ctx.requestId, activeInferenceProviderMode(), activeProviderDisplayName()));
       }
     },
   });

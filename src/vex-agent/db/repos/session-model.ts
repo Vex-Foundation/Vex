@@ -20,7 +20,11 @@ import { executeWith, getPool, queryOne } from "../client.js";
 import type { ProviderType } from "@vex-agent/inference/config.js";
 
 /** A backend a stored pick may name. Validated here, not in SQL (migration 182). */
-const SESSION_MODEL_PROVIDERS: ReadonlySet<string> = new Set<ProviderType>(["openrouter", "vexcloud"]);
+const SESSION_MODEL_PROVIDERS: ReadonlySet<string> = new Set<ProviderType>([
+  "openrouter",
+  "vexcloud",
+  "openai-compatible",
+]);
 
 export interface SessionModelPick {
   readonly provider: ProviderType;

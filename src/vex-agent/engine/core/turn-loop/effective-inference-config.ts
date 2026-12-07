@@ -17,16 +17,14 @@
  * Owner decision 7 makes both correctness requirements, so the loop resolves the
  * effective config at the top of EVERY iteration rather than once at entry.
  *
- * Cost: nothing on the common path. `resolveSessionInferenceConfig` returns the
- * same object until the session has actually switched, and the failover's
- * durable read-through is memoised per session per process.
+ * Cost: nothing on the common path. `resolveSessionConfig` returns the same
+ * object until the session has actually switched (or at once, for a provider
+ * with no session routing), and the failover's durable read-through is
+ * memoised per session per process.
  */
 
 import type { InferenceConfig, InferenceProvider } from "@vex-agent/inference/types.js";
-import {
-  endpointFailoverDepsFrom,
-  resolveSessionInferenceConfig,
-} from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import { resolveSessionConfig } from "@vex-agent/inference/session-routing.js";
 
 export interface EffectiveIterationConfig {
   /** Config for the request, the pre-inference ceiling and cost. */
@@ -49,9 +47,10 @@ export interface EffectiveIterationConfig {
  * config's value would silently change which limit the loop bands against. The
  * loop's value stays the authority and the endpoint can only narrow it.
  *
- * `provider` is the candidate source: a real `OpenRouterProvider` exposes its
- * own endpoint catalogue, and anything else degrades to routing-only resolution
- * (see `endpointFailoverDepsFrom`).
+ * `provider` is asked through its optional session routing hook
+ * (`inference/session-routing.ts`): OpenRouter resolves the switched endpoint
+ * from its own catalogue, and a provider without the hook passes the config
+ * through unchanged.
  */
 export async function resolveEffectiveInferenceConfig(
   config: InferenceConfig,
@@ -59,11 +58,7 @@ export async function resolveEffectiveInferenceConfig(
   sessionId: string,
   provider: InferenceProvider,
 ): Promise<EffectiveIterationConfig> {
-  const effective = await resolveSessionInferenceConfig(
-    config,
-    sessionId,
-    endpointFailoverDepsFrom(provider),
-  );
+  const effective = await resolveSessionConfig(provider, config, sessionId);
   // `min`, not "take the endpoint's": a switch may only ever TIGHTEN the loop's
   // ceiling. Unswitched, `effective === config` and this is exactly the loop's
   // own limit, so behaviour is unchanged.

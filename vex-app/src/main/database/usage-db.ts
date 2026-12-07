@@ -36,6 +36,7 @@ import { VEX_APP_SESSION_SCOPE } from "@shared/schemas/sessions.js";
 import { buildPoolConfig } from "./db-config.js";
 import { runWithMainDbClient } from "./main-ipc-pg-pool.js";
 import { log } from "../logger/index.js";
+import { priceTableDate } from "@vex-agent/inference/model-data/lookup.js";
 
 const CONNECT_TIMEOUT_MS = 2_000;
 const QUERY_TIMEOUT_MS = 5_000;
@@ -108,6 +109,8 @@ interface TurnRollupRow {
   readonly turn_cost: number | string | null;
   readonly turn_cached_savings: number | string | null;
   readonly round_count: number | string;
+  readonly unpriced_count: number | string;
+  readonly table_priced_count: number | string;
 }
 
 interface UsageTotalsRow {
@@ -119,6 +122,19 @@ interface UsageTotalsRow {
   readonly total_cached_savings: number | string | null;
   readonly request_count: number | string;
   readonly last_request_at: string | Date | null;
+  readonly unpriced_count: number | string;
+  readonly table_priced_count: number | string;
+}
+
+/**
+ * The provider id usage rows of the user's own (OpenAI-compatible) provider
+ * carry. Their costs come from the bundled, dated price table.
+ */
+const TABLE_PRICED_PROVIDER = "openai-compatible";
+
+/** The price table's date when any counted row was priced from it. */
+function tableDateIf(count: number): string | null {
+  return count > 0 ? priceTableDate() : null;
 }
 
 function toIso(value: string | Date): string {
@@ -165,11 +181,13 @@ export async function getSessionTotals(
             SUM(cost)                            AS total_cost,
             SUM(cached_savings)                  AS total_cached_savings,
             COUNT(*)                             AS request_count,
-            MAX(created_at)                      AS last_request_at
+            MAX(created_at)                      AS last_request_at,
+            COUNT(*) FILTER (WHERE cost IS NULL) AS unpriced_count,
+            COUNT(*) FILTER (WHERE provider = $3) AS table_priced_count
            FROM usage_log
           WHERE session_id = $1
             AND currency = $2`,
-        [sessionId, currency],
+        [sessionId, currency, TABLE_PRICED_PROVIDER],
       );
       const row = result.rows[0];
       if (!row) {
@@ -184,6 +202,8 @@ export async function getSessionTotals(
           currency,
           requestCount: 0,
           lastRequestAt: null,
+          unpricedCount: 0,
+          priceTableDate: null,
         });
       }
       return ok({
@@ -198,6 +218,8 @@ export async function getSessionTotals(
         currency,
         requestCount: toInt(row.request_count),
         lastRequestAt: toIsoOrNull(row.last_request_at),
+        unpricedCount: toInt(row.unpriced_count),
+        priceTableDate: tableDateIf(toInt(row.table_priced_count)),
       });
     } catch (cause) {
       return dbError("getSessionTotals query failed", cause);
@@ -274,9 +296,11 @@ export async function getLastTurn(
             COALESCE(SUM(cache_write_tokens), 0)    AS turn_cache_write_tokens,
             SUM(cost)                               AS turn_cost,
             SUM(cached_savings)                     AS turn_cached_savings,
-            COUNT(*)                                AS round_count
+            COUNT(*)                                AS round_count,
+            COUNT(*) FILTER (WHERE cost IS NULL)    AS unpriced_count,
+            COUNT(*) FILTER (WHERE provider = $3)   AS table_priced_count
            FROM turn_rows`,
-        [sessionId, currency],
+        [sessionId, currency, TABLE_PRICED_PROVIDER],
       );
       const row = result.rows[0];
       // An aggregate always returns one row; an EMPTY window returns that row
@@ -297,6 +321,8 @@ export async function getLastTurn(
         // NET savings sum - can be negative; sign preserved.
         turnCachedSavings: toCost(row.turn_cached_savings),
         roundCount: toInt(row.round_count),
+        unpricedRoundCount: toInt(row.unpriced_count),
+        priceTableDate: tableDateIf(toInt(row.table_priced_count)),
         currency,
         provider: row.provider,
         model: row.model,

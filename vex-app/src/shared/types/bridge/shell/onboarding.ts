@@ -40,6 +40,8 @@ import type {
 import type {
   ProviderListModelsInput,
   ProviderListModelsResult,
+  ProviderListOpenAICompatibleModelsInput,
+  ProviderListOpenAICompatibleModelsResult,
   ProviderPersistInput,
   ProviderPersistResult,
 } from "../../../schemas/provider.js";
@@ -122,6 +124,9 @@ export interface OnboardingBridge {
   readonly providerListEndpoints: (
     input: ProviderListEndpointsInput
   ) => Promise<Result<ProviderListEndpointsResult>>;
+  readonly providerListOpenAICompatibleModels: (
+    input: ProviderListOpenAICompatibleModelsInput
+  ) => Promise<Result<ProviderListOpenAICompatibleModelsResult>>;
   readonly completeSetup: (
     input: CompleteSetupInput
   ) => Promise<Result<CompleteSetupResult>>;

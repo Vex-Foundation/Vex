@@ -44,6 +44,13 @@ import {
   boundedProviderErrorCode,
 } from "./provider-signals.js";
 import { retryAfterSecondsFromError } from "./retry-after.js";
+import { attachProviderName } from "../provider-error.js";
+
+/**
+ * The two backends `OpenRouterProvider` serves. Attached to every normalized
+ * error as `providerName` so an error names the account the user must check.
+ */
+export type OpenRouterBackendName = "OpenRouter" | "Vex Inference";
 
 /** Max characters of a scrubbed provider message kept in the normalized error. */
 const MAX_MESSAGE_LEN = 300;
@@ -327,14 +334,25 @@ function ownProviderErrorCode(err: Record<string, unknown>): string | null {
  * (extracted from the ORIGINAL caught error including its `.cause` chain) for
  * environment diagnostics. Never serializes the raw error, its body, headers,
  * metadata, `openrouterMetadata`, or `userId` — and never attaches `.cause`.
+ *
+ * `providerName` names the backend that raised it ("OpenRouter" or "Vex
+ * Inference"); it rides along as the provider-neutral `providerName`
+ * own-property (`provider-error.ts`). The message prefix is unchanged.
  */
-export function normalizeOpenRouterError(err: unknown, operation: string): Error {
+export function normalizeOpenRouterError(
+  err: unknown,
+  operation: string,
+  providerName: OpenRouterBackendName = "OpenRouter",
+): Error {
   const fallbackMessage = err instanceof Error ? err.message : String(err);
 
   // Non-object throw (string/number/etc.): scrub the stringified form only.
   if (!isRecord(err)) {
     const scrubbed = scrubMessage(fallbackMessage);
-    return new Error(`OpenRouter ${operation} failed: ${scrubbed ?? "unknown error"}`);
+    return attachProviderName(
+      new Error(`OpenRouter ${operation} failed: ${scrubbed ?? "unknown error"}`),
+      providerName,
+    );
   }
 
   // `instanceof OpenRouterError` gives an authoritative numeric statusCode;
@@ -387,5 +405,6 @@ export function normalizeOpenRouterError(err: unknown, operation: string): Error
     boundedProviderErrorCode(extractErrorMetadataField(err, "provider_error_code"))
       ?? ownProviderErrorCode(err),
   );
+  attachProviderName(normalized, providerName);
   return attachCauseCode(attachStatus(normalized, status), extractCauseCode(err));
 }

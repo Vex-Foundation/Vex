@@ -255,6 +255,12 @@ export type VexErrorCode =
    * supply a key. `retryable: true`, `userActionable: true`.
    */
   | "provider.api_key_required"
+  /**
+   * An OpenAI-compatible save named a model the bundled price table does not
+   * know, without the context window the user must give for it. Nothing is
+   * verified or persisted. `retryable: true`, `userActionable: true`.
+   */
+  | "provider.context_window_required"
   | "support.persist_failed"
   /**
    * Unknown/unresolvable wallet id in a renderer-supplied selection

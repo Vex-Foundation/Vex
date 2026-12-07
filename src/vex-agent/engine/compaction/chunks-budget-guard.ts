@@ -35,7 +35,7 @@ import {
   sealFrozenChunks,
 } from "./chunks-snapshot.js";
 import type { BranchProviderFactory } from "./branch-provider-call.js";
-import type { EndpointFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
 import type {
   FrozenChunk,
   FrozenChunksOutput,
@@ -55,14 +55,14 @@ export interface BudgetValidChunksSnapshot {
 
 export interface BudgetGuardDeps {
   readonly makeProvider?: BranchProviderFactory;
-  readonly failoverDeps?: EndpointFailoverDeps;
+  readonly sessionRouting?: SessionRoutingHook;
 }
 
 export async function buildBudgetValidChunksSnapshot(
   input: ChunksCallInput & { readonly targetGeneration: number },
   deps: BudgetGuardDeps = {},
 ): Promise<BudgetValidChunksSnapshot> {
-  const call = await callChunksLLM(input, deps.makeProvider, deps.failoverDeps);
+  const call = await callChunksLLM(input, deps.makeProvider, deps.sessionRouting);
   const built = buildChunksSnapshot({
     preparationId: input.preparationId,
     chunks: call.chunks,
@@ -93,7 +93,7 @@ export async function buildBudgetValidChunksSnapshot(
       oversized: first.oversized.map(forRepair),
     },
     deps.makeProvider,
-    deps.failoverDeps,
+    deps.sessionRouting,
   );
   const rebuilt = buildChunksSnapshot({
     preparationId: input.preparationId,

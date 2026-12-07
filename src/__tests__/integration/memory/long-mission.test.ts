@@ -3,7 +3,8 @@
  *
  * Synthetic mission scenarios that exercise the per-session memory layer end-
  * to-end against the real Postgres + EmbeddingGemma stack provisioned by
- * `globalSetup.ts`. Chunker LLM is mocked at `@vex-agent/inference/openrouter.js`
+ * `globalSetup.ts`. Chunker LLM is mocked at the registry's
+ * `createProviderFromEnv` (`@vex-agent/inference/registry.js`)
  * (executor calls `provider.chatCompletionSimple` after `provider.loadConfig`);
  * each scenario sets `currentChunkerResponse` to the JSON the chunker should
  * "return" for that run.
@@ -71,8 +72,9 @@ const chunkerMockHandle = vi.hoisted(() => {
   };
 });
 
-vi.mock("@vex-agent/inference/openrouter.js", () => ({
-  OpenRouterProvider: vi.fn().mockImplementation(function () {
+vi.mock("@vex-agent/inference/registry.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vex-agent/inference/registry.js")>()),
+  createProviderFromEnv: vi.fn().mockImplementation(async function () {
     return {
       loadConfig: vi.fn().mockResolvedValue({
         provider: "openrouter",

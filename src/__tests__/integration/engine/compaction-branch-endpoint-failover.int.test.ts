@@ -10,7 +10,7 @@
  * WHERE THE SWITCH LIVES — worth stating, because it is easy to test the wrong
  * thing. Routing state is the IN-MEMORY session map inside the failover module;
  * `session_endpoint_switches` (migration 059) is the DURABLE AUDIT record and
- * is explicitly NOT what `resolveSessionInferenceConfig` reads. So the switch
+ * is explicitly NOT what the session routing hook reads. So the switch
  * is committed through the real failover state here, and the audit row is
  * written through the real repo alongside it to show the two are independent.
  */
@@ -20,6 +20,7 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import {
   getSwitchedEndpointTag,
   resetAllSessionEndpointState,
+  sessionRoutingFromFailoverDeps,
 } from "@vex-agent/inference/openrouter/endpoint-failover.js";
 // Not re-exported by the module gate: production commits a switch from INSIDE
 // the failover policy, so no other producer exists. A test that needs a
@@ -30,7 +31,7 @@ import {
   recordEndpointSwitch,
 } from "@vex-agent/db/repos/session-endpoint-switches.js";
 import type { EndpointCandidate, InferenceConfig } from "@vex-agent/inference/types.js";
-import type { JudgeProvider } from "@vex-agent/memory/manager/judge.js";
+import type { BranchInferenceProvider } from "@vex-agent/engine/compaction/branch-provider-call.js";
 import {
   buildPreparationCorpus,
   fingerprintPreparationCorpus,
@@ -73,13 +74,19 @@ function pinnedConfig(): InferenceConfig {
 }
 
 /** Records the config the provider was actually called with. */
+/**
+ * Shaped like `OpenRouterProvider`: it carries OpenRouter's session routing
+ * hook, here over a catalogue that cannot list the switched endpoint (the
+ * shape a delisted endpoint or a failed catalogue read produces).
+ */
 function recordingProvider(content: string): {
-  factory: () => Promise<JudgeProvider>;
+  factory: () => Promise<BranchInferenceProvider>;
   used: () => InferenceConfig | null;
 } {
   let used: InferenceConfig | null = null;
   return {
     factory: async () => ({
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({ loadCandidates: async () => [] })),
       loadConfig: async () => pinnedConfig(),
       chatCompletionSimple: async (_messages, config) => {
         used = config as InferenceConfig;
@@ -164,7 +171,9 @@ describe("compaction branches honour the session's switched endpoint", () => {
     const provider = recordingProvider(SUMMARY_OUT);
     const outcome = await runSummaryBranchTick("summary-worker", {
       makeProvider: provider.factory,
-      failoverDeps: { loadCandidates: async () => [SWITCHED_CANDIDATE] },
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+        loadCandidates: async () => [SWITCHED_CANDIDATE],
+      })),
     });
 
     expect(outcome.kind).toBe("ready");
@@ -185,7 +194,9 @@ describe("compaction branches honour the session's switched endpoint", () => {
     const provider = recordingProvider(CHUNKS_OUT);
     const outcome = await runChunksBranchTick("chunks-worker", {
       makeProvider: provider.factory,
-      failoverDeps: { loadCandidates: async () => [SWITCHED_CANDIDATE] },
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+        loadCandidates: async () => [SWITCHED_CANDIDATE],
+      })),
     });
 
     expect(outcome.kind).toBe("landed");
@@ -193,9 +204,9 @@ describe("compaction branches honour the session's switched endpoint", () => {
   });
 
   it("still honours the switch when the catalogue cannot list the endpoint", async () => {
-    // The production default carries no candidate source, so this is the shape
-    // the app actually runs today: ROUTING follows the switch, while price and
-    // window stay at model-level values.
+    // The provider's catalogue cannot list the switched endpoint: ROUTING
+    // still follows the switch, while price and window stay at model-level
+    // values.
     const { sessionId } = await forkWithCorpus();
     commitEndpointSwitch({ sessionId, model: "vendor/memory-model" }, SWITCHED_TAG);
 
@@ -216,11 +227,11 @@ describe("compaction branches honour the session's switched endpoint", () => {
     const provider = recordingProvider(SUMMARY_OUT);
     await runSummaryBranchTick("summary-worker", {
       makeProvider: provider.factory,
-      failoverDeps: {
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
         loadCandidates: async () => {
           throw new Error("must not be consulted without a switch");
         },
-      },
+      })),
     });
 
     expect(provider.used()?.endpointTag).toBe(PINNED_TAG);

@@ -19,6 +19,7 @@
  */
 
 import type { TurnUsageRollupDto } from "@shared/schemas/usage.js";
+import { turnCostParts } from "../../../lib/api/usage.js";
 
 /** Compact token count: 517 / 12.2K / 517K / 1.2M (one decimal under three digits). */
 export function formatTokens(n: number): string {
@@ -66,8 +67,11 @@ export function turnStatGroups(usage: TurnUsageRollupDto): readonly string[] {
   if (cacheHit !== null && usage.latestRoundCachedTokens > 0) {
     groups.push(`${cacheHit}% cached`);
   }
-  const cost = formatCost(usage.turnCost, usage.currency);
+  // An unpriced round's cost is UNKNOWN: "Cost unknown" or "+ N unpriced",
+  // never folded in as $0; a table-priced cost says the table's date.
+  const { cost, priceTable } = turnCostParts(usage, formatCost);
   if (cost !== null) groups.push(cost);
+  if (priceTable !== null) groups.push(priceTable);
   // A multi-round turn SAYS it is one. Without this the reader cannot tell an
   // aggregate from a single request, and the asymmetry above (snapshot input,
   // summed output) is invisible - which is precisely how the old single-row

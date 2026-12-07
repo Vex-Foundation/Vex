@@ -20,7 +20,10 @@
  */
 
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
-import { activeInferenceProviderMode } from "../vex-cloud/active-mode.js";
+import {
+  activeInferenceProviderMode,
+  activeOpenAICompatiblePreset,
+} from "../vex-cloud/active-mode.js";
 
 /**
  * Upper bound for the pre-S6 pricing-proxy PROBE ONLY
@@ -96,6 +99,14 @@ export async function resolveReasoningCapability(
     // mode its `/v1/models` publishes `mandatory: true` without `none`, so
     // the selector never offers Off there.
     const source = activeInferenceProviderMode();
+    if (source === "openai-compatible") {
+      // No reasoning catalogue: the bundled table says whether the model
+      // reasons, and the effort selector stays hidden.
+      const preset = activeOpenAICompatiblePreset();
+      const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
+      const known = preset === null ? null : lookupModel(preset.id, modelId);
+      return { reasoning: null, supportsReasoning: known?.supportsReasoning ?? null };
+    }
     const entry = await getModelReasoningCapability(modelId, { signal, source });
     if (entry !== null) {
       return {
