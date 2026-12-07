@@ -59,12 +59,18 @@ export function MarketOverviewScreen({
   const heatmap = useOverviewHeatmap({ venue, includeStocks }, tab === "heatmap");
   const [lookupQuery, setLookupQuery] = useState<string | null>(null);
   const lookup = useOverviewLookup(tab === "lookup" ? lookupQuery : null);
-  const current: OverviewPollState<{ readonly observedAt?: number }> & { readonly refresh: () => void } =
+  const current: OverviewPollState<unknown> & { readonly refresh: () => void } =
     tab === "movers" ? movers : tab === "heatmap" ? heatmap : lookup;
 
-  const answer = current.result?.ok === true ? current.result.data : null;
-  // A lookup is read once; its stamp is when that read settled.
-  const updatedAt = tab === "lookup" ? lookup.settledAt : (answer?.observedAt ?? null);
+  const answered = current.result?.ok === true;
+  // A lookup is read once; its stamp is when that read settled. Movers and
+  // the heatmap carry the time the venues were read.
+  const updatedAt =
+    tab === "lookup"
+      ? lookup.settledAt
+      : tab === "movers"
+        ? movers.result?.ok === true ? movers.result.data.observedAt : null
+        : heatmap.result?.ok === true ? heatmap.result.data.observedAt : null;
   return (
     <ShellScreen
       title="Market overview"
@@ -78,7 +84,7 @@ export function MarketOverviewScreen({
             <PageTabs label="Market overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
           }
           updatedAt={updatedAt}
-          reading={current.reading && answer !== null}
+          reading={current.reading && answered}
           keys={
             tab === "lookup" ? null : (
               <>
