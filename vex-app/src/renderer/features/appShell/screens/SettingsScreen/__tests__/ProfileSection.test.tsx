@@ -123,3 +123,58 @@ describe("ProfileSection: the name row", () => {
     expect(input.value).toBe("Dami");
   });
 });
+
+describe("ProfileSection: the time zone row", () => {
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  // A zone that is never this device's, whatever machine runs the suite.
+  const other = device === "Pacific/Chatham" ? "Pacific/Kiritimati" : "Pacific/Chatham";
+
+  it("follows this device until a zone is chosen", async () => {
+    renderSection();
+    await nameInput();
+    const current = document.querySelector("[data-vex-profile-zone-current]");
+    expect(current?.textContent).toContain("This device's time zone");
+    expect(document.querySelector("[data-vex-profile-zone-device]")).toBeNull();
+    const useDevice = screen.getByRole("button", { name: "Use this device's time zone" });
+    expect(useDevice instanceof HTMLButtonElement && useDevice.disabled).toBe(true);
+  });
+
+  it("searches the zone list and saves only the chosen zone", async () => {
+    setUserProfileMock.mockResolvedValueOnce({ ok: true, data: { ...STORED, timezone: other } });
+    renderSection();
+    await nameInput();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "chatham" } });
+    const option = await screen.findByRole("button", { name: other.replace(/_/g, " ") });
+    fireEvent.click(option);
+    await waitFor(() => expect(setUserProfileMock).toHaveBeenCalledTimes(1));
+    expect(setUserProfileMock).toHaveBeenCalledWith({ timezone: other });
+  });
+
+  it("says when the app's dates follow a different device zone", async () => {
+    getUserProfileMock.mockResolvedValue({ ok: true, data: { ...STORED, timezone: other } });
+    renderSection();
+    await nameInput();
+    await waitFor(() =>
+      expect(document.querySelector("[data-vex-profile-zone-current]")?.textContent).toContain(other),
+    );
+    expect(document.querySelector("[data-vex-profile-zone-device]")?.textContent).toContain("(device zone)");
+  });
+
+  it("goes back to the device zone by storing null", async () => {
+    getUserProfileMock.mockResolvedValue({ ok: true, data: { ...STORED, timezone: other } });
+    setUserProfileMock.mockResolvedValueOnce({ ok: true, data: { ...STORED, timezone: null } });
+    renderSection();
+    await nameInput();
+    const useDevice = await screen.findByRole("button", { name: "Use this device's time zone" });
+    await waitFor(() => expect(useDevice instanceof HTMLButtonElement && useDevice.disabled).toBe(false));
+    fireEvent.click(useDevice);
+    await waitFor(() => expect(setUserProfileMock).toHaveBeenCalledWith({ timezone: null }));
+  });
+
+  it("says when no zone matches", async () => {
+    renderSection();
+    await nameInput();
+    fireEvent.change(screen.getByRole("combobox"), { target: { value: "atlantis" } });
+    expect(screen.getByText("No zone matches.")).not.toBeNull();
+  });
+});
