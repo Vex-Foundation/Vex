@@ -82,6 +82,7 @@ export default defineConfig({
       // Ask-user: the questions the agent asks the user (187): one row per
       // tool call, one pending per session, answers only when answered.
       "src/__tests__/integration/migrations/187-ask-user-requests.int.test.ts",
+      "src/__tests__/integration/repos/ask-user-requests.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
