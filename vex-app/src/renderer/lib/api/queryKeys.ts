@@ -317,6 +317,16 @@ export const alertsKeys = {
 };
 
 /**
+ * Followed wallets - one entry for the list: the wallets, the chains on offer
+ * and the unacknowledged notices. Kept fresh by every mutation and by the
+ * main-pushed `EV.followedWallets.activity` event.
+ */
+export const followedWalletsKeys = {
+  all: ["followedWallets"] as const,
+  list: () => ["followedWallets", "list"] as const,
+};
+
+/**
  * Vex Studio host status (B0) - one global entry. Kept live by
  * `useStudioHostStatus`'s effect (main-pushed `EV.studio.hostStatus` events ->
  * cache); the query itself is only the first read.
