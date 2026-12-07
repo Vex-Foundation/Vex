@@ -87,6 +87,14 @@ import { ComposerQueueDock } from "./SessionComposer/ComposerQueueDock.js";
 import { ComposerMissionStrip } from "./SessionComposer/ComposerMissionStrip.js";
 import { SessionExportDialog } from "./SessionExportDialog.js";
 import { Swatch } from "../../components/ui/swatch.js";
+import { pendingQuestionOf, useSessionQuestions } from "../../lib/api/ask-user.js";
+import { AskUserCard } from "./ask-user/AskUserCard.js";
+
+/**
+ * The placeholder while the agent waits on a question: a typed message is a
+ * reply, and it dismisses the question with an honest result.
+ */
+export const ASK_USER_PLACEHOLDER = "Or type a reply instead. This skips the question.";
 
 /**
  * The placeholder shown while a turn is running. It states what the Send key
@@ -187,6 +195,9 @@ export function SessionComposer({
   // The ink "Waiting for approval" frame: a mission run parked for approval,
   // or a decision waiting in this session's pending approvals.
   const awaitingApproval = runAwaitingApproval || (sessionId !== null && pendingApproval);
+
+  // A question the agent asked in this session, waiting for an answer.
+  const pendingQuestion = pendingQuestionOf(useSessionQuestions(sessionId).data);
 
   // Sampled once per mount - the chips' enter/exit declaration must not flip
   // mid-animation.
@@ -308,14 +319,17 @@ export function SessionComposer({
     textareaRef.current?.focus({ preventScroll: true });
   }, [textareaRef]);
 
-  // PLACEHOLDER PRECEDENCE, highest first: mission copy (the run owns the
+  // PLACEHOLDER PRECEDENCE, highest first: a waiting question (typing replies
+  // instead and skips it) -> mission copy (the run owns the
   // field) -> the resting phrase while an approval waits -> the steer/queue
   // hint while a turn is running -> "Ask Vex...". The steer hint outranks the
   // resting words because during a turn the Send key does something
   // DIFFERENT (it steers or queues). On the Lighter desk the rail is a
   // trading copilot, so the resting phrase is the desk's.
   const placeholder =
-    activeSession?.mode === "mission"
+    pendingQuestion !== null
+      ? ASK_USER_PLACEHOLDER
+      : activeSession?.mode === "mission"
       ? placeholderFor(activeSession)
       : awaitingApproval
         ? APPROVAL_WAIT_PLACEHOLDER
@@ -554,6 +568,13 @@ export function SessionComposer({
             onSendNow={sendQueuedNow}
             sendNowAvailable={sendNowAvailable}
           />
+        ) : null}
+
+        {/* The question card takes the composer's seat while the agent waits
+            on it. The field stays below: typing replies instead and
+            dismisses the question. */}
+        {pendingQuestion !== null ? (
+          <AskUserCard key={pendingQuestion.id} request={pendingQuestion} />
         ) : null}
 
         {/* Notice line above the field: an error speaks in ink behind the ink
