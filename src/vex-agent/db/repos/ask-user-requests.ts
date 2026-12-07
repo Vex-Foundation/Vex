@@ -20,6 +20,7 @@
 import type { PoolClient } from "pg";
 
 import { query, queryOne } from "../client.js";
+import { jsonb } from "../params.js";
 
 export type AskUserRequestStatus =
   | "pending"
@@ -88,7 +89,7 @@ export async function createWith(client: PoolClient, input: {
     `INSERT INTO ask_user_requests (id, session_id, tool_call_id, questions, expires_at)
      VALUES ($1, $2, $3, $4::jsonb, $5)
      RETURNING ${COLUMNS}`,
-    [input.id, input.sessionId, input.toolCallId, JSON.stringify(input.questions), input.expiresAt],
+    [input.id, input.sessionId, input.toolCallId, jsonb(input.questions), input.expiresAt],
   );
   const row = result.rows[0];
   if (row === undefined) throw new Error("ask_user_requests: create returned no row");
@@ -177,7 +178,7 @@ export async function settleIfPendingWith(
   sessionId: string,
   settlement: AskUserSettlement,
 ): Promise<AskUserRequest | null> {
-  const answers = settlement.status === "answered" ? JSON.stringify(settlement.answers) : null;
+  const answers = settlement.status === "answered" ? jsonb(settlement.answers) : null;
   const result = await client.query<Record<string, unknown>>(
     `UPDATE ask_user_requests
         SET status = $3, answers = $4::jsonb, updated_at = NOW()
