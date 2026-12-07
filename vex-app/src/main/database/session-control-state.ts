@@ -131,10 +131,11 @@ export interface RuntimeControlFacts {
  *   - `hasIncompleteApprovalLifecycle` — an approved-but-unfinished lifecycle
  *     the reconciler will resume, including the abandoned `dispatching` row
  *     that makes every other fact false while still owing real work;
- *   - `hasOutstandingUserForm` — an agent turn parked on a launch form or on a
- *     question (`ask_user_requests`) whose continuation has not completed. Same shape of hole as the one above, on the
- *     money path: no run, no lease, no wake, no approval, and a resume that
- *     will run a model turn as soon as the human answers.
+ *   - `hasOutstandingUserForm`: an agent turn parked on a launch form or on a
+ *     question (`ask_user_requests`) whose continuation has not completed.
+ *     Same shape of hole as the one above, on the money path: no run, no
+ *     lease, no wake, no approval, and a resume that will run a model turn as
+ *     soon as the human answers.
  */
 export function isStoppable(facts: RuntimeControlFacts): boolean {
   return (
