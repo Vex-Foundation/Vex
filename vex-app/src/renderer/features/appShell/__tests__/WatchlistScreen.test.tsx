@@ -7,7 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import type { PriceAlertDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
 import { WatchlistPage } from "../screens/WatchlistScreen.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -315,5 +315,94 @@ describe("WatchlistScreen - the frame", () => {
     const clock = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
     expect(document.querySelector('[data-vex-area="page-updated"]')?.textContent).toBe(`Updated ${clock}`);
     expect(document.querySelector("[data-vex-chapter]")).toBeNull();
+  });
+});
+
+describe("WatchlistPage - Lighter markets", () => {
+  const BTC_RHC: WatchlistItemDto = {
+    assetKey: "lighter:rhc:1",
+    assetKind: "lighter_perp",
+    chain: "rhc",
+    address: "1",
+    label: "BTC",
+    quoteAsset: "USDG",
+    bundleSize: null,
+    createdAt: NOW,
+    quote: { source: "lighter", price: "90100.5", quoteAsset: "USDG", priceKind: "mark", change24hPct: 0.42, marketId: 1 },
+    priceStatus: "priced",
+  };
+  const PEPE_CORE: WatchlistItemDto = {
+    ...BTC_RHC,
+    assetKey: "lighter:core:4",
+    chain: "core",
+    address: "4",
+    label: "1000PEPE",
+    quoteAsset: "USDC",
+    bundleSize: 1000,
+    quote: { source: "lighter", price: "0.0036", quoteAsset: "USDC", priceKind: "mark", change24hPct: -2.1, marketId: 4 },
+  };
+  const ETH_SPOT: WatchlistItemDto = {
+    ...BTC_RHC,
+    assetKey: "lighter:core:2048",
+    assetKind: "lighter_spot",
+    chain: "core",
+    address: "2048",
+    label: "ETH/USDC",
+    quoteAsset: "USDC",
+    quote: null,
+    priceStatus: "unavailable",
+  };
+  const FIRED_BTC = alert({
+    id: "8b3e4c6a-0d5f-4e7a-9b32-3c4d5e6f7081",
+    assetKind: "lighter_perp",
+    chain: "rhc",
+    address: "1",
+    assetKey: "lighter:rhc:1",
+    label: "BTC",
+    quoteAsset: "USDG",
+    condition: "above",
+    value: "100000",
+    status: "triggered",
+    triggeredAt: NOW,
+    triggeredPrice: "100012.5",
+  });
+
+  beforeEach(() => {
+    alerts.getWatchlist.mockResolvedValue({
+      ok: true,
+      data: { ...SNAPSHOT, items: [...SNAPSHOT.items, BTC_RHC, PEPE_CORE, ETH_SPOT], firedAlerts: [FIRED_BTC] },
+    });
+  });
+
+  it("reads a market's venue, environment, product and price kind, in its quote asset", async () => {
+    renderPage();
+    expect(await screen.findByText("90100.5 USDG")).toBeTruthy();
+    const subs = screen.getAllByTestId("watchlist-row-sub").map((node) => node.textContent);
+    expect(subs).toEqual([
+      "Base · uniswap",
+      "Lighter · RHC · Perp, mark price",
+      "Lighter · Core · Perp, mark price · per 1,000 PEPE",
+      "Lighter · Core · Spot, last trade",
+    ]);
+    expect(screen.getByText("0.0036 USDC")).toBeTruthy();
+    expect(screen.getByText("Price unavailable")).toBeTruthy();
+    expect(screen.queryByText("$90100.5")).toBeNull();
+  });
+
+  it("shows a fired Lighter alert in its quote asset, never with a dollar sign", async () => {
+    renderPage();
+    const fired = await screen.findAllByTestId("watchlist-fired-row");
+    const text = fired.map((row) => row.textContent ?? "").join(" ");
+    expect(text).toContain("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
+    expect(text).toContain("· 100012.5 USDG");
+    expect(text).not.toContain("$100012.5");
+  });
+
+  it("says what a Lighter outage means for its alerts", async () => {
+    renderPage();
+    const foot = (await screen.findByTestId("watchlist-footnote")).textContent ?? "";
+    expect(foot).toContain("mark price on perps and the last trade on spot");
+    expect(foot).toContain("not USD");
+    expect(foot).toContain("while Lighter is down");
   });
 });

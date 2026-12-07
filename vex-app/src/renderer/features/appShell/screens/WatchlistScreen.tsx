@@ -32,6 +32,12 @@
  * (`useKeptRead`). What the page holds and does stays desktop's: the keys,
  * the alert form, the fired alerts and the footnote.
  *
+ * A LIGHTER MARKET reads as what it is: its sub line names the venue, the
+ * environment, the product and the price it shows ("Lighter · RHC · Perp,
+ * mark price"; spot shows the last trade), the bundled unit where there is one
+ * ("per 1,000 PEPE"), and its prices are in its quote asset (USDC, USDG),
+ * never with `$`. The footnote says what a Lighter outage means for alerts.
+ *
  * Every read and write goes through `window.vex.alerts` to the one engine
  * service the chat tools also use, so a refusal here reads exactly as it
  * does in chat.
@@ -40,7 +46,7 @@
 import { useState, type JSX, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
-import { firedAlertSentence } from "@shared/alerts-copy.js";
+import { firedAlertSentence, lighterEnvironmentLabel } from "@shared/alerts-copy.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
 import { invalidateWatchlist, useWatchlist } from "../../../lib/api/alerts.js";
@@ -48,9 +54,10 @@ import { SetAlertForm } from "../watchlist/SetAlertForm.js";
 import { WatchlistAddRow } from "../watchlist/WatchlistAddRow.js";
 import {
   alertChainName,
+  alertPriceWords,
   alertRowWords,
+  alertUnitWords,
   firedTimeText,
-  formatAlertPrice,
   itemChangeText,
   itemPriceText,
 } from "../watchlist/watchlist-format.js";
@@ -66,7 +73,20 @@ export const WATCHLIST_LEAD =
   "Follow tokens and get told when a price moves. An alert only tells you; it never trades.";
 
 export const WATCHLIST_FOOTNOTE =
-  "Prices come from DexScreener and are checked every 30 seconds, so a notice can arrive about a minute after the move. Alerts fire only while Vex is running. An alert only tells you; it never trades.";
+  "Prices come from DexScreener and are checked every 30 seconds, so a notice can arrive about a minute after the move. Lighter markets show the mark price on perps and the last trade on spot, in USDC or USDG, not USD; while Lighter is down, their alerts are not checked until it answers again. Alerts fire only while Vex is running. An alert only tells you; it never trades.";
+
+/**
+ * A row's muted line: "Base · uniswap" for a token; "Lighter · RHC · Perp,
+ * mark price" for a Lighter market, with its unit on a bundled one.
+ */
+export function itemSubText(item: WatchlistItemDto): string {
+  if (item.assetKind === "token") {
+    return `${alertChainName(item.chain)}${item.quote?.source === "dex" ? ` · ${item.quote.dexId}` : ""}`;
+  }
+  const product = item.assetKind === "lighter_perp" ? "Perp, mark price" : "Spot, last trade";
+  const unit = alertUnitWords(item);
+  return `Lighter · ${lighterEnvironmentLabel(item.chain)} · ${product}${unit === null ? "" : ` · ${unit}`}`;
+}
 
 export function WatchlistScreen({
   origin,
@@ -241,9 +261,8 @@ function TokenRow({
       <div className="vex-mk__row">
         <span className="vex-mk__name">
           <span className="vex-mk__label">{item.label}</span>
-          <span className="vex-mk__sub">
-            {alertChainName(item.chain)}
-            {item.quote?.source === "dex" ? ` · ${item.quote.dexId}` : ""}
+          <span className="vex-mk__sub" data-testid="watchlist-row-sub">
+            {itemSubText(item)}
           </span>
         </span>
         <span className="vex-mk__r vex-mk__fig">
@@ -348,7 +367,7 @@ function FiredAlerts({ alerts }: { readonly alerts: ReadonlyArray<PriceAlertDto>
             </span>
             <span className="vex-num vex-mk__muted">
               {alert.triggeredAt === null ? "" : firedTimeText(alert.triggeredAt)}
-              {alert.triggeredPrice === null ? "" : ` · $${formatAlertPrice(alert.triggeredPrice)}`}
+              {alert.triggeredPrice === null ? "" : ` · ${alertPriceWords(alert.triggeredPrice, alert)}`}
             </span>
             <button type="button" className="vex-mk__key" onClick={() => clear([alert.id])}>
               Clear
