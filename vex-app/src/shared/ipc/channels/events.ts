@@ -138,6 +138,16 @@ export const EV = {
     formRequested: "vex:event:launch:formRequested",
   },
   /**
+   * The agent asked the user a question, or a question was settled (answered,
+   * skipped, expired, or dismissed by a typed message). Fires after the row's
+   * transaction has COMMITTED. Payload is IDS ONLY: the renderer re-reads
+   * `askUser.list` / `askUser.listPending`, so no model-written question text
+   * rides this channel. Its own channel, never the launch form's.
+   */
+  askUser: {
+    changed: "vex:event:askUser:changed",
+  },
+  /**
    * A pending transaction reached a terminal status (Wave P).
    *
    * Payload is IDS ONLY — the renderer invalidates its Agent Scan / portfolio
