@@ -112,7 +112,12 @@ const marketDetailSchema = marketSchema
     daily_price_high: finiteNumber.optional(),
     daily_price_change: finiteNumber.optional(),
     daily_chart: z.record(z.string(), finiteNumber).optional(),
-    open_interest: finiteNumber.optional(),
+    // A perpetual sends a number; a SPOT detail on Core sends a decimal string
+    // ("0.000000", measured 2026-12-07 on orderBookDetails?filter=all). Both
+    // leave here as a number, so no reader sees the difference.
+    open_interest: z
+      .union([finiteNumber, z.string().regex(/^\d+(\.\d+)?$/).transform(Number)])
+      .optional(),
     market_config: z.record(z.string(), z.unknown()).optional(),
     strategy_index: int.optional(),
     funding_clamp_small: optionalNumericString,
