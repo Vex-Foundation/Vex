@@ -1080,6 +1080,34 @@ describe("ApprovalCard REAL FUNDS treatment", () => {
     ["a desk click", { origin: "desk", riskLevel: "info", actionKind: "read" }],
   ];
 
+  it("does not stamp a profile change as real funds, and names the change", () => {
+    renderCard(
+      makeSummary({
+        toolName: "Profile",
+        actionKind: "local_write",
+        riskLevel: "info",
+        preview: {
+          toolName: "Profile",
+          namespace: "profile",
+          criticalArgs: {
+            name: "Dami",
+            timezone: "Africa/Lagos",
+            effect: "Vex will call you Dami and state times in Africa/Lagos. Nothing is signed and no funds move.",
+          },
+        },
+      }),
+      false,
+    );
+    expect(screen.queryByTestId("real-funds-stamp")).toBeNull();
+    expect(screen.queryByTestId("approval-network")).toBeNull();
+    expect(document.querySelector(".vex-appr__title")?.textContent).toBe(
+      "Vex will call you Dami and state times in Africa/Lagos. Nothing is signed and no funds move.",
+    );
+    // The parsed values the change binds are on the card too.
+    expect(screen.getByText("Dami")).toBeTruthy();
+    expect(screen.getByText("Africa/Lagos")).toBeTruthy();
+  });
+
   it("does not stamp a call to the user's own MCP tool as real funds, and says what will run", () => {
     renderCard(
       makeSummary({

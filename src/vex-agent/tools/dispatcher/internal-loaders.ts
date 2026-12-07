@@ -108,6 +108,9 @@ export const INTERNAL_TOOL_LOADERS: Readonly<Record<string, InternalHandlerLoade
   // Watchlist and price alerts (F01): local writes over the alerts service.
   Watchlist: async () => (await import("../internal/alerts/watchlist.js")).handleWatchlist,
   PriceAlert: async () => (await import("../internal/alerts/price-alert.js")).handlePriceAlert,
+
+  // The user's name and time zone: raises its own card in every access mode.
+  Profile: async () => (await import("../internal/profile/profile.js")).handleProfile,
   WalletSendPrepare: async () => (await import("../internal/wallet/send.js")).handleWalletSendPrepare,
   WalletSendConfirm: async () => (await import("../internal/wallet/send.js")).handleWalletSendConfirm,
 

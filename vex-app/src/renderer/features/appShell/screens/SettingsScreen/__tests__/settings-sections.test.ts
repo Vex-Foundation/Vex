@@ -6,6 +6,7 @@ import {
   SETTINGS_SECTIONS,
   settingsNav,
   settingsSectionStatus,
+  profileRegisterStatus,
   settingsStatusSwatch,
   superboardRegisterStatus,
 } from "../settings-sections.js";
@@ -103,7 +104,7 @@ describe("the Settings nav", () => {
     expect(SETTINGS_NAV.map((group) => group.items.map((item) => item.id))).toEqual([
       ["preferences"],
       ["vault", "wallets", "apiKeys"],
-      ["inference", "memory", "tuning", "localRuntime"],
+      ["profile", "inference", "memory", "tuning", "localRuntime"],
       ["superboardKey", "userMcp", "lighterPoints"],
     ]);
     // Flattened, the sections keep the order the registry declares.
@@ -123,6 +124,7 @@ describe("the Settings nav", () => {
       ["vault", "Vault", "The master password that encrypts everything on this machine"],
       ["wallets", "Wallets", "EVM and Solana wallets - add, remove, recover, back up, or export"],
       ["apiKeys", "API keys", "Jupiter, Tavily, Rettiwt, and chain endpoint overrides"],
+      ["profile", "Profile", "The name Vex calls you, and your time zone"],
       ["inference", "Inference", "Vex Inference or OpenRouter, the default model for new sessions, and the model for background work"],
       ["memory", "Memory", "The embedding endpoint behind long-term recall"],
       ["tuning", "Tuning", "Context, output, and sampling limits"],
@@ -160,5 +162,24 @@ describe("the Inference status word", () => {
     expect(
       settingsSectionStatus("inference", envWith({ configured: false, name: null, modelLabel: null, endpointTag: null })),
     ).toEqual({ word: "Not set", tone: "warning" });
+  });
+});
+
+describe("the Profile status word", () => {
+  const EMPTY = { displayName: null, instructionsMd: null, workDescription: null };
+
+  it("is a dash until the profile loads", () => {
+    expect(profileRegisterStatus(null)).toEqual({ word: "-", tone: "neutral" });
+    expect(settingsSectionStatus("profile", null)).toEqual({ word: "-", tone: "neutral" });
+  });
+
+  it("is Not set with no name and no zone, Set once either is chosen", () => {
+    expect(profileRegisterStatus(EMPTY)).toEqual({ word: "Not set", tone: "neutral" });
+    expect(profileRegisterStatus({ ...EMPTY, displayName: "Dami" })).toEqual({ word: "Set", tone: "success" });
+    expect(profileRegisterStatus({ ...EMPTY, timezone: "Africa/Lagos" })).toEqual({ word: "Set", tone: "success" });
+    expect(settingsSectionStatus("profile", null, null, null, null, { ...EMPTY, displayName: "Dami" })).toEqual({
+      word: "Set",
+      tone: "success",
+    });
   });
 });

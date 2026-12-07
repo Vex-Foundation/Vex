@@ -166,6 +166,14 @@ vi.mock("../../../../lib/api/user-mcp.js", () => ({
   useUserMcpList: () => ({ data: undefined }),
 }));
 vi.mock("../SettingsScreen/UserMcpSection.js", () => ({ UserMcpSection: () => <div>Tools (MCP) body</div> }));
+const profileState = vi.hoisted(() => ({
+  data: { ok: true, data: { displayName: "Kuba", instructionsMd: null, workDescription: null } } as unknown,
+}));
+vi.mock("../../../../lib/api/user-profile.js", () => ({
+  useUserProfile: () => ({ data: profileState.data }),
+  useSetUserProfile: () => ({ mutateAsync: vi.fn(), isPending: false }),
+}));
+vi.mock("../SettingsScreen/ProfileSection.js", () => ({ ProfileSection: () => <div>Profile body (stub)</div> }));
 vi.mock("../../../../lib/api/lighter-points.js", () => ({
   useLighterPoints: () => ({
     state: { kind: "ready", result: { rows: [], walletCount: 0 } },
@@ -325,6 +333,7 @@ describe("SettingsScreen", () => {
     expect(within(nav).queryByRole("button", { name: /^Vex Inference/ })).toBeNull();
     expect(within(navRow("memory")).getByText("Reachable")).not.toBeNull();
     expect(within(navRow("tuning")).getByText("Saved")).not.toBeNull();
+    expect(within(navRow("profile")).getByText("Set")).not.toBeNull();
     expect(within(navRow("lighterPoints")).getByText("Open")).not.toBeNull();
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
@@ -332,6 +341,7 @@ describe("SettingsScreen", () => {
       "vault",
       "wallets",
       "apiKeys",
+      "profile",
       "inference",
       "memory",
       "tuning",
@@ -379,7 +389,7 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-vex-settings-preferences]")).not.toBeNull(),
     );
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(10);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
     expect(screen.queryByRole("region", { name: "Chain endpoints" })).toBeNull();
   });
 
@@ -612,7 +622,7 @@ describe("SettingsScreen", () => {
     await screen.findByRole("region", { name: "Settings" });
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
-      "preferences", "vault", "wallets", "apiKeys", "inference", "memory", "tuning", "localRuntime",
+      "preferences", "vault", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
       "superboardKey", "userMcp", "lighterPoints",
     ]);
     const localRuntime = rows.find(
@@ -631,8 +641,8 @@ describe("SettingsScreen", () => {
     openSettings("localRuntime");
     await screen.findByRole("region", { name: "Settings" });
     expect(screen.queryByText("Local runtime (stub)")).toBeNull();
-    // Preferences and the eight sections every runtime lists.
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(10);
+    // Preferences and the ten sections every runtime lists.
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
     expect(document.querySelector('[data-vex-settings-row="localRuntime"]')).toBeNull();
   });
 });
@@ -683,5 +693,40 @@ describe("SettingsScreen - one Inference tab", () => {
     await screen.findByText("Save provider (stub)");
     expect(useUiStore.getState().shellRoute).toMatchObject({ kind: "settings", section: "inference", inferenceProvider: "vexcloud" });
     expect(requestedChoice()).toBe("vexcloud");
+  });
+});
+
+describe("SettingsScreen - Profile", () => {
+  it("lists Profile first under The agent and opens it with its own head and word", async () => {
+    render(<ShellScreens />);
+    openSettings();
+    await screen.findByRole("region", { name: "Settings" });
+    const agentGroup = screen
+      .getAllByRole("group")
+      .find((group) => group.firstElementChild?.textContent === "The agent");
+    expect(
+      Array.from(agentGroup?.querySelectorAll("[data-vex-settings-row]") ?? []).map((row) =>
+        row.getAttribute("data-vex-settings-row"),
+      )[0],
+    ).toBe("profile");
+
+    fireEvent.click(navRow("profile"));
+    await screen.findByText("Profile body (stub)");
+    const section = document.querySelector('[data-vex-settings-section="profile"]');
+    expect(section).not.toBeNull();
+    expect(section?.querySelector("[data-vex-settings-head-status]")?.textContent).toBe("Set");
+    expect(navRow("profile").getAttribute("aria-current")).toBe("page");
+  });
+
+  it("says Not set when the user has no name and no zone", async () => {
+    profileState.data = { ok: true, data: { displayName: null, instructionsMd: null, workDescription: null } };
+    try {
+      render(<ShellScreens />);
+      openSettings();
+      await screen.findByRole("region", { name: "Settings" });
+      expect(within(navRow("profile")).getByText("Not set")).not.toBeNull();
+    } finally {
+      profileState.data = { ok: true, data: { displayName: "Kuba", instructionsMd: null, workDescription: null } };
+    }
   });
 });

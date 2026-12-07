@@ -603,6 +603,17 @@ export interface ToolResult {
     readonly argumentsJson: string;
   };
   /**
+   * The approval card for a change to the user's profile. Set ONLY by the
+   * `Profile` tool handler, and only from values that passed
+   * `parseDisplayName` / `parseTimezone` (`profile/rules.ts`), never from the
+   * raw arguments. An absent key is a field the call leaves alone; a null
+   * `timezone` means "follow this device's zone".
+   */
+  profileChangePreview?: {
+    readonly displayName?: string;
+    readonly timezone?: string | null;
+  };
+  /**
    * Stage-7 prequote-gate binding. Set ONLY by `executeProtocolTool` when the
    * execute-time prequote gate ALLOWS a swap execute and the call still needs
    * restricted-mode approval - it carries the matched prequote's safety

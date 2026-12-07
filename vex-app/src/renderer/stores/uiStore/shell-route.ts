@@ -94,6 +94,8 @@ export const RETURN_TO_SHELL: ShellRouteReturnTo = { kind: "shell" };
  * the landing register.
  */
 export type SettingsSection =
+  /** The name Vex calls the user, and their time zone. */
+  | "profile"
   | "vault"
   | "wallets"
   | "apiKeys"

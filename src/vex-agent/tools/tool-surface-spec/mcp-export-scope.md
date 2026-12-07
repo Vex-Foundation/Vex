@@ -26,6 +26,7 @@ The MCP server exports the tool surface EXCEPT the session-bound groups:
 | Presentation | NO | board_compose |
 | Vex Inference | NO | vex_inference_status, vex_inference_deposit_prepare, vex_inference_deposit_confirm |
 | Watchlist and alerts | NO | watchlist, price_alert |
+| Profile | NO | profile |
 | Knowledge | NO | already retired from the agent surface; stays retired in the export |
 | Meta / discovery | ToolSearch YES (read-only catalog search); execute_tool NO | see below and owner-decisions.md D2 |
 
@@ -101,6 +102,10 @@ The exclusion is enforced in one place and consumed by all three surfaces:
   notice is for the person at this machine; an external coding agent can
   neither see it nor need it, and the watchlist is personal data. Not
   exported (owner decision 2026-10-24).
+- Profile (`Profile`) sets the name the in-app agent calls the user and their
+  time zone. Both are personal to the person at this machine, the name lands
+  in the in-app agent's system prompt, and every change waits for an approval
+  card in the app. Not exported.
 
 ## Design notes for the Studio phase (not Batch 1 work)
 

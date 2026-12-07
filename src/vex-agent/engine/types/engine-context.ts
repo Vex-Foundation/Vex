@@ -99,6 +99,12 @@ export interface EngineContext {
    */
   userRiskAppetite?: string | null;
   /**
+   * The user's chosen IANA time zone from the profile (186), or null to follow
+   * this device. Optional for the same reason as `userDisplayName`. Feeds only
+   * the runtime clock's local-time line in the turn state; timestamps stay UTC.
+   */
+  userTimezone?: string | null;
+  /**
    * Plan-mode (session-scoped). Set by hydration as the turn-start snapshot
    * driving tool visibility and the `# Active Plan` prompt layer. Optional so
    * non-hydrated/test contexts default to plan-mode OFF.

@@ -6,7 +6,8 @@
  *  - a non-assistant append does not clear;
  *  - an ABORTED delta (the Stop path) clears immediately;
  *  - an orphaned preview is cleared by the idle timeout;
- *  - unmount unsubscribes both listeners, clears the preview, and disarms timers.
+ *  - unmount unsubscribes both listeners, clears the preview, and disarms timers;
+ *  - a tool append in this session re-reads the user profile (the Profile tool).
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -14,6 +15,7 @@ import { renderHook } from "@testing-library/react";
 import { QueryClient } from "@tanstack/react-query";
 
 import { STREAM_PREVIEW_IDLE_MS, useStreamPreviewSync } from "../streams.js";
+import { USER_PROFILE_QUERY_KEY } from "../user-profile.js";
 import {
   STREAM_FLUSH_MS,
   useStreamStore,
@@ -343,5 +345,42 @@ describe("useStreamPreviewSync", () => {
     const live = useStreamStore.getState().bySessionId[SESSION_A];
     expect(live?.streamId).toBe("s-new");
     expect(live?.reasoningText).toBe("fresh trace");
+  });
+});
+
+describe("useStreamPreviewSync: a profile change made from chat", () => {
+  const profileRefreshes = (spy: { mock: { calls: unknown[][] } }): number =>
+    spy.mock.calls.filter(([filters]) =>
+      JSON.stringify(filters) === JSON.stringify({ queryKey: USER_PROFILE_QUERY_KEY }),
+    ).length;
+
+  it("re-reads the profile when a tool result lands in this session", async () => {
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    renderHook(() => useStreamPreviewSync(SESSION_A), { wrapper: makeWrapper(client) });
+
+    emitAppend(append(SESSION_A, "tool"));
+    await flush();
+    expect(profileRefreshes(spy)).toBe(1);
+  });
+
+  it("does not re-read it for another session's tool result or for an assistant reply", async () => {
+    const client = new QueryClient();
+    const spy = vi.spyOn(client, "invalidateQueries");
+    renderHook(() => useStreamPreviewSync(SESSION_A), { wrapper: makeWrapper(client) });
+
+    emitAppend(append(SESSION_B, "tool"));
+    emitDelta(textDelta(SESSION_A));
+    emitAppend(append(SESSION_A, "assistant"));
+    await flush();
+    expect(profileRefreshes(spy)).toBe(0);
+  });
+
+  it("still keeps the preview on a tool append", async () => {
+    renderHook(() => useStreamPreviewSync(SESSION_A), { wrapper: makeWrapper(new QueryClient()) });
+    emitDelta(textDelta(SESSION_A));
+    emitAppend(append(SESSION_A, "tool"));
+    await flush();
+    expect(useStreamStore.getState().bySessionId[SESSION_A]).toBeDefined();
   });
 });

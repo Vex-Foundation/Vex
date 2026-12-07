@@ -18,6 +18,7 @@ import {
   type SuperboardRotationState,
 } from "@shared/schemas/superboard-key.js";
 import {
+  userProfilePatchSchema,
   userProfileSchema,
   type UserProfile,
 } from "@shared/schemas/user-profile.js";
@@ -409,27 +410,35 @@ export function registerSettingsHandlers(): Array<() => void> {
     registerHandler({
       channel: CH.settings.setUserProfile,
       domain: "settings",
-      inputSchema: userProfileSchema,
+      // A patch: only the keys present are written, so a Settings row that
+      // edits one field never clears another. The write rules (one-line,
+      // no-link name; a zone Intl knows) apply; the read schema below stays
+      // length-only so an older stored name still reads.
+      inputSchema: userProfilePatchSchema,
       outputSchema: userProfileSchema,
       handle: async (input, ctx): Promise<Result<UserProfile>> => {
         const dbUrlOutcome = await ensureEngineDbUrl(ctx.requestId);
         if (!dbUrlOutcome.ok) return dbUrlOutcome;
         try {
-          const { setUserProfile, getUserProfile } = await import(
-            "@vex-agent/db/repos/soul.js"
-          );
-          // `stylePreset`/`characteristics`/`riskAppetite` are optional at
-          // this boundary (043) so the pre-043 VexSetupDialog UI keeps
-          // validating without sending them. The repo's full-set write always
-          // wants concrete values, so an omitted field coalesces to the same
-          // "unset" value an explicit null/[] would produce.
+          const [{ setUserProfile, getUserProfile }, { parseTimezone }] = await Promise.all([
+            import("@vex-agent/db/repos/soul.js"),
+            import("@vex-agent/profile/rules.js"),
+          ]);
+          let timezone: string | null | undefined = input.timezone;
+          if (typeof timezone === "string") {
+            // Store the canonical name ("america/new_york" -> "America/New_York").
+            const parsed = parseTimezone(timezone);
+            if (!parsed.ok) return err(invalidProfileInputError(ctx.requestId));
+            timezone = parsed.value;
+          }
           await setUserProfile({
-            displayName: input.displayName,
-            instructionsMd: input.instructionsMd,
-            workDescription: input.workDescription,
-            stylePreset: input.stylePreset ?? null,
-            characteristics: input.characteristics ?? [],
-            riskAppetite: input.riskAppetite ?? null,
+            ...(input.displayName !== undefined ? { displayName: input.displayName } : {}),
+            ...(input.instructionsMd !== undefined ? { instructionsMd: input.instructionsMd } : {}),
+            ...(input.workDescription !== undefined ? { workDescription: input.workDescription } : {}),
+            ...(input.stylePreset !== undefined ? { stylePreset: input.stylePreset } : {}),
+            ...(input.characteristics !== undefined ? { characteristics: [...input.characteristics] } : {}),
+            ...(input.riskAppetite !== undefined ? { riskAppetite: input.riskAppetite } : {}),
+            ...(timezone !== undefined ? { timezone } : {}),
           });
           return ok(userProfileSchema.parse(await getUserProfile()));
         } catch (cause) {
@@ -574,6 +583,19 @@ function mapLighterIntegrationSetting(setting: {
     disabledAt: setting.disabledAt?.toISOString() ?? null,
     createdAt: setting.createdAt.toISOString(),
     updatedAt: setting.updatedAt.toISOString(),
+  };
+}
+
+/** A time zone the schema let through but the engine rule could not canonicalise. */
+function invalidProfileInputError(correlationId: string): VexError {
+  return {
+    code: "validation.invalid_input",
+    domain: "settings",
+    message: "Unknown time zone.",
+    retryable: false,
+    userActionable: true,
+    redacted: true,
+    correlationId,
   };
 }
 

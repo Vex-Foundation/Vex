@@ -38,6 +38,8 @@ export interface UserProfile {
   /** Never null at this layer — an unset/invalid stored value reads back as `[]`. */
   readonly characteristics: readonly string[];
   readonly riskAppetite: string | null;
+  /** The user's IANA time zone (186); null means follow this device's zone. */
+  readonly timezone: string | null;
 }
 
 interface UserProfileRow {
@@ -47,6 +49,7 @@ interface UserProfileRow {
   user_style_preset: string | null;
   user_risk_appetite: string | null;
   user_characteristics: unknown;
+  user_timezone: string | null;
 }
 
 /**
@@ -64,7 +67,8 @@ function parseCharacteristics(raw: unknown): readonly string[] {
 export async function getUserProfile(): Promise<UserProfile> {
   const row = await queryOne<UserProfileRow>(
     `SELECT user_display_name, user_instructions_md, user_work_description,
-            user_style_preset, user_risk_appetite, user_characteristics
+            user_style_preset, user_risk_appetite, user_characteristics,
+            user_timezone
        FROM soul WHERE id = 1`,
   );
   return {
@@ -74,23 +78,56 @@ export async function getUserProfile(): Promise<UserProfile> {
     stylePreset: row?.user_style_preset ?? null,
     riskAppetite: row?.user_risk_appetite ?? null,
     characteristics: parseCharacteristics(row?.user_characteristics ?? null),
+    timezone: row?.user_timezone ?? null,
   };
 }
 
-/** Full-set semantics — a null/empty field CLEARS the stored value, it does not skip it. */
-export async function setUserProfile(profile: UserProfile): Promise<void> {
+/**
+ * A partial profile write. A key that is absent (or `undefined`) keeps the
+ * stored value; a `null` key clears it (for `characteristics`, `[]` clears).
+ */
+export type UserProfilePatch = { readonly [K in keyof UserProfile]?: UserProfile[K] };
+
+/** Thrown for a patch that names no profile field: there is nothing to write. */
+export class EmptyUserProfilePatchError extends Error {
+  constructor() {
+    super("setUserProfile: the patch names no profile field");
+    this.name = "EmptyUserProfilePatchError";
+  }
+}
+
+/** Each patchable field and its column, in one fixed order. */
+const USER_PROFILE_COLUMNS: ReadonlyArray<{
+  readonly key: keyof UserProfile;
+  readonly column: string;
+  readonly cast?: "jsonb";
+}> = [
+  { key: "displayName", column: "user_display_name" },
+  { key: "instructionsMd", column: "user_instructions_md" },
+  { key: "workDescription", column: "user_work_description" },
+  { key: "stylePreset", column: "user_style_preset" },
+  { key: "riskAppetite", column: "user_risk_appetite" },
+  { key: "characteristics", column: "user_characteristics", cast: "jsonb" },
+  { key: "timezone", column: "user_timezone" },
+];
+
+/**
+ * Patch semantics: one UPDATE over only the keys present, so a caller that
+ * sets one field (a name-only save, an agent tool) never clears the others.
+ * An empty patch is refused rather than turned into a no-op write.
+ */
+export async function setUserProfile(patch: UserProfilePatch): Promise<void> {
+  const assignments: string[] = [];
+  const values: unknown[] = [];
+  for (const { key, column, cast } of USER_PROFILE_COLUMNS) {
+    const value = patch[key];
+    if (value === undefined) continue;
+    values.push(cast === "jsonb" ? jsonb(value) : value);
+    assignments.push(`${column} = $${values.length}${cast === "jsonb" ? "::jsonb" : ""}`);
+  }
+  if (assignments.length === 0) throw new EmptyUserProfilePatchError();
   await execute(
-    `UPDATE soul SET user_display_name = $1, user_instructions_md = $2, user_work_description = $3,
-       user_style_preset = $4, user_risk_appetite = $5, user_characteristics = $6::jsonb,
-       updated_at = NOW()
-     WHERE id = 1`,
-    [
-      profile.displayName,
-      profile.instructionsMd,
-      profile.workDescription,
-      profile.stylePreset,
-      profile.riskAppetite,
-      jsonb(profile.characteristics),
-    ],
+    `UPDATE soul SET ${assignments.join(", ")}, updated_at = NOW() WHERE id = 1`,
+    values,
   );
 }

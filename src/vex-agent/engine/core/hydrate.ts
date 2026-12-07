@@ -127,6 +127,7 @@ export async function hydrateEngineSession(sessionId: string): Promise<HydratedS
     stylePreset: null,
     characteristics: [],
     riskAppetite: null,
+    timezone: null,
   };
   try { userProfile = await getUserProfile(); } catch { /* degrade silently */ }
 
@@ -156,6 +157,7 @@ export async function hydrateEngineSession(sessionId: string): Promise<HydratedS
       userStylePreset: userProfile.stylePreset,
       userCharacteristics: userProfile.characteristics,
       userRiskAppetite: userProfile.riskAppetite,
+      userTimezone: userProfile.timezone,
       planMode: plan?.enabled ?? false,
       planMd: plan?.enabled ? plan.planMd : null,
       planAccepted: plan?.accepted ?? false,

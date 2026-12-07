@@ -39,6 +39,7 @@ import { EASE_STANDARD } from "../../../lib/motion/index.js";
 import { useEnvState } from "../../../lib/api/onboarding.js";
 import { useSuperboardKey } from "../../../lib/api/superboard-key.js";
 import { useUserMcpList } from "../../../lib/api/user-mcp.js";
+import { useUserProfile } from "../../../lib/api/user-profile.js";
 import { useWizardState } from "../../../lib/api/wizard.js";
 import { useIsNativeRuntime } from "../../../lib/api/system.js";
 import { ShellScreen } from "./ShellScreen.js";
@@ -86,6 +87,8 @@ export function SettingsScreen({
   const superboard = superboardQuery.data?.ok === true ? superboardQuery.data.data : null;
   const userMcpQuery = useUserMcpList();
   const userMcp = userMcpQuery.data?.ok === true ? userMcpQuery.data.data : null;
+  const profileQuery = useUserProfile();
+  const profile = profileQuery.data?.ok === true ? profileQuery.data.data : null;
   const wizardStateQuery = useWizardState();
   const completedSteps =
     wizardStateQuery.data?.ok === true
@@ -119,6 +122,7 @@ export function SettingsScreen({
           env={env}
           superboard={superboard}
           userMcp={userMcp}
+          profile={profile}
           selected={selected}
           onSelect={select}
         />
@@ -140,6 +144,7 @@ export function SettingsScreen({
                     env={env}
                     superboard={superboard}
                     userMcp={userMcp}
+                    profile={profile}
                     completedSteps={completedSteps}
                     onReturn={() => select("preferences")}
                     inferenceProvider={inferenceProvider}
