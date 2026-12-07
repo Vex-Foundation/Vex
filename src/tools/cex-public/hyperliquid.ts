@@ -14,9 +14,10 @@
  *
  * The figures, measured live on 2026-12-07 (see `CexPublic.md`):
  *
- *  - The change is the mark price over `prevDayPx`. That price ROLLS: BTC's
- *    46121 matched the 5 minute candle 24 hours earlier (45909 to 46088), not
- *    the 00:00 UTC open (46405).
+ *  - The change is the mark price over `prevDayPx`. That price ROLLS, not
+ *    the UTC day: BTC's 46121 sat by the 5 minute candle 24 hours earlier
+ *    (45909 to 46088), not the 00:00 UTC open (46405). It moves in steps
+ *    rather than every minute (the same 46285 at 14:38 and 14:43 UTC).
  *  - `dayNtlVlm` is the notional volume over the same rolling day.
  *
  * Delisted contracts are dropped. A `k` contract (`kPEPE`) is a thousand units.

@@ -32,8 +32,8 @@ it.
 | Binance spot, USDⓈ-M | `priceChangePercent` | `quoteVolume` | rolling 24 h | Binance API reference; not measured (host unreachable from the build machine) |
 | Bybit | `price24hPcnt` x 100 (a fraction) | `turnover24h` | rolling 24 h | Bybit v5 reference; not measured |
 | OKX | computed from `open24h` | `volCcy24h` (SPOT: quote; SWAP: base, x last) | rolling 24 h | OKX v5 reference; `sodUtc0` (UTC day) deliberately unused; not measured |
-| Lighter | `daily_price_change` (already a percent) | `daily_quote_token_volume` | rolling 24 h | measured 2026-12-07 14:0x UTC: BTC last 46606.6, change 1.3606 implies open 45981; the 5 m candle 24 h earlier ran 46051 to 45910; the 00:00 UTC open was 46403 |
-| Hyperliquid | mark over `prevDayPx` | `dayNtlVlm` | rolling 24 h | measured 2026-12-07: BTC `prevDayPx` 46121; the 5 m candle 24 h earlier ran 45909 to 46088; the 00:00 UTC open was 46405; `dayNtlVlm` 4.06 B against 4.07 B summed from 24 h of candles (2.57 B for the UTC day) |
+| Lighter | `daily_price_change` (already a percent) | `daily_quote_token_volume` | rolling 24 h, start not exact | measured 2026-12-07 14:0x UTC: BTC last 46606.6, change 1.3606 implies open 45981; the 5 m candle 24 h earlier ran 46051 to 45910; the 00:00 UTC open was 46403. At 14:43 SOL's implied open (61.68) matched the price 23 to 24 h earlier, 1.17% from the close exactly 24 h earlier |
+| Hyperliquid | mark over `prevDayPx` | `dayNtlVlm` | rolling 24 h, in steps | measured 2026-12-07: BTC `prevDayPx` 46121 at 14:05 UTC; the 5 m candle 24 h earlier ran 45909 to 46088; the 00:00 UTC open was 46405; `dayNtlVlm` 4.06 B against 4.07 B summed from 24 h of candles (2.57 B for the UTC day). `prevDayPx` was 46285 at both 14:38 and 14:43, so it moves in steps; at 14:43 it sat 0.63% from the close exactly 24 h earlier |
 
 ## Live run, 2026-12-07 (`pnpm test:cex-public:live`)
 
@@ -65,6 +65,31 @@ One observation from the run: while four hosts hung in DNS, Node's default
 four-thread resolver pool was full and Lighter's own lookup timed out behind
 them. The live run above used `UV_THREADPOOL_SIZE=16`. A user whose network
 silently drops DNS for some venues could see the same knock-on timeout.
+
+## Merged movers spot-check, 2026-12-07 14:43 UTC
+
+`VEX_CEX_PUBLIC_LIVE=1 pnpm exec vitest run src/__tests__/vex-agent/market-overview/merge-live.test.ts`
+(run with `VEX_CEX_PUBLIC_EXPECT_UNAVAILABLE=binance-spot,binance-usdm,bybit,okx`
+and `UV_THREADPOOL_SIZE=16`, for the reason above). Each merged coin's legs
+were checked against the venue's OWN 5 minute candles, a separate public read
+(Lighter `candles`, Hyperliquid `candleSnapshot`). The plan asked for the
+exchanges' web pages; those were not opened, and Binance, Bybit and OKX were
+not compared at all because they were unreachable.
+
+| Coin | Merged (from the deepest market) | Venues, max price gap | Leg checks: price vs latest candle; implied open vs close exactly 24 h earlier |
+| --- | --- | --- | --- |
+| BTC | 46565, +0.605% from Hyperliquid BTC | Hyperliquid, Lighter; 0.069% | HL 0.009%, 0.628%; Lighter 0.098%, 0.752% |
+| ETH | 1452.5, +1.262% from Hyperliquid ETH | Hyperliquid, Lighter; 0.060% | HL 0.021%, 0.441%; Lighter 0.091%, 0.481% |
+| SOL | 60.766, -0.367% from Hyperliquid SOL | Hyperliquid, Lighter; 0.051% | HL 0.018%, 0.049%; Lighter 0.058%, 1.170% |
+| HYPE | 58.833, -6.269% from Hyperliquid HYPE | Hyperliquid, Lighter; 0.013% | HL 0.034%, 0.604%; Lighter 0.059%, 1.125% |
+| PEPE | 0.000003632 per PEPE, +3.094% from Hyperliquid kPEPE | Hyperliquid, Lighter; 0.000% | HL kPEPE 0.110%, 0.142%; Lighter 1000PEPE 0.000%, 0.085% |
+
+Every implied open lay inside the closes from 25 to 22 hours earlier, which is
+what the test asserts; none matched the 00:00 UTC open more closely. PEPE
+merged `kPEPE` and `1000PEPE` to one price per PEPE with no gap, which proves
+the unit multipliers. Two venues disagree on "24h" by up to about 1% of price
+because neither starts its window exactly 24 hours back; the merged change is
+always the deepest market's own figure, never a blend.
 
 ## Captured fixtures (`src/__tests__/cex-public/fixtures/`)
 

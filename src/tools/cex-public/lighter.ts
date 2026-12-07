@@ -12,8 +12,10 @@
  *
  *  - `daily_price_change` is already a PERCENT (BTC answered 1.36 with its
  *    price at 46606, not a dollar move).
- *  - The window ROLLS: the open it implies (45981) matched the 5 minute candle
- *    24 hours earlier (45910 to 46051), not the 00:00 UTC open (46403).
+ *  - The window ROLLS, not the UTC day: the open it implied (45981) matched
+ *    the 5 minute candle 24 hours earlier (45910 to 46051), not the 00:00 UTC
+ *    open (46403). Its start is not exact to the minute: a later SOL reading
+ *    implied the price 23 to 24 hours back.
  *  - `daily_quote_token_volume` is the quote volume.
  *
  * Only `active` markets are kept. A perpetual is quoted in USD; a spot market
