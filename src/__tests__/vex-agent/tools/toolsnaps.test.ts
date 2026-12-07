@@ -111,7 +111,8 @@ describe("tool contract snapshots", () => {
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
     // 46 -> 47: `Profile` (`registry/profile.ts`), the user's name and zone.
     // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
-    expect(internal).toHaveLength(48);
+    // 48 -> 49: `AskUser` (`registry/ask-user.ts`), hidden in mission runs.
+    expect(internal).toHaveLength(49);
 
     // The TOTAL is asserted STRUCTURALLY - every registered tool and every
     // manifest gets exactly one contract, and nothing else does. A literal was

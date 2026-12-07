@@ -70,6 +70,7 @@ vi.mock("@vex-agent/db/repos/session-plans.js", () => ({
 import { handleAskUser, ASK_USER_EXPIRY_MS } from "@vex-agent/tools/internal/ask-user/handler.js";
 import { ASK_USER_TOOLS } from "@vex-agent/tools/registry/ask-user.js";
 import { getToolDef } from "@vex-agent/tools/registry/lookup.js";
+import { defaultVisibilityContext, getVisibleToolDefs } from "@vex-agent/tools/registry/visibility.js";
 import { checkPlanAcceptanceDeny } from "@vex-agent/tools/dispatcher/plan-acceptance-gate.js";
 import { dispatchTool } from "@vex-agent/tools/dispatcher.js";
 import type { InternalToolContext } from "@vex-agent/tools/internal/types.js";
@@ -220,15 +221,24 @@ describe("a question is never an approval", () => {
     expect(def.description).toContain("Never use it to ask permission for an action.");
   });
 
-  it("is not offered yet: the registry does not know it and dispatch refuses it", async () => {
-    expect(getToolDef("AskUser")).toBeUndefined();
+  it("is offered in agent chat and mission setup, never mutating, hidden while a mission runs", async () => {
+    const def = getToolDef("AskUser");
+    expect(def?.mutating).toBe(false);
+    const visible = (ctx: Parameters<typeof defaultVisibilityContext>[0]) =>
+      getVisibleToolDefs(defaultVisibilityContext(ctx)).some((tool) => tool.name === "AskUser");
+    expect(visible({})).toBe(true);
+    expect(visible({ permission: "full" })).toBe(true);
+    expect(visible({ sessionKind: "mission", missionRunActive: false })).toBe(true);
+    expect(visible({ sessionKind: "mission", missionRunActive: true })).toBe(false);
+
+    // Dispatch reaches the real handler, which parks on a question: never an
+    // approval card.
     const result = await dispatchTool(
       { name: "AskUser", toolCallId: "call_1", args: { questions: [QUESTION] } },
       liveContext(),
     );
-    expect(result.success).toBe(false);
-    expect(result.pendingUserForm).toBeUndefined();
-    expect(db.trace).toEqual([]);
+    expect(result.pendingApproval).toBeUndefined();
+    expect(result.pendingUserForm?.kind).toBe("ask_user");
   });
 
   it("the internal route hands the host's call id to the handler, not the arguments' one", async () => {

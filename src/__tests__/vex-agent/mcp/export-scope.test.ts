@@ -72,6 +72,7 @@ const DOC_NAME_TO_LIVE_NAME: Readonly<Record<string, string>> = {
   price_alert: "PriceAlert",
   profile: "Profile",
   followed_wallets: "FollowedWallets",
+  ask_user: "AskUser",
   lighter_rhc_onboarding_status: "lighter_rhc_onboarding_status",
   lighter_core_onboarding_status: "lighter_core_onboarding_status",
   session_memory_search: "SessionMemorySearch",

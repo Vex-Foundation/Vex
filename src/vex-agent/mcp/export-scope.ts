@@ -87,6 +87,10 @@ export const NON_EXPORTED_INTERNAL_TOOLS: ReadonlySet<string> = new Set([
   // the name lands in the in-app agent's prompt, so an external client never
   // writes it.
   "Profile",
+  // Ask the user: the question card and the parked turn live in the desktop
+  // app, and only the person at this machine can answer. An external client
+  // asks its own user in its own chat.
+  "AskUser",
 ]);
 
 /** The read-only catalog-search tool, exported through its own adapter. */

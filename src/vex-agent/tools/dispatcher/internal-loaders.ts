@@ -113,6 +113,8 @@ export const INTERNAL_TOOL_LOADERS: Readonly<Record<string, InternalHandlerLoade
 
   // The user's name and time zone: raises its own card in every access mode.
   Profile: async () => (await import("../internal/profile/profile.js")).handleProfile,
+  // Ask the user 1-4 questions and park the turn; never an approval.
+  AskUser: async () => (await import("../internal/ask-user/handler.js")).handleAskUser,
   WalletSendPrepare: async () => (await import("../internal/wallet/send.js")).handleWalletSendPrepare,
   WalletSendConfirm: async () => (await import("../internal/wallet/send.js")).handleWalletSendConfirm,
 
