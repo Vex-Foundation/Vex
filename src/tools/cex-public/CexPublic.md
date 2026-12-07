@@ -127,6 +127,42 @@ needs a model key, which this build environment does not hold, and editing
 configured, the hosts entry `0.0.0.0 api.bybit.com`, the three prompts in one
 chat, and a transcript excerpt recorded here.
 
+## The Market overview page's reads for ten minutes, 2026-12-07 17:42 UTC
+
+`UV_THREADPOOL_SIZE=16 VEX_MARKET_OVERVIEW_LIVE=1 VEX_MARKET_OVERVIEW_LIVE_OUT=<file> pnpm --dir vex-app exec vitest run src/main/market/__tests__/market-overview-live.test.ts`
+drives the shipped `MarketOverviewService` the way the page does: one read
+of the merged movers, the next 60 seconds after it settles, and a second
+window asking for the same view at the same moment. Every request to
+`www.okx.com` failed the way an unresolvable name does (the stand-in for a
+hosts-file block). Passed, 17:42 to 17:56 UTC.
+
+By this run the build machine's DNS answered for Binance and Bybit (it had
+refused them at 16:50), so this is the first run here with five venues
+answering: every one of the 10 polls named `binance-spot`, `binance-usdm`,
+`bybit`, `lighter` and `hyperliquid` `ok` and `okx` `unavailable (network)`,
+with an `unavailableNote` naming OKX.
+
+- 10 polls, 4.2 to 8.4 s each, starting 64 to 70 s apart; no poll began
+  while another ran.
+- Requests over the run: Binance spot 12, Binance USDⓈ-M 12, Bybit 24,
+  OKX 11 (refused), Hyperliquid 23, Lighter 11. Never more than one open to a
+  host at a time. The first poll also filled the hour-long catalogue caches
+  (Binance `exchangeInfo`, Bybit instruments, Hyperliquid `perpDexs`); every
+  later poll asked each host one request per ticker read and no more, so the
+  second window cost nothing.
+- Closed while idle: zero requests in the 90 s after.
+- Closed mid-read: the abandoned read left the service at once (no read in
+  flight), but two requests it had already queued behind a busy host
+  (Hyperliquid's second `metaAndAssetCtxs`, Bybit's linear tickers) still
+  started within the 30 s it took to settle; they fill the shared cache. Zero
+  requests in the 90 s after it settled.
+- The top gainer stayed ZETA throughout, +42.58% to +53.88%.
+
+The run in the app with `www.okx.com` blocked in `/etc/hosts` was NOT RUN:
+editing `/etc/hosts` needs the machine owner, and the page needs a desktop
+build. It needs the hosts entry `0.0.0.0 www.okx.com`, the Market overview
+page open for ten minutes, and the OKX notice and the read time recorded here.
+
 ## Captured fixtures (`src/__tests__/cex-public/fixtures/`)
 
 Each `.json` is the unchanged response body with a `.provenance.json` beside
