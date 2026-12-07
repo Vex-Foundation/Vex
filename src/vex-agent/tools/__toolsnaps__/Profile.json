@@ -23,10 +23,13 @@
   "metadata": {
     "actionKind": "local_write",
     "gates": {
-      "declaredVisibility": {},
+      "declaredVisibility": {
+        "hiddenInMissionRun": true,
+        "hiddenInMissionSetup": true
+      },
       "measured": {
         "hiddenWithoutEnvGates": false,
-        "visibleInMissionSetup": true
+        "visibleInMissionSetup": false
       },
       "proactive": false,
       "requiresEnv": null,
@@ -35,6 +38,6 @@
     "kind": "internal",
     "mutating": false,
     "pressureSafety": "read_only",
-    "withheld": false
+    "withheld": true
   }
 }

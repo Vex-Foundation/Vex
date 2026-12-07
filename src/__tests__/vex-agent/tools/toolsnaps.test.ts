@@ -148,10 +148,11 @@ describe("tool contract snapshots", () => {
     // visibility gate, so both are offered in every session the baseline can
     // represent (F01), and the discovered-tool cap rose 40 -> 41 when
     // `lighter.technicalAnalysis` made lighter a 41-tool namespace (F08).
-    // 42 -> 43, worst case 83 -> 84: `Profile` declares no visibility gate
-    // (its handler refuses inside a mission run instead).
-    expect(internalVisibleOrder).toHaveLength(43);
-    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(84);
+    // 42 -> 43, worst case 83 -> 84: `Profile` joined with no visibility gate.
+    // 43 -> 42, worst case 84 -> 83: `Profile` is now hidden in mission setup
+    // and mission runs, and the baseline is an active run.
+    expect(internalVisibleOrder).toHaveLength(42);
+    expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(83);
   });
 
   it("derives its env gates from the live catalogs", () => {

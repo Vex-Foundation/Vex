@@ -84,6 +84,16 @@
  *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
  *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
  *    mission run / restricted  measured 113,360 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, Profile hidden in missions (owner decision). `Profile` now
+ *  declares `hiddenInMissionSetup` and `hiddenInMissionRun`; its handler
+ *  already refused there, so a running mission stops paying for a tool it could
+ *  never use. The mission-run block falls by 385 B and its COUNT from 37 to
+ *  36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
+ *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
+ *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
