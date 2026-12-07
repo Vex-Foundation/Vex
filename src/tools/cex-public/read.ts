@@ -91,9 +91,35 @@ export class CexPublicReader {
   }
 
   async read<T>(request: CexReadRequest<T>): Promise<CexReadResult<T>> {
-    const key = `${request.method ?? "GET"} ${request.url} ${request.body ?? ""}`;
-    const ttlMs = request.ttlMs ?? CEX_PUBLIC_TTL_MS;
+    const host = hostOf(request.url);
+    return this.memo(
+      `${request.method ?? "GET"} ${request.url} ${request.body ?? ""}`,
+      host,
+      request.ttlMs ?? CEX_PUBLIC_TTL_MS,
+      () => this.fetchOnce(host, request),
+    );
+  }
 
+  /**
+   * The same cache, dedupe and one-read-per-host rules for a source that
+   * reads through its own client rather than through `read`. `run` must not
+   * throw: it answers a failure the way `read` does.
+   */
+  async readVia<T>(source: {
+    readonly key: string;
+    readonly host: string;
+    readonly ttlMs?: number;
+    readonly run: () => Promise<CexReadResult<T>>;
+  }): Promise<CexReadResult<T>> {
+    return this.memo(`via ${source.key}`, source.host, source.ttlMs ?? CEX_PUBLIC_TTL_MS, source.run);
+  }
+
+  private async memo<T>(
+    key: string,
+    host: string,
+    ttlMs: number,
+    run: () => Promise<CexReadResult<T>>,
+  ): Promise<CexReadResult<T>> {
     const cached = this.cache.get(key);
     if (cached !== undefined && cached.expiresAt > this.now()) {
       return cached.answer as CexReadAnswer<T>;
@@ -102,9 +128,8 @@ export class CexPublicReader {
     const existing = this.inFlight.get(key);
     if (existing !== undefined) return existing as Promise<CexReadResult<T>>;
 
-    const host = hostOf(request.url);
     const promise = this.oneAtATime(host, async () => {
-      const result = await this.fetchOnce(host, request);
+      const result = await run();
       if (result.ok && ttlMs > 0) this.remember(key, result, ttlMs);
       return result;
     });
