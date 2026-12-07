@@ -82,7 +82,7 @@ describe("CexPublicReader", () => {
   });
 
   it("keeps POST bodies apart in the cache", async () => {
-    const fetchMock = vi.fn(async () => jsonResponse({ price: "3" }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => jsonResponse({ price: "3" }));
     vi.stubGlobal("fetch", fetchMock);
     const reader = new CexPublicReader({ now: clock().now });
 
@@ -91,7 +91,7 @@ describe("CexPublicReader", () => {
     await reader.read({ url: "https://a.example/info", schema, method: "POST", body: '{"a":1}' });
 
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    const init = fetchMock.mock.calls[0]?.[1] as RequestInit | undefined;
+    const init = fetchMock.mock.calls[0]?.[1];
     expect(init?.method).toBe("POST");
     expect(init?.body).toBe('{"a":1}');
   });
