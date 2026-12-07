@@ -25,7 +25,7 @@ import {
 } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
 import type {
-  ProviderName,
+  CatalogProviderName,
   ProviderPersistInput,
   ProviderPersistResult,
   ProviderListModelsResult,
@@ -41,7 +41,7 @@ export async function persistProvider(
 
 const PROVIDER_MODELS_STALE_MS = 3_600_000;
 
-function providerModelsOptions(enabled: boolean, provider: ProviderName) {
+function providerModelsOptions(enabled: boolean, provider: CatalogProviderName) {
   return queryOptions({
     queryKey: onboardingKeys.providerModels(provider),
     queryFn: () =>
@@ -55,7 +55,7 @@ function providerModelsOptions(enabled: boolean, provider: ProviderName) {
 /** The model catalogue for a provider: OpenRouter's public list (default) or the Vex Cloud allowlist. */
 export function useProviderModels(
   enabled: boolean = true,
-  provider: ProviderName = "openrouter",
+  provider: CatalogProviderName = "openrouter",
 ): UseQueryResult<Result<ProviderListModelsResult>> {
   return useQuery(providerModelsOptions(enabled, provider));
 }
