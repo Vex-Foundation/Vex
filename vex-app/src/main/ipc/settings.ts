@@ -19,6 +19,7 @@ import {
 } from "@shared/schemas/superboard-key.js";
 import {
   userProfileSchema,
+  userProfileWriteSchema,
   type UserProfile,
 } from "@shared/schemas/user-profile.js";
 import {
@@ -409,7 +410,9 @@ export function registerSettingsHandlers(): Array<() => void> {
     registerHandler({
       channel: CH.settings.setUserProfile,
       domain: "settings",
-      inputSchema: userProfileSchema,
+      // The write schema holds the one-line, no-link name rule; the read
+      // schema below stays length-only so an older stored name still reads.
+      inputSchema: userProfileWriteSchema,
       outputSchema: userProfileSchema,
       handle: async (input, ctx): Promise<Result<UserProfile>> => {
         const dbUrlOutcome = await ensureEngineDbUrl(ctx.requestId);

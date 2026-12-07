@@ -19,8 +19,8 @@ import {
 } from "../../shared/schemas/user-mcp.js";
 import { CH } from "../../shared/ipc/channels.js";
 import {
-  userProfileSchema,
-  type UserProfile,
+  userProfileWriteSchema,
+  type UserProfileWrite,
 } from "../../shared/schemas/user-profile.js";
 import type { SettingsBridge } from "../../shared/types/bridge/shell/settings.js";
 import {
@@ -206,8 +206,8 @@ export const settings = {
   getUserProfile() {
     return invokeWithSchema(CH.settings.getUserProfile, {});
   },
-  setUserProfile(profile: UserProfile) {
-    return invokeWithSchema(CH.settings.setUserProfile, profile, userProfileSchema);
+  setUserProfile(profile: UserProfileWrite) {
+    return invokeWithSchema(CH.settings.setUserProfile, profile, userProfileWriteSchema);
   },
   getSuperboardKey() {
     return invokeWithSchema(CH.settings.getSuperboardKey, {});
