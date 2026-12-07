@@ -27,7 +27,12 @@ import type { ZodType } from "zod";
 import { ErrorCodes, VexError } from "../../errors.js";
 import { fetchWithTimeout } from "../../utils/http.js";
 import { readRetryAfterSeconds } from "../../utils/http/retry-after.js";
-import type { UnavailableReason } from "../../lib/market-overview/ticker.js";
+import {
+  venueUnavailable,
+  type MarketVenue,
+  type UnavailableReason,
+  type VenueUnavailableAnswer,
+} from "../../lib/market-overview/ticker.js";
 
 export const CEX_PUBLIC_TTL_MS = 60_000;
 export const CEX_PUBLIC_TIMEOUT_MS = 15_000;
@@ -72,7 +77,8 @@ interface CacheEntry {
 }
 
 export class CexPublicReader {
-  private readonly now: () => number;
+  /** The reader's clock, so a venue stamps a failure with the same time source. */
+  readonly now: () => number;
   private readonly timeoutMs: number;
   private readonly cache = new Map<string, CacheEntry>();
   private readonly inFlight = new Map<string, Promise<CexReadResult<unknown>>>();
@@ -144,7 +150,7 @@ export class CexPublicReader {
     }
 
     if (!response.ok) {
-      await response.body?.cancel().catch(() => undefined);
+      void response.body?.cancel().catch(() => undefined);
       return this.refusal(host, response);
     }
 
@@ -225,4 +231,13 @@ let shared: CexPublicReader | undefined;
 export function getCexPublicReader(): CexPublicReader {
   shared ??= new CexPublicReader();
   return shared;
+}
+
+/** The venue answer for a read that failed. */
+export function unavailableFrom(
+  venue: MarketVenue,
+  failure: CexReadFailure,
+  observedAt: number,
+): VenueUnavailableAnswer {
+  return venueUnavailable(venue, failure.reason, failure.detail, observedAt, failure.retryAfterSeconds);
 }

@@ -139,3 +139,14 @@ export function venueUnavailable(
     observedAt,
   };
 }
+
+/**
+ * A row, or nothing when the venue's numbers do not make one: a zero or
+ * missing price, a negative volume or a change that is not a number. A venue
+ * lists such rows for pairs that have not traded, and they are not markets a
+ * mover list can rank.
+ */
+export function buildTickerRow(candidate: TickerRow): TickerRow | undefined {
+  const parsed = tickerRowSchema.safeParse(candidate);
+  return parsed.success ? parsed.data : undefined;
+}
