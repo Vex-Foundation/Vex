@@ -88,6 +88,11 @@ let contextWindow: {
   contextLimit: number | null;
   pressureBarrierFraction?: number;
 } | null = null;
+// The question card reads the session's questions; none waits in these tests.
+vi.mock("../../../../lib/api/ask-user.js", () => ({
+  useSessionQuestions: () => ({ data: undefined }),
+  pendingQuestionOf: () => null,
+}));
 vi.mock("../../../../lib/api/usage.js", () => ({
   useContextWindow: () => ({
     data: contextWindow === null ? undefined : { ok: true, data: contextWindow },

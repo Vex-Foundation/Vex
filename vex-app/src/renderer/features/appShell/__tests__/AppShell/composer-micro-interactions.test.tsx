@@ -59,6 +59,11 @@ vi.mock("../../../../lib/api/runtime.js", () => ({
 vi.mock("../../../../lib/api/models.js", () => ({
   useAvailableModels: () => ({ data: undefined }),
 }));
+// The question card reads the session's questions; none waits in these tests.
+vi.mock("../../../../lib/api/ask-user.js", () => ({
+  useSessionQuestions: () => ({ data: undefined }),
+  pendingQuestionOf: () => null,
+}));
 vi.mock("../../../../lib/api/usage.js", () => ({
   useContextWindow: () => ({ data: undefined }),
 }));
