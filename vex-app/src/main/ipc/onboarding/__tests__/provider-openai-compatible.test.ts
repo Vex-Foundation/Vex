@@ -45,7 +45,8 @@ vi.mock("electron", () => ({
   app: { isPackaged: true },
 }));
 
-vi.mock("../../../onboarding/openai-compatible-test-client.js", () => ({
+vi.mock("../../../onboarding/openai-compatible-test-client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../../onboarding/openai-compatible-test-client.js")>()),
   verifyOpenAICompatibleConnection: (input: unknown, opts: unknown) => mockVerify(input, opts),
 }));
 vi.mock("../../../onboarding/provider-writer.js", () => ({
@@ -72,6 +73,7 @@ vi.mock("@vex-lib/runtime-env.js", () => ({ loadProviderDotenv: vi.fn() }));
 vi.mock("@vex-agent/inference/registry.js", () => ({ resetProvider: () => mockResetProvider() }));
 
 const { registerProviderHandler } = await import("../provider.js");
+const { registerOpenAICompatibleModelsHandler } = await import("../provider-models.js");
 const { CH } = await import("@shared/ipc/channels.js");
 
 const trustedSender = createTrustedSender({ sender: createTestWebContents() });
@@ -218,5 +220,60 @@ describe("providerPersist for an OpenAI-compatible provider", () => {
     expect(reply.ok).toBe(false);
     expect(JSON.stringify(reply)).not.toContain("example.com");
     expect(mockVerify).not.toHaveBeenCalled();
+  });
+});
+
+describe("providerListOpenAICompatibleModels", () => {
+  it("lists a hosted preset's models with the typed key, before anything is saved", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ data: [{ id: "llama-3.3-70b-versatile" }] }), { status: 200 }),
+    );
+    try {
+      registerOpenAICompatibleModelsHandler();
+      const fn = handlers.get(CH.onboarding.providerListOpenAICompatibleModels)!;
+      const reply = (await fn(trustedSender, { requestId: "req-2", payload: { preset: "groq", apiKey: KEY } })) as {
+        ok: boolean;
+        data?: { models: { modelId: string; toolSupport: string }[]; source: string };
+      };
+      expect(reply.ok).toBe(true);
+      expect(reply.data?.models).toMatchObject([{ modelId: "llama-3.3-70b-versatile", toolSupport: "supported" }]);
+      expect(fetchSpy).toHaveBeenCalledTimes(1);
+      const [url, init] = fetchSpy.mock.calls[0] ?? [];
+      expect(String(url)).toBe("https://api.groq.com/openai/v1/models");
+      expect((init?.headers as Record<string, string>).authorization).toBe(`Bearer ${KEY}`);
+      expect(mockWriter).not.toHaveBeenCalled();
+      expect(JSON.stringify(reply)).not.toContain(KEY);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("names the preset on a rejected key and echoes nothing", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(JSON.stringify({ error: { message: `bad ${KEY}` } }), { status: 401 }),
+    );
+    try {
+      registerOpenAICompatibleModelsHandler();
+      const fn = handlers.get(CH.onboarding.providerListOpenAICompatibleModels)!;
+      const reply = (await fn(trustedSender, { requestId: "req-3", payload: { preset: "groq", apiKey: KEY } })) as Reply;
+      expect(reply.error?.code).toBe("provider.invalid_api_key");
+      expect(reply.error?.message).toContain("Groq");
+      expect(JSON.stringify(reply)).not.toContain(KEY);
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("refuses a hosted preset with no key typed or stored, without a request", async () => {
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      registerOpenAICompatibleModelsHandler();
+      const fn = handlers.get(CH.onboarding.providerListOpenAICompatibleModels)!;
+      const reply = (await fn(trustedSender, { requestId: "req-4", payload: { preset: "openai" } })) as Reply;
+      expect(reply.error?.code).toBe("provider.api_key_required");
+      expect(fetchSpy).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });

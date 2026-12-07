@@ -93,6 +93,8 @@ export const CH = {
     agentCoreConfigure: "vex:onboarding:agentCoreConfigure",
     providerListModels: "vex:onboarding:providerListModels",
     providerListEndpoints: "vex:onboarding:providerListEndpoints",
+    /** The user's own (OpenAI-compatible) endpoint's tool-capable models. */
+    providerListOpenAICompatibleModels: "vex:onboarding:providerListOpenAICompatibleModels",
     providerTest: "vex:onboarding:providerTest",
     providerPersist: "vex:onboarding:providerPersist",
     completeSetup: "vex:onboarding:completeSetup",

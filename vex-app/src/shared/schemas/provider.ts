@@ -473,3 +473,70 @@ export const providerListModelsResultSchema = z
 export type ProviderListModelsResult = z.infer<
   typeof providerListModelsResultSchema
 >;
+
+// ── OpenAI-compatible model list ───────────────────────────────────────────
+
+/**
+ * List the models of the user's own endpoint. `baseUrl` is required for
+ * Custom and refused for every fixed preset, as on save. `apiKey` is the key
+ * typed in the form and not yet saved; absent, main uses the key stored for
+ * THIS preset (a Custom key only at the address it was saved with). The list
+ * call is free, but it is still sent at most once.
+ */
+export const providerListOpenAICompatibleModelsInputSchema = z
+  .object({
+    preset: openAICompatiblePresetIdSchema,
+    baseUrl: openAICompatibleBaseUrlSchema.optional(),
+    apiKey: trimmedSecret.optional(),
+  })
+  .strict()
+  .superRefine((value, ctx) => {
+    if (value.preset === "custom" && value.baseUrl === undefined) {
+      ctx.addIssue({ code: "custom", path: ["baseUrl"], message: "base_url_required" });
+    }
+    if (value.preset !== "custom" && value.baseUrl !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["baseUrl"], message: "base_url_fixed_by_preset" });
+    }
+  });
+export type ProviderListOpenAICompatibleModelsInput = z.infer<
+  typeof providerListOpenAICompatibleModelsInputSchema
+>;
+
+/**
+ * `supported`: the bundled table says the model calls tools. `unknown`: the
+ * table does not know the model (every local or Custom model, and a hosted
+ * model newer than the table); the form says "tool support unknown". A model
+ * the table says CANNOT call tools is never listed.
+ */
+export const modelToolSupportSchema = z.enum(["supported", "unknown"]);
+export type ModelToolSupport = z.infer<typeof modelToolSupportSchema>;
+
+export const openAICompatibleModelOptionSchema = z
+  .object({
+    modelId: z.string().trim().min(1).max(200),
+    /** From the price table; `null` when unknown (the form then asks). */
+    contextLength: z.number().int().positive().nullable(),
+    maxOutputTokens: z.number().int().positive().nullable(),
+    /** USD per one million tokens as exact decimal text; `null` = unpriced. */
+    pricingInputPerMillion: z.string().regex(USD_DECIMAL_PATTERN).nullable(),
+    pricingOutputPerMillion: z.string().regex(USD_DECIMAL_PATTERN).nullable(),
+    toolSupport: modelToolSupportSchema,
+  })
+  .strict();
+export type OpenAICompatibleModelOption = z.infer<typeof openAICompatibleModelOptionSchema>;
+
+export const providerListOpenAICompatibleModelsResultSchema = z
+  .object({
+    models: z.array(openAICompatibleModelOptionSchema).max(PROVIDER_MODEL_CATALOG_MAX).readonly(),
+    /**
+     * `endpoint`: the endpoint's own `/models`. `suggested`: it has no model
+     * list, so the preset's suggestions are shown and any id may be typed.
+     */
+    source: z.enum(["endpoint", "suggested"]),
+    /** The day the bundled price table was taken (YYYY-MM-DD). */
+    priceTableDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+  })
+  .strict();
+export type ProviderListOpenAICompatibleModelsResult = z.infer<
+  typeof providerListOpenAICompatibleModelsResultSchema
+>;

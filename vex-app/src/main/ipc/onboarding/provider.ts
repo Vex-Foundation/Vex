@@ -39,7 +39,10 @@ import {
   type VexCloudPersistInput,
 } from "@shared/schemas/provider.js";
 import { checkBaseUrl } from "@vex-agent/inference/openai-compatible/base-url.js";
-import { getOpenAICompatiblePreset } from "@vex-agent/inference/openai-compatible/presets.js";
+import {
+  getOpenAICompatiblePreset,
+  type OpenAICompatiblePreset,
+} from "@vex-agent/inference/openai-compatible/presets.js";
 import { lookupModel } from "@vex-agent/inference/model-data/lookup.js";
 import { verifyOpenAICompatibleConnection } from "../../onboarding/openai-compatible-test-client.js";
 import { readEnvValue } from "../../onboarding/env-state.js";
@@ -170,7 +173,7 @@ async function persistVexCloud(
   };
 }
 
-function onboardingError(
+export function onboardingError(
   code: "provider.api_key_required" | "provider.context_window_required" | "validation.invalid_input",
   message: string,
   correlationId: string,
@@ -184,6 +187,48 @@ function onboardingError(
     redacted: true,
     correlationId,
   });
+}
+
+/**
+ * The key to call an OpenAI-compatible endpoint with: the one the form
+ * supplied, else the one stored for THIS preset, else `null` (keyless).
+ *
+ *   - A stored Custom key is used only at the address it was saved with, so
+ *     a key never follows a changed address to another host.
+ *   - A preset that needs a key and has none is refused by name.
+ *
+ * The value is a SECRET: it is handed only to a main-side call, never logged
+ * and never returned across IPC.
+ */
+export async function resolveOpenAICompatibleKey(
+  preset: OpenAICompatiblePreset,
+  baseUrl: string,
+  suppliedKey: string | undefined,
+  correlationId: string,
+): Promise<Result<string | null>> {
+  if (suppliedKey !== undefined) return { ok: true, data: suppliedKey };
+  const stored = await readUnlockedSecret(OPENAI_COMPATIBLE_KEY_NAMES[preset.id]);
+  if (!stored.ok) return stored;
+  const apiKey = stored.data;
+  if (apiKey !== null && preset.id === "custom") {
+    const savedUrl = await readEnvValue(ENV_FILE, "AGENT_BASE_URL");
+    const saved = savedUrl === null ? null : checkBaseUrl(savedUrl);
+    if (saved === null || !saved.ok || saved.url !== baseUrl) {
+      return onboardingError(
+        "provider.api_key_required",
+        "The stored key was saved for a different address. Enter the key for this address, then save.",
+        correlationId,
+      );
+    }
+  }
+  if (apiKey === null && preset.keyRequirement === "required") {
+    return onboardingError(
+      "provider.api_key_required",
+      `No ${preset.displayName} API key is stored yet. Enter your key to save this configuration.`,
+      correlationId,
+    );
+  }
+  return { ok: true, data: apiKey };
 }
 
 /**
@@ -236,31 +281,9 @@ async function persistOpenAICompatible(
     );
   }
 
-  const keyName = OPENAI_COMPATIBLE_KEY_NAMES[preset.id];
-  let apiKey: string | null = input.apiKey ?? null;
-  if (apiKey === null) {
-    const stored = await readUnlockedSecret(keyName);
-    if (!stored.ok) return stored;
-    apiKey = stored.data;
-    if (apiKey !== null && preset.id === "custom") {
-      const savedUrl = await readEnvValue(ENV_FILE, "AGENT_BASE_URL");
-      const saved = savedUrl === null ? null : checkBaseUrl(savedUrl);
-      if (saved === null || !saved.ok || saved.url !== baseUrl) {
-        return onboardingError(
-          "provider.api_key_required",
-          "The stored key was saved for a different address. Enter the key for this address, then save.",
-          ctx.requestId,
-        );
-      }
-    }
-    if (apiKey === null && preset.keyRequirement === "required") {
-      return onboardingError(
-        "provider.api_key_required",
-        `No ${preset.displayName} API key is stored yet. Enter your key to save this configuration.`,
-        ctx.requestId,
-      );
-    }
-  }
+  const keyResolution = await resolveOpenAICompatibleKey(preset, baseUrl, input.apiKey, ctx.requestId);
+  if (!keyResolution.ok) return keyResolution;
+  const apiKey = keyResolution.data;
 
   const verify = await verifyOpenAICompatibleConnection(
     { preset, baseUrl, apiKey, model },
