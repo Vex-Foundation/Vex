@@ -19,7 +19,7 @@ import {
   resolveWatchChain,
 } from "../engine/wake/watch/token-price/chain-domain.js";
 import * as alertRepo from "../db/repos/price-alerts.js";
-import type { PriceAlertOrigin, PriceAlertRow, WatchlistItemRow } from "../db/repos/price-alerts.js";
+import type { AlertAssetKind, PriceAlertOrigin, PriceAlertRow, WatchlistItemRow } from "../db/repos/price-alerts.js";
 import {
   alertLevel,
   alreadyPast,
@@ -79,9 +79,12 @@ export type WatchlistPriceStatus = "priced" | "no_price" | "unavailable";
 
 export interface WatchlistItemView {
   readonly assetKey: string;
+  readonly assetKind: AlertAssetKind;
   readonly chain: string;
   readonly address: string;
   readonly label: string;
+  /** What the price is in: `null` on a token (USD), the quote asset on a Lighter market. */
+  readonly quoteAsset: string | null;
   readonly createdAt: string;
   readonly quote: WatchlistQuoteView | null;
   /** `no_price`: no pool we act on; `unavailable`: the read failed this time. */
@@ -177,9 +180,11 @@ function itemView(row: WatchlistItemRow, prices: PriceTokensResult): WatchlistIt
     : prices.failed.includes(row.assetKey) ? "unavailable" : "no_price";
   return {
     assetKey: row.assetKey,
+    assetKind: row.assetKind,
     chain: row.chain,
     address: row.address,
     label: row.label,
+    quoteAsset: row.quoteAsset,
     createdAt: row.createdAt,
     quote: quote === undefined ? null : quoteView(quote),
     priceStatus: status,
@@ -245,10 +250,12 @@ export async function addToWatchlist(
   const quote = prices.quotes.get(asset.assetKey);
   const added = await deps.repo.addWatchlistItem(
     {
+      assetKind: "token",
       chain: asset.chain,
       address: asset.address,
       assetKey: asset.assetKey,
       label: label ?? quote?.symbol ?? shortAddress(asset.address),
+      quoteAsset: null,
     },
     WATCHLIST_LIMIT,
   );
@@ -341,10 +348,12 @@ export async function setPriceAlert(
 
   const created = await deps.repo.createAlert(
     {
+      assetKind: "token",
       chain: asset.chain,
       address: asset.address,
       assetKey: asset.assetKey,
       label: label ?? quote.symbol ?? shortAddress(asset.address),
+      quoteAsset: null,
       condition: input.condition,
       value: formatAlertDecimal(value),
       referencePrice: quote.priceUsd,

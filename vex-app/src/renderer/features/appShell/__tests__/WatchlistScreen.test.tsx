@@ -31,10 +31,12 @@ const FIRED_ID = "7a2d3b5f-9c4e-4d6f-8a21-2b3c4d5e6f70";
 function alert(over: Partial<PriceAlertDto>): PriceAlertDto {
   return {
     id: ACTIVE_ID,
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: `base:${WETH}`,
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500.25",
@@ -56,9 +58,11 @@ const SNAPSHOT: WatchlistSnapshotDto = {
   items: [
     {
       assetKey: `base:${WETH}`,
+      assetKind: "token",
       chain: "base",
       address: WETH,
       label: "WETH",
+      quoteAsset: null,
       createdAt: NOW,
       quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",

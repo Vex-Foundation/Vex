@@ -20,10 +20,12 @@ const PUSHED = "8b3e4c60-ad5f-4e70-9b32-3c4d5e6f7081";
 function fired(id: string, acknowledgedAt: string | null): PriceAlertDto {
   return {
     id,
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: `base:${WETH}`,
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500",

@@ -109,6 +109,22 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
     expect(snapshot.items[0]?.quote?.priceUsd).toBe("3500.25");
   });
 
+  it("a Lighter market row carries its kind and quote asset through the snapshot", async () => {
+    const d = deps();
+    await d.repo.addWatchlistItem(
+      { assetKind: "lighter_perp", chain: "rhc", address: "1", assetKey: "lighter:rhc:1", label: "BTC", quoteAsset: "USDG" },
+      30,
+    );
+    const snapshot = await readWatchlist({}, d);
+    const parsed = watchlistSnapshotSchema.safeParse(snapshot);
+    expect(parsed.success).toBe(true);
+    expect(snapshot.items[0]).toMatchObject({ assetKind: "lighter_perp", quoteAsset: "USDG", chain: "rhc" });
+    expect(watchlistSnapshotSchema.safeParse({
+      ...snapshot,
+      items: [{ ...snapshot.items[0], quoteAsset: "US DG" }],
+    }).success).toBe(false);
+  });
+
   it("acknowledgeFired", async () => {
     const result = await acknowledgeFired({ alertIds: ["6f1c2a4e-8b3d-4c5e-9f10-1a2b3c4d5e6f"], clear: false }, deps());
     expect(acknowledgeFiredResultSchema.safeParse(result).success).toBe(true);

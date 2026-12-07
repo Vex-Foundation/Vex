@@ -26,6 +26,10 @@ export const ALERT_LABEL_MAX_CHARS = 80;
 export const priceAlertConditionSchema = z.enum(["above", "below", "rises_pct", "falls_pct"]);
 export type PriceAlertCondition = z.infer<typeof priceAlertConditionSchema>;
 
+/** A DEX token, or a Lighter perp or spot market (migration 185). */
+export const alertAssetKindSchema = z.enum(["token", "lighter_perp", "lighter_spot"]);
+export type AlertAssetKind = z.infer<typeof alertAssetKindSchema>;
+
 export const priceAlertDirectionSchema = z.enum(["above", "below"]);
 export const priceAlertStatusSchema = z.enum(["active", "triggered", "cancelled"]);
 export const priceAlertOriginSchema = z.enum(["chat", "app"]);
@@ -51,6 +55,8 @@ const alertId = z.string().uuid();
 const chainSlug = z.string().min(1).max(64);
 const tokenAddress = z.string().min(1).max(128);
 const assetKey = z.string().min(3).max(200);
+/** What a price is in: `null` on a token (USD), a Lighter market's quote asset ("USDC", "USDG"). */
+const quoteAsset = z.string().regex(/^[A-Za-z0-9]{1,16}$/).nullable();
 
 /** A refusal: a fixed code and a sentence the page shows as is. */
 export const alertRefusalSchema = z
@@ -65,10 +71,12 @@ export type AlertRefusalDto = z.infer<typeof alertRefusalSchema>;
 export const priceAlertDtoSchema = z
   .object({
     id: alertId,
+    assetKind: alertAssetKindSchema,
     chain: chainSlug,
     address: tokenAddress,
     assetKey,
     label: z.string().min(1).max(ALERT_LABEL_MAX_CHARS),
+    quoteAsset,
     condition: priceAlertConditionSchema,
     value: decimalText,
     referencePrice: decimalText,
@@ -99,9 +107,11 @@ export const watchlistQuoteDtoSchema = z
 export const watchlistItemDtoSchema = z
   .object({
     assetKey,
+    assetKind: alertAssetKindSchema,
     chain: chainSlug,
     address: tokenAddress,
     label: z.string().min(1).max(ALERT_LABEL_MAX_CHARS),
+    quoteAsset,
     createdAt: isoTime,
     quote: watchlistQuoteDtoSchema.nullable(),
     /** `no_price`: no pool we act on; `unavailable`: the read failed this time. */

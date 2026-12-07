@@ -1,5 +1,5 @@
 /**
- * Watchlist items and price alerts (migration 184, F01).
+ * Watchlist items and price alerts (migrations 184 and 185, F01).
  *
  * Plain async functions over the engine DB client. The rules (which chain,
  * which value, which limit) live in `@vex-agent/alerts/service`; this module
@@ -11,6 +11,11 @@
  *   - REPLAYS FIND THE ROW. Adding a followed token again returns the row that
  *     exists; setting an active alert again (same asset, condition and value)
  *     returns the alert that already waits instead of a second one.
+ *
+ * A row is a DEX token (`token`) or a Lighter market (`lighter_perp`,
+ * `lighter_spot`, migration 185). A Lighter row keeps its environment in
+ * `chain`, its market id in `address` and the asset its price is in in
+ * `quoteAsset`; a token row has no quote asset, its price is USD.
  *
  * NUMERIC columns come back from `pg` as strings, which is what the decimal
  * code wants; nothing here turns a price into a `Number`.
@@ -26,23 +31,31 @@ export const PRICE_ALERTS_LOCK_KEY = "vex.f01.price_alerts";
 export type PriceAlertStatus = "active" | "triggered" | "cancelled";
 export type PriceAlertOrigin = "chat" | "app";
 
+export const ALERT_ASSET_KINDS = ["token", "lighter_perp", "lighter_spot"] as const;
+export type AlertAssetKind = (typeof ALERT_ASSET_KINDS)[number];
+
 export interface WatchlistItemRow {
   readonly id: string;
+  readonly assetKind: AlertAssetKind;
   readonly chain: string;
   readonly address: string;
   readonly assetKey: string;
   readonly label: string;
+  /** What the price is in: `null` on a token (USD), the quote asset on a Lighter market. */
+  readonly quoteAsset: string | null;
   readonly createdAt: string;
 }
 
 export interface PriceAlertRow {
   readonly id: string;
+  readonly assetKind: AlertAssetKind;
   readonly chain: string;
   readonly address: string;
   readonly assetKey: string;
   readonly label: string;
+  readonly quoteAsset: string | null;
   readonly condition: "above" | "below" | "rises_pct" | "falls_pct";
-  /** What the user said: a USD price or a percent, plain decimal text. */
+  /** What the user said: a price (in USD, or the quote asset) or a percent, plain decimal text. */
   readonly value: string;
   readonly referencePrice: string;
   readonly triggerPrice: string;
@@ -59,19 +72,23 @@ export interface PriceAlertRow {
 
 interface WatchlistDbRow extends pg.QueryResultRow {
   id: string;
+  asset_kind: AlertAssetKind;
   chain: string;
   address: string;
   asset_key: string;
   label: string;
+  quote_asset: string | null;
   created_at: Date;
 }
 
 interface AlertDbRow extends pg.QueryResultRow {
   id: string;
+  asset_kind: AlertAssetKind;
   chain: string;
   address: string;
   asset_key: string;
   label: string;
+  quote_asset: string | null;
   condition: PriceAlertRow["condition"];
   value: string;
   reference_price: string;
@@ -87,7 +104,9 @@ interface AlertDbRow extends pg.QueryResultRow {
   created_at: Date;
 }
 
-const ALERT_COLUMNS = `id, chain, address, asset_key, label, condition,
+const WATCHLIST_COLUMNS = "id, asset_kind, chain, address, asset_key, label, quote_asset, created_at";
+
+const ALERT_COLUMNS = `id, asset_kind, chain, address, asset_key, label, quote_asset, condition,
   value::text AS value, reference_price::text AS reference_price,
   trigger_price::text AS trigger_price, direction, note, origin, session_id,
   status, triggered_at, triggered_price::text AS triggered_price,
@@ -100,10 +119,12 @@ function iso(value: Date | null): string | null {
 function toWatchlistItem(row: WatchlistDbRow): WatchlistItemRow {
   return {
     id: row.id,
+    assetKind: row.asset_kind,
     chain: row.chain,
     address: row.address,
     assetKey: row.asset_key,
     label: row.label,
+    quoteAsset: row.quote_asset,
     createdAt: row.created_at.toISOString(),
   };
 }
@@ -111,10 +132,12 @@ function toWatchlistItem(row: WatchlistDbRow): WatchlistItemRow {
 function toAlert(row: AlertDbRow): PriceAlertRow {
   return {
     id: row.id,
+    assetKind: row.asset_kind,
     chain: row.chain,
     address: row.address,
     assetKey: row.asset_key,
     label: row.label,
+    quoteAsset: row.quote_asset,
     condition: row.condition,
     value: row.value,
     referencePrice: row.reference_price,
@@ -139,28 +162,30 @@ async function lockPriceAlerts(client: pg.PoolClient): Promise<void> {
 
 export async function listWatchlist(): Promise<WatchlistItemRow[]> {
   const rows = await query<WatchlistDbRow>(
-    "SELECT id, chain, address, asset_key, label, created_at FROM watchlist_items ORDER BY created_at, id",
+    `SELECT ${WATCHLIST_COLUMNS} FROM watchlist_items ORDER BY created_at, id`,
   );
   return rows.map(toWatchlistItem);
 }
 
 export interface NewWatchlistItem {
+  readonly assetKind: AlertAssetKind;
   readonly chain: string;
   readonly address: string;
   readonly assetKey: string;
   readonly label: string;
+  readonly quoteAsset: string | null;
 }
 
 export type AddWatchlistItemResult =
   | { readonly ok: true; readonly item: WatchlistItemRow; readonly created: boolean }
   | { readonly ok: false; readonly reason: "watchlist_full" };
 
-/** Follow a token; an asset already followed returns its row (`created: false`). */
+/** Follow an asset; an asset already followed returns its row (`created: false`). */
 export async function addWatchlistItem(input: NewWatchlistItem, limit: number): Promise<AddWatchlistItemResult> {
   return withTransaction(async (client) => {
     await lockPriceAlerts(client);
     const existing = await client.query<WatchlistDbRow>(
-      "SELECT id, chain, address, asset_key, label, created_at FROM watchlist_items WHERE asset_key = $1",
+      `SELECT ${WATCHLIST_COLUMNS} FROM watchlist_items WHERE asset_key = $1`,
       [input.assetKey],
     );
     const found = existing.rows[0];
@@ -168,10 +193,10 @@ export async function addWatchlistItem(input: NewWatchlistItem, limit: number): 
     const counted = await client.query<{ n: string }>("SELECT COUNT(*)::text AS n FROM watchlist_items");
     if (Number(counted.rows[0]?.n ?? "0") >= limit) return { ok: false, reason: "watchlist_full" };
     const inserted = await client.query<WatchlistDbRow>(
-      `INSERT INTO watchlist_items (asset_kind, chain, address, asset_key, label)
-       VALUES ('token', $1, $2, $3, $4)
-       RETURNING id, chain, address, asset_key, label, created_at`,
-      [input.chain, input.address, input.assetKey, input.label],
+      `INSERT INTO watchlist_items (asset_kind, chain, address, asset_key, label, quote_asset)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       RETURNING ${WATCHLIST_COLUMNS}`,
+      [input.assetKind, input.chain, input.address, input.assetKey, input.label, input.quoteAsset],
     );
     const row = inserted.rows[0];
     if (row === undefined) throw new Error("watchlist insert returned no row");
@@ -179,7 +204,7 @@ export async function addWatchlistItem(input: NewWatchlistItem, limit: number): 
   });
 }
 
-/** Stop following a token. `false` when it was not followed. */
+/** Stop following an asset. `false` when it was not followed. */
 export async function removeWatchlistItem(assetKey: string): Promise<boolean> {
   return (await execute("DELETE FROM watchlist_items WHERE asset_key = $1", [assetKey])) > 0;
 }
@@ -209,10 +234,12 @@ export async function getAlert(id: string): Promise<PriceAlertRow | null> {
 }
 
 export interface NewPriceAlert {
+  readonly assetKind: AlertAssetKind;
   readonly chain: string;
   readonly address: string;
   readonly assetKey: string;
   readonly label: string;
+  readonly quoteAsset: string | null;
   readonly condition: PriceAlertRow["condition"];
   readonly value: string;
   readonly referencePrice: string;
@@ -250,16 +277,18 @@ export async function createAlert(input: NewPriceAlert, limit: number): Promise<
     // a dangling id is stored as NULL rather than failing the alert.
     const inserted = await client.query<AlertDbRow>(
       `INSERT INTO price_alerts (
-         asset_kind, chain, address, asset_key, label, condition, value,
+         asset_kind, chain, address, asset_key, label, quote_asset, condition, value,
          reference_price, trigger_price, direction, note, origin, session_id)
-       VALUES ('token', $1, $2, $3, $4, $5, $6::numeric, $7::numeric, $8::numeric, $9, $10, $11,
-               (SELECT id FROM sessions WHERE id = $12))
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8::numeric, $9::numeric, $10::numeric, $11, $12, $13,
+               (SELECT id FROM sessions WHERE id = $14))
        RETURNING ${ALERT_COLUMNS}`,
       [
+        input.assetKind,
         input.chain,
         input.address,
         input.assetKey,
         input.label,
+        input.quoteAsset,
         input.condition,
         input.value,
         input.referencePrice,

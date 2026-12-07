@@ -27,10 +27,12 @@ const NOW = new Date("2026-10-24T12:00:00.000Z");
 function alert(over: Partial<PriceAlertRow> = {}): PriceAlertRow {
   return {
     id: "11111111-1111-4111-8111-111111111111",
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: `base:${WETH}`,
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3900",

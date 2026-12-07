@@ -72,10 +72,12 @@ async function call(channel: string, payload: unknown): Promise<CallResult> {
 function alertDto(over: Partial<PriceAlertDto> = {}): PriceAlertDto {
   return {
     id: ALERT_ID,
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: `base:${WETH}`,
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500.25",
@@ -97,9 +99,11 @@ const SNAPSHOT: WatchlistSnapshotDto = {
   items: [
     {
       assetKey: `base:${WETH}`,
+      assetKind: "token",
       chain: "base",
       address: WETH,
       label: "WETH",
+      quoteAsset: null,
       createdAt: NOW,
       quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",

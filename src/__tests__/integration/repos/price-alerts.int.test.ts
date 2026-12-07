@@ -11,10 +11,12 @@ import * as repo from "@vex-agent/db/repos/price-alerts.js";
 
 function alertInput(over: Partial<repo.NewPriceAlert> = {}): repo.NewPriceAlert {
   return {
+    assetKind: "token",
     chain: "base",
     address: "0x4200000000000000000000000000000000000006",
     assetKey: "base:0x4200000000000000000000000000000000000006",
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500",
@@ -29,7 +31,7 @@ function alertInput(over: Partial<repo.NewPriceAlert> = {}): repo.NewPriceAlert 
 
 function watchInput(n: number): repo.NewWatchlistItem {
   const address = `0x${n.toString(16).padStart(40, "0")}`;
-  return { chain: "base", address, assetKey: `base:${address}`, label: `T${n}` };
+  return { assetKind: "token", chain: "base", address, assetKey: `base:${address}`, label: `T${n}`, quoteAsset: null };
 }
 
 beforeEach(async () => {
@@ -60,6 +62,20 @@ describe("watchlist", () => {
     expect(results.filter((r) => r.ok)).toHaveLength(5);
     expect(results.filter((r) => !r.ok)).toEqual(Array(5).fill({ ok: false, reason: "watchlist_full" }));
     expect(await repo.listWatchlist()).toHaveLength(30);
+  });
+
+  it("stores and reads back a Lighter market's kind and quote asset", async () => {
+    const added = await repo.addWatchlistItem(
+      { assetKind: "lighter_perp", chain: "rhc", address: "1", assetKey: "lighter:rhc:1", label: "BTC", quoteAsset: "USDG" },
+      30,
+    );
+    expect(added).toMatchObject({ ok: true, created: true, item: { assetKind: "lighter_perp", quoteAsset: "USDG" } });
+    await repo.addWatchlistItem(watchInput(1), 30);
+    const rows = await repo.listWatchlist();
+    expect(rows.map((row) => [row.assetKey, row.assetKind, row.quoteAsset])).toEqual([
+      ["lighter:rhc:1", "lighter_perp", "USDG"],
+      [watchInput(1).assetKey, "token", null],
+    ]);
   });
 
   it("removes a followed token, and says when there was none", async () => {
@@ -125,6 +141,24 @@ describe("alerts", () => {
     expect(await repo.listAlerts({ status: "triggered" })).toHaveLength(1);
     expect(await repo.clearFired([created.alert.id])).toBe(1);
     expect(await repo.listAlerts({ status: "triggered" })).toHaveLength(0);
+  });
+
+  it("stores a Lighter spot alert with its kind and quote asset", async () => {
+    const created = await repo.createAlert(
+      alertInput({
+        assetKind: "lighter_spot",
+        chain: "core",
+        address: "2048",
+        assetKey: "lighter:core:2048",
+        label: "ETH/USDC",
+        quoteAsset: "USDC",
+      }),
+      20,
+    );
+    if (!created.ok) throw new Error("expected an alert");
+    expect(created.alert).toMatchObject({ assetKind: "lighter_spot", chain: "core", address: "2048", quoteAsset: "USDC" });
+    const [active] = await repo.listActiveForPoll(20);
+    expect(active).toMatchObject({ assetKind: "lighter_spot", quoteAsset: "USDC" });
   });
 
   it("keeps NUMERIC values as exact decimal text", async () => {

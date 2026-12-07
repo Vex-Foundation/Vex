@@ -31,10 +31,12 @@ const RUN_LIVE = process.env.VEX_PRICE_ALERT_LIVE === "1";
 
 function alertInput(over: Partial<repo.NewPriceAlert> = {}): repo.NewPriceAlert {
   return {
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: ASSET_KEY,
     label: "WETH",
+    quoteAsset: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500",
