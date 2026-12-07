@@ -80,6 +80,10 @@ export const NON_EXPORTED_INTERNAL_TOOLS: ReadonlySet<string> = new Set([
   // nor need, and the watchlist is personal data (owner decision 2026-10-24).
   "Watchlist",
   "PriceAlert",
+  // The user's name and time zone: personal to the person at this machine, and
+  // the name lands in the in-app agent's prompt, so an external client never
+  // writes it.
+  "Profile",
 ]);
 
 /** The read-only catalog-search tool, exported through its own adapter. */

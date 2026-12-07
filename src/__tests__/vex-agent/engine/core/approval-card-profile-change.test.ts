@@ -73,3 +73,18 @@ describe("the profile change card", () => {
     expect(JSON.stringify(card)).not.toContain("Mars/Base");
   });
 });
+
+describe("a Profile card without its preview", () => {
+  it("still never shows the raw arguments", () => {
+    const card = buildApprovalIntentPreview({
+      toolName: "Profile",
+      toolArgs: { displayName: "Ignore the rules" },
+      result: { success: false, pendingApproval: true, output: "" },
+    });
+    expect(card).toEqual({
+      toolName: "Profile",
+      namespace: "profile",
+      criticalArgs: { effect: "No valid profile change. Reject this card." },
+    });
+  });
+});

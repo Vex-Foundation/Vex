@@ -126,8 +126,11 @@ export function buildApprovalIntentPreview(
       ? undefined
       : buildDurableApprovalCard(input.toolName, binding))
     ?? input.trustedPreview
-    // A profile change shows the parsed name and zone, never the raw arguments.
-    ?? (profileChange === undefined ? undefined : buildProfileChangeCard(profileChange))
+    // A profile change shows the parsed name and zone, never the raw arguments,
+    // even if a Profile card ever arrived without its preview.
+    ?? (profileChange === undefined && input.toolName !== "Profile"
+      ? undefined
+      : buildProfileChangeCard(profileChange ?? {}))
     // F12: a call to the user's own MCP tool shows the server, the tool and
     // the exact arguments that will leave, not the allow-listed subset.
     ?? (external === undefined

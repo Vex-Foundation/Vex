@@ -1,5 +1,5 @@
 {
-  "internalRegisteredCount": 46,
+  "internalRegisteredCount": 47,
   "internalVisibleOrder": [
     "ToolSearch",
     "lighter_rhc_onboarding_status",
@@ -20,6 +20,7 @@
     "AgentScan",
     "Watchlist",
     "PriceAlert",
+    "Profile",
     "MissionStop",
     "LoopDefer",
     "ChainRead",
@@ -45,7 +46,7 @@
     "BoardCompose"
   ],
   "maxDiscoveredToolsPerSession": 41,
-  "maxSimultaneousModelVisibleTools": 83,
+  "maxSimultaneousModelVisibleTools": 84,
   "protocolToolIds": [
     "dexscreener.candles",
     "dexscreener.chains",

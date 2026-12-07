@@ -72,6 +72,18 @@
  *    agent / restricted        measured 104,088 B over 34 tools  ceiling 104,600
  *    agent / full              measured 111,750 B over 35 tools  ceiling 113,200
  *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, Profile (the user's name and time zone). `Profile` joins the
+ *  hot set for the same reason: an internal tool is always loaded. It costs
+ *  386 B on every turn; its description says only what the model needs to
+ *  choose it (when to use it, the card) and its result shape lives in
+ *  `returns`. Every byte ceiling holds unchanged; the COUNT rises from 34 to
+ *  35, which is the decision this entry records. Agent / restricted is left
+ *  with 127 B of headroom.
+ *
+ *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
+ *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,360 B over 37 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
@@ -131,6 +143,6 @@ describe("always-loaded tool block byte ceilings", () => {
     // The COUNT, not only the bytes: a new always-loaded tool is a budget
     // decision even when it is small, because every one of them is paid on
     // every turn of every session.
-    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(34);
+    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(35);
   });
 });
