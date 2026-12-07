@@ -55,6 +55,7 @@ export async function handleWatchlist(
 
   if (args.action === "add") {
     const result = await addToWatchlist({
+      venue: "dex",
       chain: args.chain,
       tokenAddress: args.tokenAddress,
       ...(args.label === undefined ? {} : { label: args.label }),

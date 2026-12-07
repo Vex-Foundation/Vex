@@ -126,6 +126,7 @@ export function registerAlertsHandlers(): Array<() => void> {
             return removed.ok ? { ok: true, action: "remove", assetKey: removed.assetKey } : removed;
           }
           const added = await service.addToWatchlist({
+            venue: "dex",
             chain: input.chain,
             tokenAddress: input.tokenAddress,
             ...(input.label === undefined ? {} : { label: input.label }),
@@ -142,6 +143,7 @@ export function registerAlertsHandlers(): Array<() => void> {
       handle: (input, ctx): Promise<Result<SetPriceAlertResult>> =>
         withService(ctx, "setPriceAlert", (service) =>
           service.setPriceAlert({
+            venue: "dex",
             chain: input.chain,
             tokenAddress: input.tokenAddress,
             condition: input.condition,

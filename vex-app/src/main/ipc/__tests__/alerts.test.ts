@@ -78,6 +78,7 @@ function alertDto(over: Partial<PriceAlertDto> = {}): PriceAlertDto {
     assetKey: `base:${WETH}`,
     label: "WETH",
     quoteAsset: null,
+    bundleSize: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500.25",
@@ -104,6 +105,7 @@ const SNAPSHOT: WatchlistSnapshotDto = {
       address: WETH,
       label: "WETH",
       quoteAsset: null,
+      bundleSize: null,
       createdAt: NOW,
       quote: { source: "dex", price: "3500.25", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",
@@ -167,7 +169,7 @@ describe("vex.alerts handlers", () => {
     mocks.addToWatchlist.mockResolvedValue({ ok: true, item: SNAPSHOT.items[0], created: true });
     const result = await call(CH.alerts.editWatchlist, { action: "add", chain: "base", tokenAddress: WETH });
     expect(result).toEqual({ ok: true, data: { ok: true, action: "add", item: SNAPSHOT.items[0], created: true } });
-    expect(mocks.addToWatchlist).toHaveBeenCalledWith({ chain: "base", tokenAddress: WETH });
+    expect(mocks.addToWatchlist).toHaveBeenCalledWith({ venue: "dex", chain: "base", tokenAddress: WETH });
   });
 
   it("removes a token by asset key", async () => {
@@ -194,6 +196,7 @@ describe("vex.alerts handlers", () => {
     });
     expect(result.ok).toBe(true);
     expect(mocks.setPriceAlert).toHaveBeenCalledWith({
+      venue: "dex",
       chain: "base",
       tokenAddress: WETH,
       condition: "above",

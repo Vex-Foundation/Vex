@@ -48,6 +48,7 @@ export async function handlePriceAlert(
   }
 
   const result = await setPriceAlert({
+    venue: "dex",
     chain: args.chain,
     tokenAddress: args.tokenAddress,
     condition: args.condition,

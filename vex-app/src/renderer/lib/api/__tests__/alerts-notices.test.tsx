@@ -26,6 +26,7 @@ function fired(id: string, acknowledgedAt: string | null): PriceAlertDto {
     assetKey: `base:${WETH}`,
     label: "WETH",
     quoteAsset: null,
+    bundleSize: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500",

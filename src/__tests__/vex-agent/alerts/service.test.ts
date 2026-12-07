@@ -15,6 +15,10 @@ import {
   type SetPriceAlertInput,
 } from "@vex-agent/alerts/service.js";
 import { parseBoundedDecimal, type BoundedDecimal } from "../../../tools/dexscreener/token-watch-price/decimal.js";
+import { parseLighterEnvironment, resolveFromCatalogue } from "@vex-agent/alerts/lighter-market.js";
+import type { PricedAsset } from "@vex-agent/alerts/prices.js";
+import type { LighterEnvironment } from "@tools/lighter/constants.js";
+import type { LighterMarketDetail } from "@tools/lighter/types.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 const SOL_MINT = "So11111111111111111111111111111111111111112";
@@ -41,17 +45,71 @@ function quote(assetKey: string, priceUsd: string, symbol: string | null = "WETH
   };
 }
 
+function lighterQuote(
+  assetKey: string,
+  price: string,
+  quoteAsset: string,
+  symbol: string,
+  priceKind: "mark" | "last_trade" = "mark",
+): AssetQuote {
+  const [, environment = "core", id = "0"] = assetKey.split(":");
+  return {
+    source: "lighter",
+    assetKey,
+    price,
+    priceDecimal: dec(price),
+    quoteAsset,
+    priceKind,
+    change24hPct: 0.8,
+    symbol,
+    environment: environment as LighterEnvironment,
+    marketId: Number(id),
+    kind: priceKind === "mark" ? "lighter_perp" : "lighter_spot",
+  };
+}
+
+function market(symbol: string, marketId: number, over: Partial<LighterMarketDetail> = {}): LighterMarketDetail {
+  return {
+    symbol,
+    market_id: marketId,
+    market_type: symbol.includes("/") ? "spot" : "perp",
+    base_asset_id: 0,
+    quote_asset_id: 0,
+    status: "active",
+    taker_fee: "0",
+    maker_fee: "0",
+    liquidation_fee: "0",
+    min_base_amount: "0",
+    min_quote_amount: "0",
+    supported_size_decimals: 0,
+    supported_price_decimals: 0,
+    supported_quote_decimals: 0,
+    order_quote_limit: "0",
+    is_maker_fee_enabled: false,
+    is_taker_fee_enabled: false,
+    ...over,
+  };
+}
+
+/** The catalogues the fake resolves Lighter markets against, through the real resolver. */
+const CATALOGUE: Record<LighterEnvironment, LighterMarketDetail[]> = {
+  core: [market("BTC", 1), market("1000PEPE", 4), market("DEAD", 9, { status: "inactive" }), market("ETH/USDC", 2048)],
+  rhc: [market("BTC", 1), market("ETH", 0), market("ETH/USDG", 2048)],
+};
+
 interface Fake {
   readonly deps: AlertServiceDeps;
   readonly watchlist: WatchlistItemRow[];
   readonly alerts: PriceAlertRow[];
   readonly acknowledgedIds: string[][];
+  readonly priced: PricedAsset[][];
 }
 
 function fake(prices: { quotes?: AssetQuote[]; failed?: string[] } = {}): Fake {
   const watchlist: WatchlistItemRow[] = [];
   const alerts: PriceAlertRow[] = [];
   const acknowledgedIds: string[][] = [];
+  const priced: PricedAsset[][] = [];
   let seq = 0;
   const priceResult = (): PriceAssetsResult => ({
     quotes: new Map((prices.quotes ?? []).map((q) => [q.assetKey, q])),
@@ -62,7 +120,15 @@ function fake(prices: { quotes?: AssetQuote[]; failed?: string[] } = {}): Fake {
   });
   const deps: AlertServiceDeps = {
     now: () => NOW,
-    priceAssets: async () => priceResult(),
+    priceAssets: async (assets) => {
+      priced.push([...assets]);
+      return priceResult();
+    },
+    resolveLighterMarket: async ({ environment, market: name }) => {
+      const env = parseLighterEnvironment(environment);
+      if (env === null) return { ok: false, reason: "unsupported_chain", message: "Use core or rhc." };
+      return resolveFromCatalogue(env, name, CATALOGUE[env]);
+    },
     repo: {
       listWatchlist: async () => [...watchlist],
       addWatchlistItem: async (input, limit) => {
@@ -113,11 +179,11 @@ function fake(prices: { quotes?: AssetQuote[]; failed?: string[] } = {}): Fake {
       clearFired: async (ids) => ids.length,
     },
   };
-  return { deps, watchlist, alerts, acknowledgedIds };
+  return { deps, watchlist, alerts, acknowledgedIds, priced };
 }
 
-function alertInput(over: Partial<SetPriceAlertInput> = {}): SetPriceAlertInput {
-  return { chain: "base", tokenAddress: WETH, condition: "above", value: "4000", origin: "chat", sessionId: "s1", ...over };
+function alertInput(over: Partial<Extract<SetPriceAlertInput, { venue: "dex" }>> = {}): SetPriceAlertInput {
+  return { venue: "dex", chain: "base", tokenAddress: WETH, condition: "above", value: "4000", origin: "chat", sessionId: "s1", ...over };
 }
 
 const WETH_KEY = `base:${WETH}`;
@@ -164,9 +230,9 @@ describe("setPriceAlert", () => {
 
   it("refuses by name", async () => {
     const priced = fake({ quotes: [quote(WETH_KEY, "3500")] });
-    const cases: Array<[Partial<SetPriceAlertInput>, string]> = [
+    const cases: Array<[Partial<Extract<SetPriceAlertInput, { venue: "dex" }>>, string]> = [
       [{ chain: "notachain" }, "unsupported_chain"],
-      [{ chain: "solana", tokenAddress: WETH }, "invalid_address"],
+      [{ venue: "dex", chain: "solana", tokenAddress: WETH }, "invalid_address"],
       [{ tokenAddress: SOL_MINT }, "invalid_address"],
       [{ value: "0" }, "invalid_value"],
       [{ value: "1e3" }, "invalid_value"],
@@ -224,7 +290,7 @@ describe("cancelPriceAlert", () => {
 describe("watchlist", () => {
   it("follows a token with the pool symbol and returns it again on a replay", async () => {
     const f = fake({ quotes: [quote(WETH_KEY, "3500")] });
-    expect(await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({
+    expect(await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({
       ok: true,
       created: true,
       item: {
@@ -233,12 +299,12 @@ describe("watchlist", () => {
         quote: { source: "dex", price: "3500", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500", dexId: "uniswap" },
       },
     });
-    expect(await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({ ok: true, created: false });
+    expect(await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({ ok: true, created: false });
   });
 
   it("follows a token with no price yet, labelled by its address", async () => {
     const f = fake();
-    expect(await addToWatchlist({ chain: "solana", tokenAddress: SOL_MINT }, f.deps)).toMatchObject({
+    expect(await addToWatchlist({ venue: "dex", chain: "solana", tokenAddress: SOL_MINT }, f.deps)).toMatchObject({
       ok: true,
       item: { label: "So1111...1112", priceStatus: "no_price", quote: null },
     });
@@ -247,15 +313,15 @@ describe("watchlist", () => {
   it("refuses the 31st token and an address that does not fit the chain", async () => {
     const f = fake();
     for (let n = 0; n < WATCHLIST_LIMIT; n++) {
-      await addToWatchlist({ chain: "base", tokenAddress: `0x${n.toString(16).padStart(40, "0")}` }, f.deps);
+      await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: `0x${n.toString(16).padStart(40, "0")}` }, f.deps);
     }
-    expect(await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({ ok: false, reason: "watchlist_full" });
-    expect(await addToWatchlist({ chain: "base", tokenAddress: "nope" }, f.deps)).toMatchObject({ ok: false, reason: "invalid_address" });
+    expect(await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps)).toMatchObject({ ok: false, reason: "watchlist_full" });
+    expect(await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: "nope" }, f.deps)).toMatchObject({ ok: false, reason: "invalid_address" });
   });
 
   it("removes a followed token, and says not_found when there is none", async () => {
     const f = fake();
-    await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps);
+    await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps);
     expect(await removeFromWatchlist({ assetKey: WETH_KEY }, f.deps)).toMatchObject({ ok: true });
     expect(await removeFromWatchlist({ assetKey: WETH_KEY }, f.deps)).toMatchObject({ ok: false, reason: "not_found" });
   });
@@ -266,9 +332,9 @@ describe("readWatchlist", () => {
     const SOL_KEY = `solana:${SOL_MINT}`;
     const other = `0x${"1".repeat(40)}`;
     const f = fake({ quotes: [quote(WETH_KEY, "3500")], failed: [SOL_KEY] });
-    await addToWatchlist({ chain: "base", tokenAddress: WETH }, f.deps);
-    await addToWatchlist({ chain: "solana", tokenAddress: SOL_MINT }, f.deps);
-    await addToWatchlist({ chain: "base", tokenAddress: other }, f.deps);
+    await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps);
+    await addToWatchlist({ venue: "dex", chain: "solana", tokenAddress: SOL_MINT }, f.deps);
+    await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: other }, f.deps);
     const snapshot = await readWatchlist({}, f.deps);
     expect(snapshot.items.map((i) => i.priceStatus)).toEqual(["priced", "unavailable", "no_price"]);
     expect(snapshot.limits).toEqual({ watchlist: 30, activeAlerts: 20 });
@@ -282,5 +348,124 @@ describe("acknowledgeFired", () => {
     const id = "00000000-0000-4000-8000-000000000001";
     expect(await acknowledgeFired({ alertIds: [id, "bad"], clear: true }, f.deps)).toEqual({ ok: true, acknowledged: 1, cleared: 1 });
     expect(f.acknowledgedIds).toEqual([[id]]);
+  });
+});
+
+describe("Lighter markets", () => {
+  const BTC_RHC = "lighter:rhc:1";
+  const PEPE_CORE = "lighter:core:4";
+  const lighterAlert = (over: Partial<Extract<SetPriceAlertInput, { venue: "lighter" }>> = {}): SetPriceAlertInput => ({
+    venue: "lighter",
+    environment: "core",
+    market: "1000pepe",
+    condition: "above",
+    value: "0.004",
+    origin: "chat",
+    sessionId: "s1",
+    ...over,
+  });
+
+  it("follows a perp under its catalogue symbol, in its quote asset, whatever label is given", async () => {
+    const f = fake({ quotes: [lighterQuote(BTC_RHC, "90100.5", "USDG", "BTC")] });
+    const added = await addToWatchlist({ venue: "lighter", environment: "rhc", market: "btc", label: "my coin" }, f.deps);
+    expect(added).toMatchObject({
+      ok: true,
+      created: true,
+      item: {
+        assetKey: BTC_RHC,
+        assetKind: "lighter_perp",
+        chain: "rhc",
+        address: "1",
+        label: "BTC",
+        quoteAsset: "USDG",
+        bundleSize: null,
+        priceStatus: "priced",
+        quote: { source: "lighter", price: "90100.5", quoteAsset: "USDG", priceKind: "mark", marketId: 1 },
+      },
+    });
+    expect(f.priced).toEqual([[{ kind: "lighter_perp", environment: "rhc", marketId: 1, symbol: "BTC" }]]);
+    expect(await addToWatchlist({ venue: "lighter", environment: "rhc", market: "BTC" }, f.deps)).toMatchObject({ created: false });
+  });
+
+  it("follows a spot market and states a bundled market's unit", async () => {
+    const f = fake();
+    expect(await addToWatchlist({ venue: "lighter", environment: "rhc", market: "eth/usdg" }, f.deps)).toMatchObject({
+      ok: true,
+      item: { assetKind: "lighter_spot", quoteAsset: "USDG", label: "ETH/USDG", priceStatus: "no_price", quote: null },
+    });
+    expect(await addToWatchlist({ venue: "lighter", environment: "core", market: "1000PEPE" }, f.deps)).toMatchObject({
+      ok: true,
+      item: { label: "1000PEPE", bundleSize: 1000 },
+    });
+  });
+
+  it("refuses an unknown market, an inactive one and an unknown environment, and stores nothing", async () => {
+    const f = fake();
+    expect(await addToWatchlist({ venue: "lighter", environment: "core", market: "NOPE" }, f.deps)).toMatchObject({ ok: false, reason: "unknown_market" });
+    expect(await addToWatchlist({ venue: "lighter", environment: "core", market: "DEAD" }, f.deps)).toMatchObject({ ok: false, reason: "market_inactive" });
+    expect(await setPriceAlert(lighterAlert({ environment: "mainnet" }), f.deps)).toMatchObject({ ok: false, reason: "unsupported_chain" });
+    expect(f.watchlist).toHaveLength(0);
+    expect(f.alerts).toHaveLength(0);
+    expect(f.priced).toHaveLength(0);
+  });
+
+  it("sets an alert in the market's own units and quote asset, with no USD price", async () => {
+    const f = fake({ quotes: [lighterQuote(PEPE_CORE, "0.0036", "USDC", "1000PEPE")] });
+    const set = await setPriceAlert(lighterAlert(), f.deps);
+    expect(set).toMatchObject({ ok: true, status: "created", price: "0.0036", quoteAsset: "USDC" });
+    if (!set.ok) throw new Error("expected an alert");
+    expect(set.priceUsd).toBeUndefined();
+    expect(set.alert).toMatchObject({
+      assetKind: "lighter_perp",
+      chain: "core",
+      address: "4",
+      assetKey: PEPE_CORE,
+      label: "1000PEPE",
+      quoteAsset: "USDC",
+      referencePrice: "0.0036",
+      triggerPrice: "0.004",
+      bundleSize: 1000,
+    });
+    const again = await setPriceAlert(lighterAlert({ value: "0.0040" }), f.deps);
+    expect(again).toMatchObject({ ok: true, status: "already_set" });
+  });
+
+  it("words a level already passed in the quote asset and the unit", async () => {
+    const f = fake({ quotes: [lighterQuote(PEPE_CORE, "0.0036", "USDC", "1000PEPE")] });
+    const refused = await setPriceAlert(lighterAlert({ value: "0.003" }), f.deps);
+    expect(refused).toMatchObject({ ok: false, reason: "already_past" });
+    if (refused.ok) throw new Error("expected a refusal");
+    expect(refused.message).toContain("0.0036 USDC per 1,000 PEPE");
+    expect(refused.message).not.toContain("$");
+    expect(refused.message).not.toContain("USD ");
+  });
+
+  it("says no_price for a market with no mark, and words a failed read apart", async () => {
+    const unpriced = await setPriceAlert(lighterAlert({ environment: "rhc", market: "BTC" }), fake().deps);
+    const failed = await setPriceAlert(lighterAlert({ environment: "rhc", market: "BTC" }), fake({ failed: [BTC_RHC] }).deps);
+    expect(unpriced).toMatchObject({ ok: false, reason: "no_price" });
+    expect(failed).toMatchObject({ ok: false, reason: "no_price" });
+    if (unpriced.ok || failed.ok) throw new Error("expected refusals");
+    expect(unpriced.message).toContain("BTC on Lighter RHC has no mark price");
+    expect(unpriced.message).not.toBe(failed.message);
+  });
+
+  it("shares the alert limit with tokens", async () => {
+    const f = fake({ quotes: [quote(WETH_KEY, "3500"), lighterQuote(PEPE_CORE, "0.0036", "USDC", "1000PEPE")] });
+    for (let n = 0; n < ACTIVE_ALERT_LIMIT; n++) {
+      await setPriceAlert(alertInput({ value: String(4000 + n) }), f.deps);
+    }
+    expect(await setPriceAlert(lighterAlert(), f.deps)).toMatchObject({ ok: false, reason: "too_many_alerts" });
+  });
+
+  it("prices a stored Lighter row by its environment, market id and symbol, and gives its alerts their unit", async () => {
+    const f = fake({ quotes: [lighterQuote(PEPE_CORE, "0.0036", "USDC", "1000PEPE")] });
+    await addToWatchlist({ venue: "lighter", environment: "core", market: "1000PEPE" }, f.deps);
+    await setPriceAlert(lighterAlert(), f.deps);
+    f.priced.length = 0;
+    const snapshot = await readWatchlist({}, f.deps);
+    expect(f.priced).toEqual([[{ kind: "lighter_perp", environment: "core", marketId: 4, symbol: "1000PEPE" }]]);
+    expect(snapshot.items[0]).toMatchObject({ priceStatus: "priced", bundleSize: 1000 });
+    expect(snapshot.activeAlerts[0]).toMatchObject({ bundleSize: 1000, quoteAsset: "USDC" });
   });
 });

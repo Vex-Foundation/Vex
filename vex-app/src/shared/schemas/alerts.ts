@@ -45,6 +45,8 @@ export const alertRefusalReasonSchema = z.enum([
   "too_many_alerts",
   "watchlist_full",
   "not_found",
+  "unknown_market",
+  "market_inactive",
 ]);
 export type AlertRefusalReason = z.infer<typeof alertRefusalReasonSchema>;
 
@@ -78,6 +80,8 @@ export const priceAlertDtoSchema = z
     assetKey,
     label: z.string().min(1).max(ALERT_LABEL_MAX_CHARS),
     quoteAsset,
+    /** Base units per market unit on a verified bundled Lighter market ("1000PEPE": 1000), else `null`. */
+    bundleSize: z.number().int().positive().nullable(),
     condition: priceAlertConditionSchema,
     value: decimalText,
     referencePrice: decimalText,
@@ -135,6 +139,7 @@ export const watchlistItemDtoSchema = z
     address: tokenAddress,
     label: z.string().min(1).max(ALERT_LABEL_MAX_CHARS),
     quoteAsset,
+    bundleSize: z.number().int().positive().nullable(),
     createdAt: isoTime,
     quote: watchlistQuoteDtoSchema.nullable(),
     /** `no_price`: no pool we act on; `unavailable`: the read failed this time. */

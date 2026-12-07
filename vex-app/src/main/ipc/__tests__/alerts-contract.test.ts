@@ -66,6 +66,16 @@ function deps(): AlertServiceDeps {
       ]),
       failed: { dex: [], lighter: [] },
     }),
+    resolveLighterMarket: async () => ({
+      ok: true,
+      environment: "rhc",
+      marketId: 1,
+      symbol: "BTC",
+      kind: "lighter_perp",
+      quoteAsset: "USDG",
+      assetKey: "lighter:rhc:1",
+      bundle: null,
+    }),
     repo: {
       listWatchlist: async () => [...watchlist],
       addWatchlistItem: async (input) => {
@@ -102,13 +112,13 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
   it("setPriceAlert, a refusal, cancel and the snapshot", async () => {
     const d = deps();
     const set = await setPriceAlert(
-      { chain: "base", tokenAddress: WETH, condition: "rises_pct", value: "10", note: "breakout", origin: "app" },
+      { venue: "dex", chain: "base", tokenAddress: WETH, condition: "rises_pct", value: "10", note: "breakout", origin: "app" },
       d,
     );
     expect(setPriceAlertResultSchema.safeParse(set).success).toBe(true);
 
     const refused = await setPriceAlert(
-      { chain: "base", tokenAddress: WETH, condition: "above", value: "3000", origin: "app" },
+      { venue: "dex", chain: "base", tokenAddress: WETH, condition: "above", value: "3000", origin: "app" },
       d,
     );
     expect(alertRefusalSchema.safeParse(refused).success).toBe(true);
@@ -117,7 +127,7 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
     const cancelled = await cancelPriceAlert({ alertId: set.alert.id }, d);
     expect(cancelPriceAlertResultSchema.safeParse(cancelled).success).toBe(true);
 
-    const added = await addToWatchlist({ chain: "base", tokenAddress: WETH }, d);
+    const added = await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, d);
     expect(editWatchlistResultSchema.safeParse(added.ok ? { ...added, action: "add" } : added).success).toBe(true);
 
     const snapshot = await readWatchlist({}, d);
@@ -148,6 +158,22 @@ describe("F01 contract: engine output parses with the shared schemas", () => {
       ...snapshot,
       items: [{ ...snapshot.items[0], quoteAsset: "US DG" }],
     }).success).toBe(false);
+  });
+
+  it("a Lighter alert, its refusals and its view parse", async () => {
+    const d = deps();
+    const set = await setPriceAlert(
+      { venue: "lighter", environment: "rhc", market: "BTC", condition: "above", value: "100000", origin: "chat" },
+      d,
+    );
+    expect(set).toMatchObject({ ok: true, price: "90100.5", quoteAsset: "USDG" });
+    expect(setPriceAlertResultSchema.safeParse(set).success).toBe(true);
+    const snapshot = await readWatchlist({}, d);
+    expect(watchlistSnapshotSchema.safeParse(snapshot).success).toBe(true);
+    expect(snapshot.activeAlerts[0]).toMatchObject({ assetKind: "lighter_perp", quoteAsset: "USDG", bundleSize: null });
+    for (const reason of ["unknown_market", "market_inactive"] as const) {
+      expect(alertRefusalSchema.safeParse({ ok: false, reason, message: "No such market." }).success).toBe(true);
+    }
   });
 
   it("acknowledgeFired", async () => {

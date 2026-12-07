@@ -65,7 +65,7 @@ describe("Watchlist", () => {
   it("adds a token with the user's label", async () => {
     mockAdd.mockResolvedValue({ ok: true, item: { assetKey: `base:${WETH}` }, created: true });
     const result = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH, label: "My WETH" }, context);
-    expect(mockAdd).toHaveBeenCalledWith({ chain: "base", tokenAddress: WETH, label: "My WETH" });
+    expect(mockAdd).toHaveBeenCalledWith({ venue: "dex", chain: "base", tokenAddress: WETH, label: "My WETH" });
     expect(JSON.parse(result.output)).toEqual({ item: { assetKey: `base:${WETH}` }, created: true });
     expect(result.actionKind).toBeUndefined();
   });
@@ -106,6 +106,7 @@ describe("PriceAlert", () => {
       context,
     );
     expect(mockSet).toHaveBeenCalledWith({
+      venue: "dex",
       chain: "base",
       tokenAddress: WETH,
       condition: "above",

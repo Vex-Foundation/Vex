@@ -6,6 +6,13 @@
  * refusals are identical whichever way an alert is made. Nothing here trades,
  * signs or touches a wallet: an alert only notifies.
  *
+ * An asset is a DEX token (`{ venue: "dex", chain, tokenAddress }`) or a
+ * Lighter perp or spot market (`{ venue: "lighter", environment, market }`).
+ * A Lighter market is resolved against its environment's catalogue, stored
+ * under its catalogue symbol as its label, priced in its own quote asset
+ * (never USD) and, on a verified bundled market, in its own units
+ * (`bundleSize`). The limits and the dedupe are the same for both.
+ *
  * Refusals are values, never throws: `{ ok: false, reason, message }`, where
  * `reason` is a fixed code ({@link AlertRefusalReason}) and `message` a plain
  * sentence a tool result or the page can show as is.
@@ -28,7 +35,10 @@ import {
   parseAlertValue,
   type PriceAlertCondition,
 } from "./condition.js";
-import { assetKeyOf, type PriceAsset } from "./price-source.js";
+import { lighterEnvironmentName, resolveLighterMarket, type ResolveLighterMarketInput } from "./lighter-market.js";
+import type { LighterCatalogueOptions } from "./lighter-price-source.js";
+import { lighterBundleUnit } from "./lighter-units.js";
+import { assetKeyOf } from "./price-source.js";
 import {
   allFailed,
   priceAssets as readPrices,
@@ -57,6 +67,8 @@ export const ALERT_REFUSAL_REASONS = [
   "too_many_alerts",
   "watchlist_full",
   "not_found",
+  "unknown_market",
+  "market_inactive",
 ] as const;
 export type AlertRefusalReason = (typeof ALERT_REFUSAL_REASONS)[number];
 
@@ -66,7 +78,10 @@ export interface AlertRefusal {
   readonly message: string;
 }
 
-export type PriceAlertView = PriceAlertRow;
+export interface PriceAlertView extends PriceAlertRow {
+  /** Base units per market unit on a verified bundled Lighter market ("1000PEPE": 1000), else `null`. */
+  readonly bundleSize: number | null;
+}
 
 /** A token's quote: its USD price from the pool the wake watch acts on. */
 export interface DexQuoteView {
@@ -105,6 +120,8 @@ export interface WatchlistItemView {
   readonly label: string;
   /** What the price is in: `null` on a token (USD), the quote asset on a Lighter market. */
   readonly quoteAsset: string | null;
+  /** Base units per market unit on a verified bundled Lighter market, else `null`. */
+  readonly bundleSize: number | null;
   readonly createdAt: string;
   readonly quote: WatchlistQuoteView | null;
   /** `no_price`: no pool we act on; `unavailable`: the read failed this time. */
@@ -136,12 +153,17 @@ export interface AlertServiceDeps {
     assets: readonly PricedAsset[],
     options?: { readonly signal?: AbortSignal },
   ) => Promise<PriceAssetsResult>;
+  readonly resolveLighterMarket: (
+    input: ResolveLighterMarketInput,
+    options?: LighterCatalogueOptions,
+  ) => ReturnType<typeof resolveLighterMarket>;
   readonly now: () => Date;
 }
 
 const DEFAULT_DEPS: AlertServiceDeps = {
   repo: alertRepo,
   priceAssets: (assets, options) => readPrices(assets, options),
+  resolveLighterMarket,
   now: () => new Date(),
 };
 
@@ -154,11 +176,24 @@ function refuse(reason: AlertRefusalReason, message: string): AlertRefusal {
 const CHAIN_NOTE =
   "Alerts and the watchlist cover the EVM chains Vex swaps on (ethereum, base, arbitrum, bsc and the rest) and solana.";
 
-interface ResolvedAsset extends PriceAsset {
+/** What the user names: a DEX token by chain and address, or a Lighter market by environment and symbol. */
+export type AlertAssetInput =
+  | { readonly venue: "dex"; readonly chain: string; readonly tokenAddress: string }
+  | { readonly venue: "lighter"; readonly environment: string; readonly market: string };
+
+/** An asset resolved to what a row stores and what it prices as. */
+interface ResolvedAsset {
+  readonly assetKind: AlertAssetKind;
+  readonly chain: string;
+  readonly address: string;
   readonly assetKey: string;
+  readonly quoteAsset: string | null;
+  /** The Lighter catalogue symbol, the label a Lighter row is always stored under; `null` on a token. */
+  readonly symbol: string | null;
+  readonly priced: PricedAsset;
 }
 
-function resolveAsset(chain: string, tokenAddress: string): ResolvedAsset | AlertRefusal {
+function resolveToken(chain: string, tokenAddress: string): ResolvedAsset | AlertRefusal {
   const resolved = resolveWatchChain(chain);
   if (resolved === null) {
     return refuse("unsupported_chain", `"${chain.slice(0, 40)}" is not a supported chain. ${CHAIN_NOTE}`);
@@ -169,7 +204,55 @@ function resolveAsset(chain: string, tokenAddress: string): ResolvedAsset | Aler
   }
   const address = normalizeAddressForFamily(resolved.family, trimmed);
   const asset = { chain: resolved.slug, address };
-  return { ...asset, assetKey: assetKeyOf(asset) };
+  return {
+    assetKind: "token",
+    chain: asset.chain,
+    address,
+    assetKey: assetKeyOf(asset),
+    quoteAsset: null,
+    symbol: null,
+    priced: { kind: "token", chain: asset.chain, address },
+  };
+}
+
+async function resolveAsset(input: AlertAssetInput, deps: AlertServiceDeps): Promise<ResolvedAsset | AlertRefusal> {
+  if (input.venue === "dex") return resolveToken(input.chain, input.tokenAddress);
+  const market = await deps.resolveLighterMarket({ environment: input.environment, market: input.market });
+  if (!market.ok) return refuse(market.reason, market.message);
+  return {
+    assetKind: market.kind,
+    chain: market.environment,
+    address: String(market.marketId),
+    assetKey: market.assetKey,
+    quoteAsset: market.quoteAsset,
+    symbol: market.symbol,
+    priced: { kind: market.kind, environment: market.environment, marketId: market.marketId, symbol: market.symbol },
+  };
+}
+
+/** Base units per market unit, for a Lighter row on a verified bundled market. */
+function bundleSizeOf(row: { readonly assetKind: AlertAssetKind; readonly chain: string; readonly address: string; readonly label: string }): number | null {
+  if (row.assetKind === "token") return null;
+  return lighterBundleUnit(row.chain, row.address, row.label)?.size ?? null;
+}
+
+function alertView(row: PriceAlertRow): PriceAlertView {
+  return { ...row, bundleSize: bundleSizeOf(row) };
+}
+
+/** "Lighter RHC" or the chain slug, for a sentence. */
+function placeOf(asset: ResolvedAsset): string {
+  return asset.assetKind === "token" ? asset.chain : `Lighter ${lighterEnvironmentName(asset.chain === "rhc" ? "rhc" : "core")}`;
+}
+
+/** "0.0036 USDC per 1,000 PEPE", "3500 USD": a price in its own terms. */
+function priceWords(price: string, asset: ResolvedAsset, quoteAsset: string): string {
+  const unit = asset.assetKind === "token" || asset.symbol === null
+    ? null
+    : lighterBundleUnit(asset.chain, asset.address, asset.symbol);
+  return unit === null
+    ? `${price} ${quoteAsset}`
+    : `${price} ${quoteAsset} per ${unit.size.toLocaleString("en-US")} ${unit.base}`;
 }
 
 function isRefusal(value: unknown): value is AlertRefusal {
@@ -214,10 +297,6 @@ function quoteView(quote: AssetQuote): WatchlistQuoteView {
   };
 }
 
-function tokenAsset(asset: PriceAsset): PricedAsset {
-  return { kind: "token", chain: asset.chain, address: asset.address };
-}
-
 function itemView(row: WatchlistItemRow, prices: PriceAssetsResult): WatchlistItemView {
   const quote = prices.quotes.get(row.assetKey);
   const status: WatchlistPriceStatus = quote !== undefined
@@ -230,6 +309,7 @@ function itemView(row: WatchlistItemRow, prices: PriceAssetsResult): WatchlistIt
     address: row.address,
     label: row.label,
     quoteAsset: row.quoteAsset,
+    bundleSize: bundleSizeOf(row),
     createdAt: row.createdAt,
     quote: quote === undefined ? null : quoteView(quote),
     priceStatus: status,
@@ -243,7 +323,7 @@ export interface ReadWatchlistOptions {
   readonly firedLimit?: number;
 }
 
-/** Followed tokens with live prices, active alerts, recent fired alerts and the limits. */
+/** Followed assets with live prices, active alerts, recent fired alerts and the limits. */
 export async function readWatchlist(
   options: ReadWatchlistOptions = {},
   deps: AlertServiceDeps = DEFAULT_DEPS,
@@ -260,8 +340,8 @@ export async function readWatchlist(
   const prices = await deps.priceAssets(assets, options.signal === undefined ? {} : { signal: options.signal });
   return {
     items: items.map((item) => itemView(item, prices)),
-    activeAlerts,
-    firedAlerts,
+    activeAlerts: activeAlerts.map(alertView),
+    firedAlerts: firedAlerts.map(alertView),
     limits: { watchlist: WATCHLIST_LIMIT, activeAlerts: ACTIVE_ALERT_LIMIT },
     pricedAt: deps.now().toISOString(),
   };
@@ -269,44 +349,42 @@ export async function readWatchlist(
 
 // ── Watchlist edits ─────────────────────────────────────────────────
 
-export interface AddToWatchlistInput {
-  readonly chain: string;
-  readonly tokenAddress: string;
-  readonly label?: string;
-}
+/** `label` applies to a token; a Lighter market is always labelled by its catalogue symbol. */
+export type AddToWatchlistInput = AlertAssetInput & { readonly label?: string };
 
 export type AddToWatchlistResult =
   | { readonly ok: true; readonly item: WatchlistItemView; readonly created: boolean }
   | AlertRefusal;
 
 /**
- * Follow a token. The label is the user's own words, else the pool's symbol,
- * else a short address. Following a token again returns it (`created: false`).
+ * Follow a token or a Lighter market. A token's label is the user's own
+ * words, else the pool's symbol, else a short address; a Lighter market's is
+ * its catalogue symbol. Following an asset again returns it (`created: false`).
  */
 export async function addToWatchlist(
   input: AddToWatchlistInput,
   deps: AlertServiceDeps = DEFAULT_DEPS,
 ): Promise<AddToWatchlistResult> {
-  const asset = resolveAsset(input.chain, input.tokenAddress);
-  if (isRefusal(asset)) return asset;
   const label = ownLabel(input.label);
   if (isRefusal(label)) return label;
+  const asset = await resolveAsset(input, deps);
+  if (isRefusal(asset)) return asset;
 
-  const prices = await deps.priceAssets([tokenAsset(asset)]);
+  const prices = await deps.priceAssets([asset.priced]);
   const quote = prices.quotes.get(asset.assetKey);
   const added = await deps.repo.addWatchlistItem(
     {
-      assetKind: "token",
+      assetKind: asset.assetKind,
       chain: asset.chain,
       address: asset.address,
       assetKey: asset.assetKey,
-      label: label ?? quote?.symbol ?? shortAddress(asset.address),
-      quoteAsset: null,
+      label: asset.symbol ?? label ?? quote?.symbol ?? shortAddress(asset.address),
+      quoteAsset: asset.quoteAsset,
     },
     WATCHLIST_LIMIT,
   );
   if (!added.ok) {
-    return refuse("watchlist_full", `The watchlist holds at most ${WATCHLIST_LIMIT} tokens. Remove one first.`);
+    return refuse("watchlist_full", `The watchlist holds at most ${WATCHLIST_LIMIT} assets. Remove one first.`);
   }
   return { ok: true, item: itemView(added.item, prices), created: added.created };
 }
@@ -320,22 +398,24 @@ export async function removeFromWatchlist(
   const removed = await deps.repo.removeWatchlistItem(input.assetKey);
   return removed
     ? { ok: true, assetKey: input.assetKey }
-    : refuse("not_found", "That token is not on the watchlist.");
+    : refuse("not_found", "That asset is not on the watchlist.");
 }
 
 // ── Alerts ──────────────────────────────────────────────────────────
 
-export interface SetPriceAlertInput {
-  readonly chain: string;
-  readonly tokenAddress: string;
+export type SetPriceAlertInput = AlertAssetInput & {
   readonly condition: PriceAlertCondition;
-  /** A USD price for above/below, a percent for rises_pct/falls_pct. */
+  /**
+   * A price for above/below (USD on a token; the quote asset, in the market's
+   * own units, on a Lighter market), a percent for rises_pct/falls_pct.
+   */
   readonly value: string;
   readonly note?: string;
+  /** Applies to a token; a Lighter market is always labelled by its catalogue symbol. */
   readonly label?: string;
   readonly origin: PriceAlertOrigin;
   readonly sessionId?: string | null;
-}
+};
 
 export type SetPriceAlertResult =
   | {
@@ -352,7 +432,7 @@ export type SetPriceAlertResult =
   | AlertRefusal;
 
 const VALUE_RULE =
-  "The value is a plain positive number: a USD price for above/below, or a percent for rises_pct (at most 1000) and falls_pct (below 100).";
+  "The value is a plain positive number: a price for above/below (USD on a token, the quote asset on a Lighter market), or a percent for rises_pct (at most 1000) and falls_pct (below 100).";
 
 /**
  * Set an alert that notifies once. Reads the price once: `no_price` when
@@ -362,8 +442,6 @@ export async function setPriceAlert(
   input: SetPriceAlertInput,
   deps: AlertServiceDeps = DEFAULT_DEPS,
 ): Promise<SetPriceAlertResult> {
-  const asset = resolveAsset(input.chain, input.tokenAddress);
-  if (isRefusal(asset)) return asset;
   if (!isPriceAlertCondition(input.condition)) {
     return refuse("invalid_value", "The condition is one of above, below, rises_pct or falls_pct.");
   }
@@ -375,21 +453,26 @@ export async function setPriceAlert(
   }
   const label = ownLabel(input.label);
   if (isRefusal(label)) return label;
+  const asset = await resolveAsset(input, deps);
+  if (isRefusal(asset)) return asset;
 
-  const prices = await deps.priceAssets([tokenAsset(asset)]);
+  const prices = await deps.priceAssets([asset.priced]);
   const quote = prices.quotes.get(asset.assetKey);
   if (quote === undefined || !isPositiveDecimal(quote.priceDecimal)) {
+    const failed = allFailed(prices).includes(asset.assetKey);
     return refuse(
       "no_price",
-      allFailed(prices).includes(asset.assetKey)
+      failed
         ? "The price could not be read just now. Try again in a moment."
-        : `No DEX pool prices this token on ${asset.chain}, so there is nothing to alert on. Check the address and chain.`,
+        : asset.assetKind === "token"
+          ? `No DEX pool prices this token on ${asset.chain}, so there is nothing to alert on. Check the address and chain.`
+          : `${asset.symbol ?? "That market"} on ${placeOf(asset)} has no ${asset.assetKind === "lighter_perp" ? "mark price" : "last trade"} just now, so there is nothing to alert on.`,
     );
   }
   if (alreadyPast(input.condition, value, quote.priceDecimal)) {
     return refuse(
       "already_past",
-      `The price is already ${input.condition} ${formatAlertDecimal(value)}: it is ${quote.price} ${quote.quoteAsset} now.`,
+      `The price is already ${input.condition} ${formatAlertDecimal(value)}: it is ${priceWords(quote.price, asset, quote.quoteAsset)} now.`,
     );
   }
   const level = alertLevel(input.condition, value, quote.priceDecimal);
@@ -397,12 +480,12 @@ export async function setPriceAlert(
 
   const created = await deps.repo.createAlert(
     {
-      assetKind: "token",
+      assetKind: asset.assetKind,
       chain: asset.chain,
       address: asset.address,
       assetKey: asset.assetKey,
-      label: label ?? quote.symbol ?? shortAddress(asset.address),
-      quoteAsset: null,
+      label: asset.symbol ?? label ?? quote.symbol ?? shortAddress(asset.address),
+      quoteAsset: asset.quoteAsset,
       condition: input.condition,
       value: formatAlertDecimal(value),
       referencePrice: quote.price,
@@ -420,7 +503,7 @@ export async function setPriceAlert(
   return {
     ok: true,
     status: created.created ? "created" : "already_set",
-    alert: created.alert,
+    alert: alertView(created.alert),
     price: quote.price,
     quoteAsset: quote.quoteAsset,
     ...(quote.source === "dex" ? { priceUsd: quote.price } : {}),
@@ -439,7 +522,7 @@ export async function cancelPriceAlert(
   const cancelled = await deps.repo.cancelAlert(id);
   return cancelled === null
     ? refuse("not_found", "No waiting alert has that id.")
-    : { ok: true, alert: cancelled };
+    : { ok: true, alert: alertView(cancelled) };
 }
 
 export interface AcknowledgeFiredInput {
