@@ -17,6 +17,16 @@ const mockRemove = vi.fn();
 const mockSet = vi.fn();
 const mockCancel = vi.fn();
 vi.mock("@vex-agent/alerts/service.js", () => ({
+  WATCHLIST_BATCH_LIMIT: 10,
+  // The batch runs each item through the single-item calls, in order, as the
+  // real service does; the tool's contract is what reaches them.
+  editWatchlist: async (input: { add?: unknown[]; remove?: string[] }) => {
+    const removed: unknown[] = [];
+    for (const assetKey of input.remove ?? []) removed.push(await mockRemove({ assetKey }));
+    const added: unknown[] = [];
+    for (const add of input.add ?? []) added.push(await mockAdd(add));
+    return { added, removed };
+  },
   readWatchlist: (...a: unknown[]) => mockRead(...a),
   addToWatchlist: (...a: unknown[]) => mockAdd(...a),
   removeFromWatchlist: (...a: unknown[]) => mockRemove(...a),
@@ -62,49 +72,92 @@ describe("Watchlist", () => {
     expect(mockRead).toHaveBeenCalledWith({ signal: controller.signal });
   });
 
-  it("adds a token with the user's label", async () => {
+  it("adds a token with the user's label, one result per asset", async () => {
     mockAdd.mockResolvedValue({ ok: true, item: { assetKey: `base:${WETH}` }, created: true });
-    const result = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH, label: "My WETH" }, context);
+    const result = await handleWatchlist({ action: "add", assets: [{ chain: "base", tokenAddress: WETH, label: "My WETH" }] }, context);
     expect(mockAdd).toHaveBeenCalledWith({ venue: "dex", chain: "base", tokenAddress: WETH, label: "My WETH" });
-    expect(JSON.parse(result.output)).toEqual({ item: { assetKey: `base:${WETH}` }, created: true });
+    expect(JSON.parse(result.output)).toEqual({ results: [{ ok: true, item: { assetKey: `base:${WETH}` }, created: true }] });
     expect(result.actionKind).toBeUndefined();
   });
 
-  it("renders a refusal as one sentence naming its reason", async () => {
+  it("renders a wholly refused call as one sentence naming its reason", async () => {
     mockAdd.mockResolvedValue({ ok: false, reason: "watchlist_full", message: "The watchlist holds at most 30 tokens." });
-    const result = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH }, context);
+    const result = await handleWatchlist({ action: "add", assets: [{ chain: "base", tokenAddress: WETH }] }, context);
     expect(result.success).toBe(false);
     expect(result.output).toBe("Watchlist: watchlist_full. The watchlist holds at most 30 tokens.");
   });
 
-  it("removes by asset key", async () => {
-    mockRemove.mockResolvedValue({ ok: true, assetKey: `base:${WETH}` });
-    const result = await handleWatchlist({ action: "remove", assetKey: `base:${WETH}` }, context);
-    expect(mockRemove).toHaveBeenCalledWith({ assetKey: `base:${WETH}` });
+  it("adds Lighter markets and tokens in one call, and one refusal does not drop the rest", async () => {
+    mockAdd
+      .mockResolvedValueOnce({ ok: true, item: { assetKey: "lighter:rhc:1" }, created: true })
+      .mockResolvedValueOnce({ ok: false, reason: "unknown_market", message: "Lighter RHC has no market NOPE." })
+      .mockResolvedValueOnce({ ok: true, item: { assetKey: `base:${WETH}` }, created: false });
+    const result = await handleWatchlist({
+      action: "add",
+      assets: [
+        { venue: "lighter", environment: "rhc", market: "BTC" },
+        { venue: "lighter", environment: "rhc", market: "NOPE" },
+        { chain: "base", tokenAddress: WETH },
+      ],
+    }, context);
+    expect(mockAdd.mock.calls.map(([input]) => input)).toEqual([
+      { venue: "lighter", environment: "rhc", market: "BTC" },
+      { venue: "lighter", environment: "rhc", market: "NOPE" },
+      { venue: "dex", chain: "base", tokenAddress: WETH },
+    ]);
     expect(result.success).toBe(true);
+    expect(JSON.parse(result.output)).toEqual({ results: [
+      { ok: true, item: { assetKey: "lighter:rhc:1" }, created: true },
+      { ok: false, refusal: "Watchlist: unknown_market. Lighter RHC has no market NOPE." },
+      { ok: true, item: { assetKey: `base:${WETH}` }, created: false },
+    ] });
+  });
+
+  it("removes up to 10 by asset key, one result each", async () => {
+    mockRemove
+      .mockResolvedValueOnce({ ok: true, assetKey: `base:${WETH}` })
+      .mockResolvedValueOnce({ ok: false, reason: "not_found", message: "That asset is not on the watchlist." });
+    const result = await handleWatchlist({ action: "remove", assetKeys: [`base:${WETH}`, "lighter:rhc:1"] }, context);
+    expect(mockRemove.mock.calls.map(([input]) => input)).toEqual([{ assetKey: `base:${WETH}` }, { assetKey: "lighter:rhc:1" }]);
+    expect(JSON.parse(result.output)).toEqual({ results: [
+      { ok: true, assetKey: `base:${WETH}` },
+      { ok: false, refusal: "Watchlist: not_found. That asset is not on the watchlist." },
+    ] });
+  });
+
+  it("refuses more than 10 adds or removes, or none, before touching the service", async () => {
+    const eleven = Array.from({ length: 11 }, () => ({ chain: "base", tokenAddress: WETH }));
+    expect((await handleWatchlist({ action: "add", assets: eleven }, context)).output).toMatch(/at most 10 assets/);
+    const keys = Array.from({ length: 11 }, () => `base:${WETH}`);
+    expect((await handleWatchlist({ action: "remove", assetKeys: keys }, context)).output).toMatch(/at most 10 assetKeys/);
+    expect((await handleWatchlist({ action: "add", assets: [] }, context)).success).toBe(false);
+    expect(mockAdd).not.toHaveBeenCalled();
+    expect(mockRemove).not.toHaveBeenCalled();
   });
 
   it("refuses add without a token address before touching the service", async () => {
-    const result = await handleWatchlist({ action: "add", chain: "base" }, context);
+    const result = await handleWatchlist({ action: "add", assets: [{ chain: "base" }] }, context);
     expect(result.success).toBe(false);
-    expect(result.output).toMatch(/^Watchlist: /);
+    expect(result.output).toBe("Watchlist: assets[0]: tokenAddress is required for add");
     expect(mockAdd).not.toHaveBeenCalled();
   });
 
-  it("follows a Lighter market by environment and market", async () => {
-    mockAdd.mockResolvedValue({ ok: true, item: { assetKey: "lighter:rhc:1" }, created: true });
-    const result = await handleWatchlist({ action: "add", venue: "lighter", environment: "rhc", market: "BTC" }, context);
-    expect(mockAdd).toHaveBeenCalledWith({ venue: "lighter", environment: "rhc", market: "BTC" });
-    expect(JSON.parse(result.output)).toEqual({ item: { assetKey: "lighter:rhc:1" }, created: true });
+  it("refuses a Lighter add without its market, and mixed venue fields, writing none of the batch", async () => {
+    const missing = await handleWatchlist({ action: "add", assets: [{ venue: "lighter", environment: "core" }] }, context);
+    expect(missing.output).toBe("Watchlist: assets[0]: market is required for a Lighter add (e.g. 'BTC' or 'ETH/USDC')");
+    const mixed = await handleWatchlist({
+      action: "add",
+      assets: [{ venue: "lighter", environment: "rhc", market: "BTC" }, { chain: "base", tokenAddress: WETH, market: "BTC" }],
+    }, context);
+    expect(mixed.output).toBe("Watchlist: assets[1]: environment and market are for venue 'lighter'; set venue 'lighter' for a Lighter market");
+    const crossed = await handleWatchlist({ action: "add", assets: [{ venue: "lighter", environment: "rhc", market: "BTC", chain: "base" }] }, context);
+    expect(crossed.success).toBe(false);
+    expect(mockAdd).not.toHaveBeenCalled();
   });
 
-  it("refuses a Lighter add without its market, and mixed venue fields, before touching the service", async () => {
-    const missing = await handleWatchlist({ action: "add", venue: "lighter", environment: "core" }, context);
-    expect(missing.output).toBe("Watchlist: market is required for a Lighter add (e.g. 'BTC' or 'ETH/USDC')");
-    const mixed = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH, market: "BTC" }, context);
-    expect(mixed.output).toBe("Watchlist: environment and market are for venue 'lighter'; set venue 'lighter' for a Lighter market");
-    const crossed = await handleWatchlist({ action: "add", venue: "lighter", environment: "rhc", market: "BTC", chain: "base" }, context);
-    expect(crossed.success).toBe(false);
+  it("refuses the single-asset fields of the old shape", async () => {
+    const result = await handleWatchlist({ action: "add", chain: "base", tokenAddress: WETH }, context);
+    expect(result.success).toBe(false);
     expect(mockAdd).not.toHaveBeenCalled();
   });
 

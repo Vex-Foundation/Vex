@@ -4,10 +4,12 @@ import type { PriceAlertRow, WatchlistItemRow } from "@vex-agent/db/repos/price-
 import type { AssetQuote, PriceAssetsResult } from "@vex-agent/alerts/prices.js";
 import {
   ACTIVE_ALERT_LIMIT,
+  WATCHLIST_BATCH_LIMIT,
   WATCHLIST_LIMIT,
   acknowledgeFired,
   addToWatchlist,
   cancelPriceAlert,
+  editWatchlist,
   readWatchlist,
   removeFromWatchlist,
   setPriceAlert,
@@ -324,6 +326,51 @@ describe("watchlist", () => {
     await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: WETH }, f.deps);
     expect(await removeFromWatchlist({ assetKey: WETH_KEY }, f.deps)).toMatchObject({ ok: true });
     expect(await removeFromWatchlist({ assetKey: WETH_KEY }, f.deps)).toMatchObject({ ok: false, reason: "not_found" });
+  });
+});
+
+describe("editWatchlist", () => {
+  it("adds and removes several assets in one call, one result each, and one refusal drops nothing else", async () => {
+    const f = fake({ quotes: [quote(WETH_KEY, "3500")] });
+    await addToWatchlist({ venue: "lighter", environment: "rhc", market: "ETH" }, f.deps);
+    const result = await editWatchlist({
+      remove: ["lighter:rhc:0", "lighter:rhc:999"],
+      add: [
+        { venue: "dex", chain: "base", tokenAddress: WETH },
+        { venue: "lighter", environment: "rhc", market: "NOPE" },
+        { venue: "lighter", environment: "rhc", market: "BTC" },
+        { venue: "dex", chain: "base", tokenAddress: "nope" },
+      ],
+    }, f.deps);
+    expect(result.removed).toMatchObject([{ ok: true, assetKey: "lighter:rhc:0" }, { ok: false, reason: "not_found" }]);
+    expect(result.added).toMatchObject([
+      { ok: true, created: true, item: { assetKey: WETH_KEY } },
+      { ok: false, reason: "unknown_market" },
+      { ok: true, created: true, item: { assetKey: "lighter:rhc:1" } },
+      { ok: false, reason: "invalid_address" },
+    ]);
+    expect((await readWatchlist({}, f.deps)).items.map((item) => item.assetKey).sort()).toEqual([WETH_KEY, "lighter:rhc:1"].sort());
+  });
+
+  it("still checks the limit on every insert of a batch", async () => {
+    const f = fake();
+    for (let n = 0; n < WATCHLIST_LIMIT - 1; n++) {
+      await addToWatchlist({ venue: "dex", chain: "base", tokenAddress: `0x${n.toString(16).padStart(40, "0")}` }, f.deps);
+    }
+    const result = await editWatchlist({
+      add: [
+        { venue: "dex", chain: "base", tokenAddress: WETH },
+        { venue: "lighter", environment: "rhc", market: "BTC" },
+      ],
+    }, f.deps);
+    expect(result.added).toMatchObject([{ ok: true }, { ok: false, reason: "watchlist_full" }]);
+  });
+
+  it("refuses more than 10 adds or removes before touching anything", async () => {
+    const f = fake();
+    const eleven = Array.from({ length: WATCHLIST_BATCH_LIMIT + 1 }, () => WETH_KEY);
+    await expect(editWatchlist({ remove: eleven }, f.deps)).rejects.toThrow(RangeError);
+    expect(WATCHLIST_BATCH_LIMIT).toBe(10);
   });
 });
 

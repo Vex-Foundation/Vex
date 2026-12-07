@@ -9,9 +9,10 @@
 import { z } from "zod";
 
 import {
-  addToWatchlist,
+  WATCHLIST_BATCH_LIMIT,
+  editWatchlist,
   readWatchlist,
-  removeFromWatchlist,
+  type AddToWatchlistInput,
   type AlertAssetInput,
   type AlertRefusal,
 } from "@vex-agent/alerts/service.js";
@@ -63,16 +64,21 @@ export function assetInputOf(args: AssetArgs, action: string): AlertAssetInput |
   return { venue: "dex", chain: args.chain, tokenAddress: args.tokenAddress };
 }
 
+const AddItem = z.object({ ...ASSET_ARG_FIELDS, label: z.string().trim().min(1).optional() }).strict();
+
 const WatchlistArgs = z.discriminatedUnion("action", [
   z.object({ action: z.literal("list") }).strict(),
   z.object({
     action: z.literal("add"),
-    ...ASSET_ARG_FIELDS,
-    label: z.string().trim().min(1).optional(),
+    assets: z.array(AddItem)
+      .min(1, { message: "assets is required for add (1 to 10)" })
+      .max(WATCHLIST_BATCH_LIMIT, { message: `add takes at most ${WATCHLIST_BATCH_LIMIT} assets per call` }),
   }).strict(),
   z.object({
     action: z.literal("remove"),
-    assetKey: z.string().trim().min(1, { message: "assetKey is required for remove (from list)" }),
+    assetKeys: z.array(z.string().trim().min(1))
+      .min(1, { message: "assetKeys is required for remove (1 to 10, from list)" })
+      .max(WATCHLIST_BATCH_LIMIT, { message: `remove takes at most ${WATCHLIST_BATCH_LIMIT} assetKeys per call` }),
   }).strict(),
 ]);
 
@@ -97,15 +103,32 @@ export async function handleWatchlist(
   }
 
   if (args.action === "add") {
-    const asset = assetInputOf(args, "add");
-    if (typeof asset === "string") return fail(`Watchlist: ${asset}`);
-    const result = await addToWatchlist({
-      ...asset,
-      ...(args.label === undefined ? {} : { label: args.label }),
-    });
-    return result.ok ? ok({ item: result.item, created: result.created }) : fail(refusalText("Watchlist", result));
+    // Every item is checked before any is written: a malformed item is the
+    // model's mistake in the call, so the call is refused whole and nothing
+    // half-lands. A service refusal (full, unknown market) is per item.
+    const inputs: AddToWatchlistInput[] = [];
+    for (const [index, item] of args.assets.entries()) {
+      const asset = assetInputOf(item, "add");
+      if (typeof asset === "string") return fail(`Watchlist: assets[${index}]: ${asset}`);
+      inputs.push({ ...asset, ...(item.label === undefined ? {} : { label: item.label }) });
+    }
+    const { added } = await editWatchlist({ add: inputs });
+    return batchResult(added.map((result) =>
+      result.ok ? { ok: true, item: result.item, created: result.created } : { ok: false, refusal: refusalText("Watchlist", result) }));
   }
 
-  const removed = await removeFromWatchlist({ assetKey: args.assetKey });
-  return removed.ok ? ok({ assetKey: removed.assetKey }) : fail(refusalText("Watchlist", removed));
+  const { removed } = await editWatchlist({ remove: args.assetKeys });
+  return batchResult(removed.map((result) =>
+    result.ok ? { ok: true, assetKey: result.assetKey } : { ok: false, refusal: refusalText("Watchlist", result) }));
+}
+
+/**
+ * One result per item, in order. The call succeeds when any item did; when
+ * every item was refused it fails, so a wholly refused edit never reads as done.
+ */
+function batchResult(results: ReadonlyArray<{ readonly ok: boolean } & Record<string, unknown>>): ToolResult {
+  if (results.every((result) => !result.ok)) {
+    return fail(results.map((result) => String(result["refusal"])).join(" "));
+  }
+  return ok({ results });
 }

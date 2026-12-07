@@ -31,18 +31,20 @@ const MARKET: JsonSchemaProperty = { type: "string", description: "lighter: 'BTC
 export const PRICE_ALERT_TOOLS: readonly ToolDef[] = [
   {
     name: "Watchlist", kind: "internal", mutating: false, pressureSafety: "read_only", actionKind: "local_write",
-    description: "Read or edit the user's watchlist: the tokens and Lighter markets they follow on the Watchlist page. Use this when the user asks what they follow, or to follow or unfollow one. `list` returns prices, 24h change, active alerts with ids and recent fired ones; `add` follows a token or a Lighter perp or spot market (at most 30); `remove` takes an `assetKey` from list. A local bookmark: nothing is traded, NO approval card. For notices use `PriceAlert`. " + OWN_WORDS_RULE,
-    returns: "RETURNS for list: `items` (assetKey, assetKind 'token' | 'lighter_perp' | 'lighter_spot', chain (the environment on Lighter), address (the market id on Lighter), label, quoteAsset, bundleSize, createdAt, priceStatus 'priced' | 'no_price' | 'unavailable', and `quote`: source 'dex' with price, quoteAsset 'USD', priceUsd, change24hPct or null, pairAddress, dexId; or source 'lighter' with price, quoteAsset, priceKind 'mark' | 'last_trade', change24hPct, marketId), `activeAlerts` and `firedAlerts` (id, assetKind, label, quoteAsset, bundleSize, condition, value, triggerPrice, direction, note, status, triggeredAt, triggeredPrice), `limits` and `pricedAt`; for add: the `item` and `created` (false when it was already followed); for remove: the `assetKey`. A refusal is a sentence naming its reason: unsupported_chain, invalid_address, invalid_label, unknown_market, market_inactive, no_price, watchlist_full or not_found.",
+    description: "Read or edit the user's watchlist: the tokens and Lighter markets they follow on the Watchlist page. Use this when the user asks what they follow, or to follow or unfollow one. `list` returns prices, 24h change, active alerts with ids and recent fired ones; `add` follows up to 10 tokens or Lighter perp or spot markets (30 in all); `remove` takes up to 10 `assetKey`s from list. A local bookmark: nothing is traded, NO approval card. For notices use `PriceAlert`. " + OWN_WORDS_RULE,
+    returns: "RETURNS for list: `items` (assetKey, assetKind 'token' | 'lighter_perp' | 'lighter_spot', chain (the environment on Lighter), address (the market id on Lighter), label, quoteAsset, bundleSize, createdAt, priceStatus 'priced' | 'no_price' | 'unavailable', and `quote`: source 'dex' with price, quoteAsset 'USD', priceUsd, change24hPct or null, pairAddress, dexId; or source 'lighter' with price, quoteAsset, priceKind 'mark' | 'last_trade', change24hPct, marketId), `activeAlerts` and `firedAlerts` (id, assetKind, label, quoteAsset, bundleSize, condition, value, triggerPrice, direction, note, status, triggeredAt, triggeredPrice), `limits` and `pricedAt`; for add and remove: `results`, one per asset in order, each `ok` with the `item` and `created` (false when it was already followed) or the `assetKey` removed, or `ok: false` with its `refusal`; one refused asset does not stop the rest, and a call whose every asset is refused fails with their refusals. A refusal is a sentence naming its reason: unsupported_chain, invalid_address, invalid_label, unknown_market, market_inactive, no_price, watchlist_full or not_found.",
     vexFee: READ_ONLY_NO_VEX_FEE,
     parameters: { type: "object", properties: {
       action: { type: "string", enum: ["list", "add", "remove"], description: "list reads, add follows, remove unfollows." },
-      venue: VENUE,
-      chain: CHAIN,
-      tokenAddress: TOKEN_ADDRESS,
-      environment: ENVIRONMENT,
-      market: MARKET,
-      label: { type: "string", description: "Optional dex add: the name to show (at most 80 characters)." },
-      assetKey: { type: "string", description: "Required for remove: the `assetKey` from list." },
+      assets: { type: "array", description: "Required for add: 1 to 10.", items: { type: "object", properties: {
+        venue: VENUE,
+        chain: CHAIN,
+        tokenAddress: TOKEN_ADDRESS,
+        environment: ENVIRONMENT,
+        market: MARKET,
+        label: { type: "string", description: "Optional dex: a name (at most 80 characters)." },
+      }, additionalProperties: false } },
+      assetKeys: { type: "array", items: { type: "string" }, description: "Required for remove: 1 to 10 from list." },
     }, required: ["action"] },
   },
   {

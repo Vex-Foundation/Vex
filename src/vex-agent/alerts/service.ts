@@ -401,6 +401,49 @@ export async function removeFromWatchlist(
     : refuse("not_found", "That asset is not on the watchlist.");
 }
 
+// ── Batch edits ─────────────────────────────────────────────────────
+
+/** The most adds, and separately the most removes, one Watchlist call takes. */
+export const WATCHLIST_BATCH_LIMIT = 10;
+
+export interface EditWatchlistInput {
+  readonly add?: readonly AddToWatchlistInput[];
+  readonly remove?: readonly string[];
+}
+
+export interface EditWatchlistResult {
+  /** One result per add, in the order given. */
+  readonly added: readonly AddToWatchlistResult[];
+  /** One result per remove, in the order given. */
+  readonly removed: readonly RemoveFromWatchlistResult[];
+}
+
+/**
+ * Up to {@link WATCHLIST_BATCH_LIMIT} adds and as many removes in one call.
+ * Removes run first, so a swap within the limit fits. Each item runs on its
+ * own, one after another, through the same single-item path: every insert
+ * still takes the watchlist lock and checks the limit, and a refusal on one
+ * item is that item's result, never the others'. Repeated Lighter adds share
+ * the client's catalogue cache, so ten of them are not ten catalogue reads.
+ * The batch size is the caller's contract (the tool and the channel refuse
+ * more before calling); past it this throws.
+ */
+export async function editWatchlist(
+  input: EditWatchlistInput,
+  deps: AlertServiceDeps = DEFAULT_DEPS,
+): Promise<EditWatchlistResult> {
+  const adds = input.add ?? [];
+  const removes = input.remove ?? [];
+  if (adds.length > WATCHLIST_BATCH_LIMIT || removes.length > WATCHLIST_BATCH_LIMIT) {
+    throw new RangeError(`A watchlist edit takes at most ${WATCHLIST_BATCH_LIMIT} adds and ${WATCHLIST_BATCH_LIMIT} removes.`);
+  }
+  const removed: RemoveFromWatchlistResult[] = [];
+  for (const assetKey of removes) removed.push(await removeFromWatchlist({ assetKey }, deps));
+  const added: AddToWatchlistResult[] = [];
+  for (const add of adds) added.push(await addToWatchlist(add, deps));
+  return { added, removed };
+}
+
 // ── Alerts ──────────────────────────────────────────────────────────
 
 export type SetPriceAlertInput = AlertAssetInput & {

@@ -83,6 +83,15 @@
  *    agent / restricted        measured 104,333 B over 34 tools  ceiling 104,600
  *    agent / full              measured 111,995 B over 35 tools  ceiling 113,200
  *    mission run / restricted  measured 113,220 B over 36 tools  ceiling 114,400
+ *
+ *  Then `Watchlist` takes `assets` (1 to 10) and `assetKeys` (1 to 10) in
+ *  place of one asset per call: the asset fields move under `assets.items`,
+ *  157 B more. The restricted block is 110 B under its ceiling; the next byte
+ *  added to the hot set must be paid for or the ceiling raised by decision.
+ *
+ *    agent / restricted        measured 104,490 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 112,152 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,377 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
