@@ -53,6 +53,8 @@ export interface FollowedWalletsSnapshot {
   readonly wallets: readonly FollowedWalletView[];
   readonly chains: FollowableChains;
   readonly limits: { readonly wallets: number; readonly labelChars: number };
+  /** Notices not yet acknowledged, newest first: what the app replays on start. */
+  readonly unacknowledged: readonly WalletActivityRow[];
 }
 
 export interface FollowedWalletServiceDeps {
@@ -140,12 +142,17 @@ function isRefusal(value: unknown): value is FollowedWalletRefusal {
 export async function readFollowedWallets(
   deps: FollowedWalletServiceDeps = DEFAULT_DEPS,
 ): Promise<FollowedWalletsSnapshot> {
-  const [wallets, latest] = await Promise.all([deps.repo.listWallets(), deps.repo.listLatestActivity()]);
+  const [wallets, latest, unacknowledged] = await Promise.all([
+    deps.repo.listWallets(),
+    deps.repo.listLatestActivity(),
+    deps.repo.listUnacknowledgedActivity(ACTIVITY_REPLAY_LIMIT),
+  ]);
   const byWallet = new Map(latest.map((a) => [a.walletId, a]));
   return {
     wallets: wallets.map((w) => ({ ...w, latestActivity: byWallet.get(w.id) ?? null })),
     chains: deps.listFollowableChains(),
     limits: { wallets: WALLET_LIMIT, labelChars: WALLET_LABEL_MAX_CHARS },
+    unacknowledged,
   };
 }
 
