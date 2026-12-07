@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+const config = vi.hoisted(() => ({ blockscoutBaseUrls: {} as Record<string, string> }));
+vi.mock("@config/store.js", () => ({ loadConfig: () => config }));
 
 import type { FollowedWalletRow, NewFollowedWallet, WalletActivityRow } from "@vex-agent/db/repos/followed-wallets.js";
 import { listFollowableChains } from "@vex-agent/followed-wallets/chains.js";
@@ -68,22 +71,50 @@ function fakeRepo(
   return { deps: { repo, listFollowableChains: chains }, follows, unfollowed, acked };
 }
 
+afterEach(() => {
+  config.blockscoutBaseUrls = {};
+});
+
 describe("followable chains", () => {
-  it("offers Solana and Robinhood and gives every other chain a reason", () => {
+  it("offers Solana and every chain whose Blockscout host passed the probe", () => {
     const chains = listFollowableChains();
-    expect(chains.available.map((c) => [c.chain, c.chainId, c.source])).toEqual(
-      expect.arrayContaining([
-        ["solana", null, "solana_rpc"],
-        ["robinhood", 4663, "blockscout"],
-      ]),
-    );
+    expect(chains.available.map((c) => [c.chain, c.chainId, c.source])).toEqual([
+      ["solana", null, "solana_rpc"],
+      ["ethereum", 1, "blockscout"],
+      ["arbitrum", 42161, "blockscout"],
+      ["polygon", 137, "blockscout"],
+      ["optimism", 10, "blockscout"],
+      ["base", 8453, "blockscout"],
+      ["robinhood", 4663, "blockscout"],
+      ["arc", 5042, "blockscout"],
+    ]);
+  });
+
+  it("gives each of the other 12 chains its reason, naming the override that would make it followable", () => {
+    const chains = listFollowableChains();
+    expect(chains.unavailable.map((c) => c.chain)).toEqual([
+      "bsc", "avalanche", "linea", "mantle", "sonic", "berachain",
+      "ronin", "unichain", "hyperevm", "plasma", "monad", "megaeth",
+    ]);
     for (const c of chains.unavailable) {
       expect(c.reason).toBe("no_keyless_source");
       expect(c.message).toContain(c.name);
+      expect(c.message).toContain("Chain endpoints");
     }
-    const all = [...chains.available.map((c) => c.chain), ...chains.unavailable.map((c) => c.chain)];
-    expect(new Set(all).size).toBe(all.length);
-    expect(all).toHaveLength(20);
+  });
+
+  it("offers a chain the user gave a Blockscout URL", () => {
+    config.blockscoutBaseUrls["56"] = "https://bsc-explorer.example";
+    const chains = listFollowableChains();
+    expect(chains.available.map((c) => c.chain)).toContain("bsc");
+    expect(chains.unavailable.map((c) => c.chain)).not.toContain("bsc");
+  });
+
+  it("names an invalid stored URL instead of offering the chain or throwing", () => {
+    config.blockscoutBaseUrls["56"] = "http://not-loopback.example";
+    const bsc = listFollowableChains().unavailable.find((c) => c.chain === "bsc");
+    expect(bsc).toMatchObject({ reason: "override_invalid" });
+    expect(bsc?.message).not.toContain("not-loopback");
   });
 });
 
@@ -91,9 +122,11 @@ describe("followWallet", () => {
   it("stores an EVM address lowercase with its chain id and label", async () => {
     const fake = fakeRepo();
     const result = await followWallet({ chain: "robinhood", address: EVM, label: "  Vitalik  ", origin: "chat", sessionId: "s1" }, fake.deps);
+    await followWallet({ chain: "base", address: EVM, origin: "app" }, fake.deps);
     expect(result).toMatchObject({ ok: true });
     expect(fake.follows).toEqual([
       { chain: "robinhood", chainId: 4663, address: EVM.toLowerCase(), label: "Vitalik", origin: "chat", sessionId: "s1" },
+      { chain: "base", chainId: 8453, address: EVM.toLowerCase(), label: null, origin: "app", sessionId: null },
     ]);
   });
 
@@ -113,7 +146,9 @@ describe("followWallet", () => {
     expect(unknown).toMatchObject({ ok: false, reason: "unsupported_chain" });
     const bsc = await followWallet({ chain: "bsc", address: EVM, origin: "app" }, fake.deps);
     expect(bsc).toMatchObject({ ok: false, reason: "unsupported_chain", message: expect.stringContaining("no free transaction source for BSC") });
-    expect(fake.follows).toEqual([]);
+    config.blockscoutBaseUrls["56"] = "https://bsc-explorer.example";
+    expect(await followWallet({ chain: "bsc", address: EVM, origin: "app" }, fake.deps)).toMatchObject({ ok: true });
+    expect(fake.follows.map((f) => [f.chain, f.chainId])).toEqual([["bsc", 56]]);
   });
 
   it("refuses an address of the wrong family", async () => {

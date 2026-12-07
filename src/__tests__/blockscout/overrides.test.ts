@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 const config = vi.hoisted(() => ({ blockscoutBaseUrls: {} as Record<string, string> }));
 vi.mock("@config/store.js", () => ({ loadConfig: () => config }));
 import { getUserBlockscoutOverrideForChain, validateBlockscoutBaseUrl } from "@config/chain-blockscout-overrides.js";
-import { buildBlockscoutTokenBalancesUrl, getBlockscoutBaseUrlForChain, isExactBlockscoutOperationUrl } from "@tools/blockscout/operation.js";
+import { buildBlockscoutAddressTransactionsUrl, buildBlockscoutTokenBalancesUrl, getBlockscoutBaseUrlForChain, isExactBlockscoutOperationUrl } from "@tools/blockscout/operation.js";
 import { readBlockscoutErc20IdentityCandidates } from "@tools/blockscout/client.js";
 import { registerBlockscoutTransport } from "@tools/blockscout/transport.js";
 afterEach(() => { config.blockscoutBaseUrls = {}; });
@@ -16,6 +16,20 @@ describe("user Blockscout overrides", () => {
   it("resolves Arc's built-in Blockscout host the same way", () => {
     expect(getUserBlockscoutOverrideForChain(5042)).toBeUndefined();
     expect(getBlockscoutBaseUrlForChain(5042)).toBe("https://explorer.arc.io");
+  });
+  it("resolves the public hosts measured for address transactions", () => {
+    expect(getBlockscoutBaseUrlForChain(1)).toBe("https://eth.blockscout.com");
+    expect(getBlockscoutBaseUrlForChain(8453)).toBe("https://base.blockscout.com");
+    expect(getBlockscoutBaseUrlForChain(42161)).toBe("https://arbitrum.blockscout.com");
+    expect(getBlockscoutBaseUrlForChain(10)).toBe("https://explorer.optimism.io");
+    expect(getBlockscoutBaseUrlForChain(137)).toBe("https://polygon.blockscout.com");
+    expect(() => getBlockscoutBaseUrlForChain(56)).toThrow("No Blockscout base URL is configured for this chain");
+  });
+  it("lets a user override win over a public host", () => {
+    config.blockscoutBaseUrls["1"] = "https://my-node.example/blockscout";
+    expect(buildBlockscoutAddressTransactionsUrl(1, address).toString()).toBe(
+      `https://my-node.example/blockscout/api/v2/addresses/${address}/transactions`,
+    );
   });
   it("throws for a chain with no built-in host and no override", () => {
     expect(() => getBlockscoutBaseUrlForChain(999999)).toThrow(

@@ -22,10 +22,27 @@ export const ARC_CHAIN_ID = 5042;
 export const ARC_BLOCKSCOUT_HOST = "explorer.arc.io";
 export const ARC_BLOCKSCOUT_ORIGIN = `https://${ARC_BLOCKSCOUT_HOST}`;
 
+/**
+ * Public Blockscout hosts for the big EVM chains, each measured on 2026-12-07
+ * to answer the app's address-transactions request with real transactions
+ * (BLOCKSCOUT.md, "Address transactions on public hosts"). They serve followed
+ * wallets' activity only: the balance read stays limited to chains with
+ * `hasBlockscoutIndexer`. Optimism's is its own explorer, because
+ * `optimism.blockscout.com` redirects there and the transport refuses redirects.
+ */
+export const PUBLIC_BLOCKSCOUT_ORIGINS: Readonly<Record<number, string>> = {
+  1: "https://eth.blockscout.com",
+  8453: "https://base.blockscout.com",
+  42161: "https://arbitrum.blockscout.com",
+  10: "https://explorer.optimism.io",
+  137: "https://polygon.blockscout.com",
+};
+
 /** Built-in (non-override) Blockscout hosts, one per chain that has one. */
 const BUILTIN_BLOCKSCOUT_ORIGINS: Readonly<Record<number, string>> = {
   [ROBINHOOD_CHAIN_ID]: ROBINHOOD_BLOCKSCOUT_ORIGIN,
   [ARC_CHAIN_ID]: ARC_BLOCKSCOUT_ORIGIN,
+  ...PUBLIC_BLOCKSCOUT_ORIGINS,
 };
 
 export function getBlockscoutBaseUrlForChain(chainId: number): string {
