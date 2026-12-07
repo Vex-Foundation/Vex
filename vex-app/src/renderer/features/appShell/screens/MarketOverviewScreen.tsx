@@ -24,6 +24,7 @@ import {
 } from "../../../lib/api/market-overview.js";
 import { HeatmapTab } from "../marketOverview/HeatmapTab.js";
 import { LookupForm, LookupResult } from "../marketOverview/LookupTab.js";
+import { StocksFilter } from "../marketOverview/StocksFilter.js";
 import { MoversTab } from "../marketOverview/MoversTab.js";
 import { venueName } from "../marketOverview/overview-format.js";
 import { VenueNotices } from "../marketOverview/VenueNotices.js";
@@ -40,7 +41,7 @@ const TABS = [
 ] as const;
 
 export const MARKET_OVERVIEW_FOOTNOTE =
-  "Read from each exchange's public data on this machine, without a key, and refreshed every minute while this page is open. \"24h\" is each venue's own rolling window, so two venues can differ a little for the same coin. Only USD and stablecoin pairs with at least $1M of 24 hour volume are listed.";
+  "Read from each exchange's public data on this machine, without a key, and refreshed every minute while this page is open. \"24h\" is each venue's own rolling window, so two venues can differ a little for the same coin. Only USD and stablecoin pairs with at least $1M of 24 hour volume are listed. Stock and other real-world contracts are left out unless you turn Stocks on.";
 
 export function MarketOverviewScreen({
   origin,
@@ -51,9 +52,11 @@ export function MarketOverviewScreen({
 }): JSX.Element {
   const [tab, setTab] = useState<OverviewTab>("movers");
   const [venue, setVenue] = useState<MoversScope>("merged");
+  // Stock, index and other real-world contracts join only when asked.
+  const [includeStocks, setIncludeStocks] = useState(false);
   // Only the tab on screen polls; the other is idle until it is chosen.
-  const movers = useOverviewMovers({ venue, includeStocks: false }, tab === "movers");
-  const heatmap = useOverviewHeatmap({ venue, includeStocks: false }, tab === "heatmap");
+  const movers = useOverviewMovers({ venue, includeStocks }, tab === "movers");
+  const heatmap = useOverviewHeatmap({ venue, includeStocks }, tab === "heatmap");
   const [lookupQuery, setLookupQuery] = useState<string | null>(null);
   const lookup = useOverviewLookup(tab === "lookup" ? lookupQuery : null);
   const current: OverviewPollState<{ readonly observedAt?: number }> & { readonly refresh: () => void } =
@@ -76,7 +79,14 @@ export function MarketOverviewScreen({
           }
           updatedAt={updatedAt}
           reading={current.reading && answer !== null}
-          keys={tab === "lookup" ? null : <VenueFilter venue={venue} onChange={setVenue} />}
+          keys={
+            tab === "lookup" ? null : (
+              <>
+                <StocksFilter on={includeStocks} onChange={setIncludeStocks} nowMs={updatedAt ?? Date.now()} />
+                <VenueFilter venue={venue} onChange={setVenue} />
+              </>
+            )
+          }
         />
       }
     >

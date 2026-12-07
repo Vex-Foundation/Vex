@@ -269,4 +269,17 @@ describe("MarketOverviewScreen", () => {
     expect(screen.getByTestId("overview-lookup-same-symbol").textContent).toContain("Pepe on Base on base");
     expect(screen.getAllByTestId("overview-venue-notice").map((n) => n.getAttribute("data-venue"))).toEqual(["bybit"]);
   });
+
+  it("leaves stock contracts out until Stocks is on, then says whether the US market is open", async () => {
+    await renderPage();
+    expect(calls).toEqual([{ venue: "merged", includeStocks: false }]);
+    expect(screen.queryByTestId("overview-us-market")).toBeNull();
+    await act(async () => {
+      fireEvent.click(screen.getByLabelText("Include stocks"));
+      await Promise.resolve();
+    });
+    expect(calls.at(-1)).toEqual({ venue: "merged", includeStocks: true });
+    // NOW is Monday 09:24 in New York: six minutes before the open.
+    expect(screen.getByTestId("overview-us-market").textContent).toContain("US market closed (regular hours)");
+  });
 });
