@@ -253,5 +253,6 @@ async function routeInternalTool(
   }
 
   const handler = await loader();
-  return handler(call.args, context);
+  // The host's call id rides on the context, never on the arguments.
+  return handler(call.args, { ...context, toolCallId: call.toolCallId });
 }

@@ -97,6 +97,14 @@ export interface InternalToolContext {
    */
   modelOriginated?: true;
   /**
+   * The provider's id for THIS tool call, as the host parsed it. Set by the
+   * dispatcher's internal-tool route from `ToolCallRequest.toolCallId`, never
+   * from tool arguments. A handler that parks the turn (AskUser) names the
+   * call its later result must answer with it. ABSENT on every context that is
+   * not routed to an internal handler.
+   */
+  toolCallId?: string;
+  /**
    * WHICH SURFACE this dispatch came from, for the one thing that legitimately
    * differs between them: whether a prepared action has a trusted follow-up
    * dispatcher behind it.
