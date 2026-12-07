@@ -35,6 +35,7 @@ import { transcriptEntryKey } from "../agentActivity.js";
 import { readMissionStopResult } from "../ToolLedger/MissionStopResult.js";
 import { receiptTxRef } from "../ToolLedger/ReceiptCard.js";
 import { readTechnicalAnalysisResult } from "../ToolLedger/TechnicalAnalysisResult.js";
+import { readMarketMoversResult } from "../ToolLedger/MarketMoversResult.js";
 import type {
   ToolCallActView,
   TranscriptEntry,
@@ -105,13 +106,14 @@ export function foldsWhole(entry: TranscriptEntry): boolean {
   return !actsCarryCards(entry);
 }
 
-/** Whether a row's acts carry a card under their steps: a receipt, a mission's result, an analysis. */
+/** Whether a row's acts carry a card under their steps: a receipt, a mission's result, an analysis, a market read. */
 export function actsCarryCards(entry: TranscriptEntry): boolean {
   return rowActs(entry).some(
     (act) =>
       receiptTxRef(act) !== null ||
       readMissionStopResult(act) !== null ||
-      readTechnicalAnalysisResult(act) !== null,
+      readTechnicalAnalysisResult(act) !== null ||
+      readMarketMoversResult(act) !== null,
   );
 }
 
