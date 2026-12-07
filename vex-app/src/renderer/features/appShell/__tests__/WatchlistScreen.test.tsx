@@ -398,6 +398,45 @@ describe("WatchlistPage - Lighter markets", () => {
     expect(text).not.toContain("$100012.5");
   });
 
+  it("sets an alert on a Lighter market in its quote asset, stating a bundled market's unit", async () => {
+    alerts.setPriceAlert.mockResolvedValue({
+      ok: true,
+      data: { ok: true, status: "created", alert: FIRED_BTC, price: "0.0036", quoteAsset: "USDC" },
+    });
+    renderPage();
+    const row = (await screen.findAllByTestId("watchlist-row")).find((node) => node.getAttribute("data-asset-key") === "lighter:core:4");
+    if (row === undefined) throw new Error("no 1000PEPE row");
+    fireEvent.click(within(row).getByRole("button", { name: "Set alert" }));
+    const form = screen.getByTestId("watchlist-alert-form");
+    expect(within(form).getByText("Price (USDC)")).toBeTruthy();
+    const value = screen.getByTestId("watchlist-alert-value");
+    expect(value.getAttribute("placeholder")).toBe("USDC price, now 0.0036");
+    expect(screen.getByTestId("watchlist-alert-unit").textContent).toBe("The price is per 1,000 PEPE, as 1000PEPE is quoted on Lighter.");
+    fireEvent.change(value, { target: { value: "0.0035" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Set alert" }));
+    await waitFor(() =>
+      expect(alerts.setPriceAlert).toHaveBeenCalledWith({
+        venue: "lighter",
+        environment: "core",
+        market: "1000PEPE",
+        condition: "above",
+        value: "0.0035",
+      }),
+    );
+  });
+
+  it("drops the price label and the unit for a percentage", async () => {
+    renderPage();
+    const row = (await screen.findAllByTestId("watchlist-row")).find((node) => node.getAttribute("data-asset-key") === "lighter:core:4");
+    if (row === undefined) throw new Error("no 1000PEPE row");
+    fireEvent.click(within(row).getByRole("button", { name: "Set alert" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "When" }));
+    fireEvent.click(screen.getByRole("option", { name: "Rises by %" }));
+    expect(within(screen.getByTestId("watchlist-alert-form")).getByText("Value")).toBeTruthy();
+    expect(screen.queryByTestId("watchlist-alert-unit")).toBeNull();
+    expect(screen.getByTestId("watchlist-alert-value").getAttribute("placeholder")).toBe("Percent, e.g. 5");
+  });
+
   it("says what a Lighter outage means for its alerts", async () => {
     renderPage();
     const foot = (await screen.findByTestId("watchlist-footnote")).textContent ?? "";
