@@ -40,7 +40,7 @@ import {
   approvalExpiryCountdown,
   approvalEyebrowWord,
   approvalSentence,
-  isUserMcpApproval,
+  isNoFundsApproval,
   riskSentences,
   riskTagIsInk,
   riskTagWord,
@@ -360,7 +360,7 @@ export function ApprovalDetails({
     projectName,
   });
   const riskTag = riskTagWord(summary.riskLevel);
-  const realFunds = !isUserMcpApproval(summary);
+  const realFunds = !isNoFundsApproval(summary);
   const consequence = approvalConsequence(summary);
   const risks = riskSentences(summary);
   const moneyLines = approvalMoneyLines(summary);

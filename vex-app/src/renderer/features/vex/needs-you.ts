@@ -51,7 +51,7 @@ import { approvalProjectDisplay } from "../appShell/approvals/approvals-copy.js"
 import {
   approvalPlace,
   approvalSentence,
-  isUserMcpApproval,
+  isNoFundsApproval,
 } from "../appShell/ApprovalCard/approval-sentence.js";
 import { formatNeedsYouTime } from "./needs-you-words.js";
 
@@ -179,7 +179,7 @@ export const NEEDS_YOU_NETWORK_WORD = "Mainnet";
  * user's own MCP tool, which moves no funds, where it was raised.
  */
 export function approvalPlaceLead(row: ApprovalPendingGlobalDto, raisedIn: string): string {
-  if (isUserMcpApproval(row)) return raisedIn;
+  if (isNoFundsApproval(row)) return raisedIn;
   return `${approvalPlace(row) ?? NEEDS_YOU_NETWORK_WORD}, real funds`;
 }
 

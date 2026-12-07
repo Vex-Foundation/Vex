@@ -217,6 +217,15 @@ const MCP_PREVIEW: ApprovalPreview = {
   criticalArgs: { server: "deepwiki", tool: "read_wiki_structure", arguments: "{}" },
 };
 
+const PROFILE_PREVIEW: ApprovalPreview = {
+  toolName: "Profile",
+  namespace: "profile",
+  criticalArgs: {
+    name: "Dami",
+    effect: "Vex will call you Dami. Nothing is signed and no funds move.",
+  },
+};
+
 /** An approval as the engine names its tool, from a preview. */
 function approvalOf(
   preview: ApprovalPreview,
@@ -286,6 +295,13 @@ describe("approvalNeedsYouItem", () => {
     expect(needsYouMetaText(item)).toBe("Research chat · since 12:00 UTC");
   });
 
+  it("says where a profile change was raised, and never real funds", () => {
+    const item = approvalNeedsYouItem(approvalOf(PROFILE_PREVIEW, { sessionTitle: "Research chat" }), NOW);
+    expect(item.title).toBe("Vex will call you Dami. Nothing is signed and no funds move.");
+    expect(needsYouMetaText(item)).toBe("Research chat · since 12:00 UTC");
+    expect(needsYouMetaText(item)).not.toContain("real funds");
+  });
+
   it("uses the date for an expiry on another day", () => {
     const item = approvalNeedsYouItem(
       approvalOf(SWAP_PREVIEW, { expiresAt: "2026-10-18T09:00:00.000Z" }),
@@ -295,7 +311,7 @@ describe("approvalNeedsYouItem", () => {
   });
 
   it("uses the card's words and never a figure the approval does not carry", () => {
-    for (const preview of [BRIDGE_PREVIEW, SWAP_PREVIEW, SEND_PREVIEW, LIGHTER_PREVIEW, MCP_PREVIEW]) {
+    for (const preview of [BRIDGE_PREVIEW, SWAP_PREVIEW, SEND_PREVIEW, LIGHTER_PREVIEW, MCP_PREVIEW, PROFILE_PREVIEW]) {
       const row = approvalOf(preview);
       const item = approvalNeedsYouItem(row, NOW);
       expect(item.title).toBe(approvalSentence(row));
