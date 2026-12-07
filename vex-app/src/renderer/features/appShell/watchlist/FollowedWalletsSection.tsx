@@ -1,0 +1,123 @@
+/**
+ * The Watchlist page's "Followed wallets" section: one row per followed
+ * address with its read status, its last activity (linked to the chain's
+ * explorer) and Unfollow, then the follow form. Following only reads public
+ * activity; nothing here signs or sends.
+ */
+
+import { useState, type JSX } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { FollowedWalletDto } from "@shared/schemas/followed-wallets.js";
+import { alertChainName, shortWalletAddress, walletActivitySentence } from "@shared/alerts-copy.js";
+import { explorerTxUrl } from "@shared/explorer-links.js";
+import { invalidateFollowedWallets, useFollowedWallets } from "../../../lib/api/followed-wallets.js";
+import { StatusMark } from "../screens/agent-scan/StatusMark.js";
+import { FollowWalletForm } from "./FollowWalletForm.js";
+
+export const FOLLOWED_WALLETS_PRIVACY =
+  "Each address you follow is checked about every 5 minutes, and only with that chain's own explorer or RPC. Following never signs, sends or approves anything.";
+
+/** The row's status word: when it was last read, or why it could not be. */
+export function walletStatusWord(wallet: FollowedWalletDto): string {
+  if (wallet.readStatus === "pending") return "Waiting for the first check";
+  if (wallet.readStatus === "unavailable") return "Could not check it last time";
+  return "Checked";
+}
+
+export function FollowedWalletsSection(): JSX.Element | null {
+  const query = useFollowedWallets();
+  // A preload or harness without the bridge shows the page without this section.
+  if (typeof window.vex?.followedWallets?.list !== "function") return null;
+  const result = query.data;
+  return (
+    <section aria-label="Followed wallets" className="vex-mk__sec" data-testid="followed-wallets">
+      <div className="vex-mk__hrow">
+        <h2 className="vex-mk__h">Followed wallets</h2>
+        {result?.ok === true ? (
+          <span className="vex-mk__count" data-testid="followed-wallets-counts">
+            {result.data.wallets.length} of {result.data.limits.wallets}
+          </span>
+        ) : null}
+      </div>
+      {result === undefined ? (
+        <p className="vex-mk__note">Loading…</p>
+      ) : !result.ok ? (
+        <p className="vex-mk__note" role="alert">
+          {result.error.message}
+        </p>
+      ) : (
+        <>
+          {result.data.wallets.length === 0 ? (
+            <p className="vex-mk__note" data-testid="followed-wallets-empty">
+              No wallets yet. Follow one below, or ask Vex in chat: "follow this wallet on Base".
+            </p>
+          ) : (
+            <div className="vex-mk__table">
+              {result.data.wallets.map((wallet) => (
+                <WalletRow key={wallet.id} wallet={wallet} />
+              ))}
+            </div>
+          )}
+          <div className="vex-mk__box">
+            <FollowWalletForm
+              available={result.data.chains.available}
+              unavailable={result.data.chains.unavailable}
+              full={result.data.wallets.length >= result.data.limits.wallets}
+              labelChars={result.data.limits.labelChars}
+            />
+          </div>
+        </>
+      )}
+      <p className="vex-mk__note" data-testid="followed-wallets-privacy">
+        {FOLLOWED_WALLETS_PRIVACY}
+      </p>
+    </section>
+  );
+}
+
+function WalletRow({ wallet }: { readonly wallet: FollowedWalletDto }): JSX.Element {
+  const queryClient = useQueryClient();
+  const [removing, setRemoving] = useState(false);
+  const activity = wallet.latestActivity;
+  const link = activity === null ? null : explorerTxUrl(wallet.chain, activity.latest);
+  const unfollow = (): void => {
+    setRemoving(true);
+    void window.vex.followedWallets.unfollow({ walletId: wallet.id }).then(() => {
+      setRemoving(false);
+      void invalidateFollowedWallets(queryClient);
+    });
+  };
+  return (
+    <div className="vex-mk__item" data-testid="followed-wallet-row" data-wallet-id={wallet.id}>
+      <div className="vex-mk__row">
+        <span className="vex-mk__name">
+          <span className="vex-mk__label">{wallet.label ?? shortWalletAddress(wallet.address)}</span>
+          <span className="vex-mk__sub">
+            {alertChainName(wallet.chain)} · <span className="font-mono">{shortWalletAddress(wallet.address)}</span>
+          </span>
+        </span>
+        <span className="vex-mk__r">
+          <StatusMark
+            status={wallet.readStatus === "ok" ? "filled" : wallet.readStatus === "pending" ? "running" : "unknown"}
+            word={walletStatusWord(wallet)}
+          />
+        </span>
+        <span className="vex-mk__keys">
+          <button type="button" className="vex-mk__key" onClick={unfollow} disabled={removing}>
+            Unfollow
+          </button>
+        </span>
+      </div>
+      {activity === null ? null : (
+        <p className="vex-mk__note" data-testid="followed-wallet-activity">
+          {walletActivitySentence(activity)}{" "}
+          {link === null ? null : (
+            <a href={link} target="_blank" rel="noopener noreferrer" className="vex-step-link">
+              View the newest
+            </a>
+          )}
+        </p>
+      )}
+    </div>
+  );
+}

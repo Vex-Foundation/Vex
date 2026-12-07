@@ -21,6 +21,8 @@ export function useFollowedWallets(): UseQueryResult<Result<FollowedWalletsSnaps
   return useQuery({
     queryKey: followedWalletsKeys.list(),
     queryFn: () => window.vex.followedWallets.list(),
+    // A preload or harness without the bridge reads nothing.
+    enabled: typeof window.vex?.followedWallets?.list === "function",
     retry: 0,
   });
 }
