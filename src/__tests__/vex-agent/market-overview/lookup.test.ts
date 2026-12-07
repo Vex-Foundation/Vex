@@ -5,9 +5,12 @@ import {
   type TickerRow,
 } from "../../../lib/market-overview/ticker.js";
 import type { VenuesSnapshot } from "../../../tools/cex-public/venues.js";
+import { getDexScreenerTransport } from "../../../tools/dexscreener/transport.js";
+import type { DexPair, SearchResponse } from "../../../tools/dexscreener/types.js";
 import {
   isAddressQuery,
   lookupMarkets,
+  searchPoolsWithDexScreener,
   type LookupDeps,
   type LookupPool,
   type PoolSearchAnswer,
@@ -180,5 +183,76 @@ describe("lookupMarkets by name and by address", () => {
     ["0x1234", false],
   ])("reads %s as an address: %s", (query, expected) => {
     expect(isAddressQuery(query)).toBe(expected);
+  });
+});
+
+describe("searchPoolsWithDexScreener", () => {
+  function publicPair(overrides: Partial<DexPair> = {}): DexPair {
+    return {
+      chainId: "ethereum",
+      dexId: "uniswap",
+      url: "https://dexscreener.com/ethereum/0xa1",
+      pairAddress: "0xa1",
+      labels: null,
+      baseToken: { address: PEPE_ETH, name: "Pepe\u200b", symbol: "PEPE" },
+      quoteToken: { address: null, name: "Wrapped Ether", symbol: "WETH" },
+      priceNative: "0.000000001",
+      priceUsd: "0.0000036",
+      txns: {},
+      volume: { h24: 5_000_000 },
+      priceChange: null,
+      liquidity: { usd: 20_000_000, base: 1, quote: 1 },
+      fdv: null,
+      marketCap: null,
+      pairCreatedAt: null,
+      info: null,
+      boosts: null,
+      ...overrides,
+    };
+  }
+
+  it("answers from the public search when the site bridge is not mounted", async () => {
+    const asked: string[] = [];
+    const publicSearch = async (query: string): Promise<SearchResponse> => {
+      asked.push(query);
+      return { schemaVersion: "1.0.0", pairs: [publicPair(), publicPair({ pairAddress: "0xa2", liquidity: null })] };
+    };
+    // The default transport in a process without the desktop app's bridge
+    // refuses the site host before any request leaves.
+    const answer = await searchPoolsWithDexScreener("PEPE", getDexScreenerTransport(), undefined, publicSearch);
+
+    expect(asked).toEqual(["PEPE"]);
+    expect(answer).toEqual({
+      status: "ok",
+      providerCapped: false,
+      pools: [
+        {
+          chainId: "ethereum", dexId: "uniswap", pairAddress: "0xa1", tokenAddress: PEPE_ETH, symbol: "PEPE", name: "Pepe",
+          quoteSymbol: "WETH", priceUsd: 0.0000036, liquidityUsd: 20_000_000, volume24hUsd: 5_000_000,
+        },
+        {
+          chainId: "ethereum", dexId: "uniswap", pairAddress: "0xa2", tokenAddress: PEPE_ETH, symbol: "PEPE", name: "Pepe",
+          quoteSymbol: "WETH", priceUsd: 0.0000036, liquidityUsd: null, volume24hUsd: 5_000_000,
+        },
+      ],
+    });
+  });
+
+  it("reports a full public window as capped", async () => {
+    const publicSearch = async (): Promise<SearchResponse> => ({
+      schemaVersion: "1.0.0",
+      pairs: Array.from({ length: 30 }, (_, i) => publicPair({ pairAddress: `0x${i}` })),
+    });
+    const answer = await searchPoolsWithDexScreener("PEPE", getDexScreenerTransport(), undefined, publicSearch);
+    expect(answer).toMatchObject({ status: "ok", providerCapped: true });
+  });
+
+  it("is unavailable, naming both failures, when neither search answers", async () => {
+    const publicSearch = async (): Promise<SearchResponse> => {
+      throw new Error("HTTP 503");
+    };
+    const answer = await searchPoolsWithDexScreener("PEPE", getDexScreenerTransport(), undefined, publicSearch);
+    expect(answer.status).toBe("unavailable");
+    expect(answer.status === "unavailable" ? answer.detail : "").toMatch(/^site search: .*; public search: HTTP 503$/);
   });
 });

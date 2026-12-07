@@ -31,9 +31,11 @@ import type {
 import { LOOKUP_MAX_MARKETS } from "../../lib/market-overview/result-schema.js";
 import type { VenuesSnapshot } from "../../tools/cex-public/venues.js";
 import { searchPairs } from "../../tools/dexscreener/endpoints/search.js";
+import { readSearchPairs } from "../../tools/dexscreener/price-read.js";
 import { boundIssuerText, sanitizeIssuerText } from "../../tools/dexscreener/sanitize.js";
 import { projectPairRow } from "../../tools/dexscreener/screen-core/project.js";
 import type { DexScreenerTransport } from "../../tools/dexscreener/transport.js";
+import type { DexPair } from "../../tools/dexscreener/types.js";
 
 export { LOOKUP_MAX_MARKETS };
 export const DEFAULT_POOL_LIQUIDITY_FLOOR_USD = 50_000;
@@ -316,12 +318,60 @@ function finiteOrNull(value: string | number | null): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
+/** The public JSON search answers one window of about 30 pairs, no more. */
+const PUBLIC_SEARCH_WINDOW = 30;
+
+function poolFromPublicPair(pair: DexPair): LookupPool {
+  return {
+    chainId: pair.chainId,
+    dexId: pair.dexId,
+    pairAddress: pair.pairAddress,
+    tokenAddress: pair.baseToken.address,
+    symbol: issuerText(pair.baseToken.symbol, SYMBOL_MAX_CHARS),
+    name: issuerText(pair.baseToken.name, NAME_MAX_CHARS),
+    quoteSymbol: issuerText(pair.quoteToken.symbol, SYMBOL_MAX_CHARS),
+    priceUsd: finiteOrNull(pair.priceUsd),
+    liquidityUsd: finiteOrNull(pair.liquidity?.usd ?? null),
+    volume24hUsd: finiteOrNull(pair.volume["h24"] ?? null),
+  };
+}
+
 /**
- * DexScreener pair search as lookup pools: one unscoped request, issuer text
- * cleaned of invisible characters and bounded. It never throws; a refused or
- * failed search is `unavailable`.
+ * DexScreener pair search as lookup pools, issuer text cleaned of invisible
+ * characters and bounded. It never throws; a refused or failed search is
+ * `unavailable`.
+ *
+ * Two sources, as in the Watchlist's token search (`alerts/token-search.ts`):
+ * the site search needs the site bridge, which only the desktop app's main
+ * process mounts, so when it cannot answer the public JSON search
+ * (`api.dexscreener.com/latest/dex/search`) answers instead. Both are one
+ * unscoped request with a window of about 30 pairs.
  */
 export async function searchPoolsWithDexScreener(
+  query: string,
+  transport: DexScreenerTransport,
+  signal?: AbortSignal,
+  publicSearch: typeof readSearchPairs = readSearchPairs,
+): Promise<PoolSearchAnswer> {
+  const siteAnswer = await searchPoolsOnSite(query, transport, signal);
+  if (siteAnswer.status === "ok") return siteAnswer;
+  try {
+    const result = await publicSearch(query, {
+      timeoutMs: POOL_SEARCH_TIMEOUT_MS,
+      ...(signal === undefined ? {} : { signal }),
+    });
+    return {
+      status: "ok",
+      pools: result.pairs.map(poolFromPublicPair),
+      providerCapped: result.pairs.length >= PUBLIC_SEARCH_WINDOW,
+    };
+  } catch (err) {
+    const detail = err instanceof Error ? err.message.slice(0, 160) : "the pool search failed";
+    return { status: "unavailable", detail: `site search: ${siteAnswer.detail}; public search: ${detail}`.slice(0, 300) };
+  }
+}
+
+async function searchPoolsOnSite(
   query: string,
   transport: DexScreenerTransport,
   signal?: AbortSignal,
