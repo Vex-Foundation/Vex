@@ -39,7 +39,7 @@ import {
   scrubMessage,
 } from "../openrouter/errors.js";
 import { retryAfterSecondsFromHeaders } from "../openrouter/retry-after.js";
-import { attachProviderName, boundedErrorType } from "../provider-error.js";
+import { attachProviderName, attachRequestMayHaveRun, boundedErrorType } from "../provider-error.js";
 import { INFERENCE_TIMEOUT_ERROR_NAME } from "../inference-timeout.js";
 import { checkBaseUrl } from "./base-url.js";
 
@@ -100,7 +100,22 @@ interface FailureDetails {
   readonly retryAfterSeconds?: number | null;
   readonly causeCode?: string | null;
   readonly name?: string;
+  /**
+   * False only when the request provably never left this machine (refused
+   * before sending, or no connection was made). Every other failure may have
+   * reached the vendor and is marked so nothing resends it.
+   */
+  readonly requestMayHaveRun?: boolean;
 }
+
+/** Errno codes that mean no connection was ever made, so nothing was sent. */
+const NOT_SENT_CAUSE_CODES: ReadonlySet<string> = new Set([
+  "ECONNREFUSED",
+  "ENOTFOUND",
+  "EAI_AGAIN",
+  "EHOSTUNREACH",
+  "ENETUNREACH",
+]);
 
 /** Build the lean, named error every transport failure becomes. */
 function transportError(
@@ -125,6 +140,7 @@ function transportError(
   attachRetryAfterSeconds(err, details.retryAfterSeconds ?? null);
   attachCauseCode(err, details.causeCode ?? null);
   attachProviderName(err, endpoint.providerName);
+  if (details.requestMayHaveRun !== false) attachRequestMayHaveRun(err);
   return err;
 }
 
@@ -223,9 +239,11 @@ function thrownError(
     });
   }
   const message = err instanceof Error ? err.message : String(err);
+  const causeCode = extractCauseCode(err);
   return transportError(endpoint, operation, message, {
     errorClass: "ConnectionError",
-    causeCode: extractCauseCode(err),
+    causeCode,
+    requestMayHaveRun: causeCode === null || !NOT_SENT_CAUSE_CODES.has(causeCode),
   });
 }
 
@@ -249,6 +267,7 @@ function prepare(
   if (!checked.ok) {
     throw transportError(endpoint, operation, `the endpoint address is not allowed (${checked.reason})`, {
       errorClass: "InvalidRequestError",
+      requestMayHaveRun: false,
     });
   }
   const headers: Record<string, string> = { accept };

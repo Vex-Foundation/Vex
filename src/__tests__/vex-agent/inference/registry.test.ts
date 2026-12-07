@@ -151,3 +151,57 @@ describe("createProviderFromEnv: fresh per call, for background work", () => {
     expect(getActiveProvider()).toBeNull();
   });
 });
+
+describe("registry: the OpenAI-compatible provider", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    resetProvider();
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("AGENT_") || key.startsWith("OPENROUTER_") || key.endsWith("_API_KEY")) {
+        delete process.env[key];
+      }
+    }
+  });
+
+  afterEach(() => {
+    resetProvider();
+    process.env = { ...originalEnv };
+  });
+
+  it("resolves AGENT_PROVIDER=openai-compatible to its own provider, named by the preset", async () => {
+    process.env.AGENT_PROVIDER = "openai-compatible";
+    process.env.AGENT_PROVIDER_PRESET = "groq";
+    process.env.GROQ_API_KEY = "gsk-test";
+    process.env.AGENT_MODEL = "llama-3.3-70b-versatile";
+
+    const openRouterBuilds = constructed.count;
+    const provider = await resolveProvider();
+    expect(provider?.id).toBe("openai-compatible");
+    expect(provider?.displayName).toBe("Groq");
+    expect(provider?.sessionRouting).toBeUndefined();
+    expect(constructed.count).toBe(openRouterBuilds);
+
+    const fresh = await createProviderFromEnv();
+    expect(fresh.id).toBe("openai-compatible");
+    expect(fresh).not.toBe(provider);
+  });
+
+  it("does not resolve a hosted preset without its own key, and never borrows another", async () => {
+    process.env.AGENT_PROVIDER = "openai-compatible";
+    process.env.AGENT_PROVIDER_PRESET = "groq";
+    process.env.OPENAI_API_KEY = "sk-other-vendor";
+    process.env.OPENROUTER_API_KEY = "sk-or-test";
+    process.env.AGENT_MODEL = "m";
+
+    expect(await resolveProvider()).toBeNull();
+    await expect(createProviderFromEnv()).rejects.toThrow("GROQ_API_KEY is required for Groq");
+  });
+
+  it("resolves a keyless local preset", async () => {
+    process.env.AGENT_PROVIDER = "openai-compatible";
+    process.env.AGENT_PROVIDER_PRESET = "ollama";
+    process.env.AGENT_MODEL = "qwen3:8b";
+    expect((await resolveProvider())?.displayName).toBe("Ollama");
+  });
+});

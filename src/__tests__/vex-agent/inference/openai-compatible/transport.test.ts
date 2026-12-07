@@ -23,7 +23,7 @@ import {
   type OpenAICompatibleEndpoint,
 } from "@vex-agent/inference/openai-compatible/transport.js";
 import { InferenceTimeoutError } from "@vex-agent/inference/inference-timeout.js";
-import { readProviderErrorSignal } from "@vex-agent/inference/provider-error.js";
+import { readProviderErrorSignal, requestMayHaveRun } from "@vex-agent/inference/provider-error.js";
 import {
   completionBody,
   contentChunk,
@@ -104,6 +104,7 @@ describe("buffered chat completion", () => {
     const err = await rejection(postChatCompletion(endpoint, { model: "m", messages: [] }));
 
     expect(requireServer().requests).toHaveLength(1);
+    expect(requestMayHaveRun(err)).toBe(true);
     expect(readProviderErrorSignal(err)).toEqual({
       providerName: "Groq",
       status,
@@ -165,6 +166,7 @@ describe("buffered chat completion", () => {
         postChatCompletion({ baseUrl, apiKey: KEY, providerName: "Custom endpoint" }, { model: "m" }, undefined, { fetch: fakeFetch }),
       );
       expect(readProviderErrorSignal(err).errorClass).toBe("InvalidRequestError");
+      expect(requestMayHaveRun(err)).toBe(false);
       expect(err.message).not.toContain("evil.com");
     }
     expect(called).toBe(0);
@@ -178,6 +180,8 @@ describe("buffered chat completion", () => {
     const err = await rejection(postChatCompletion({ baseUrl: url, apiKey: KEY, providerName: "Ollama" }, { model: "m" }));
     expect(readProviderErrorSignal(err).errorClass).toBe("ConnectionError");
     expect(Reflect.get(err, "causeCode")).toBe("ECONNREFUSED");
+    // Nothing left this machine, so the request is not marked as possibly run.
+    expect(requestMayHaveRun(err)).toBe(false);
   });
 
   it("the deadline aborts a hung request as a timeout, and the request is not resent", async () => {
@@ -255,6 +259,8 @@ describe("streamed chat completion", () => {
     const endpoint = await serve(async (r) => r.json(200, completionBody("not streamed")));
     const err = await rejection(collect(streamChatCompletion(endpoint, { model: "m" })));
     expect(readProviderErrorSignal(err).errorClass).toBe("ResponseValidationError");
+    // The endpoint answered (and may have billed): never resent as buffered.
+    expect(requestMayHaveRun(err)).toBe(true);
   });
 
   it("a malformed event is a validation error", async () => {
