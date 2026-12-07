@@ -112,7 +112,12 @@ const marketDetailSchema = marketSchema
     daily_price_high: finiteNumber.optional(),
     daily_price_change: finiteNumber.optional(),
     daily_chart: z.record(z.string(), finiteNumber).optional(),
-    open_interest: finiteNumber.optional(),
+    // Measured live 2026-12-07: perp rows send a number, spot rows send a
+    // decimal string ("0.000000") on both Core and RHC. Refusing the string
+    // made every catalogue read that includes spot rows fail whole.
+    open_interest: z
+      .union([finiteNumber, z.string().regex(/^(0|[1-9][0-9]*)(\.[0-9]+)?$/).transform(Number)])
+      .optional(),
     market_config: z.record(z.string(), z.unknown()).optional(),
     strategy_index: int.optional(),
     funding_clamp_small: optionalNumericString,
