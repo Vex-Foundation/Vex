@@ -552,6 +552,16 @@ export interface InferenceRequestContext {
   readonly onCapacityFailure?: (reasonClass: string) => void;
 }
 
+// ── Request size (optional provider measure) ─────────────────────
+
+/** What a provider needs to measure one conversational request body. */
+export interface RequestBodyMeasureArgs {
+  readonly messages: ProviderMessage[];
+  readonly tools: ToolDefinition[];
+  readonly config: InferenceConfig;
+  readonly context?: InferenceRequestContext;
+}
+
 // ── Session routing (optional provider hook) ─────────────────────
 
 /**
@@ -614,6 +624,21 @@ export interface InferenceProvider {
    * clamped by operator settings and nothing unknown is filled in.
    */
   describeModel(model: string): Promise<ModelInfo | null>;
+
+  /**
+   * Exact UTF-8 size of the request body this provider would send for these
+   * messages, tools and config, or `null` when the request could not be
+   * encoded. Optional: the pre-inference ceiling FAILS CLOSED for a provider
+   * that cannot measure, it never guesses.
+   */
+  measureRequestBodyBytes?(args: RequestBodyMeasureArgs): number | null;
+
+  /**
+   * Whether this provider hands a round's reasoning back on the next request
+   * for `model` (Kairos R-7 reasoning replay). Optional: absent means never,
+   * and the turn loop then keeps no replay at all.
+   */
+  replaysReasoningFor?(model: string): boolean;
 
   /**
    * Non-streaming chat completion with tool calling.

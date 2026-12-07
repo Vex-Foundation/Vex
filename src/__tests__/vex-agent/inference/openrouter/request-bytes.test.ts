@@ -10,7 +10,7 @@
  * SDK upgrade that changes the wire shape breaks it loudly.
  */
 
-import { describe, it, expect } from "vitest";
+import { afterEach, beforeEach, describe, it, expect } from "vitest";
 import { encodeJSON } from "@openrouter/sdk/lib/encodings.js";
 import { SendChatCompletionRequestRequest$outboundSchema } from "@openrouter/sdk/models/operations/sendchatcompletionrequest.js";
 import { MetadataLevel } from "@openrouter/sdk/models/metadatalevel.js";
@@ -21,6 +21,12 @@ import type {
 } from "../../../../vex-agent/inference/types.js";
 import { buildOpenRouterParams } from "../../../../vex-agent/inference/openrouter/params.js";
 import { measureOpenRouterRequestBodyBytes } from "../../../../vex-agent/inference/openrouter/request-bytes.js";
+import { OpenRouterProvider } from "../../../../vex-agent/inference/openrouter.js";
+import {
+  REASONING_REPLAY_ENABLED,
+  shouldReplayReasoning,
+} from "../../../../vex-agent/inference/openrouter/reasoning-replay.js";
+import { requestedReasoningEffort } from "../../../../vex-agent/inference/reasoning-effort.js";
 
 /**
  * Config exercising every optional request field Gate-0 §22 names: routing
@@ -192,5 +198,56 @@ describe("measureOpenRouterRequestBodyBytes", () => {
     // Two emoji are 4 UTF-16 code units but 8 UTF-8 bytes; a `.length`-based
     // measurement would report them as equal to the 4-char ASCII string.
     expect(emojiBytes).toBeGreaterThan(asciiBytes);
+  });
+});
+
+describe("asked of the provider: request size, reasoning replay, sent effort", () => {
+  const originalEnv = { ...process.env };
+
+  beforeEach(() => {
+    for (const key of Object.keys(process.env)) {
+      if (key.startsWith("AGENT_") || key.startsWith("OPENROUTER_")) delete process.env[key];
+    }
+    process.env.OPENROUTER_API_KEY = "sk-or-test";
+    process.env.AGENT_MODEL = RICH_CONFIG.model;
+  });
+
+  afterEach(() => {
+    process.env = { ...originalEnv };
+  });
+
+  it("the provider measures exactly what the OpenRouter wire measure does", () => {
+    const provider = new OpenRouterProvider();
+    const args = { messages: MESSAGES, tools: TOOLS, config: RICH_CONFIG, context: CONTEXT };
+
+    const measured = provider.measureRequestBodyBytes(args);
+
+    expect(measured).toBe(measureOpenRouterRequestBodyBytes(args));
+    expect(measured).not.toBeNull();
+    expect(measured!).toBeGreaterThanOrEqual(sdkSendPathBodyBytes(true));
+    expect(measured!).toBeGreaterThanOrEqual(sdkSendPathBodyBytes(false));
+  });
+
+  it("the provider's replay answer is the shipped family gate", () => {
+    const provider = new OpenRouterProvider();
+    for (const model of ["anthropic/claude-sonnet-4", "openai/gpt-5", "google/gemini-3-pro", "x/y"]) {
+      expect(provider.replaysReasoningFor(model)).toBe(
+        shouldReplayReasoning(model, REASONING_REPLAY_ENABLED),
+      );
+    }
+  });
+
+  it("the sent effort is the explicit choice, only when the model takes one", () => {
+    expect(requestedReasoningEffort(RICH_CONFIG)).toBe("high");
+    expect(requestedReasoningEffort({ ...RICH_CONFIG, reasoningEffort: "max" })).toBe("max");
+    expect(requestedReasoningEffort({ ...RICH_CONFIG, reasoningEffort: "none" })).toBe("none");
+    expect(requestedReasoningEffort({ ...RICH_CONFIG, supportsReasoningEffort: false })).toBeNull();
+    const { reasoningEffort: _omitted, ...noChoice } = RICH_CONFIG;
+    expect(requestedReasoningEffort(noChoice)).toBeNull();
+  });
+
+  it("a catalogue default effort is not a requested one (the recorder's contract)", () => {
+    const { reasoningEffort: _omitted, ...noChoice } = RICH_CONFIG;
+    expect(requestedReasoningEffort({ ...noChoice, reasoningEffortDefault: "medium" })).toBeNull();
   });
 });

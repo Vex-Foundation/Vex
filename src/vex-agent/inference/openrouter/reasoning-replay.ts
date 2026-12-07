@@ -108,7 +108,9 @@ export function isReasoningReplayFamily(model: string): boolean {
 /**
  * The single gate: the switch is on AND the model's family is allow-listed.
  * Callers pass `REASONING_REPLAY_ENABLED` from their own import, so a test can
- * replace the constant through `vi.mock` (the answer-headroom idiom).
+ * replace the constant through `vi.mock` (the answer-headroom idiom). Outside
+ * the inference layer the engine asks `OpenRouterProvider.replaysReasoningFor`,
+ * which applies this gate with the shipped switch.
  */
 export function shouldReplayReasoning(model: string, enabled: boolean): boolean {
   return enabled && isReasoningReplayFamily(model);

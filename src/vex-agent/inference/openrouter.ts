@@ -36,6 +36,7 @@ import type {
   InferenceResponse,
   InferenceUsage,
   ModelInfo,
+  RequestBodyMeasureArgs,
   SessionRoutingHook,
   StreamChunk,
   ProviderBalance,
@@ -65,6 +66,7 @@ import { buildOpenRouterParams } from "./openrouter/params.js";
 import { REASONING_REPLAY_ENABLED, shouldReplayReasoning } from "./openrouter/reasoning-replay.js";
 import { computeRequestCost } from "./openrouter/cost.js";
 import { consumeOpenRouterStream } from "./openrouter/stream.js";
+import { measureOpenRouterRequestBodyBytes } from "./openrouter/request-bytes.js";
 import { requireNonEmptyOpenRouterStream } from "./openrouter/non-empty-stream.js";
 import { withRoundSignal, type RoundObservers } from "./openrouter/round-fetch.js";
 import type { MaxTokensClamp } from "./openrouter/max-tokens-clamp.js";
@@ -400,6 +402,18 @@ export class OpenRouterProvider implements InferenceProvider {
 
   async describeModel(model: string): Promise<ModelInfo | null> {
     return fetchModelInfo(this.client, model);
+  }
+
+  // ── request size and reasoning replay (asked by the engine) ─────
+
+  /** The OpenRouter wire body's exact size (`openrouter/request-bytes.ts`). */
+  measureRequestBodyBytes(args: RequestBodyMeasureArgs): number | null {
+    return measureOpenRouterRequestBodyBytes(args);
+  }
+
+  /** The R-7 family gate with the shipped switch (`openrouter/reasoning-replay.ts`). */
+  replaysReasoningFor(model: string): boolean {
+    return shouldReplayReasoning(model, REASONING_REPLAY_ENABLED);
   }
 
   // ── chatCompletion (non-streaming, with tools) ──────────────────
