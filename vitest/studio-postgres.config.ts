@@ -82,6 +82,9 @@ export default defineConfig({
       // write that keeps every field the caller leaves out.
       "src/__tests__/integration/migrations/186-soul-user-timezone.int.test.ts",
       "src/__tests__/integration/repos/soul-user-profile.int.test.ts",
+      // Followed wallets (188): every CHECK, the two unique keys, the chain
+      // carried by the composite foreign key, and the cascade on unfollow.
+      "src/__tests__/integration/migrations/188-followed-wallets.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
