@@ -62,6 +62,42 @@ import {
 } from "../approval-intent-preview.js";
 import { buildDurableApprovalCard } from "./durable-approval-card.js";
 import { approvedQuoteAuthorityFrom } from "@vex-agent/tools/protocols/quote-authority/approved-authority.js";
+import { parseDisplayName, parseTimezone } from "@vex-agent/profile/rules.js";
+
+type ProfileChangePreview = NonNullable<ToolResult["profileChangePreview"]>;
+
+/**
+ * The card for a profile change: the name and the zone it will store, and one
+ * sentence saying what changes. Each value is put through the profile rule
+ * again here, so the card can only ever show a parsed value: a field that
+ * fails the rule is left off, and the card never falls back to the raw
+ * arguments.
+ */
+export function buildProfileChangeCard(preview: ProfileChangePreview): IntentPreview {
+  const criticalArgs: Record<string, string> = {};
+  const effects: string[] = [];
+  if (preview.displayName !== undefined) {
+    const name = parseDisplayName(preview.displayName);
+    if (name.ok) {
+      criticalArgs.name = name.value;
+      effects.push(`call you ${name.value}`);
+    }
+  }
+  if (preview.timezone === null) {
+    criticalArgs.timezone = "device zone";
+    effects.push("state times in this device's zone");
+  } else if (preview.timezone !== undefined) {
+    const zone = parseTimezone(preview.timezone);
+    if (zone.ok) {
+      criticalArgs.timezone = zone.value;
+      effects.push(`state times in ${zone.value}`);
+    }
+  }
+  criticalArgs.effect = effects.length === 0
+    ? "No valid profile change. Reject this card."
+    : `Vex will ${effects.join(" and ")}. Nothing is signed and no funds move.`;
+  return { toolName: "Profile", namespace: "profile", criticalArgs };
+}
 
 /** The binding contract, as `ToolResult` declares it structurally. */
 type PreparedApprovalBinding = NonNullable<ToolResult["preparedApprovalBinding"]>;
@@ -84,11 +120,14 @@ export function buildApprovalIntentPreview(
 ): IntentPreview {
   const binding = input.preparedApprovalBinding;
   const external = input.result.externalToolPreview;
+  const profileChange = input.result.profileChangePreview;
   return (
     (binding === undefined
       ? undefined
       : buildDurableApprovalCard(input.toolName, binding))
     ?? input.trustedPreview
+    // A profile change shows the parsed name and zone, never the raw arguments.
+    ?? (profileChange === undefined ? undefined : buildProfileChangeCard(profileChange))
     // F12: a call to the user's own MCP tool shows the server, the tool and
     // the exact arguments that will leave, not the allow-listed subset.
     ?? (external === undefined
