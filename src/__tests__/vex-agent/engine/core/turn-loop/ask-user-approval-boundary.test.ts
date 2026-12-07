@@ -396,7 +396,7 @@ describe("an answered question is not an approval", () => {
           walletPolicy: { kind: "none" },
           sessionId: "session-1",
         },
-        undefined, undefined, undefined, undefined,
+        undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined,
       );
       return pending === undefined
         ? { success: true, output: "swapped" }
@@ -433,10 +433,10 @@ describe("an answered question is not an approval", () => {
       sessionId: "session-1",
     };
     const unapproved = evaluateApprovalGate(manifest, { toolId: SWAP_TOOL }, SWAP_PARAMS, { ...base, approved: false },
-      undefined, undefined, undefined, undefined);
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
     expect(unapproved?.pendingApproval).toBe(true);
     const approved = evaluateApprovalGate(manifest, { toolId: SWAP_TOOL }, SWAP_PARAMS, { ...base, approved: true },
-      undefined, undefined, undefined, undefined);
+      undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined, undefined);
     expect(approved).toBeUndefined();
   });
 
