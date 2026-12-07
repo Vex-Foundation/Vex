@@ -16,7 +16,8 @@ export interface PendingWakeClockInput {
 
 export interface RuntimeClockInput {
   now?: Date;
-  timezone?: string;
+  /** The user's chosen zone; null or absent follows this device. */
+  timezone?: string | null;
   sessionStartedAt?: Date | string | null;
   missionRunStartedAt?: Date | string | null;
   missionDeadline?: Date | string | null;
@@ -184,17 +185,31 @@ function normalizeDateLike(value: Date | string | null | undefined): string | nu
   return Number.isFinite(ms) ? date.toISOString() : null;
 }
 
+/**
+ * The zone the local-time line uses: the user's stored zone, then `TZ`, then
+ * the OS zone, then UTC. Each candidate must be one `Intl` accepts, so a stale
+ * stored zone (renamed between Electron versions) falls back to the device's
+ * zone, not straight to UTC.
+ */
 function normalizeTimezone(value: string | null | undefined): string {
-  const candidate = value?.trim()
-    || process.env.TZ?.trim()
-    || Intl.DateTimeFormat().resolvedOptions().timeZone
-    || "UTC";
+  const candidates = [
+    value?.trim(),
+    process.env.TZ?.trim(),
+    Intl.DateTimeFormat().resolvedOptions().timeZone,
+  ];
+  for (const candidate of candidates) {
+    if (candidate && isSupportedTimezone(candidate)) return candidate;
+  }
+  return "UTC";
+}
+
+function isSupportedTimezone(candidate: string): boolean {
   try {
-    // Validate timezone support. Offset-only or invalid strings can throw.
+    // Offset-only or invalid strings can throw.
     new Intl.DateTimeFormat("en-US", { timeZone: candidate }).format(new Date(0));
-    return candidate;
+    return true;
   } catch {
-    return "UTC";
+    return false;
   }
 }
 

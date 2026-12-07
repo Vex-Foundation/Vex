@@ -251,6 +251,7 @@ export function buildPromptStack(
       sessionStartedAt: context.sessionStartedAt ?? null,
       missionRunStartedAt: context.missionRunStartedAt ?? null,
       missionDeadline: context.missionDeadline ?? null,
+      timezone: context.userTimezone ?? null,
     }),
     // Lockstep with `ToolVisibility.requiresAutonomousLoop` — the sessions that
     // can actually call `LoopDefer`.

@@ -28,10 +28,12 @@ vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({
   getActiveRun: (...a: unknown[]) => mockGetActiveRun(...a),
 }));
 
+const mockQueryOne = vi.fn().mockResolvedValue(null);
+
 vi.mock("@vex-agent/db/client.js", () => ({
   execute: vi.fn(),
   query: vi.fn().mockResolvedValue([]),
-  queryOne: vi.fn().mockResolvedValue(null),
+  queryOne: (...a: unknown[]) => mockQueryOne(...a),
 }));
 
 const { hydrateEngineSession } = await import("../../../../vex-agent/engine/core/hydrate.js");
@@ -39,6 +41,7 @@ const { hydrateEngineSession } = await import("../../../../vex-agent/engine/core
 describe("hydrate", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockQueryOne.mockResolvedValue(null);
   });
 
   it("returns null for nonexistent session", async () => {
@@ -120,5 +123,37 @@ describe("hydrate", () => {
 
     const result = await hydrateEngineSession("session-1");
     expect(result!.context.loadedDocuments.size).toBe(0);
+  });
+
+  it("carries the stored time zone onto the engine context", async () => {
+    mockGetSession.mockResolvedValueOnce({
+      id: "session-1", scope: "chat", mode: "agent", permission: "restricted",
+      summary: null,
+      compacted: false, messageCount: 0, tokenCount: 0,
+    });
+    mockQueryOne.mockImplementation(async (sql: unknown) =>
+      typeof sql === "string" && sql.includes("FROM soul")
+        ? { user_display_name: "Kuba", user_timezone: "Africa/Lagos" }
+        : null,
+    );
+
+    const result = await hydrateEngineSession("session-1");
+    expect(result?.context.userTimezone).toBe("Africa/Lagos");
+    expect(result?.context.userDisplayName).toBe("Kuba");
+  });
+
+  it("follows the device (null zone) when no zone is stored or the profile read fails", async () => {
+    mockGetSession.mockResolvedValueOnce({
+      id: "session-1", scope: "chat", mode: "agent", permission: "restricted",
+      summary: null,
+      compacted: false, messageCount: 0, tokenCount: 0,
+    });
+    mockQueryOne.mockImplementation(async (sql: unknown) => {
+      if (typeof sql === "string" && sql.includes("FROM soul")) throw new Error("db down");
+      return null;
+    });
+
+    const result = await hydrateEngineSession("session-1");
+    expect(result?.context.userTimezone).toBeNull();
   });
 });
