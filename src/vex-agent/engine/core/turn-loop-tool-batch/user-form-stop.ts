@@ -23,6 +23,7 @@
  */
 
 import type { EngineContext } from "../../types.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import * as missionRunsRepo from "@vex-agent/db/repos/mission-runs.js";
 import { withTransaction } from "@vex-agent/db/client.js";
 import {
@@ -43,9 +44,9 @@ export type UserFormParkOutcome =
 
 export async function parkTurnOnUserForm(args: {
   readonly context: EngineContext;
-  readonly intentId: string;
+  readonly form: PendingUserForm;
 }): Promise<UserFormParkOutcome> {
-  const { context, intentId } = args;
+  const { context, form } = args;
 
   const outcome = await withTransaction(async (client): Promise<UserFormParkOutcome> => {
     await acquireSessionControlLock(client, context.sessionId);
@@ -57,7 +58,8 @@ export async function parkTurnOnUserForm(args: {
       logger.warn("engine.user_form.abandoned_terminal_run", {
         sessionId: context.sessionId,
         missionRunId: context.missionRunId,
-        intentId,
+        formKind: form.kind,
+        intentId: form.intentId,
         runStatus: stopGate.runStatus,
       });
       return { kind: "abandoned", runStatus: stopGate.runStatus };
@@ -84,7 +86,20 @@ export async function parkTurnOnUserForm(args: {
   // longer recorded anywhere (that is the point of the stop), and a chat session
   // produces no run-control event at all.
   if (outcome.kind === "parked") {
-    emitLaunchFormRequested({ sessionId: context.sessionId, intentId });
+    announceParkedForm(context.sessionId, form);
   }
   return outcome;
+}
+
+/** Each form kind is announced on its own bus, never on another kind's. */
+function announceParkedForm(sessionId: string, form: PendingUserForm): void {
+  switch (form.kind) {
+    case "launch":
+      emitLaunchFormRequested({ sessionId, intentId: form.intentId });
+      return;
+    default: {
+      const unreachable: never = form.kind;
+      throw new Error(`user-form-stop: unknown form kind ${String(unreachable)}`);
+    }
+  }
 }

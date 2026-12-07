@@ -117,7 +117,7 @@ function formResult() {
   return {
     success: true,
     output: "drafted",
-    pendingUserForm: { intentId: INTENT_ID },
+    pendingUserForm: { kind: "launch", intentId: INTENT_ID },
   };
 }
 
@@ -188,7 +188,10 @@ describe("a pending user form STOPS the batch without recording a result", () =>
       lastTextSoFar: null,
     });
 
-    expect(outcome).toMatchObject({ kind: "user_form_pause", intentId: INTENT_ID });
+    expect(outcome).toMatchObject({
+      kind: "user_form_pause",
+      form: { kind: "launch", intentId: INTENT_ID },
+    });
     expect(mockUpdateStatusIfNotTerminal).toHaveBeenCalledWith(
       "run-1",
       "paused_user_form",

@@ -423,6 +423,17 @@ export interface ToolSpendabilityAmount {
   readonly symbol: string | null;
 }
 
+/**
+ * The human form a parked call waits on. The turn loop parks every kind the
+ * same way (no result recorded, rest of the batch not dispatched); `kind`
+ * decides only which form is announced to the user after the park commits.
+ */
+export type PendingUserForm = {
+  readonly kind: "launch";
+  /** The `token_launch_intents` row in `awaiting_user_form`. */
+  readonly intentId: string;
+};
+
 export interface ToolResult {
   /** Whether the tool executed successfully */
   success: boolean;
@@ -462,9 +473,10 @@ export interface ToolResult {
    *
    * A handler that sets this MUST have made the wait durable first (the
    * `awaiting_user_form` intent row), because the transcript deliberately does
-   * not carry "waiting" as a state. `intentId` names the row the resume answers.
+   * not carry "waiting" as a state. `kind` says which form is open, and the
+   * id beside it names the row the resume answers.
    */
-  pendingUserForm?: { readonly intentId: string };
+  pendingUserForm?: PendingUserForm;
   /**
    * Desktop-only handoff produced by an environment-fixed Lighter onboarding
    * shortcut after live status proves that the selected wallet has no Vex

@@ -310,7 +310,7 @@ describe("precedence - what outranks detection and what is never observed", () =
     dispatchTool.mockResolvedValue({
       success: true,
       output: "form drafted",
-      pendingUserForm: { intentId: "intent-1" },
+      pendingUserForm: { kind: "launch", intentId: "intent-1" },
     });
 
     const detector = createToolCallLoopDetector();

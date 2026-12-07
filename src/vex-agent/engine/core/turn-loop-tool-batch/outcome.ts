@@ -11,6 +11,7 @@ import type { StopReason } from "../../types.js";
 import type {
   ParsedToolCall,
 } from "@vex-agent/inference/types.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 
 export interface BatchTurnResult {
   readonly content: string | null;
@@ -32,13 +33,13 @@ export type ToolBatchOutcome =
       readonly lastText: string | null;
     }
   /**
-   * §C3b: the turn stopped on a launch form awaiting the human. The stopped call
-   * has NO transcript result — `resumeAgentAfterUserForm` appends the only one
-   * when the user deploys, dismisses, or the window expires.
+   * §C3b: the turn stopped on a human form. The stopped call has NO transcript
+   * result: the resume for `form.kind` appends the only one when the user
+   * answers, dismisses, or the window expires.
    */
   | {
       readonly kind: "user_form_pause";
-      readonly intentId: string;
+      readonly form: PendingUserForm;
       readonly toolCallsExecuted: number;
       readonly lastText: string | null;
     }

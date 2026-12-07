@@ -11,6 +11,7 @@
 import type { StopReason } from "../../types.js";
 import type { Message, MessageMetadata } from "@vex-agent/db/repos/messages.js";
 import type { ParsedToolCall } from "@vex-agent/inference/types.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import {
   appendMessage,
   appendMessagesUnderLease,
@@ -347,8 +348,8 @@ export function mapBatchOutcome(args: {
   readonly batchStopPayload: StopPayload | undefined;
   readonly compactCommittedThisBatch: boolean;
   readonly approvalId: string | null;
-  /** Set iff the batch stopped on a parked launch form (§C3b). */
-  readonly userFormIntentId?: string | null;
+  /** Set iff the batch stopped on a parked human form (§C3b). */
+  readonly userForm?: PendingUserForm | null;
   readonly toolCallsExecuted: number;
   readonly lastText: string | null;
 }): ToolBatchOutcome {
@@ -358,7 +359,7 @@ export function mapBatchOutcome(args: {
     batchStopPayload,
     compactCommittedThisBatch,
     approvalId,
-    userFormIntentId,
+    userForm,
     toolCallsExecuted,
     lastText,
   } = args;
@@ -377,13 +378,13 @@ export function mapBatchOutcome(args: {
   }
   if (batchStopReason === "user_form_required") {
     // Same helper invariant as the approval arm: the path that sets this reason
-    // always names the intent the resume must answer.
-    if (!userFormIntentId) {
-      throw new Error("turn-loop-tool-batch: user_form_required without intentId");
+    // always names the form the resume must answer.
+    if (!userForm) {
+      throw new Error("turn-loop-tool-batch: user_form_required without a form");
     }
     return {
       kind: "user_form_pause",
-      intentId: userFormIntentId,
+      form: userForm,
       toolCallsExecuted,
       lastText,
     };

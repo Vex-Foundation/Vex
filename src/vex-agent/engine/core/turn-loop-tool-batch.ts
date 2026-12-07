@@ -74,6 +74,7 @@ import {
 } from "./turn-loop-tool-batch/results.js";
 import { emitLighterSetupRequested } from "../runtime/lighter-setup-bus.js";
 import { parkTurnOnUserForm } from "./turn-loop-tool-batch/user-form-stop.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import { parkTurnOnLighterSetup } from "./turn-loop-tool-batch/lighter-setup-stop.js";
 import { evaluatePresentationGate } from "./turn-loop-tool-batch/presentation-gate.js";
 import { hasPendingPresentation } from "./board-presentation.js";
@@ -171,7 +172,7 @@ export async function processTurnToolBatch(args: {
   let batchStopPayload: StopPayload | undefined;
   let compactCommittedThisBatch = false;
   let approvalId: string | null = null;
-  let userFormIntentId: string | null = null;
+  let userForm: PendingUserForm | null = null;
   let lighterSetupPause: {
     readonly intentId: string;
     readonly environment: "core" | "rhc";
@@ -497,10 +498,10 @@ export async function processTurnToolBatch(args: {
     // would leave the resume unable to answer without writing a SECOND result
     // for the same tool_call_id.
     if (resultForTranscript.pendingUserForm) {
-      const { intentId } = resultForTranscript.pendingUserForm;
+      const form = resultForTranscript.pendingUserForm;
       executedCalls.push(toolCall);
 
-      const parkOutcome = await parkTurnOnUserForm({ context, intentId });
+      const parkOutcome = await parkTurnOnUserForm({ context, form });
       if (parkOutcome.kind === "abandoned") {
         // The run went terminal while the handler was drafting. Nothing is
         // parked and no dialog was pushed, so this call must carry a truthful
@@ -516,7 +517,7 @@ export async function processTurnToolBatch(args: {
         batchStopReason = "user_stopped";
         break;
       }
-      userFormIntentId = intentId;
+      userForm = form;
       batchStopReason = "user_form_required";
       break; // remaining calls are NOT dispatched
     }
@@ -766,7 +767,7 @@ export async function processTurnToolBatch(args: {
     batchStopPayload,
     compactCommittedThisBatch,
     approvalId,
-    userFormIntentId,
+    userForm,
     toolCallsExecuted,
     lastText,
   });
