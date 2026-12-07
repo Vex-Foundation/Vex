@@ -1,9 +1,10 @@
-import { CH } from "../../shared/ipc/channels.js";
+import { CH, EV } from "../../shared/ipc/channels.js";
 import {
   acknowledgeWalletActivityInputSchema,
   followWalletInputSchema,
   listFollowedWalletsInputSchema,
   unfollowWalletInputSchema,
+  walletActivityEventSchema,
 } from "../../shared/schemas/followed-wallets.js";
 import type {
   AcknowledgeWalletActivityInput,
@@ -11,7 +12,7 @@ import type {
   UnfollowWalletInput,
 } from "../../shared/schemas/followed-wallets.js";
 import type { FollowedWalletsBridge } from "../../shared/types/bridge/agent/followed-wallets.js";
-import { invokeWithSchema } from "../_dispatch.js";
+import { invokeWithSchema, subscribe } from "../_dispatch.js";
 
 /** vex.followedWallets.* - the Watchlist page's calls; inputs validated here and again in main. */
 export const followedWallets = {
@@ -26,5 +27,8 @@ export const followedWallets = {
   },
   acknowledgeActivity(input: AcknowledgeWalletActivityInput) {
     return invokeWithSchema(CH.followedWallets.acknowledgeActivity, input, acknowledgeWalletActivityInputSchema);
+  },
+  onActivity(cb) {
+    return subscribe(EV.followedWallets.activity, walletActivityEventSchema, cb);
   },
 } satisfies FollowedWalletsBridge;

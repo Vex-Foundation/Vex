@@ -7,6 +7,7 @@ import type {
   FollowedWalletsSnapshotDto,
   UnfollowWalletInput,
   UnfollowWalletResult,
+  WalletActivityEventDto,
 } from "../../../schemas/followed-wallets.js";
 
 /**
@@ -26,4 +27,6 @@ export interface FollowedWalletsBridge {
   readonly acknowledgeActivity: (
     input: AcknowledgeWalletActivityInput,
   ) => Promise<Result<AcknowledgeWalletActivityResult>>;
+  /** One notice, pushed after the poller stored it. Returns the unsubscribe. */
+  readonly onActivity: (cb: (event: WalletActivityEventDto) => void) => () => void;
 }
