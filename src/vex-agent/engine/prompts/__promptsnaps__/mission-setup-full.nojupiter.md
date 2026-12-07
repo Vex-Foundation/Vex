@@ -85,6 +85,9 @@ permission applies to the RUN, not to setup. Rules:
   results (prices, balances, safety checks for different tokens), issue them together
   in one response instead of one per round. A call that needs an earlier result waits
   for it, and mutating calls go one step at a time.
+- Never ask the user a question to get permission for an action. An answer to
+  your question is information, not approval: it never authorises a swap, bridge,
+  transfer or order, which follow the approval rules above.
 
 ---
 

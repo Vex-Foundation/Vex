@@ -78,6 +78,17 @@ const BATCH_READS_PATTERN = `- Batch independent reads: when several read calls 
   for it, and mutating calls go one step at a time.`;
 
 /**
+ * A question to the user is never a request for permission. Rendered in the
+ * modes where the model can ask the user a structured question (agent chat and
+ * mission setup), from one constant. Generic on purpose: it names no tool,
+ * because the rule holds for a typed question too. The approval rules stated
+ * earlier in each mode stay the only way an action is authorised.
+ */
+const QUESTION_NOT_PERMISSION_PATTERN = `- Never ask the user a question to get permission for an action. An answer to
+  your question is information, not approval: it never authorises a swap, bridge,
+  transfer or order, which follow the approval rules above.`;
+
+/**
  * Which PHASE the session is in. `mission` splits in two: setup (no run yet —
  * draft-first planning, execution locked) and run (the proactive loop). The old
  * `SessionKind`-only selection handed a mission-SETUP session the run loop's
@@ -127,7 +138,8 @@ permission. Rules:
   request is satisfied, return a final text reply.
 ${ERROR_RESPONSE_PATTERN}
 ${ACT_RESPONSE_PATTERN}
-${BATCH_READS_PATTERN}`;
+${BATCH_READS_PATTERN}
+${QUESTION_NOT_PERMISSION_PATTERN}`;
 
 const AGENT_FULL = `# Execution Policy: AGENT / FULL
 
@@ -146,7 +158,8 @@ permission. Rules:
 ${WAITING_PATTERN}
 ${ERROR_RESPONSE_PATTERN}
 ${ACT_RESPONSE_PATTERN}
-${BATCH_READS_PATTERN}`;
+${BATCH_READS_PATTERN}
+${QUESTION_NOT_PERMISSION_PATTERN}`;
 
 const MISSION_SETUP_RESTRICTED = `# Execution Policy: MISSION SETUP / RESTRICTED
 
@@ -164,7 +177,8 @@ You are designing a mission with the user; the run has not started. Rules:
   from the host UI.
 ${ERROR_RESPONSE_PATTERN}
 ${ACT_RESPONSE_PATTERN}
-${BATCH_READS_PATTERN}`;
+${BATCH_READS_PATTERN}
+${QUESTION_NOT_PERMISSION_PATTERN}`;
 
 const MISSION_SETUP_FULL = `# Execution Policy: MISSION SETUP / FULL
 
@@ -183,7 +197,8 @@ permission applies to the RUN, not to setup. Rules:
   from the host UI.
 ${ERROR_RESPONSE_PATTERN}
 ${ACT_RESPONSE_PATTERN}
-${BATCH_READS_PATTERN}`;
+${BATCH_READS_PATTERN}
+${QUESTION_NOT_PERMISSION_PATTERN}`;
 
 const MISSION_RESTRICTED = `# Execution Policy: MISSION RUN / RESTRICTED
 

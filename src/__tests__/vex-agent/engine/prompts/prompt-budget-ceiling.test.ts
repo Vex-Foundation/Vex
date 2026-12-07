@@ -293,12 +293,25 @@ function context(overrides: Partial<EngineContext>): EngineContext {
  *   mission setup / full        62,658 -> 62,929
  *   mission run / restricted    61,821 -> 62,092
  *   mission run / full          61,636 -> 61,907
+ *
+ * REVIEWED CEILING MOVE, a question never asks permission (desktop update
+ * feature 4, 2026-12-07, owner decision). NET +220 bytes in the four modes
+ * where the model can ask the user a structured question: agent chat and
+ * mission setup, restricted and full. One generic rule, rendered from one
+ * constant in the execution policy: never ask a question to get permission for
+ * an action, because an answer is information, not approval. It names no tool.
+ * Mission runs do not render it and do not move.
+ *
+ *   agent / restricted          56,284 -> 56,504
+ *   agent / full                56,985 -> 57,205
+ *   mission setup / restricted  62,910 -> 63,130
+ *   mission setup / full        62,929 -> 63,149
  */
 const MODES = [
-  { name: "agent / restricted", context: context({}), ceiling: 56_284 },
-  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 56_985 },
-  { name: "mission setup / restricted", context: context({ sessionKind: "mission" }), ceiling: 62_910 },
-  { name: "mission setup / full", context: context({ sessionKind: "mission", sessionPermission: "full" }), ceiling: 62_929 },
+  { name: "agent / restricted", context: context({}), ceiling: 56_504 },
+  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 57_205 },
+  { name: "mission setup / restricted", context: context({ sessionKind: "mission" }), ceiling: 63_130 },
+  { name: "mission setup / full", context: context({ sessionKind: "mission", sessionPermission: "full" }), ceiling: 63_149 },
   { name: "mission run / restricted", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1" }), ceiling: 62_092 },
   { name: "mission run / full", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1", sessionPermission: "full" }), ceiling: 61_907 },
 ] as const;
