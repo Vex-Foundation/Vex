@@ -311,6 +311,8 @@ export async function executeTurn(
       completionTokens,
       cachedTokens: response.usage.cachedTokens ?? 0,
       reasoningTokens: response.usage.reasoningTokens ?? 0,
+      // `null` is an UNKNOWN cost (an unpriced model), stored as NULL and
+      // counted apart from the priced total; it is never coerced to 0.
       cost: cost.totalCost,
       provider: config.provider,
       model: config.model,

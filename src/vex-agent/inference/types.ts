@@ -441,8 +441,13 @@ export interface ProviderBalance {
 // ── Request cost breakdown ───────────────────────────────────────
 
 export interface RequestCost {
-  /** Total cost for this request */
-  totalCost: number;
+  /**
+   * Total cost for this request, or `null` when it is UNKNOWN: the provider
+   * reported no cost and has no price for the model. Never 0 for unknown, which
+   * would claim the request was free; the turn stores `null` (migration 189).
+   * OpenRouter and Vex Inference always price, so they always return a number.
+   */
+  totalCost: number | null;
   /** Cost currency */
   currency: PriceCurrency;
   /** Detailed breakdown */

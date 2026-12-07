@@ -227,6 +227,21 @@ describe("turn", () => {
     }));
   });
 
+  it("stores an unknown cost as null, never 0", async () => {
+    const provider = {
+      ...makeProvider({ content: "Hi" }),
+      calculateCost: vi.fn<InferenceProvider["calculateCost"]>().mockReturnValue({
+        totalCost: null,
+        currency: "USD",
+        breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
+      }),
+    };
+    await executeTurn(makeContext(), [], null, provider as any, makeConfig() as any, []);
+
+    expect(mockLogUsage).toHaveBeenCalledTimes(1);
+    expect(mockLogUsage.mock.calls[0]?.[1]).toMatchObject({ cost: null, currency: "USD" });
+  });
+
   it("defaults cacheWriteTokens to 0 when the provider omits it", async () => {
     const provider = makeProvider({ content: "Hi" });
     await executeTurn(makeContext(), [], null, provider as any, makeConfig() as any, []);
