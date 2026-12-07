@@ -83,6 +83,12 @@ export type VexDomain =
    */
   | "alerts"
   /**
+   * Ask-user: the questions the agent asked mid-turn (`askUser.*`). A routing
+   * label only: an answer that does not fit, or a question already settled,
+   * is a value in the result DTO; DB unavailability is `internal.unexpected`.
+   */
+  | "askUser"
+  /**
    * B0 - read-only Vex Studio MCP host status (`studio.hostStatus`). Main's
    * host owns the listener and publishes every lifecycle transition on
    * `EV.studio.hostStatus`; the handler only reads the in-memory cache, so
