@@ -14,6 +14,7 @@ import type { PriceAlertFiredEventDto, SearchTokensResult, WatchlistSnapshotDto 
 import { firedAlertSentence } from "@shared/alerts-copy.js";
 import { notify } from "../notifications/index.js";
 import { useUiStore } from "../../stores/uiStore.js";
+import { useLighterTradingMarkets } from "./lighter-trading.js";
 import { alertsKeys } from "./queryKeys.js";
 
 /** While the page is open, prices refresh this often (DexScreener's own cache is ~30 s). */
@@ -45,6 +46,45 @@ export function useTokenSearch(
     staleTime: 30_000,
     retry: 0,
   });
+}
+
+/** One active Lighter market the add form can follow. */
+export interface LighterAlertMarket {
+  readonly marketId: number;
+  readonly symbol: string;
+  readonly kind: "perp" | "spot";
+  readonly quoteVolume: number | null;
+}
+
+export interface LighterAlertMarkets {
+  readonly markets: readonly LighterAlertMarket[];
+  readonly loading: boolean;
+  /** The read's own words when it failed, else `null`. */
+  readonly error: string | null;
+}
+
+/**
+ * The ACTIVE markets of one Lighter environment, for the Watchlist add form.
+ * It is the desk's market list query (`useLighterTradingMarkets`), the same
+ * key and cache, so the page adds no second poll of Lighter's catalogue.
+ */
+export function useLighterAlertMarkets(environment: "core" | "rhc", enabled: boolean): LighterAlertMarkets {
+  const query = useLighterTradingMarkets(environment, enabled);
+  const data = query.data;
+  if (data === undefined) return { markets: [], loading: query.isFetching, error: null };
+  if (!data.ok) return { markets: [], loading: false, error: data.error.message };
+  return {
+    markets: data.data.markets
+      .filter((market) => market.status === "active")
+      .map((market) => ({
+        marketId: market.marketId,
+        symbol: market.symbol,
+        kind: market.marketType,
+        quoteVolume: market.activity24h.quoteVolume,
+      })),
+    loading: false,
+    error: null,
+  };
 }
 
 export function invalidateWatchlist(queryClient: QueryClient): Promise<void> {
@@ -100,8 +140,11 @@ export function usePriceAlertNotices(): void {
           type: "engine.alerts.price_alert_fired",
           alertId: fired.id,
           assetKey: fired.assetKey,
+          assetKind: fired.assetKind,
           chain: fired.chain,
           label: fired.label,
+          quoteAsset: fired.quoteAsset,
+          bundleSize: fired.bundleSize,
           condition: fired.condition,
           value: fired.value,
           direction: fired.direction,

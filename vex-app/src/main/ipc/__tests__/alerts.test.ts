@@ -72,10 +72,13 @@ async function call(channel: string, payload: unknown): Promise<CallResult> {
 function alertDto(over: Partial<PriceAlertDto> = {}): PriceAlertDto {
   return {
     id: ALERT_ID,
+    assetKind: "token",
     chain: "base",
     address: WETH,
     assetKey: `base:${WETH}`,
     label: "WETH",
+    quoteAsset: null,
+    bundleSize: null,
     condition: "above",
     value: "4000",
     referencePrice: "3500.25",
@@ -97,11 +100,14 @@ const SNAPSHOT: WatchlistSnapshotDto = {
   items: [
     {
       assetKey: `base:${WETH}`,
+      assetKind: "token",
       chain: "base",
       address: WETH,
       label: "WETH",
+      quoteAsset: null,
+      bundleSize: null,
       createdAt: NOW,
-      quote: { priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
+      quote: { source: "dex", price: "3500.25", quoteAsset: "USD", priceKind: "dex", priceUsd: "3500.25", change24hPct: -1.25, pairAddress: "0xpool", dexId: "uniswap" },
       priceStatus: "priced",
     },
   ],
@@ -163,7 +169,7 @@ describe("vex.alerts handlers", () => {
     mocks.addToWatchlist.mockResolvedValue({ ok: true, item: SNAPSHOT.items[0], created: true });
     const result = await call(CH.alerts.editWatchlist, { action: "add", chain: "base", tokenAddress: WETH });
     expect(result).toEqual({ ok: true, data: { ok: true, action: "add", item: SNAPSHOT.items[0], created: true } });
-    expect(mocks.addToWatchlist).toHaveBeenCalledWith({ chain: "base", tokenAddress: WETH });
+    expect(mocks.addToWatchlist).toHaveBeenCalledWith({ venue: "dex", chain: "base", tokenAddress: WETH });
   });
 
   it("removes a token by asset key", async () => {
@@ -180,7 +186,7 @@ describe("vex.alerts handlers", () => {
   });
 
   it("sets an alert from the page with the app origin and no session", async () => {
-    mocks.setPriceAlert.mockResolvedValue({ ok: true, status: "created", alert: alertDto(), priceUsd: "3500.25" });
+    mocks.setPriceAlert.mockResolvedValue({ ok: true, status: "created", alert: alertDto(), price: "3500.25", quoteAsset: "USD", priceUsd: "3500.25" });
     const result = await call(CH.alerts.setPriceAlert, {
       chain: "base",
       tokenAddress: WETH,
@@ -190,6 +196,7 @@ describe("vex.alerts handlers", () => {
     });
     expect(result.ok).toBe(true);
     expect(mocks.setPriceAlert).toHaveBeenCalledWith({
+      venue: "dex",
       chain: "base",
       tokenAddress: WETH,
       condition: "above",
@@ -197,6 +204,56 @@ describe("vex.alerts handlers", () => {
       note: "take profit",
       origin: "app",
     });
+  });
+
+  it("follows a Lighter market and sets its alert, by environment and market", async () => {
+    mocks.addToWatchlist.mockResolvedValue({ ok: false, reason: "unknown_market", message: "Lighter RHC has no market NOPE." });
+    const added = await call(CH.alerts.editWatchlist, { action: "add", venue: "lighter", environment: "rhc", market: "NOPE" });
+    expect(added).toEqual({ ok: true, data: { ok: false, reason: "unknown_market", message: "Lighter RHC has no market NOPE." } });
+    expect(mocks.addToWatchlist).toHaveBeenCalledWith({ venue: "lighter", environment: "rhc", market: "NOPE" });
+
+    const pepe = alertDto({
+      assetKind: "lighter_perp",
+      chain: "core",
+      address: "4",
+      assetKey: "lighter:core:4",
+      label: "1000PEPE",
+      quoteAsset: "USDC",
+      bundleSize: 1000,
+      value: "0.0035",
+      referencePrice: "0.0036",
+      triggerPrice: "0.0035",
+      condition: "below",
+      direction: "below",
+    });
+    mocks.setPriceAlert.mockResolvedValue({ ok: true, status: "created", alert: pepe, price: "0.0036", quoteAsset: "USDC" });
+    const set = await call(CH.alerts.setPriceAlert, {
+      venue: "lighter",
+      environment: "core",
+      market: "1000PEPE",
+      condition: "below",
+      value: "0.0035",
+    });
+    expect(set).toEqual({ ok: true, data: { ok: true, status: "created", alert: pepe, price: "0.0036", quoteAsset: "USDC" } });
+    expect(mocks.setPriceAlert).toHaveBeenCalledWith({
+      venue: "lighter",
+      environment: "core",
+      market: "1000PEPE",
+      condition: "below",
+      value: "0.0035",
+      origin: "app",
+    });
+  });
+
+  it("refuses a mixed or unknown Lighter shape at the schema", async () => {
+    const mixed = await call(CH.alerts.editWatchlist, { action: "add", venue: "lighter", environment: "rhc", market: "BTC", chain: "base" });
+    expect(mixed.ok).toBe(false);
+    const environment = await call(CH.alerts.setPriceAlert, { venue: "lighter", environment: "testnet", market: "BTC", condition: "above", value: "1" });
+    expect(environment.ok).toBe(false);
+    const label = await call(CH.alerts.editWatchlist, { action: "add", venue: "lighter", environment: "rhc", market: "BTC", label: "mine" });
+    expect(label.ok).toBe(false);
+    expect(mocks.addToWatchlist).not.toHaveBeenCalled();
+    expect(mocks.setPriceAlert).not.toHaveBeenCalled();
   });
 
   it("cancels an alert and acknowledges fired ones", async () => {

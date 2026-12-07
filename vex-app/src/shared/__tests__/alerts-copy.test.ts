@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  alertAssetName,
   alertChainName,
   alertConditionWords,
+  alertPlaceName,
+  alertPriceWords,
+  alertUnitWords,
   firedAlertSentence,
   formatAlertPrice,
 } from "../alerts-copy.js";
@@ -32,5 +36,51 @@ describe("alerts copy", () => {
     expect(firedAlertSentence({ ...base, condition: "falls_pct", note: "  check it  " })).toBe(
       "WETH on Base fell 5%, at $3675. Note: check it",
     );
+  });
+
+  it("keeps a token's words exactly as before when given its kind", () => {
+    const token = { label: "WETH", chain: "base", assetKind: "token" as const, quoteAsset: null, bundleSize: null };
+    expect(alertConditionWords("above", "4000", token)).toBe("above $4000");
+    expect(firedAlertSentence({ ...token, condition: "above", value: "4000", triggeredPrice: "4012.5", note: null })).toBe(
+      "WETH on Base went above $4000, at $4012.5.",
+    );
+  });
+});
+
+describe("alerts copy on Lighter markets", () => {
+  const btc = { label: "BTC", chain: "rhc", assetKind: "lighter_perp" as const, quoteAsset: "USDG", bundleSize: null };
+  const spot = { label: "ETH/USDC", chain: "core", assetKind: "lighter_spot" as const, quoteAsset: "USDC", bundleSize: null };
+  const pepe = { label: "1000PEPE", chain: "core", assetKind: "lighter_perp" as const, quoteAsset: "USDC", bundleSize: 1000 };
+
+  it("names the venue, environment and product", () => {
+    expect(alertAssetName(btc)).toBe("BTC perp");
+    expect(alertAssetName(spot)).toBe("ETH/USDC spot");
+    expect(alertPlaceName(btc)).toBe("Lighter RHC");
+    expect(alertPlaceName(spot)).toBe("Lighter Core");
+  });
+
+  it("writes prices in the quote asset, never with $", () => {
+    expect(alertPriceWords("100000", btc)).toBe("100000 USDG");
+    expect(alertConditionWords("above", "100000", btc)).toBe("above 100000 USDG");
+    expect(alertConditionWords("rises_pct", "0.1", btc)).toBe("rises 0.1%");
+    const sentence = firedAlertSentence({ ...btc, condition: "above", value: "100000", triggeredPrice: "100012.5", note: null });
+    expect(sentence).toBe("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
+    expect(sentence).not.toContain("$");
+    expect(firedAlertSentence({ ...spot, condition: "falls_pct", value: "2", triggeredPrice: "1432.1", note: "buy?" })).toBe(
+      "ETH/USDC spot on Lighter Core fell 2%, at 1432.1 USDC. Note: buy?",
+    );
+  });
+
+  it("states a bundled market's unit", () => {
+    expect(alertUnitWords(pepe)).toBe("per 1,000 PEPE");
+    expect(alertUnitWords(btc)).toBeNull();
+    expect(alertConditionWords("below", "0.0035", pepe)).toBe("below 0.0035 USDC per 1,000 PEPE");
+    expect(firedAlertSentence({ ...pepe, condition: "below", value: "0.0035", triggeredPrice: "0.00349", note: null })).toBe(
+      "1000PEPE perp on Lighter Core went below 0.0035 USDC, at 0.00349 USDC (per 1,000 PEPE).",
+    );
+  });
+
+  it("gives a token no unit, whatever bundle size it is handed", () => {
+    expect(alertUnitWords({ label: "WETH", chain: "base", bundleSize: 1000 })).toBeNull();
   });
 });

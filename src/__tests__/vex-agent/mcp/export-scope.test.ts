@@ -140,6 +140,19 @@ describe("Studio MCP export scope - predicate versus the live registry", () => {
     expect(isExportedInternalTool(EXECUTE_TOOL_ENVELOPE_NAME)).toBe(false);
   });
 
+  it("keeps Watchlist and PriceAlert off the Studio export now that they take Lighter markets", () => {
+    // They gained `venue`, `environment` and `market`; the owner's decision
+    // (2026-10-24: the watchlist is personal data and an alert is a notice for
+    // the user at this machine) is unchanged, so neither is exported.
+    for (const name of ["Watchlist", "PriceAlert"]) {
+      expect(isExportedInternalTool(name)).toBe(false);
+      expect(NON_EXPORTED_INTERNAL_TOOLS.has(name)).toBe(true);
+    }
+    const listed = listExportedTools().flatMap((entry) => (entry.kind === "internal" ? [entry.name] : []));
+    expect(listed).not.toContain("Watchlist");
+    expect(listed).not.toContain("PriceAlert");
+  });
+
   it("answers false for a name the registry does not know", () => {
     expect(isExportedInternalTool("NotARealVexTool")).toBe(false);
   });

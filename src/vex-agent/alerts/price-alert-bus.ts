@@ -11,9 +11,12 @@
  * (`vex-app/src/shared/schemas/alerts.ts`), broadcasts to the windows and
  * raises the OS notification. The payload is bounded: ids, the asset, the
  * level and the price, and the user's own short note. No provider text and no
- * error strings ride this bus.
+ * error strings ride this bus. A Lighter alert also carries its kind, its
+ * quote asset and its bundle size, so the notice can name the venue and never
+ * print `$` on a price that is not USD.
  */
 
+import type { AlertAssetKind } from "../db/repos/price-alerts.js";
 import type { PriceAlertCondition, PriceAlertDirection } from "./condition.js";
 
 /** Literal kept in sync with the shared schema's `PRICE_ALERT_FIRED_EVENT_TYPE`. */
@@ -23,10 +26,17 @@ export interface PriceAlertFiredEvent {
   readonly type: typeof PRICE_ALERT_FIRED_EVENT_TYPE;
   readonly alertId: string;
   readonly assetKey: string;
+  /** A DEX token, or a Lighter perp or spot market. */
+  readonly assetKind: AlertAssetKind;
+  /** The chain slug on a token; the environment (core, rhc) on a Lighter market. */
   readonly chain: string;
   readonly label: string;
+  /** What the prices are in: `null` on a token (USD), the market's quote asset on Lighter. */
+  readonly quoteAsset: string | null;
+  /** Base units per market unit on a verified bundled Lighter market, else `null`. */
+  readonly bundleSize: number | null;
   readonly condition: PriceAlertCondition;
-  /** What the user said: a USD price or a percent. */
+  /** What the user said: a price (USD, or the quote asset) or a percent. */
   readonly value: string;
   readonly direction: PriceAlertDirection;
   /** The absolute level it fired against. */

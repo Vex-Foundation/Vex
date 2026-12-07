@@ -74,6 +74,9 @@ export default defineConfig({
       // F01: watchlist and price alerts (184): CHECKs, the active-alert unique
       // index, and the repo's locked limits under concurrent writers.
       "src/__tests__/integration/migrations/184-watchlist-price-alerts.int.test.ts",
+      // Lighter markets on the watchlist (185): 184's rows survive, and the
+      // kind, environment, key and quote asset CHECKs refuse a bad row.
+      "src/__tests__/integration/migrations/185-watchlist-lighter-markets.int.test.ts",
       "src/__tests__/integration/repos/price-alerts.int.test.ts",
       // Profile: the user's time zone on the soul row (186), and the profile
       // write that keeps every field the caller leaves out.
