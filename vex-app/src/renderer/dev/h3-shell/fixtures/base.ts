@@ -19,8 +19,14 @@
  */
 
 import type { ApprovalPendingGlobalDto } from "@shared/schemas/approvals.js";
+import type { AskUserListResult } from "@shared/schemas/ask-user.js";
 import type { Capabilities } from "@shared/schemas/capabilities.js";
 import type { ModelOptionDto, ModelsListAvailableResult } from "@shared/schemas/models.js";
+import {
+  FOLLOWED_WALLET_LIMIT,
+  FOLLOWED_WALLET_LABEL_MAX_CHARS,
+  type FollowedWalletsSnapshotDto,
+} from "@shared/schemas/followed-wallets.js";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SessionList } from "@shared/schemas/sessions.js";
 import type { HealthReport } from "@shared/schemas/system.js";
@@ -139,6 +145,17 @@ const WATCHLIST: WatchlistSnapshotDto = {
 
 const SIGNED_OUT: VexCloudWithdrawalNoticesResult = { state: "signed_out" };
 
+/** No question is waiting on the user. */
+const NO_QUESTIONS: AskUserListResult = { requests: [] };
+
+/** No wallet is followed and no notice is waiting. */
+const NO_FOLLOWED_WALLETS: FollowedWalletsSnapshotDto = {
+  wallets: [],
+  chains: { available: [], unavailable: [] },
+  limits: { wallets: FOLLOWED_WALLET_LIMIT, labelChars: FOLLOWED_WALLET_LABEL_MAX_CHARS },
+  unacknowledged: [],
+};
+
 export interface BaseInputs {
   readonly sessions: SessionList;
   readonly pendingAll: readonly ApprovalPendingGlobalDto[];
@@ -154,6 +171,9 @@ export function baseAnswers({ sessions, pendingAll }: BaseInputs): BridgeAnswers
     models: { listAvailable: () => ok(MODELS) },
     wallets: { listAvailable: () => ok(WALLETS) },
     alerts: { getWatchlist: () => ok(WATCHLIST) },
+    // The ask-user dock and the followed-wallet notices read these on start.
+    askUser: { listPending: () => ok(NO_QUESTIONS), list: () => ok(NO_QUESTIONS) },
+    followedWallets: { list: () => ok(NO_FOLLOWED_WALLETS) },
     sessions: { list: () => ok(sessions) },
     approvals: { listPendingAll: () => ok(pendingAll) },
     // Her console's recent activity reads the activity feed (S3-07).
