@@ -154,9 +154,10 @@
     ],
     "overrides": {
       "electron-updater>js-yaml": "4.3.2",
-      "jayson>ws": "7.5.13",
+      "jayson>ws": "7.5.14",
       "@solana/web3.js>jayson": "5.0.0",
-      "rpc-websockets>ws": "8.21.3"
+      "rpc-websockets>ws": "8.23.0",
+      "viem>ws": "8.23.0"
     }
   }
 }
