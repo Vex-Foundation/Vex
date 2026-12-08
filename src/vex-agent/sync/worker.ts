@@ -219,6 +219,11 @@ export async function drainPendingRuns(): Promise<DrainResult> {
         const expiryResult = await expireOverdueLaunchForms();
         result = { ...expiryResult };
         rowsAffected = expiryResult.expired;
+      } else if (syncType === "ask_user_expiry") {
+        const { expireOverdueAskUserQuestions } = await import("./ask-user-expiry.js");
+        const askUserResult = await expireOverdueAskUserQuestions();
+        result = { ...askUserResult };
+        rowsAffected = askUserResult.expired;
       } else if (syncType === "agentscan_report") {
         // AgentScan reporting lane — see sync/agentscan-report.ts. Keyless
         // telemetry POST only; never signs, never money-path.
@@ -417,6 +422,10 @@ export async function processNextRun(): Promise<boolean> {
       const { expireOverdueLaunchForms } = await import("./launch-form-expiry.js");
       const expiryResult = await expireOverdueLaunchForms();
       await syncRepo.completeRun(run.id, { ...expiryResult }, expiryResult.expired);
+    } else if (job.syncType === "ask_user_expiry") {
+      const { expireOverdueAskUserQuestions } = await import("./ask-user-expiry.js");
+      const askUserResult = await expireOverdueAskUserQuestions();
+      await syncRepo.completeRun(run.id, { ...askUserResult }, askUserResult.expired);
     } else if (job.syncType === "agentscan_report") {
       // AgentScan reporting lane — BOTH dispatchers need this branch; the
       // bridge job shipped with one missing and its timer silently fired

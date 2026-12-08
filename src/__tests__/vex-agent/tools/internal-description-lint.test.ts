@@ -80,7 +80,10 @@ describe("G2 - internal tool description lint", () => {
     // (`registry/vex-inference.ts`), all three inside the basic lane, which is
     // why that count moved 20 -> 23 in the same step.
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
-    expect(SUBJECTS).toHaveLength(46);
+    // 46 -> 47: `Profile` (`registry/profile.ts`).
+    // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
+    // 48 -> 49: `AskUser` (`registry/ask-user.ts`).
+    expect(SUBJECTS).toHaveLength(49);
     expect(BASIC_LANE.size, "basic-lane coverage changed").toBe(23);
 
     // The 19 the basic rule never saw (18 + `BoardCompose`), and the 14 it
@@ -90,7 +93,10 @@ describe("G2 - internal tool description lint", () => {
       expect(linted.has(name), `${name} is outside the ActionKind lane`).toBe(true);
     }
     // 21 -> 23: `Watchlist` and `PriceAlert` sit outside the basic lane.
-    expect([...linted].filter((name) => !BASIC_LANE.has(name))).toHaveLength(23);
+    // 23 -> 24: so does `Profile`.
+    // 24 -> 25: so does `FollowedWallets`.
+    // 25 -> 26: so does `AskUser`.
+    expect([...linted].filter((name) => !BASIC_LANE.has(name))).toHaveLength(26);
   });
 
   // The blast radius of the split: without the overlap, no committed rule can

@@ -38,7 +38,7 @@ import logger from "@utils/logger.js";
 import { emitPreparationBranchPermanentlyFailedBug } from "./bug-emit.js";
 import { emitPreparationCommitted } from "./preparation-event-emit.js";
 import { hasBranchProviderConfig, type BranchProviderFactory } from "./branch-provider-call.js";
-import type { EndpointFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
 import { startBranchHeartbeat } from "./branch-heartbeat.js";
 import {
   buildCorpusProviderMessages,
@@ -59,8 +59,8 @@ export type SummaryTickOutcome =
 
 export interface SummaryTickDeps {
   readonly makeProvider?: BranchProviderFactory;
-  /** Endpoint-candidate source for the session's effective endpoint. */
-  readonly failoverDeps?: EndpointFailoverDeps;
+  /** Session routing for the session's effective endpoint (test seam). */
+  readonly sessionRouting?: SessionRoutingHook;
 }
 
 export async function runSummaryBranchTick(
@@ -93,7 +93,7 @@ export async function runSummaryBranchTick(
         prefix,
       },
       deps.makeProvider,
-      deps.failoverDeps,
+      deps.sessionRouting,
     );
 
     const validated = validateSummaryOutput(call.rawSummary);

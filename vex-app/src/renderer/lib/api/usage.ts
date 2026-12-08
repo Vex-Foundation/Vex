@@ -18,10 +18,44 @@ import {
   type ContextWindowResult,
   type LastTurnUsageResult,
   type SessionUsageTotalsDto,
+  type TurnUsageRollupDto,
 } from "@shared/schemas/usage.js";
 import { isUsageQueryForSession, usageKeys } from "./queryKeys.js";
 
 const STALE_MS = 5_000;
+
+/** The label for a turn whose every round has no known price. */
+export const COST_UNKNOWN_LABEL = "Cost unknown";
+
+/**
+ * How a turn's cost reads, honestly, when some or all of its rounds ran on a
+ * model with no known price (the user's own provider, migration 189):
+ *
+ *   - every round unpriced: "Cost unknown", never "$0.0000";
+ *   - some rounds unpriced: the priced sum, then "+ N unpriced", so the sum
+ *     is never mistaken for the whole;
+ *   - `priceTable`: "prices of 2026-12-07" when the costs came from the
+ *     bundled, dated table (a table can drift from the real bill), else null.
+ *
+ * `formatCost` formats a priced sum; it returns `null` for a missing
+ * measurement, which then reads as nothing, as before.
+ */
+export function turnCostParts(
+  usage: Pick<TurnUsageRollupDto, "turnCost" | "currency" | "roundCount" | "unpricedRoundCount" | "priceTableDate">,
+  formatCost: (cost: number | null, currency: string) => string | null,
+): { readonly cost: string | null; readonly priceTable: string | null } {
+  const unpriced = usage.unpricedRoundCount ?? 0;
+  const priceTable =
+    usage.priceTableDate !== undefined && usage.priceTableDate !== null && unpriced < usage.roundCount
+      ? `prices of ${usage.priceTableDate}`
+      : null;
+  if (unpriced > 0 && unpriced >= usage.roundCount) return { cost: COST_UNKNOWN_LABEL, priceTable: null };
+  const priced = formatCost(usage.turnCost, usage.currency);
+  if (unpriced > 0) {
+    return { cost: priced === null ? COST_UNKNOWN_LABEL : `${priced} + ${unpriced} unpriced`, priceTable };
+  }
+  return { cost: priced, priceTable };
+}
 
 function sessionTotalsOptions(sessionId: string, currency: string) {
   return queryOptions({

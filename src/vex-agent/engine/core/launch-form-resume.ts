@@ -44,11 +44,11 @@ import {
 // release, so `runtime/` keeps no static edge into `core/`.
 import type { LeaseHandle } from "../runtime/lease-handle.js";
 import { releaseLeaseAndEmitControlState } from "../runtime/release-and-emit.js";
-import { LEASE_TTL_MS } from "./approval-runtime/helpers.js";
 import {
   claimUserFormResume,
   closeUserFormContinuation,
   commitUserFormToolResult,
+  dispatchSessionContinuation,
   userFormDismissalOutput,
   type UserFormContinuationRef,
 } from "./user-form-runtime.js";
@@ -323,29 +323,12 @@ function armBusyRetry(input: {
  *
  * Mirrors `approval-runtime/continuation.ts`: a mission run resumes through
  * `resumeMissionRun` under the run lease its claim already took; a chat session
- * claims the SESSION lease here and runs the shared stop-gated turn. Dynamic
- * imports for the same reason that module uses them — the runner imports the
- * engine core back, and a static edge here is a cycle.
- *
- * ## Why the chat branch claims a lease and a gate, and why HERE
- *
- * It used to call `runAgentTurnUnderLease` — the LEASE-ALREADY-HELD runner —
- * with no lease held at all, no operator-stop gate and no abort signal. Three
- * consequences, all real:
- *
- *   - a full model turn could overlap a turn another runner was already
- *     driving, because nothing excluded them;
- *   - a Stop committed in the gap between the result being appended and this
- *     dispatch was retired as "nothing will observe it" and the turn then ran
- *     anyway — the operator stopped the session and the agent kept going, on
- *     the LAUNCH path, where the next thing it does can spend real money;
- *   - a Stop landing mid-turn had no controller to fire.
- *
- * The lease is claimed at DISPATCH rather than at claim time on purpose. The
- * tool result is a durable write that must land whatever else is running — the
- * form's outcome is a fact about the user's money and delaying it behind a
- * lease would risk losing it. What must not overlap, and what must observe the
- * operator's Stop, is the MODEL TURN. So the exclusion is placed exactly there.
+ * claims the SESSION lease and runs the shared stop-gated turn through
+ * `dispatchSessionContinuation`, which documents why that lease and gate sit at
+ * dispatch. On the LAUNCH path that matters doubly: the next thing the agent
+ * does after a form can spend real money. Dynamic import for the same reason
+ * that module uses them: the runner imports the engine core back, and a static
+ * edge here is a cycle.
  *
  * A busy lease is not an error: the result is already stamped, so the durable
  * floor (`listOutstandingUserFormResumes`) finds this row again and a later
@@ -370,38 +353,7 @@ async function dispatchContinuation(
     return { kind: "dispatched", leaseHandle: missionLease };
   }
 
-  const { claimSessionLease } = await import(
-    "../runtime/lease-and-status.js"
-  );
-  const claim = await claimSessionLease({
-    sessionId: ref.sessionId,
-    ownerId,
-    processKind: "electron_main",
-    ttlMs: LEASE_TTL_MS,
-  });
-  if (claim.outcome === "lease_busy") {
-    logger.info("engine.user_form.dispatch_lease_busy", {
-      sessionId: ref.sessionId,
-      ownerId,
-    });
-    return { kind: "lease_busy" };
-  }
-
-  const { createLeaseHandle } = await import("../runtime/lease-handle.js");
-  const handle = createLeaseHandle({
-    lease: claim.lease,
-    ownerId,
-    ttlMs: LEASE_TTL_MS,
-  });
-  const { runStopGatedSessionTurn } = await import(
-    "./runner/gated-session-turn.js"
-  );
-  await runStopGatedSessionTurn({
-    sessionId: ref.sessionId,
-    runnerLease: handle,
-    logScope: "launch_form_resume",
-  });
-  return { kind: "dispatched", leaseHandle: handle };
+  return dispatchSessionContinuation(ref, ownerId, "launch_form_resume");
 }
 
 /**

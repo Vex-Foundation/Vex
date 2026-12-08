@@ -51,13 +51,14 @@ Styled in `global-css/left-sidebar.css`. Open, top to bottom:
   and 24 elsewhere, then the 77-wide key cell; over the rail the logo cell alone.
 - New chat (55 high on the cell fill) and Search chats (48) as H3 cells, edge to
   edge, then the nav (`SessionRows/SidebarNav.tsx`, H3-DESKTOP.md section 4.6):
-  Chat, Missions, Watchlist, Portfolio, Agent Scan, Lighter, Studio, Board,
-  Settings (desktop's names where H3 says Markets and Activity), nine caps rows
+  Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio,
+  Board, Settings (desktop's names where H3 says Markets and Activity; Overview
+  is desktop's own Market overview page), ten caps rows
   on the 40 pitch between two rules, the selected one on
   `--vex-alias-row-selected`. One action backs every row,
   `navigate(destination, origin)` (`navigationTarget`, `uiStore/shell-route.ts`):
   Chat and Missions are agent mode (Missions on its Mission tab); Watchlist,
-  Portfolio, Agent Scan (its full feed), Board and Settings open pages; Lighter
+  Overview, Portfolio, Agent Scan (its full feed), Board and Settings open pages; Lighter
   and Studio switch mode. The selected row is `selectNavDestination`: the open
   page first (Agent Scan in any scope selects its row), then the mode.
 - The Search chats field is always open in its 48 cell (VEX Cloud's). A typed

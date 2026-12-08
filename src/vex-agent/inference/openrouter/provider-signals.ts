@@ -65,13 +65,10 @@ export function boundedFinishReason(value: unknown): string | null {
 
 /**
  * Canonical OpenRouter error type from a mid-stream error chunk's
- * `metadata.errorType`. Also an open enum, also carried verbatim. The sibling
- * `metadata.providerCode` is deliberately NOT read anywhere: it is free-form
- * upstream text with no bounded vocabulary.
+ * `metadata.errorType`. Moved to the provider-neutral `provider-error.ts`
+ * (the same bound), re-exported here for the OpenRouter modules.
  */
-export function boundedErrorType(value: unknown): string | null {
-  return boundedLabel(value, MAX_ENUM_LABEL_LENGTH);
-}
+export { boundedErrorType } from "../provider-error.js";
 
 /**
  * Upstream provider name from routing metadata (`EndpointInfo.provider` on the

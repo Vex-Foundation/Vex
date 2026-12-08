@@ -1,0 +1,55 @@
+{
+  "definition": {
+    "function": {
+      "description": "Use this when the user asks to follow (10 max), unfollow or list wallet addresses for a notice when they transact; `list` returns them. Notify only, NO card. Each address goes only to its chain's explorer or RPC. Only on the user's own words.",
+      "name": "FollowedWallets",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "enum": [
+              "list",
+              "follow",
+              "unfollow"
+            ],
+            "type": "string"
+          },
+          "address": {
+            "type": "string"
+          },
+          "chain": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "action"
+        ],
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  "metadata": {
+    "actionKind": "local_write",
+    "gates": {
+      "declaredVisibility": {
+        "hiddenInMissionRun": true,
+        "hiddenInMissionSetup": true
+      },
+      "measured": {
+        "hiddenWithoutEnvGates": false,
+        "visibleInMissionSetup": false
+      },
+      "proactive": false,
+      "requiresEnv": null,
+      "showOnlyWhenEnvMissing": null
+    },
+    "kind": "internal",
+    "mutating": false,
+    "pressureSafety": "read_only",
+    "withheld": true
+  }
+}

@@ -45,6 +45,7 @@ import * as sessionsRepo from "@vex-agent/db/repos/sessions.js";
 import type { RunnerLeaseInfo } from "@vex-agent/db/repos/runner-leases.js";
 import { resolveProvider } from "@vex-agent/inference/registry.js";
 import logger from "@utils/logger.js";
+import { dismissAskUserByMessage } from "../ask-user-resume.js";
 
 import {
   absentBaseline,
@@ -233,6 +234,12 @@ export async function prepareMissionStart(
         runStatus: active2.status,
       };
     }
+
+    // 5b. A question the agent asked during setup is dismissed: the user
+    //     pressed Start instead of answering. Under the lease, before the
+    //     commit, so the call's one result is in the transcript before the
+    //     run's first turn reads it. Fallible IO, so it sits before step 7.
+    await dismissAskUserByMessage(sessionId, "mission_start");
 
     // 6. Session permission read (fallible — must run BEFORE commit).
     const session = await sessionsRepo.getSession(sessionId);

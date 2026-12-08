@@ -1,5 +1,5 @@
 {
-  "internalRegisteredCount": 46,
+  "internalRegisteredCount": 49,
   "internalVisibleOrder": [
     "ToolSearch",
     "lighter_rhc_onboarding_status",
@@ -122,6 +122,9 @@
     "lighter.withdraw.claim.prepare",
     "lighter.withdraw.prepare",
     "lighter.withdraw.status",
+    "market.heatmap",
+    "market.lookup",
+    "market.topMovers",
     "morpho.market.borrow",
     "morpho.market.get",
     "morpho.market.quote",

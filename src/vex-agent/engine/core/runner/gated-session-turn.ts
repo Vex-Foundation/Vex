@@ -76,6 +76,13 @@ export interface GatedSessionTurnInput {
   readonly claimTurn?: ResumedTurnClaim;
   /** Log discriminator, so two callers' declines are distinguishable. */
   readonly logScope: string;
+  /**
+   * Which runner the turn continues. `agent` (the default) is every chat-session
+   * resume. `mission_setup` continues a mission that is still being set up, so
+   * a form answered during setup resumes as a setup turn: the setup prompt, the
+   * setup tool surface and the draft patch, with no new user message.
+   */
+  readonly turn?: "agent" | "mission_setup";
 }
 
 export async function runStopGatedSessionTurn(
@@ -123,6 +130,19 @@ export async function runStopGatedSessionTurn(
     const config = await loadSessionInferenceConfig(provider, input.sessionId);
 
     if (input.beforeTurn !== undefined) await input.beforeTurn();
+
+    if (input.turn === "mission_setup") {
+      const { runMissionSetupTurnUnderLease } = await import("./setup-turn.js");
+      return await runMissionSetupTurnUnderLease({
+        sessionId: input.sessionId,
+        provider,
+        config,
+        runnerLease: input.runnerLease,
+        signal: controller.signal,
+        ...(input.claimTurn === undefined ? {} : { claimTurn: input.claimTurn }),
+        entryStartedAtMs,
+      });
+    }
 
     const { runAgentTurnUnderLease } = await import("./agent.js");
     return await runAgentTurnUnderLease(

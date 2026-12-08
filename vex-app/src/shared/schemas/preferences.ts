@@ -76,16 +76,19 @@ export const preferencesSchema = z
 
     /**
      * OS notifications main raises on its own, outside a turn (F01):
-     * `priceAlertsOs` shows a fired price alert when no Vex window is focused.
-     * The in-app notice always shows. A `.default(...)` for the same reason as
-     * `shell` above: an install without the key must not reset to defaults.
+     * `priceAlertsOs` shows a fired price alert, and `walletActivityOs` a
+     * followed wallet's new transactions, when no Vex window is focused. The
+     * in-app notice always shows. A `.default(...)` for the same reason as
+     * `shell` above: an install without the key must not reset to defaults,
+     * and one saved before `walletActivityOs` existed gets it on.
      */
     notifications: z
       .object({
         priceAlertsOs: z.boolean(),
+        walletActivityOs: z.boolean().default(true),
       })
       .strict()
-      .default({ priceAlertsOs: true }),
+      .default({ priceAlertsOs: true, walletActivityOs: true }),
   })
   .strict();
 
@@ -98,12 +101,17 @@ export const defaultPreferences: Preferences = {
   updater: { lastCheckedAt: null },
   ui: { reducedMotion: "auto" },
   shell: { backdrop: null },
-  notifications: { priceAlertsOs: true },
+  notifications: { priceAlertsOs: true, walletActivityOs: true },
 };
 
+/** Either switch, or both; a switch left out keeps its stored value. */
 export const setNotificationPreferencesInputSchema = z
   .object({
-    priceAlertsOs: z.boolean(),
+    priceAlertsOs: z.boolean().optional(),
+    walletActivityOs: z.boolean().optional(),
   })
-  .strict();
+  .strict()
+  .refine((input) => input.priceAlertsOs !== undefined || input.walletActivityOs !== undefined, {
+    message: "Set at least one notification switch.",
+  });
 export type SetNotificationPreferencesInput = z.infer<typeof setNotificationPreferencesInputSchema>;

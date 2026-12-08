@@ -224,4 +224,37 @@ describe("VexSetupDialog", () => {
     expect(aggressive.getAttribute("aria-pressed")).toBe("true");
     expect(conservative.getAttribute("aria-pressed")).toBe("false");
   });
+
+  it.each([
+    ["a link", "Kuba https://evil.example"],
+    ["www", "www.evil.example"],
+    ["a markdown link", "[Kuba](x)"],
+  ])("says why a name with %s is refused and keeps Save off", async (_label, value) => {
+    renderOpen();
+    await waitFor(() => expect(getUserProfileMock).toHaveBeenCalled());
+
+    const name = screen.getByLabelText(/What should Vex call you\?/i);
+    fireEvent.change(name, { target: { value } });
+
+    expect(screen.getByText("One line, no links.")).not.toBeNull();
+    expect(name.getAttribute("aria-invalid")).toBe("true");
+    const save = screen.getByRole("button", { name: /^Save$/i });
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+    const form = save.closest("form");
+    expect(form).not.toBeNull();
+    if (form !== null) fireEvent.submit(form);
+    expect(setUserProfileMock).not.toHaveBeenCalled();
+  });
+
+  it("clears the refusal once the name is one plain line again", async () => {
+    renderOpen();
+    await waitFor(() => expect(getUserProfileMock).toHaveBeenCalled());
+
+    const name = screen.getByLabelText(/What should Vex call you\?/i);
+    fireEvent.change(name, { target: { value: "www.x" } });
+    expect(screen.queryByText("One line, no links.")).not.toBeNull();
+    fireEvent.change(name, { target: { value: "Kuba" } });
+    expect(screen.queryByText("One line, no links.")).toBeNull();
+    expect((screen.getByRole("button", { name: /^Save$/i }) as HTMLButtonElement).disabled).toBe(false);
+  });
 });

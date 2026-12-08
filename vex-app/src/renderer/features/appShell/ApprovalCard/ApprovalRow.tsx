@@ -17,7 +17,7 @@ import { Button } from "../../../components/ui/button.js";
 import { Stamp } from "../../../components/ui/stamp.js";
 import { Swatch } from "../../../components/ui/swatch.js";
 import { approvalActorLine } from "../approvals/approvals-copy.js";
-import { approvalExpiryWords, approvalSentence, approvalToolTitle, isUserMcpApproval } from "./approval-sentence.js";
+import { approvalExpiryWords, approvalSentence, approvalToolTitle, isNoFundsApproval } from "./approval-sentence.js";
 import { ApprovalFailureLine, rejectKeyWords } from "./ApprovalDecisionActions.js";
 
 // The row's keys are the kit's keys (`Button`, Cloud's v99 keys: 13 caps at
@@ -99,7 +99,7 @@ export function ApprovalRow({
       </span>
       <p className="vex-appr-row__meta">
         <span>{meta}</span>
-        {isUserMcpApproval(summary) ? null : <Stamp data-testid="real-funds-stamp" className="vex-appr-row__stamp" />}
+        {isNoFundsApproval(summary) ? null : <Stamp data-testid="real-funds-stamp" className="vex-appr-row__stamp" />}
       </p>
       {/* The card's failure line (Cloud's DG5-28): one ink line under the
           row's words, never red; mounted empty so its first text is said. */}

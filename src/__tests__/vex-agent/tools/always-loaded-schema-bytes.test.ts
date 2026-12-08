@@ -72,6 +72,96 @@
  *    agent / restricted        measured 104,088 B over 34 tools  ceiling 104,600
  *    agent / full              measured 111,750 B over 35 tools  ceiling 113,200
  *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, Profile (the user's name and time zone). `Profile` joins the
+ *  hot set for the same reason: an internal tool is always loaded. It costs
+ *  386 B on every turn; its description says only what the model needs to
+ *  choose it (when to use it, the card) and its result shape lives in
+ *  `returns`. Every byte ceiling holds unchanged; the COUNT rises from 34 to
+ *  35, which is the decision this entry records. Agent / restricted is left
+ *  with 127 B of headroom.
+ *
+ *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
+ *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,360 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, Lighter markets on the watchlist. `Watchlist` and `PriceAlert`
+ *  gain `venue`, `environment` and `market`, and `PriceAlert` states what a
+ *  Lighter price is (the quote asset, NOT USD; mark on perps, last trade on
+ *  spot; the 1000x unit). Paid for inside the two tools: the shared field
+ *  descriptions and the repeated sentences were cut, so the pair grows from
+ *  3,437 B to 3,682 B and every ceiling and the count hold unchanged.
+ *
+ *    agent / restricted        measured 104,333 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 111,995 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,220 B over 36 tools  ceiling 114,400
+ *
+ *  Then `Watchlist` takes `assets` (1 to 10) and `assetKeys` (1 to 10) in
+ *  place of one asset per call: the asset fields move under `assets.items`,
+ *  157 B more. The restricted block is 110 B under its ceiling; the next byte
+ *  added to the hot set must be paid for or the ceiling raised by decision.
+ *
+ *    agent / restricted        measured 104,490 B over 34 tools  ceiling 104,600
+ *    agent / full              measured 112,152 B over 35 tools  ceiling 113,200
+ *    mission run / restricted  measured 113,377 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, owner decision: the agent / restricted ceiling rises by 1,000 B
+ *  to 105,600. Profile and the Lighter watchlist each fit alone, but together
+ *  they measure 104,875 B, 275 B over the old ceiling, and the ask-user tool
+ *  still has to join the hot set. The new room covers all three. Full and
+ *  mission-run ceilings are unchanged.
+ *
+ *  2026-12-07, Profile hidden in missions (owner decision). `Profile` now
+ *  declares `hiddenInMissionSetup` and `hiddenInMissionRun`; its handler
+ *  already refused there, so a running mission stops paying for a tool it could
+ *  never use. The mission-run block falls by 385 B and its COUNT from 37 to
+ *  36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 104,473 B over 35 tools  ceiling 104,600
+ *    agent / full              measured 112,135 B over 36 tools  ceiling 113,200
+ *    mission run / restricted  measured 112,975 B over 36 tools  ceiling 114,400
+ *
+ *  2026-12-07, followed wallets. `FollowedWallets` joins the hot set: an
+ *  internal tool is always loaded. It costs 529 B on every turn: when to use
+ *  it, notify only with no card, where an address goes, and the own-words
+ *  guard; its result shape lives in `returns`. It is hidden in
+ *  mission setup only, so a mission run pays for it too. Every byte ceiling
+ *  holds unchanged; the COUNT rises from 35 to 36, which is the decision this
+ *  entry records. What is left for the ask-user tool: 197 B restricted, 135 B
+ *  full, 110 B in a mission run.
+ *
+ *    agent / restricted        measured 105,403 B over 36 tools  ceiling 105,600
+ *    agent / full              measured 113,065 B over 37 tools  ceiling 113,200
+ *    mission run / restricted  measured 114,290 B over 38 tools  ceiling 114,400
+ *
+ *  2026-12-07, owner decision: the agent / restricted ceiling rises another
+ *  1,000 B to 106,600 and the agent / full ceiling 1,000 B to 114,200. With
+ *  followed wallets in, the restricted block measures 105,403 B and the full
+ *  block 113,065 B, and the ask-user tool (707 B) still has to join both.
+ *  The mission-run ceiling is unchanged: AskUser is hidden in running missions.
+ *
+ *  2026-12-07, ask the user (desktop update feature 4). `AskUser` joins the hot
+ *  set in agent chat and mission setup: an internal tool is always loaded. It
+ *  costs 724 B on every turn there: when to use it, that the turn waits and
+ *  returns the answers, and the guard that it never asks permission for an
+ *  action; its result shape lives in `returns`. Hidden in running missions,
+ *  so the mission-run block does not move. Measured after desktop-update was
+ *  merged in (Profile hidden in missions, FollowedWallets in the hot set).
+ *  No ceiling moves; the agent COUNT rises from 36 to 37.
+ *
+ *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
+ *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
+ *    mission run / restricted  measured 113,913 B over 37 tools  ceiling 114,400
+ *
+ *  2026-12-07, FollowedWallets hidden in mission runs (owner decision).
+ *  `FollowedWallets` now declares `hiddenInMissionRun` beside
+ *  `hiddenInMissionSetup`: no running mission needs to follow a wallet, so it
+ *  stops paying for one. The mission-run block falls by 528 B and its COUNT
+ *  from 37 to 36; the agent modes do not move. Every ceiling holds unchanged.
+ *
+ *    agent / restricted        measured 106,135 B over 37 tools  ceiling 106,600
+ *    agent / full              measured 113,797 B over 38 tools  ceiling 114,200
+ *    mission run / restricted  measured 113,385 B over 36 tools  ceiling 114,400
  */
 
 import { describe, it, expect } from "vitest";
@@ -97,12 +187,12 @@ const MODES = [
   {
     name: "agent / restricted",
     ctx: defaultVisibilityContext(),
-    ceiling: 104_600,
+    ceiling: 106_600,
   },
   {
     name: "agent / full",
     ctx: defaultVisibilityContext({ permission: "full" }),
-    ceiling: 113_200,
+    ceiling: 114_200,
   },
   {
     name: "mission run / restricted",
@@ -131,6 +221,6 @@ describe("always-loaded tool block byte ceilings", () => {
     // The COUNT, not only the bytes: a new always-loaded tool is a budget
     // decision even when it is small, because every one of them is paid on
     // every turn of every session.
-    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(34);
+    expect(getVisibleToolDefs(defaultVisibilityContext())).toHaveLength(37);
   });
 });

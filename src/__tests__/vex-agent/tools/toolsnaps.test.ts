@@ -109,7 +109,10 @@ describe("tool contract snapshots", () => {
     // 41 -> 44: the Vex Inference status read and deposit pair
     // (`registry/vex-inference.ts`), offered only under that provider.
     // 44 -> 46: `Watchlist` and `PriceAlert` (`registry/alerts.ts`, F01).
-    expect(internal).toHaveLength(46);
+    // 46 -> 47: `Profile` (`registry/profile.ts`), the user's name and zone.
+    // 47 -> 48: `FollowedWallets` (`registry/followed-wallets.ts`).
+    // 48 -> 49: `AskUser` (`registry/ask-user.ts`), hidden in mission runs.
+    expect(internal).toHaveLength(49);
 
     // The TOTAL is asserted STRUCTURALLY - every registered tool and every
     // manifest gets exactly one contract, and nothing else does. A literal was
@@ -147,6 +150,14 @@ describe("tool contract snapshots", () => {
     // visibility gate, so both are offered in every session the baseline can
     // represent (F01), and the discovered-tool cap rose 40 -> 41 when
     // `lighter.technicalAnalysis` made lighter a 41-tool namespace (F08).
+    // 42 -> 43, worst case 83 -> 84: `Profile` joined with no visibility gate.
+    // 43 -> 42, worst case 84 -> 83: `Profile` is now hidden in mission setup
+    // and mission runs, and the baseline is an active run.
+    // 42 -> 43, worst case 83 -> 84: `FollowedWallets` is hidden in mission
+    // setup only, so the baseline's active run still offers it.
+    // 43 -> 42, worst case 84 -> 83: `FollowedWallets` is now hidden in
+    // mission runs too (owner decision). `AskUser` is hidden there from the
+    // start, so it never entered this count.
     expect(internalVisibleOrder).toHaveLength(42);
     expect(internalVisibleOrder.length + MAX_DISCOVERED_TOOLS_PER_SESSION).toBe(83);
   });

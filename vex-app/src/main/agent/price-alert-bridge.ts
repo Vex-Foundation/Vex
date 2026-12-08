@@ -75,8 +75,11 @@ function project(event: PriceAlertFiredEvent): unknown {
     type: event.type,
     alertId: event.alertId,
     assetKey: event.assetKey,
+    assetKind: event.assetKind,
     chain: event.chain,
     label: event.label,
+    quoteAsset: event.quoteAsset,
+    bundleSize: event.bundleSize,
     condition: event.condition,
     value: event.value,
     direction: event.direction,
@@ -87,8 +90,10 @@ function project(event: PriceAlertFiredEvent): unknown {
   };
 }
 
-/** Bring Vex forward on the Watchlist page. */
-export async function openWatchlistWindow(deps: PriceAlertBridgeDeps = DEFAULT_DEPS): Promise<void> {
+/** Bring Vex forward on the Watchlist page. The wallet activity bridge opens it too. */
+export async function openWatchlistWindow(
+  deps: Pick<PriceAlertBridgeDeps, "getWindow" | "createWindow"> = DEFAULT_DEPS,
+): Promise<void> {
   const existing = deps.getWindow();
   if (existing !== null) {
     if (existing.isMinimized()) existing.restore();

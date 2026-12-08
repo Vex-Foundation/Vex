@@ -192,6 +192,45 @@ export interface InferenceConfig {
 
 export type PriceCurrency = "USD";
 
+// ── Model info (provider-neutral) ────────────────────────────────
+
+/**
+ * A model's list price, per 1M tokens. Only built when the provider reports
+ * BOTH the input and the output price; anything less is no price at all
+ * (`ModelInfo.price === null`), never a zero that would read as free.
+ */
+export interface ModelPrice {
+  readonly currency: PriceCurrency;
+  readonly inputPerM: number;
+  readonly outputPerM: number;
+  /** `null` when the provider reports no cache-read price. */
+  readonly cacheReadPerM: number | null;
+  /** `null` when the provider reports no cache-write price. */
+  readonly cacheWritePerM: number | null;
+  /** `null` when the provider reports no separate reasoning price. */
+  readonly reasoningPerM: number | null;
+}
+
+/**
+ * What a provider knows about one model, in terms every caller can read
+ * without knowing which provider answered. Every field is `null` when the
+ * provider did not report it: unknown is never coerced into a number or a
+ * `false` that would read as a real answer.
+ */
+export interface ModelInfo {
+  readonly model: string;
+  /** The model's own context window in tokens. */
+  readonly contextWindow: number | null;
+  /** The most tokens one completion may produce. */
+  readonly maxOutputTokens: number | null;
+  /** List price; `null` means unpriced, not free. */
+  readonly price: ModelPrice | null;
+  /** Whether the model accepts tool definitions. */
+  readonly supportsTools: boolean | null;
+  /** Whether the model accepts a reasoning effort. */
+  readonly supportsReasoning: boolean | null;
+}
+
 // ── Per-request usage ────────────────────────────────────────────
 
 export interface InferenceUsage {
@@ -402,8 +441,13 @@ export interface ProviderBalance {
 // ── Request cost breakdown ───────────────────────────────────────
 
 export interface RequestCost {
-  /** Total cost for this request */
-  totalCost: number;
+  /**
+   * Total cost for this request, or `null` when it is UNKNOWN: the provider
+   * reported no cost and has no price for the model. Never 0 for unknown, which
+   * would claim the request was free; the turn stores `null` (migration 189).
+   * OpenRouter and Vex Inference always price, so they always return a number.
+   */
+  totalCost: number | null;
   /** Cost currency */
   currency: PriceCurrency;
   /** Detailed breakdown */
@@ -513,11 +557,54 @@ export interface InferenceRequestContext {
   readonly onCapacityFailure?: (reasonClass: string) => void;
 }
 
+// ── Request size (optional provider measure) ─────────────────────
+
+/** What a provider needs to measure one conversational request body. */
+export interface RequestBodyMeasureArgs {
+  readonly messages: ProviderMessage[];
+  readonly tools: ToolDefinition[];
+  readonly config: InferenceConfig;
+  readonly context?: InferenceRequestContext;
+}
+
+// ── Session routing (optional provider hook) ─────────────────────
+
+/**
+ * How a provider that can move a session between endpoints of one model
+ * reports where the session currently runs. Only OpenRouter implements it
+ * (its endpoint failover, `openrouter/endpoint-failover.ts`); every other
+ * provider has no hook, and a session's config then passes through unchanged.
+ *
+ * Callers never use the hook directly: they go through `session-routing.ts`,
+ * which handles the provider without one.
+ */
+export interface SessionRoutingHook {
+  /**
+   * The session's CURRENT effective config: the endpoint it already switched
+   * to, with that endpoint's price and context window. Returns the config it
+   * was handed until the session has actually switched.
+   */
+  resolve(config: InferenceConfig, sessionId: string): Promise<InferenceConfig>;
+  /**
+   * The endpoint the session switched to on `model`, read from memory with no
+   * IO, or `null` when it has not switched.
+   */
+  switchedEndpointTag(sessionId: string, model: string): string | null;
+  /** Drop the in-memory routing state for one session and model. */
+  clear(sessionId: string, model: string): void;
+}
+
 // ── Provider interface ───────────────────────────────────────────
 
 export interface InferenceProvider {
   readonly id: string;
   readonly displayName: string;
+
+  /**
+   * Optional session routing (endpoint failover). Absent on every provider
+   * that routes upstream itself or has a single endpoint per model.
+   */
+  readonly sessionRouting?: SessionRoutingHook;
 
   /**
    * Load inference configuration (model, pricing, context limit).
@@ -534,6 +621,29 @@ export interface InferenceProvider {
    * The cache is per model.
    */
   loadConfig(options?: { readonly model?: string }): Promise<InferenceConfig | null>;
+
+  /**
+   * What this provider knows about `model`: context window, output cap, price,
+   * tool and reasoning support. `null` when the provider's catalogue does not
+   * list the model or could not be read. Unlike `loadConfig`, nothing here is
+   * clamped by operator settings and nothing unknown is filled in.
+   */
+  describeModel(model: string): Promise<ModelInfo | null>;
+
+  /**
+   * Exact UTF-8 size of the request body this provider would send for these
+   * messages, tools and config, or `null` when the request could not be
+   * encoded. Optional: the pre-inference ceiling FAILS CLOSED for a provider
+   * that cannot measure, it never guesses.
+   */
+  measureRequestBodyBytes?(args: RequestBodyMeasureArgs): number | null;
+
+  /**
+   * Whether this provider hands a round's reasoning back on the next request
+   * for `model` (Kairos R-7 reasoning replay). Optional: absent means never,
+   * and the turn loop then keeps no replay at all.
+   */
+  replaysReasoningFor?(model: string): boolean;
 
   /**
    * Non-streaming chat completion with tool calling.

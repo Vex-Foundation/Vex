@@ -27,6 +27,8 @@ const DATABASE_DIR = path.resolve(__dirname, "..");
 
 const OWN_CLIENT_ALLOWED = [
   "dim-lock.ts",
+  // The wallet activity worker's schema probe, the price-alerts-db.ts shape.
+  "followed-wallets-db.ts",
   "memory-jobs-db.ts",
   "mission-runs-db.ts",
   // The price-alert worker's schema probe (F01), the sync-db.ts shape.

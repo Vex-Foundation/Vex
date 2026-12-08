@@ -70,6 +70,9 @@ const DOC_NAME_TO_LIVE_NAME: Readonly<Record<string, string>> = {
   units_convert: "UnitsConvert",
   watchlist: "Watchlist",
   price_alert: "PriceAlert",
+  profile: "Profile",
+  followed_wallets: "FollowedWallets",
+  ask_user: "AskUser",
   lighter_rhc_onboarding_status: "lighter_rhc_onboarding_status",
   lighter_core_onboarding_status: "lighter_core_onboarding_status",
   session_memory_search: "SessionMemorySearch",
@@ -137,6 +140,19 @@ describe("Studio MCP export scope - predicate versus the live registry", () => {
   it("exports ToolSearch and never the execute_tool envelope", () => {
     expect(isExportedInternalTool(EXPORTED_TOOL_SEARCH_NAME)).toBe(true);
     expect(isExportedInternalTool(EXECUTE_TOOL_ENVELOPE_NAME)).toBe(false);
+  });
+
+  it("keeps Watchlist and PriceAlert off the Studio export now that they take Lighter markets", () => {
+    // They gained `venue`, `environment` and `market`; the owner's decision
+    // (2026-10-24: the watchlist is personal data and an alert is a notice for
+    // the user at this machine) is unchanged, so neither is exported.
+    for (const name of ["Watchlist", "PriceAlert"]) {
+      expect(isExportedInternalTool(name)).toBe(false);
+      expect(NON_EXPORTED_INTERNAL_TOOLS.has(name)).toBe(true);
+    }
+    const listed = listExportedTools().flatMap((entry) => (entry.kind === "internal" ? [entry.name] : []));
+    expect(listed).not.toContain("Watchlist");
+    expect(listed).not.toContain("PriceAlert");
   });
 
   it("answers false for a name the registry does not know", () => {
@@ -287,7 +303,8 @@ describe("Studio MCP export scope - the protocol exclusion set matches the docum
     const untilNextHeading = section.split("\n## ")[0] ?? "";
     const ids: string[] = [];
     for (const line of untilNextHeading.split("\n")) {
-      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-z0-9_]+)+)`/.exec(line);
+      // camelCase segments too: `market.topMovers` is a dotted toolId.
+      const match = /^- `([a-z][a-z0-9_]*(?:\.[a-zA-Z0-9_]+)+)`/.exec(line);
       if (match?.[1] !== undefined) ids.push(match[1]);
     }
     return ids;

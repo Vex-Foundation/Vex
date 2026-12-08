@@ -1,0 +1,43 @@
+{
+  "definition": {
+    "function": {
+      "description": "Set the name Vex calls the user or their time zone. Use this when the user asks. Always waits for approval on a card. Returns a status.",
+      "name": "Profile",
+      "parameters": {
+        "additionalProperties": false,
+        "properties": {
+          "displayName": {
+            "description": "One line, no links.",
+            "type": "string"
+          },
+          "timezone": {
+            "description": "IANA zone, or 'device'.",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      }
+    },
+    "type": "function"
+  },
+  "metadata": {
+    "actionKind": "local_write",
+    "gates": {
+      "declaredVisibility": {
+        "hiddenInMissionRun": true,
+        "hiddenInMissionSetup": true
+      },
+      "measured": {
+        "hiddenWithoutEnvGates": false,
+        "visibleInMissionSetup": false
+      },
+      "proactive": false,
+      "requiresEnv": null,
+      "showOnlyWhenEnvMissing": null
+    },
+    "kind": "internal",
+    "mutating": false,
+    "pressureSafety": "read_only",
+    "withheld": true
+  }
+}

@@ -20,6 +20,12 @@ vi.mock("../../../../vex-agent/engine/core/turn-loop-critical-fallback.js", () =
   COMPACT_MAX_CONSECUTIVE_NOOPS: 2,
 }));
 
+const { measureOpenRouterRequestBodyBytes } = await import(
+  "../../../../vex-agent/inference/openrouter/request-bytes.js"
+);
+/** The OpenRouter provider's own measure, as `OpenRouterProvider` exposes it. */
+const OPENROUTER = { measureRequestBodyBytes: measureOpenRouterRequestBodyBytes };
+
 const { checkPreInferenceGate } = await import(
   "../../../../vex-agent/engine/core/turn-loop/pre-inference-ceiling.js"
 );
@@ -61,6 +67,7 @@ function input(over: Partial<PreInferenceGateInput> = {}): PreInferenceGateInput
     missionRunId: null,
     sessionPermission: "restricted",
     preparationBypassesBarrier: true,
+    provider: OPENROUTER,
     providerMessages: SMALL_MESSAGES,
     tools: TOOLS,
     config: CONFIG,
@@ -189,7 +196,7 @@ describe("pre-inference ceiling gate", () => {
     });
 
     const outcome = await checkPreInferenceGate(
-      input({ config: { ...CONFIG, provider: "some-future-provider" } }),
+      input({ provider: {}, config: { ...CONFIG, provider: "some-future-provider" } }),
     );
 
     // Fail-closed: with the barrier bypassed there is no other evidence the

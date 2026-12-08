@@ -34,8 +34,10 @@ import {
 } from "react";
 import {
   CHARACTERISTICS,
+  DISPLAY_NAME_RULE_MESSAGE,
   RISK_APPETITES,
   STYLE_PRESETS,
+  isPlainDisplayName,
   type UserProfile,
 } from "@shared/schemas/user-profile.js";
 import { Button } from "../../components/ui/button.js";
@@ -120,6 +122,7 @@ export function VexSetupDialog({
   const profileQuery = useUserProfile();
   const setProfile = useSetUserProfile();
   const workLabelId = useId();
+  const nameHintId = useId();
 
   const [displayName, setDisplayName] = useState("");
   const [workDescription, setWorkDescription] = useState("");
@@ -155,6 +158,9 @@ export function VexSetupDialog({
   const trimmedWork = workDescription.trim();
   const trimmedInstructions = instructionsMd.trim();
   const saving = setProfile.isPending;
+  // The write schema refuses a multi-line or linked name; say so here and keep
+  // Save off, rather than letting the save fail with a generic error.
+  const nameRefused = trimmedName !== "" && !isPlainDisplayName(trimmedName);
 
   // Tone chips toggle (click the selected preset again to clear it). Traits
   // toggle in and out of the array - uniqueness by construction, and the
@@ -183,7 +189,7 @@ export function VexSetupDialog({
   const onSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault();
-      if (saving) return;
+      if (saving || nameRefused) return;
       setSubmitError(null);
       const profile: UserProfile = {
         displayName: trimmedName === "" ? null : trimmedName,
@@ -202,6 +208,7 @@ export function VexSetupDialog({
     },
     [
       saving,
+      nameRefused,
       setProfile,
       trimmedName,
       trimmedWork,
@@ -243,8 +250,15 @@ export function VexSetupDialog({
                   setDisplayName(event.target.value);
                 }}
                 placeholder="Your name"
+                aria-invalid={nameRefused}
+                aria-describedby={nameRefused ? nameHintId : undefined}
                 className={DIALOG_FIELD_CLASS}
               />
+              {nameRefused ? (
+                <p id={nameHintId} className={DIALOG_HINT_CLASS}>
+                  {DISPLAY_NAME_RULE_MESSAGE}
+                </p>
+              ) : null}
             </div>
 
             <div className="flex flex-col gap-1.5">
@@ -363,7 +377,7 @@ export function VexSetupDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving}>
+            <Button type="submit" disabled={saving || nameRefused}>
               {saving ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>

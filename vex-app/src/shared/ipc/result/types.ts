@@ -83,6 +83,18 @@ export type VexDomain =
    */
   | "alerts"
   /**
+   * Ask-user: the questions the agent asked mid-turn (`askUser.*`). A routing
+   * label only: an answer that does not fit, or a question already settled,
+   * is a value in the result DTO; DB unavailability is `internal.unexpected`.
+   */
+  | "askUser"
+  /**
+   * Followed wallets (`followedWallets.*`). A routing and ownership label
+   * only: refusals are values in the result DTO, and DB unavailability maps to
+   * `internal.unexpected` like the other read domains.
+   */
+  | "followedWallets"
+  /**
    * B0 - read-only Vex Studio MCP host status (`studio.hostStatus`). Main's
    * host owns the listener and publishes every lifecycle transition on
    * `EV.studio.hostStatus`; the handler only reads the in-memory cache, so
@@ -249,6 +261,12 @@ export type VexErrorCode =
    * supply a key. `retryable: true`, `userActionable: true`.
    */
   | "provider.api_key_required"
+  /**
+   * An OpenAI-compatible save named a model the bundled price table does not
+   * know, without the context window the user must give for it. Nothing is
+   * verified or persisted. `retryable: true`, `userActionable: true`.
+   */
+  | "provider.context_window_required"
   | "support.persist_failed"
   /**
    * Unknown/unresolvable wallet id in a renderer-supplied selection

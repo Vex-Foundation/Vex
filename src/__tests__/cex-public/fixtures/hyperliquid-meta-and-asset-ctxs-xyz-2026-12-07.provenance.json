@@ -1,0 +1,18 @@
+{
+  "fixture": "hyperliquid-meta-and-asset-ctxs-xyz-2026-12-07.json",
+  "encoding": "json",
+  "endpoint": "https://api.hyperliquid.xyz/info",
+  "method": "POST",
+  "requestParams": {},
+  "requestBody": "{\"type\":\"metaAndAssetCtxs\",\"dex\":\"xyz\"}",
+  "requestHeaders": {
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+  },
+  "capturedAt": "2026-12-07T14:05:49Z",
+  "httpStatus": 200,
+  "bytes": 68102,
+  "sha256": "81ef8a9cce53e5d0a441fc59325fe36a818257d81f0b0ccc84f300dcdb04363b",
+  "capturedBy": "live capture with curl from the build machine (CloudFront POP LOS50), 2026-12-07; the unchanged response body; keyless, read-only info endpoint",
+  "note": "The xyz perp exchange: stock, index, commodity and currency contracts named with an `xyz:` prefix, some delisted."
+}

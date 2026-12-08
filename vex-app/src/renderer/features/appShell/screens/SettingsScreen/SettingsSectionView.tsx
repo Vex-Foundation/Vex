@@ -50,12 +50,15 @@ import { SuperboardKeySection } from "./SuperboardKeySection.js";
 import { ChainEndpointsSection } from "./ChainEndpointsSection.js";
 import { UserMcpSection } from "./UserMcpSection.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
+import type { UserProfile } from "@shared/schemas/user-profile.js";
+import { ProfileSection } from "./ProfileSection.js";
 
 export function SettingsSectionView({
   meta,
   env,
   superboard,
   userMcp = null,
+  profile = null,
   completedSteps,
   onReturn,
   inferenceProvider = null,
@@ -66,6 +69,8 @@ export function SettingsSectionView({
   readonly superboard: SuperboardKeyStatus | null;
   /** The Tools (MCP) list, for its head's status word; `null` until it loads. */
   readonly userMcp?: UserMcpListDto | null;
+  /** The user profile, for the Profile head's status word; `null` until it loads. */
+  readonly profile?: UserProfile | null;
   readonly completedSteps: ReadonlyArray<WizardStepId>;
   readonly onReturn: () => void;
   /** Inference only: the provider choice to show (null: the active provider). */
@@ -96,6 +101,7 @@ export function SettingsSectionView({
             superboard,
             null,
             userMcp,
+            profile,
           )}
           lead={meta.lead ?? meta.hint}
         />
@@ -119,6 +125,8 @@ function renderSectionContent(
   onInferenceChoiceChange: ((choice: ProviderName) => void) | undefined,
 ): JSX.Element | null {
   switch (meta.id) {
+    case "profile":
+      return <ProfileSection />;
     case "superboardKey":
       return <SuperboardKeySection />;
     case "userMcp":

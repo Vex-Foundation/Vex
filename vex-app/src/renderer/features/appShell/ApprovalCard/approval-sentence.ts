@@ -192,11 +192,25 @@ function lighterOrderSentence(args: Args): string | null {
 
 /**
  * A call to one of the user's own MCP tools (F12): the engine marks its
- * preview with the `mcp` namespace. Nothing is signed and no wallet is
- * involved, so the card drops the real-funds stamp and says what will run.
+ * preview with the `mcp` namespace.
  */
 export function isUserMcpApproval(summary: Pick<ApprovalSummaryDto, "preview">): boolean {
   return summary.preview?.namespace === "mcp";
+}
+
+/** A change to the user's profile (name or time zone): the `profile` namespace. */
+export function isProfileApproval(summary: Pick<ApprovalSummaryDto, "preview">): boolean {
+  return summary.preview?.namespace === "profile";
+}
+
+/**
+ * An approval that moves no funds: a call to the user's own MCP tool, or a
+ * profile change. Nothing is signed and no wallet is involved, so the card
+ * drops the real-funds stamp and the consequence line and says what will
+ * happen instead.
+ */
+export function isNoFundsApproval(summary: Pick<ApprovalSummaryDto, "preview">): boolean {
+  return isUserMcpApproval(summary) || isProfileApproval(summary);
 }
 
 /** The longest summary a card will set as its title; a longer one stays a row. */
@@ -356,12 +370,13 @@ function dottedToolNames(approval: ApprovalTarget): readonly string[] {
  *     undone.".
  * `null` for every other card, so it shows no line rather than a false one:
  * a Lighter cancel or modify places nothing, a trading-fee authorization can
- * be revoked, and a call to the user's own MCP tool signs nothing. Those
+ * be revoked, and a call to the user's own MCP tool or a profile change
+ * signs nothing. Those
  * cards still say what they do in their sentence and their risk sentences.
  * Desktop is mainnet only, so "on mainnet" is true wherever a line shows.
  */
 export function approvalConsequence(approval: ApprovalTarget): string | null {
-  if (isUserMcpApproval(approval)) return null;
+  if (isNoFundsApproval(approval)) return null;
   switch (approvalFamily(approval)) {
     case "swap":
       return CONSEQUENCE_PLACES_ORDER;

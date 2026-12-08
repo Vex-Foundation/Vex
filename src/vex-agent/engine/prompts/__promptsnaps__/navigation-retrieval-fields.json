@@ -1335,6 +1335,62 @@
           ]
         }
       ]
+    },
+    "market": {
+      "aliases": [
+        "market",
+        "market overview",
+        "exchange movers",
+        "cex movers"
+      ],
+      "discoveryHints": [
+        "what is moving across exchanges",
+        "top movers today",
+        "biggest gainers on binance",
+        "top losers on bybit"
+      ],
+      "exampleQueries": [
+        "ToolSearch(query=\"top movers across exchanges today\", namespace=\"market\")",
+        "ToolSearch(query=\"biggest gainers on Binance\", namespace=\"market\")"
+      ],
+      "facets": [
+        {
+          "label": "Top movers across exchanges",
+          "summary": "The biggest 24 hour gainers and losers, merged by asset (price and change from the deepest market, other venues named) or ranked one exchange at a time. USD-quoted pairs with at least 1M of volume; stock contracts only when asked for; every exchange named with its status.",
+          "toolPrefixes": [
+            "market.topMovers"
+          ],
+          "hints": [
+            "top movers today",
+            "biggest gainers across exchanges",
+            "top losers on okx",
+            "what is pumping on hyperliquid"
+          ]
+        },
+        {
+          "label": "Market heatmap and breadth",
+          "summary": "The most traded markets across exchanges, each sized by 24 hour volume and coloured by 24 hour change, with how many rose, fell or stayed flat and the volume-weighted change.",
+          "toolPrefixes": [
+            "market.heatmap"
+          ],
+          "hints": [
+            "market heatmap",
+            "how is the market doing today",
+            "is the market green or red"
+          ]
+        },
+        {
+          "label": "Where a coin trades",
+          "summary": "The exchanges that list one coin and its DEX pools with real liquidity, at most 8 markets, deepest first, with one primary market and the reason; tokens that share the symbol are flagged, never merged.",
+          "toolPrefixes": [
+            "market.lookup"
+          ],
+          "hints": [
+            "where does pepe trade",
+            "which exchanges list this coin"
+          ]
+        }
+      ]
     }
   },
   "toolDiscoveryDigests": {
@@ -1524,6 +1580,9 @@
     "pools.holder_rewards_claim": "03f5ef9a6e436ef7c79ed98e5a53bd7e2e0cadb1630e3286838001fcd7e05cce",
     "pools.holder_rewards_distribute": "5ba185df48bacf69007b23f613e193de0e3f7775b6ac9d5ed6b9b251942441bb",
     "launchpads.images": "526bef0dceed2e6b7dad0889fce6a3c5e8405c1d0c3acdb775f4cb11aec8382a",
-    "launchpads.image_publish": "37705e0ed567a3f9cf2e91e1301a8611a471c875edef3b5667c4e1c3bd8e6b88"
+    "launchpads.image_publish": "37705e0ed567a3f9cf2e91e1301a8611a471c875edef3b5667c4e1c3bd8e6b88",
+    "market.topMovers": "6d1ad11eba3de486f48efb14d2478ab8dab381f4d53430c19a6c3b65a66bd9f4",
+    "market.heatmap": "e0f0eaa734bc9a762431b4e197bfefe66b934b3a5350927c57be55ba3b4e6f45",
+    "market.lookup": "73aafd9ffb2aa43643c4cbc377d58d3e6c5e65ffec2c314bccb20dbec9062d08"
   }
 }

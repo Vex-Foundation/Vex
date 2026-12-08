@@ -12,8 +12,12 @@ describe("inline protocol map", () => {
   it("gives every live namespace its capability, coverage, fee, key status and public prefix", () => {
     const map = renderStudioProtocolMap(STUDIO_TEST_ENVIRONMENT);
     const rows = map.split("\n").filter((line) => line.startsWith("- "));
-    const navigation = getAdvertisedProtocolNavigation();
+    // A namespace none of whose tools is exported (the in-app market
+    // overview) is not a protocol this project can call, so it has no row.
+    const exported = new Set(inventoryModule.buildStudioInventory().map((tool) => tool.namespace));
+    const navigation = getAdvertisedProtocolNavigation().filter((n) => exported.has(n.namespace));
     expect(rows).toHaveLength(navigation.length);
+    expect(rows.some((line) => line.startsWith("- market:"))).toBe(false);
     for (const { namespace } of navigation) {
       const row = rows.find((line) => line.startsWith(`- ${namespace}:`));
       expect(row).toContain(`fee ${STUDIO_NAMESPACE_FEES[namespace]?.map}; key `);

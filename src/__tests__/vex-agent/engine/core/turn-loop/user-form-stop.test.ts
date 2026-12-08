@@ -34,6 +34,8 @@ const mockAppendMessage = vi.fn().mockResolvedValue({
   timestamp: new Date().toISOString(),
 });
 const mockEmitLaunchFormRequested = vi.fn();
+const mockEmitAskUserRequested = vi.fn();
+const mockDeletePendingAsk = vi.fn().mockResolvedValue(true);
 /** Drives the operator-stop gate the park transaction runs under its lock. */
 let runStatusUnderLock = "running";
 /** Ordered trace of park-transaction lifecycle points and the dialog emit. */
@@ -65,6 +67,14 @@ vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({
 
 vi.mock("@vex-agent/engine/runtime/launch-form-bus.js", () => ({
   emitLaunchFormRequested: (...a: unknown[]) => mockEmitLaunchFormRequested(...a),
+}));
+
+vi.mock("@vex-agent/engine/runtime/ask-user-bus.js", () => ({
+  emitAskUserRequested: (...a: unknown[]) => mockEmitAskUserRequested(...a),
+}));
+
+vi.mock("@vex-agent/db/repos/ask-user-requests.js", () => ({
+  deletePendingWith: (...a: unknown[]) => mockDeletePendingAsk(...a),
 }));
 
 vi.mock("@vex-agent/db/client.js", () => ({
@@ -117,7 +127,7 @@ function formResult() {
   return {
     success: true,
     output: "drafted",
-    pendingUserForm: { intentId: INTENT_ID },
+    pendingUserForm: { kind: "launch", intentId: INTENT_ID },
   };
 }
 
@@ -188,7 +198,10 @@ describe("a pending user form STOPS the batch without recording a result", () =>
       lastTextSoFar: null,
     });
 
-    expect(outcome).toMatchObject({ kind: "user_form_pause", intentId: INTENT_ID });
+    expect(outcome).toMatchObject({
+      kind: "user_form_pause",
+      form: { kind: "launch", intentId: INTENT_ID },
+    });
     expect(mockUpdateStatusIfNotTerminal).toHaveBeenCalledWith(
       "run-1",
       "paused_user_form",
@@ -268,5 +281,133 @@ describe("a Stop that landed mid-flight must not park a dead run", () => {
     // Pairing is preserved: the call that ran gets a truthful result saying the
     // form was abandoned, rather than an unanswered call left dangling.
     expect(toolResultRows()).toHaveLength(1);
+  });
+});
+
+const REQUEST_ID = "ask-request-001";
+
+function askResult() {
+  return {
+    success: true,
+    output: "asked",
+    pendingUserForm: { kind: "ask_user", requestId: REQUEST_ID },
+  };
+}
+
+/** Every tool-result row's text this batch persisted. */
+function toolResultTexts(): string[] {
+  return toolResultRows().map((c) => String(((c as unknown[])[1] as { content?: unknown }).content));
+}
+
+describe("a question parks the same way and is announced on its OWN bus", () => {
+  it("records no result, parks the run, and carries the question out", async () => {
+    mockDispatchTool.mockResolvedValue(askResult());
+
+    const outcome = await processTurnToolBatch({
+      context: context(),
+      turnResult: batch("AskUser", "get_portfolio"),
+      liveMessages: [] as never,
+      currentTokenCount: 0,
+      contextLimit: 100_000,
+      lastTextSoFar: null,
+    });
+
+    expect(outcome).toMatchObject({
+      kind: "user_form_pause",
+      form: { kind: "ask_user", requestId: REQUEST_ID },
+    });
+    expect(mockDispatchTool).toHaveBeenCalledTimes(1);
+    expect(toolResultRows()).toHaveLength(0);
+    expect(mockUpdateStatusIfNotTerminal).toHaveBeenCalledWith(
+      "run-1",
+      "paused_user_form",
+      "user_form_required",
+    );
+  });
+
+  it("announces on the ask-user bus after the commit, never on the launch bus", async () => {
+    mockDispatchTool.mockResolvedValue(askResult());
+    mockUpdateStatusIfNotTerminal.mockImplementation(async () => {
+      lifecycle.push("park");
+      return true;
+    });
+    mockEmitAskUserRequested.mockImplementation(() => lifecycle.push("emit"));
+
+    await processTurnToolBatch({
+      context: context(),
+      turnResult: batch("AskUser"),
+      liveMessages: [] as never,
+      currentTokenCount: 0,
+      contextLimit: 100_000,
+      lastTextSoFar: null,
+    });
+
+    expect(lifecycle).toEqual(["park", "commit", "emit"]);
+    expect(mockEmitLaunchFormRequested).not.toHaveBeenCalled();
+    expect(mockEmitAskUserRequested).toHaveBeenCalledTimes(1);
+    expect(mockEmitAskUserRequested.mock.calls[0]![0]).toEqual({
+      sessionId: "sess-1",
+      requestId: REQUEST_ID,
+    });
+  });
+
+  it("a launch form is never announced on the ask-user bus", async () => {
+    mockDispatchTool.mockResolvedValue(formResult());
+
+    await processTurnToolBatch({
+      context: context(),
+      turnResult: batch("execute_tool"),
+      liveMessages: [] as never,
+      currentTokenCount: 0,
+      contextLimit: 100_000,
+      lastTextSoFar: null,
+    });
+
+    expect(mockEmitLaunchFormRequested).toHaveBeenCalledTimes(1);
+    expect(mockEmitAskUserRequested).not.toHaveBeenCalled();
+  });
+
+  it("a Stop mid-flight removes the unshown question and gives the call one honest result", async () => {
+    runStatusUnderLock = "stopped";
+    mockDispatchTool.mockResolvedValue(askResult());
+
+    const outcome = await processTurnToolBatch({
+      context: context(),
+      turnResult: batch("AskUser"),
+      liveMessages: [] as never,
+      currentTokenCount: 0,
+      contextLimit: 100_000,
+      lastTextSoFar: null,
+    });
+
+    expect(outcome.kind).not.toBe("user_form_pause");
+    expect(mockEmitAskUserRequested).not.toHaveBeenCalled();
+    expect(mockEmitLaunchFormRequested).not.toHaveBeenCalled();
+    // Removed inside the park transaction, so no later resume can answer the
+    // call a second time.
+    expect(mockDeletePendingAsk).toHaveBeenCalledTimes(1);
+    expect(mockDeletePendingAsk.mock.calls[0]!.slice(1)).toEqual([REQUEST_ID, "sess-1"]);
+    const texts = toolResultTexts();
+    expect(texts).toHaveLength(1);
+    expect(texts[0]).toContain("never shown to the user");
+    expect(texts[0]).toContain("This is not approval of any action.");
+    expect(texts[0]).not.toContain("launch");
+  });
+
+  it("a launch abandoned by a Stop removes no question", async () => {
+    runStatusUnderLock = "stopped";
+    mockDispatchTool.mockResolvedValue(formResult());
+
+    await processTurnToolBatch({
+      context: context(),
+      turnResult: batch("execute_tool"),
+      liveMessages: [] as never,
+      currentTokenCount: 0,
+      contextLimit: 100_000,
+      lastTextSoFar: null,
+    });
+
+    expect(mockDeletePendingAsk).not.toHaveBeenCalled();
+    expect(toolResultTexts()[0]).toContain("launch form");
   });
 });

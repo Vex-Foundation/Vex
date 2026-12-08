@@ -29,6 +29,8 @@ import {
 import type { VexCloudWithdrawalNotice, VexCloudWithdrawalNoticesResult } from "@shared/schemas/vex-cloud-funding.js";
 import { approvalSentence } from "../../appShell/ApprovalCard/approval-sentence.js";
 import { approval, session } from "./fixtures.js";
+import type { AskUserRequestDto } from "@shared/schemas/ask-user.js";
+import { needsYouItemIsHere } from "../needs-you-open.js";
 
 const NOW = Date.parse("2026-10-17T12:30:00.000Z");
 
@@ -217,6 +219,15 @@ const MCP_PREVIEW: ApprovalPreview = {
   criticalArgs: { server: "deepwiki", tool: "read_wiki_structure", arguments: "{}" },
 };
 
+const PROFILE_PREVIEW: ApprovalPreview = {
+  toolName: "Profile",
+  namespace: "profile",
+  criticalArgs: {
+    name: "Dami",
+    effect: "Vex will call you Dami. Nothing is signed and no funds move.",
+  },
+};
+
 /** An approval as the engine names its tool, from a preview. */
 function approvalOf(
   preview: ApprovalPreview,
@@ -286,6 +297,13 @@ describe("approvalNeedsYouItem", () => {
     expect(needsYouMetaText(item)).toBe("Research chat · since 12:00 UTC");
   });
 
+  it("says where a profile change was raised, and never real funds", () => {
+    const item = approvalNeedsYouItem(approvalOf(PROFILE_PREVIEW, { sessionTitle: "Research chat" }), NOW);
+    expect(item.title).toBe("Vex will call you Dami. Nothing is signed and no funds move.");
+    expect(needsYouMetaText(item)).toBe("Research chat · since 12:00 UTC");
+    expect(needsYouMetaText(item)).not.toContain("real funds");
+  });
+
   it("uses the date for an expiry on another day", () => {
     const item = approvalNeedsYouItem(
       approvalOf(SWAP_PREVIEW, { expiresAt: "2026-10-18T09:00:00.000Z" }),
@@ -295,7 +313,7 @@ describe("approvalNeedsYouItem", () => {
   });
 
   it("uses the card's words and never a figure the approval does not carry", () => {
-    for (const preview of [BRIDGE_PREVIEW, SWAP_PREVIEW, SEND_PREVIEW, LIGHTER_PREVIEW, MCP_PREVIEW]) {
+    for (const preview of [BRIDGE_PREVIEW, SWAP_PREVIEW, SEND_PREVIEW, LIGHTER_PREVIEW, MCP_PREVIEW, PROFILE_PREVIEW]) {
       const row = approvalOf(preview);
       const item = approvalNeedsYouItem(row, NOW);
       expect(item.title).toBe(approvalSentence(row));
@@ -614,5 +632,105 @@ describe("needsYouWithdrawalReadOf", () => {
   it("carries complete through, and signed out is its own state", () => {
     expect(needsYouWithdrawalReadOf(signedIn([FOREIGN], false), false, [])).toEqual({ state: "ready", notices: [FOREIGN], complete: false });
     expect(needsYouWithdrawalReadOf({ ok: true, data: { state: "signed_out" } }, false, [FOREIGN])).toEqual({ state: "signed_out" });
+  });
+});
+
+describe("a question the agent is waiting on", () => {
+  const CHECKED: NeedsYouWithdrawalRead = { state: "ready", notices: [], complete: true };
+  const chat = session({ id: "00000000-0000-4000-8000-0000000000c1", mode: "agent", title: "Base research" });
+
+  function question(over: Partial<AskUserRequestDto> = {}): AskUserRequestDto {
+    return {
+      id: "00000000-0000-4000-8000-0000000000c2",
+      sessionId: chat.id,
+      status: "pending",
+      questions: [
+        {
+          header: "Approve",
+          question: "Should I swap all your ETH now?",
+          multiSelect: false,
+          options: [{ label: "Yes" }, { label: "No" }],
+        },
+      ],
+      answers: null,
+      expiresAt: "2026-10-17T15:30:00.000Z",
+      createdAt: "2026-10-17T12:00:00.000Z",
+      updatedAt: "2026-10-17T12:00:00.000Z",
+      ...over,
+    };
+  }
+
+  it("is listed in a CHAT session too, titled with fixed words, never the model's question", () => {
+    const model = needsYouModelOf({
+      approvals: ok([]),
+      approvalsErrored: false,
+      sessions: [chat],
+      withdrawals: CHECKED,
+      questions: [question()],
+      nowMs: NOW,
+    });
+
+    expect(model.count).toBe(1);
+    const item = model.items[0]!;
+    expect(item).toMatchObject({
+      key: `question:00000000-0000-4000-8000-0000000000c2`,
+      kind: "question",
+      title: "Answer Vex's question",
+      go: "Open",
+      where: "Base research",
+      sessionId: chat.id,
+      approvalId: null,
+    });
+    expect(needsYouMetaText(item)).toBe("Base research · expires 15:30 UTC");
+    expect(JSON.stringify(item)).not.toContain("swap all your ETH");
+  });
+
+  it("lists only waiting questions, and stays honest when the question read is missing", () => {
+    const settled = needsYouModelOf({
+      approvals: ok([]),
+      approvalsErrored: false,
+      sessions: [chat],
+      withdrawals: CHECKED,
+      questions: [question({ status: "answered" })],
+      nowMs: NOW,
+    });
+    expect(settled.items).toEqual([]);
+
+    const unread = needsYouModelOf({
+      approvals: ok([]),
+      approvalsErrored: false,
+      sessions: [chat],
+      withdrawals: CHECKED,
+      questions: null,
+      nowMs: NOW,
+    });
+    expect(unread.items).toEqual([]);
+  });
+
+  it("names an unknown session plainly", () => {
+    const model = needsYouModelOf({
+      approvals: ok([]),
+      approvalsErrored: false,
+      sessions: null,
+      withdrawals: CHECKED,
+      questions: [question()],
+      nowMs: NOW,
+    });
+    expect(model.items[0]!.where).toBe("Untitled chat");
+  });
+
+  it("opens its chat, where the card is", () => {
+    const model = needsYouModelOf({
+      approvals: ok([]),
+      approvalsErrored: false,
+      sessions: [chat],
+      withdrawals: CHECKED,
+      questions: [question()],
+      nowMs: NOW,
+    });
+    const item = model.items[0]!;
+    expect(needsYouItemIsHere(item, { runtimeMode: "agent", activeSessionId: chat.id })).toBe(true);
+    expect(needsYouItemIsHere(item, { runtimeMode: "agent", activeSessionId: "other" })).toBe(false);
+    expect(needsYouItemIsHere(item, { runtimeMode: "studio", activeSessionId: chat.id })).toBe(false);
   });
 });

@@ -6,6 +6,7 @@ import {
 import type { BlockscoutTransport } from "@tools/blockscout/transport.js";
 import {
   fetchBlockscoutAddressTokenBalances,
+  fetchBlockscoutAddressTransactions,
   type BlockscoutNetFetch,
 } from "./http.js";
 
@@ -28,30 +29,35 @@ export function createBlockscoutBridgeTransport(
   let accepting = true;
   let pendingDisposal: Promise<void> | null = null;
 
+  /** Admit one request, track it for the drain, and forget it when it settles. */
+  async function admit<T>(start: () => Promise<T>): Promise<T> {
+    if (!accepting) {
+      throw blockscoutError(
+        BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE,
+        "The Blockscout transport is not accepting new reads",
+        "Wait for the desktop runtime to finish restarting before reading again.",
+      );
+    }
+    const request = start();
+    active.add(request);
+    try {
+      return await request;
+    } finally {
+      active.delete(request);
+    }
+  }
+
   const transport: BlockscoutTransport = {
     name: "electron_net",
-    async fetchAddressTokenBalances(chainId, address, options) {
-      if (!accepting) {
-        throw blockscoutError(
-          BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE,
-          "The Blockscout transport is not accepting new inventory reads",
-          "Wait for the desktop runtime to finish restarting before reading again.",
-        );
-      }
-
-      const request = fetchBlockscoutAddressTokenBalances(
-        fetcher,
-        chainId,
-        address,
-        options,
-        lifecycleController.signal,
+    fetchAddressTokenBalances(chainId, address, options) {
+      return admit(() =>
+        fetchBlockscoutAddressTokenBalances(fetcher, chainId, address, options, lifecycleController.signal),
       );
-      active.add(request);
-      try {
-        return await request;
-      } finally {
-        active.delete(request);
-      }
+    },
+    fetchAddressTransactions(chainId, address, options) {
+      return admit(() =>
+        fetchBlockscoutAddressTransactions(fetcher, chainId, address, options, lifecycleController.signal),
+      );
     },
   };
 

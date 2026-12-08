@@ -42,6 +42,8 @@ describe("navigate", () => {
     // under desktop's page names (the owner's decision).
     useUiStore.getState().navigate("watchlist", ORIGIN);
     expect(useUiStore.getState().shellRoute).toEqual({ kind: "watchlist", origin: ORIGIN });
+    useUiStore.getState().navigate("marketOverview", ORIGIN);
+    expect(useUiStore.getState().shellRoute).toEqual({ kind: "marketOverview", origin: ORIGIN });
     useUiStore.setState({ runtimeMode: "lighter" });
     useUiStore.getState().navigate("agentScan", ORIGIN);
     expect(useUiStore.getState().shellRoute).toEqual({
@@ -98,6 +100,7 @@ describe("the selected nav row", () => {
       "portfolio",
     );
     expect(select({ shellRoute: { kind: "watchlist", origin: null } })).toBe("watchlist");
+    expect(select({ shellRoute: { kind: "marketOverview", origin: null } })).toBe("marketOverview");
     // Agent Scan selects its own row in every scope it opens with.
     expect(select({ shellRoute: { kind: "agentScan", origin: null, sessionId: null } })).toBe(
       "agentScan",
@@ -192,6 +195,7 @@ describe("the selected nav row", () => {
       "chat",
       "missions",
       "watchlist",
+      "marketOverview",
       "portfolio",
       "agentScan",
       "lighter",

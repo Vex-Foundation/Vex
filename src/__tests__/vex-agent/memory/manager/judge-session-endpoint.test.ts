@@ -15,8 +15,8 @@
  *    suggested in; a judge call that ignored a session's endpoint switch would
  *    route back to the endpoint that already ran out of capacity.
  *
- * Nothing here touches a live OpenRouter: the stub exposes the same
- * `failoverDeps()` producer the real provider does.
+ * Nothing here touches a live OpenRouter: the stub carries the same session
+ * routing hook the real provider does.
  */
 
 import { describe, it, expect, beforeEach, afterEach } from "vitest";
@@ -24,7 +24,10 @@ import { describe, it, expect, beforeEach, afterEach } from "vitest";
 import { callJudge, type JudgeProvider } from "@vex-agent/memory/manager/judge.js";
 import type { JudgeContext } from "@vex-agent/memory/manager/context-builder.js";
 import type { EndpointCandidate, InferenceConfig } from "@vex-agent/inference/types.js";
-import { resetAllSessionEndpointState } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import {
+  resetAllSessionEndpointState,
+  sessionRoutingFromFailoverDeps,
+} from "@vex-agent/inference/openrouter/endpoint-failover.js";
 import { commitEndpointSwitch } from "@vex-agent/inference/openrouter/endpoint-failover/session-endpoint-state.js";
 
 const SESSION_ID = "session-judge-endpoint";
@@ -102,7 +105,7 @@ interface Seen {
   readonly responseFormats: unknown[];
 }
 
-/** Stub shaped like `OpenRouterProvider`: it exposes its own deps producer. */
+/** Stub shaped like `OpenRouterProvider`: it carries its session routing hook. */
 function providerWithCatalogue(seen: Seen): JudgeProvider {
   return {
     loadConfig: async () => loadedConfig(),
@@ -115,7 +118,9 @@ function providerWithCatalogue(seen: Seen): JudgeProvider {
       seen.responseFormats.push(responseFormat);
       return { content: PROMOTE_JSON };
     },
-    failoverDeps: () => ({ loadCandidates: async () => [SWITCHED] }),
+    sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+      loadCandidates: async () => [SWITCHED],
+    })),
   } as unknown as JudgeProvider;
 }
 
@@ -168,5 +173,20 @@ describe("judge provider call — compaction-aligned", () => {
     }) as unknown as JudgeProvider);
 
     expect(seen.configs[0]).toBe(stubConfig as unknown as InferenceConfig);
+  });
+
+  it("runs on the provider's own config when the provider has no session routing", async () => {
+    commitEndpointSwitch({ sessionId: SESSION_ID, model: "deepseek/deepseek-v4-pro" }, SWITCHED.tag);
+
+    await callJudge(ctx(SESSION_ID), async () => ({
+      loadConfig: async () => loadedConfig(),
+      chatCompletionSimple: async (_m: unknown, config: unknown) => {
+        seen.configs.push(config as InferenceConfig);
+        return { content: PROMOTE_JSON };
+      },
+    }));
+
+    expect(seen.configs[0]?.endpointTag).toBe("deepseek/fp8");
+    expect(seen.configs[0]?.inputPricePerM).toBe(0.5);
   });
 });

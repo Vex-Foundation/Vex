@@ -11,6 +11,7 @@ import { describe, expect, it } from "vitest";
 import {
   classifyEngineRemedy,
   ENGINE_ERROR_REMEDIES,
+  INFERENCE_PROVIDER_MODES,
 } from "../engine-error-classification.js";
 import { ENGINE_ERROR_DETAIL_MAX_LENGTH } from "../engine-error-sanitizer.js";
 import { engineErrorEventSchema } from "../schemas/engine-error.js";
@@ -130,5 +131,14 @@ describe("classifyEngineRemedy - derived from the real provider codes", () => {
     expect(classifyEngineRemedy({ errorType: "refusal" })).toBeNull();
     expect(classifyEngineRemedy({})).toBeNull();
     expect(classifyEngineRemedy({ errorType: "unmapped" })).toBeNull();
+  });
+
+  it("the user's own provider takes the generic remedies, never a Vex Cloud one", () => {
+    const mode = "openai-compatible" as const;
+    expect(INFERENCE_PROVIDER_MODES).toContain(mode);
+    expect(classifyEngineRemedy({ statusCode: 402 }, mode)).toBe("insufficient-funds");
+    expect(classifyEngineRemedy({ statusCode: 401 }, mode)).toBe("config-invalid");
+    expect(classifyEngineRemedy({ statusCode: 429 }, mode)).toBe("rate-limited");
+    expect(classifyEngineRemedy({ statusCode: 503 }, mode)).toBe("provider-down");
   });
 });

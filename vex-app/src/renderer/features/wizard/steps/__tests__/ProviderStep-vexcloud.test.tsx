@@ -186,7 +186,7 @@ describe("ProviderStep - Vex Inference", () => {
     const { getByRole, queryByLabelText, container } = renderStep();
 
     const options = [...container.querySelectorAll<HTMLButtonElement>("[data-vex-provider-choice]")];
-    expect(options.map((option) => option.dataset["vexProviderChoice"])).toEqual(["vexcloud", "openrouter"]);
+    expect(options.map((option) => option.dataset["vexProviderChoice"])).toEqual(["vexcloud", "openrouter", "openai-compatible"]);
     const vex = getByRole("button", VEX_INFERENCE);
     expect(vex).toBe(options[0]);
     expect(vex.getAttribute("aria-pressed")).toBe("true");
@@ -327,5 +327,37 @@ describe("ProviderStep - Vex Inference", () => {
     expect(onChoiceChange).toHaveBeenCalledWith("openrouter");
     expect(container.querySelector('[data-vex-wizard-provider="skip"]')).not.toBeNull();
     expect(mockPersistProvider).not.toHaveBeenCalled();
+  });
+});
+
+describe("ProviderStep - your own provider", () => {
+  const OWN = { name: "Your own provider" } as const;
+
+  it("is one press away and opens its own form", () => {
+    mockAccount.mockReturnValue(signedIn("signed_out"));
+    const { getByRole, container } = renderStep();
+    fireEvent.click(getByRole("button", OWN));
+    expect(container.querySelector('[data-vex-wizard-provider-form="openai-compatible"]')).not.toBeNull();
+    expect(getByRole("button", OWN).getAttribute("aria-pressed")).toBe("true");
+    expect(mockPersistProvider).not.toHaveBeenCalled();
+  });
+
+  it("a configured own provider shows its preset by name, and Reconfigure opens its form", () => {
+    mockAccount.mockReturnValue(signedIn("signed_out"));
+    mockUseEnvState.mockReturnValue({
+      data: {
+        ok: true,
+        data: env({ configured: true, name: "openai-compatible", modelLabel: "llama-3.3-70b-versatile", preset: "groq", keyStored: true }),
+      },
+      isLoading: false,
+      isError: false,
+    });
+    const { getByRole, container } = renderStep("back-edit");
+    expect(container.querySelector('[data-vex-wizard-provider="skip"]')).not.toBeNull();
+    expect(getByRole("button", OWN).getAttribute("aria-pressed")).toBe("true");
+    expect(container.querySelector('[data-vex-provider-status="endpoint"]')?.textContent).toContain("Groq");
+    expect(container.querySelector("[data-vex-provider-edit]")).toBeNull();
+    fireEvent.click(getByRole("button", { name: "Reconfigure" }));
+    expect(container.querySelector('[data-vex-wizard-provider-form="openai-compatible"]')).not.toBeNull();
   });
 });

@@ -279,14 +279,41 @@ function context(overrides: Partial<EngineContext>): EngineContext {
  *   mission setup / full        62,638 -> 62,658
  *   mission run / restricted    61,801 -> 61,821
  *   mission run / full          61,616 -> 61,636
+ *
+ * REVIEWED CEILING MOVE, market namespace (desktop update feature 6,
+ * 2026-12-07). NET +271 bytes in every mode, identical in all six because the
+ * only static text that moved is the new `market` namespace's entry in the
+ * protocols index: its heading, identity, act, limits and coverage lines. The
+ * declaration was cut to the shortest honest wording before measuring (it
+ * first cost +538); the tools' own contracts stay in ToolSearch results.
+ *
+ *   agent / restricted          56,013 -> 56,284
+ *   agent / full                56,714 -> 56,985
+ *   mission setup / restricted  62,639 -> 62,910
+ *   mission setup / full        62,658 -> 62,929
+ *   mission run / restricted    61,821 -> 62,092
+ *   mission run / full          61,636 -> 61,907
+ *
+ * REVIEWED CEILING MOVE, a question never asks permission (desktop update
+ * feature 4, 2026-12-07, owner decision). NET +220 bytes in the four modes
+ * where the model can ask the user a structured question: agent chat and
+ * mission setup, restricted and full. One generic rule, rendered from one
+ * constant in the execution policy: never ask a question to get permission for
+ * an action, because an answer is information, not approval. It names no tool.
+ * Mission runs do not render it and do not move.
+ *
+ *   agent / restricted          56,284 -> 56,504
+ *   agent / full                56,985 -> 57,205
+ *   mission setup / restricted  62,910 -> 63,130
+ *   mission setup / full        62,929 -> 63,149
  */
 const MODES = [
-  { name: "agent / restricted", context: context({}), ceiling: 56_013 },
-  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 56_714 },
-  { name: "mission setup / restricted", context: context({ sessionKind: "mission" }), ceiling: 62_639 },
-  { name: "mission setup / full", context: context({ sessionKind: "mission", sessionPermission: "full" }), ceiling: 62_658 },
-  { name: "mission run / restricted", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1" }), ceiling: 61_821 },
-  { name: "mission run / full", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1", sessionPermission: "full" }), ceiling: 61_636 },
+  { name: "agent / restricted", context: context({}), ceiling: 56_504 },
+  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 57_205 },
+  { name: "mission setup / restricted", context: context({ sessionKind: "mission" }), ceiling: 63_130 },
+  { name: "mission setup / full", context: context({ sessionKind: "mission", sessionPermission: "full" }), ceiling: 63_149 },
+  { name: "mission run / restricted", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1" }), ceiling: 62_092 },
+  { name: "mission run / full", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1", sessionPermission: "full" }), ceiling: 61_907 },
 ] as const;
 
 beforeAll(() => {

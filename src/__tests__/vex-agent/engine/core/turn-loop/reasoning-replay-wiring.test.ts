@@ -22,6 +22,7 @@ import type { LoopWakeRequest } from "@vex-agent/db/repos/loop-wake.js";
 import type { EngineContext } from "@vex-agent/engine/types.js";
 import { fakeInferenceProvider } from "../../../../helpers/inference-provider.js";
 import { requireValue } from "../../../../helpers/require-value.js";
+import { shouldReplayReasoning } from "@vex-agent/inference/openrouter/reasoning-replay.js";
 
 const replaySwitch = vi.hoisted(() => ({ on: false }));
 vi.mock("@vex-agent/inference/openrouter/reasoning-replay.js", async (importOriginal) => {
@@ -233,6 +234,8 @@ function recordingProvider(rounds: ReadonlyArray<readonly StreamChunk[]>): {
   const seen: ProviderMessage[][] = [];
   let index = 0;
   const provider = fakeInferenceProvider({
+    // The OpenRouter provider's answer: the family gate with the switch.
+    replaysReasoningFor: (model: string) => shouldReplayReasoning(model, replaySwitch.on),
     chatCompletionStream: async function* (messages: ProviderMessage[]): AsyncGenerator<StreamChunk> {
       seen.push(messages);
       const round = rounds[index] ?? textRound("Done.");

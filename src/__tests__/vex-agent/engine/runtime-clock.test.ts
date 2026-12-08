@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import {
   buildRuntimeClockPrompt,
@@ -126,5 +126,43 @@ describe("runtime-clock", () => {
     expect(rules).toContain("source of truth for now/today/later");
     expect(rules).not.toContain("Current time UTC:");
     expect(rules).not.toMatch(/\d{4}-\d{2}-\d{2}T/);
+  });
+
+  describe("the user's chosen zone", () => {
+    const NOW = new Date("2026-05-03T08:00:00.000Z");
+
+    afterEach(() => {
+      vi.unstubAllEnvs();
+    });
+
+    it("states local time in the stored zone, ahead of TZ", () => {
+      vi.stubEnv("TZ", "Europe/Warsaw");
+      const snapshot = buildRuntimeClockSnapshot({ now: NOW, timezone: "Africa/Lagos" });
+      expect(snapshot.timezone).toBe("Africa/Lagos");
+      expect(snapshot.currentTimeLocal).toContain("2026-05-03 09:00:00");
+      expect(buildRuntimeClockPrompt(snapshot)).toContain("Current time local (Africa/Lagos): 2026-05-03 09:00:00");
+    });
+
+    it("follows TZ when no zone is stored", () => {
+      vi.stubEnv("TZ", "Asia/Tokyo");
+      expect(buildRuntimeClockSnapshot({ now: NOW, timezone: null }).timezone).toBe("Asia/Tokyo");
+      expect(buildRuntimeClockSnapshot({ now: NOW }).timezone).toBe("Asia/Tokyo");
+    });
+
+    it("falls back to the device zone, not UTC, when the stored zone is stale", () => {
+      vi.stubEnv("TZ", "Asia/Tokyo");
+      expect(buildRuntimeClockSnapshot({ now: NOW, timezone: "Old/Renamed_Zone" }).timezone).toBe("Asia/Tokyo");
+    });
+
+    it("skips an invalid TZ for the OS zone", () => {
+      vi.stubEnv("TZ", "Not/AZone");
+      const deviceZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+      expect(buildRuntimeClockSnapshot({ now: NOW, timezone: null }).timezone).toBe(deviceZone || "UTC");
+    });
+
+    it("keeps UTC as the persisted time whatever the zone", () => {
+      const snapshot = buildRuntimeClockSnapshot({ now: NOW, timezone: "Africa/Lagos" });
+      expect(snapshot.currentTimeUtc).toBe("2026-05-03T08:00:00.000Z");
+    });
   });
 });

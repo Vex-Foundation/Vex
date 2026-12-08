@@ -18,11 +18,9 @@ import type {
   InferenceConfig,
   ProviderMessage,
 } from "@vex-agent/inference/types.js";
-import {
-  endpointFailoverDepsFrom,
-  resolveSessionInferenceConfig,
-  type EndpointFailoverDeps,
-} from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
+import { resolveSessionConfig } from "@vex-agent/inference/session-routing.js";
+import { createProviderFromEnv } from "@vex-agent/inference/registry.js";
 import logger from "@utils/logger.js";
 import { withAuxReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import { isInferenceConfigured } from "@vex-agent/inference/config.js";
@@ -36,11 +34,13 @@ import { isInferenceConfigured } from "@vex-agent/inference/config.js";
  * passing richer objects through it would work only because the concrete
  * implementation happens to read fields the type does not declare; the pairing
  * would then be invisible to the type checker and one refactor away from being
- * silently dropped. This is a structural supertype of `OpenRouterProvider`, so
- * `new OpenRouterProvider()` is assignable with no cast, and test stubs
- * implement it directly.
+ * silently dropped. This is a structural supertype of `InferenceProvider`, so
+ * the registry's provider is assignable with no cast, and test stubs implement
+ * it directly.
  */
 export interface BranchInferenceProvider {
+  /** The provider's optional session routing (`InferenceProvider.sessionRouting`). */
+  readonly sessionRouting?: SessionRoutingHook;
   loadConfig(): Promise<unknown | null>;
   chatCompletionSimple(
     messages: ProviderMessage[],
@@ -51,8 +51,8 @@ export interface BranchInferenceProvider {
 }
 
 /**
- * Default provider factory — the env-driven OpenRouter provider, constructed
- * fresh PER CALL.
+ * Default provider factory: the env-selected provider from the registry
+ * (`createProviderFromEnv`), constructed fresh PER CALL.
  *
  * The per-call construction is deliberate, not an oversight: the constructor
  * reads the active backend's credential and `AGENT_MODEL` out of `process.env`, which the
@@ -66,10 +66,7 @@ export interface BranchInferenceProvider {
  * configuration anywhere in the tree.
  */
 export async function defaultBranchProvider(): Promise<BranchInferenceProvider> {
-  const { OpenRouterProvider } = await import(
-    "@vex-agent/inference/openrouter.js"
-  );
-  return new OpenRouterProvider();
+  return createProviderFromEnv();
 }
 
 export type BranchProviderFactory = () => Promise<BranchInferenceProvider>;
@@ -134,12 +131,12 @@ export interface BranchCallInput<T> {
   readonly schema: z.ZodType<T>;
   readonly makeProvider: BranchProviderFactory;
   /**
-   * Test seam for the endpoint re-resolution. Omitted in production: the deps
-   * are derived from the provider itself via `endpointFailoverDepsFrom`, so a
-   * real `OpenRouterProvider` supplies real candidates and the switched
-   * endpoint's price and context window resolve in full.
+   * Test seam for the endpoint re-resolution. Omitted in production: the
+   * provider's own session routing hook is used (`session-routing.ts`), so
+   * OpenRouter resolves the switched endpoint's price and context window in
+   * full, and a provider without the hook runs on its own config.
    */
-  readonly failoverDeps?: EndpointFailoverDeps;
+  readonly sessionRouting?: SessionRoutingHook;
   /** Correlation only — never interpolated into a prompt. */
   readonly preparationId: number;
 }
@@ -179,11 +176,7 @@ export async function callBranchProvider<T>(
   // Background call: the aux reasoning effort (E-1), not the chat pick.
   const config = withAuxReasoningEffort(
     isInferenceConfig(loaded)
-      ? await resolveSessionInferenceConfig(
-          loaded,
-          input.sessionId,
-          input.failoverDeps ?? endpointFailoverDepsFrom(provider),
-        )
+      ? await resolveSessionConfig(provider, loaded, input.sessionId, input.sessionRouting)
       : loaded,
   );
 

@@ -11,6 +11,10 @@
  * `configured` = `name !== null` AND prerequisites met:
  *   - openrouter: OPENROUTER_API_KEY + AGENT_MODEL both present.
  *   - vexcloud: a stored Vex Cloud session + AGENT_MODEL both present.
+ *   - openai-compatible: a known AGENT_PROVIDER_PRESET, AGENT_MODEL, an
+ *     address (the preset's own, or a Custom AGENT_BASE_URL that passes the
+ *     address rule) and, for a preset that needs one, the preset's key in
+ *     the vault. The key is reported only as present or not.
  *
  * `modelLabel`:
  *   - openrouter → AGENT_MODEL value (or null if missing). Capped at 200
@@ -18,7 +22,15 @@
  */
 
 import { readEnvValue } from "./env-state.js";
-import { PROVIDER_ENDPOINT_TAG_ENV_KEY } from "@shared/schemas/provider.js";
+import {
+  MODEL_CONTEXT_WINDOW_MAX,
+  MODEL_CONTEXT_WINDOW_MIN,
+  OPENAI_COMPATIBLE_KEY_NAMES,
+  OPENAI_COMPATIBLE_PRESETS,
+  PROVIDER_ENDPOINT_TAG_ENV_KEY,
+  checkOpenAICompatibleBaseUrl,
+  openAICompatiblePresetIdSchema,
+} from "@shared/schemas/provider.js";
 import type { ProviderState } from "@shared/schemas/onboarding.js";
 import { log } from "../logger/index.js";
 import { getUnlockedSecretPresence } from "../secrets/session.js";
@@ -30,6 +42,57 @@ function capLabel(value: string | null): string | null {
   return value.length > MAX_MODEL_LABEL
     ? value.slice(0, MAX_MODEL_LABEL)
     : value;
+}
+
+/** `AGENT_MODEL_CONTEXT_WINDOW` as a bounded integer, or `null`. */
+function parseContextWindow(raw: string | null): number | null {
+  if (raw === null || !/^\d+$/.test(raw.trim())) return null;
+  const value = Number.parseInt(raw.trim(), 10);
+  return value >= MODEL_CONTEXT_WINDOW_MIN && value <= MODEL_CONTEXT_WINDOW_MAX ? value : null;
+}
+
+async function probeOpenAICompatible(
+  envPath: string,
+  modelValue: string | null,
+  secrets: Readonly<Partial<Record<string, boolean>>>,
+): Promise<ProviderState> {
+  const [presetValue, baseUrlValue, windowValue] = await Promise.all([
+    readEnvValue(envPath, "AGENT_PROVIDER_PRESET"),
+    readEnvValue(envPath, "AGENT_BASE_URL"),
+    readEnvValue(envPath, "AGENT_MODEL_CONTEXT_WINDOW"),
+  ]);
+  const presetParse = openAICompatiblePresetIdSchema.safeParse(presetValue?.trim().toLowerCase());
+  if (!presetParse.success) {
+    // Same as the engine: no known preset, no provider.
+    return {
+      configured: false,
+      name: "openai-compatible",
+      modelLabel: capLabel(modelValue),
+      endpointTag: null,
+      preset: null,
+      baseUrl: null,
+      contextWindow: null,
+      keyStored: false,
+    };
+  }
+  const preset = OPENAI_COMPATIBLE_PRESETS[presetParse.data];
+  let baseUrl = preset.baseUrl;
+  if (baseUrl === null && baseUrlValue !== null) {
+    const checked = checkOpenAICompatibleBaseUrl(baseUrlValue);
+    baseUrl = checked.ok ? checked.url : null;
+  }
+  const keyStored = secrets[OPENAI_COMPATIBLE_KEY_NAMES[preset.id]] === true;
+  return {
+    configured:
+      modelValue !== null && baseUrl !== null && (preset.keyRequirement === "optional" || keyStored),
+    name: "openai-compatible",
+    modelLabel: capLabel(modelValue),
+    endpointTag: null,
+    preset: preset.id,
+    baseUrl,
+    contextWindow: parseContextWindow(windowValue),
+    keyStored,
+  };
 }
 
 export async function probeProvider(envPath: string): Promise<ProviderState> {
@@ -62,6 +125,9 @@ export async function probeProvider(envPath: string): Promise<ProviderState> {
         modelLabel: capLabel(modelValue),
         endpointTag: null,
       };
+    }
+    if (agentProvider === "openai-compatible") {
+      return probeOpenAICompatible(envPath, modelValue, secretPresence.secrets);
     }
     if (agentProvider === "openrouter") {
       const openrouterReady = hasOpenRouterKey && modelValue !== null;

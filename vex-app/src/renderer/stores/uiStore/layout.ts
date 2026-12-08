@@ -28,7 +28,7 @@ export type VexPageClass = "chat" | "pages" | "lighter";
 
 /**
  * The table pages: Portfolio and its subpages (Agent Scan, All assets, Token
- * history), Board, Watchlist and Settings.
+ * history), Board, Watchlist, Market overview and Settings.
  */
 const TABLE_PAGE_ROUTES: ReadonlySet<ShellRoute["kind"]> = new Set<ShellRoute["kind"]>([
   "portfolio",
@@ -37,6 +37,7 @@ const TABLE_PAGE_ROUTES: ReadonlySet<ShellRoute["kind"]> = new Set<ShellRoute["k
   "tokenHistory",
   "board",
   "watchlist",
+  "marketOverview",
   "settings",
 ]);
 

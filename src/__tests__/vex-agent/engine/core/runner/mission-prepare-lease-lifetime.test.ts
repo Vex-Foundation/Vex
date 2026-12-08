@@ -102,6 +102,12 @@ vi.mock("@utils/logger.js", () => ({
   default: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
+// A pending question is dismissed under the lease before the commit.
+const mockDismissAskUser = vi.fn();
+vi.mock("../../../../../vex-agent/engine/core/ask-user-resume.js", () => ({
+  dismissAskUserByMessage: (...a: unknown[]) => mockDismissAskUser(...a),
+}));
+
 const { prepareMissionStart } = await import(
   "../../../../../vex-agent/engine/core/runner/mission-prepare.js"
 );
@@ -152,6 +158,26 @@ describe("prepareMissionStart lease lifetime", () => {
     expect(outcome.outcome).toBe("prepared");
     // Ownership TRANSFERS — the continuation releases it when the run ends.
     expect(mockRelease).not.toHaveBeenCalled();
+  });
+
+  it("dismisses a waiting question under the lease, before the start commits", async () => {
+    mockDismissAskUser.mockResolvedValueOnce({ outcome: "dismissed", requestId: "q1" });
+
+    const outcome = await prepareMissionStart({ missionId: MISSION });
+
+    expect(outcome.outcome).toBe("prepared");
+    expect(mockDismissAskUser).toHaveBeenCalledWith(SESSION, "mission_start");
+  });
+
+  it("releases the heartbeat when dismissing a question THROWS", async () => {
+    mockDismissAskUser.mockRejectedValueOnce(new Error("db connection reset"));
+
+    await expect(prepareMissionStart({ missionId: MISSION })).rejects.toThrow(
+      "db connection reset",
+    );
+
+    expect(mockStopHeartbeat).toHaveBeenCalledTimes(1);
+    expect(mockRelease).toHaveBeenCalledTimes(1);
   });
 
   it("releases the heartbeat when the post-claim race re-check THROWS", async () => {

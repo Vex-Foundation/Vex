@@ -67,6 +67,9 @@ const { executeTurn } = await import("../../../../vex-agent/engine/core/turn.js"
 const { commitEndpointSwitch, resetAllSessionEndpointState } = await import(
   "../../../../vex-agent/inference/openrouter/endpoint-failover/session-endpoint-state.js"
 );
+const { sessionRoutingFromFailoverDeps } = await import(
+  "../../../../vex-agent/inference/openrouter/endpoint-failover.js"
+);
 const { streamDeltaBus } = await import("../../../../vex-agent/engine/events/index.js");
 
 describe("turn", () => {
@@ -222,6 +225,21 @@ describe("turn", () => {
       cachedSavings: -0.00004,
       cacheWriteTokens: 35,
     }));
+  });
+
+  it("stores an unknown cost as null, never 0", async () => {
+    const provider = {
+      ...makeProvider({ content: "Hi" }),
+      calculateCost: vi.fn<InferenceProvider["calculateCost"]>().mockReturnValue({
+        totalCost: null,
+        currency: "USD",
+        breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
+      }),
+    };
+    await executeTurn(makeContext(), [], null, provider as any, makeConfig() as any, []);
+
+    expect(mockLogUsage).toHaveBeenCalledTimes(1);
+    expect(mockLogUsage.mock.calls[0]?.[1]).toMatchObject({ cost: null, currency: "USD" });
   });
 
   it("defaults cacheWriteTokens to 0 when the provider omits it", async () => {
@@ -509,7 +527,9 @@ describe("turn — cost is priced against the switched endpoint (owner decision 
         currency: "USD",
         breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
       }),
-      failoverDeps: () => ({ loadCandidates: async () => [SWITCHED] }),
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({
+        loadCandidates: async () => [SWITCHED],
+      })),
     };
   }
 
@@ -597,6 +617,8 @@ describe("turn - inference attempt timing", () => {
 
   function streaming(chunks: StreamChunk[], opts: { throwAfter?: Error } = {}): InferenceProvider {
     return fakeInferenceProvider({
+      // OpenRouter's session routing, so the recorder can read a switch.
+      sessionRouting: sessionRoutingFromFailoverDeps(() => ({ loadCandidates: async () => [] })),
       chatCompletionStream: async function* (): AsyncGenerator<StreamChunk> {
         for (const chunk of chunks) yield chunk;
         if (opts.throwAfter) throw opts.throwAfter;

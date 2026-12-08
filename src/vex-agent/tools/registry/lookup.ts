@@ -34,6 +34,9 @@ import { PLAN_TOOLS } from "./plan.js";
 import { BOARD_TOOLS } from "./board.js";
 import { VEX_INFERENCE_TOOLS } from "./vex-inference.js";
 import { PRICE_ALERT_TOOLS } from "./alerts.js";
+import { PROFILE_TOOLS } from "./profile.js";
+import { FOLLOWED_WALLET_TOOLS } from "./followed-wallets.js";
+import { ASK_USER_TOOLS } from "./ask-user.js";
 
 // Order matters - the LLM sees tools in this order, which can subtly bias
 // proactive selection. Protocol discovery comes first because it is the
@@ -48,6 +51,12 @@ export const TOOLS: readonly ToolDef[] = [
   ...PORTFOLIO_TOOLS,
   // Watchlist and price alerts: local writes that only notify (F01).
   ...PRICE_ALERT_TOOLS,
+  // Followed wallets: a local write that only notifies, never trades.
+  ...FOLLOWED_WALLET_TOOLS,
+  // The user's name and time zone: a local write behind a card in every mode.
+  ...PROFILE_TOOLS,
+  // Ask the user a question mid-turn; an answer is never an approval.
+  ...ASK_USER_TOOLS,
   ...MISSION_TOOLS,
   ...AUTONOMY_TOOLS,
   ...EVM_TOOLS,

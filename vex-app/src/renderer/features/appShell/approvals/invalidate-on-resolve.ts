@@ -7,6 +7,7 @@
 
 import type { QueryClient } from "@tanstack/react-query";
 import { approvalsKeys, messagesKeys, runtimeKeys } from "../../../lib/api/queryKeys.js";
+import { invalidateUserProfile } from "../../../lib/api/user-profile.js";
 
 export async function invalidateOnApprovalResolve(queryClient: QueryClient, sessionId: string): Promise<void> {
   await Promise.all([
@@ -18,5 +19,8 @@ export async function invalidateOnApprovalResolve(queryClient: QueryClient, sess
     queryClient.invalidateQueries({ queryKey: ["approvals", "history", sessionId] as const }),
     queryClient.invalidateQueries({ queryKey: messagesKeys.forSession(sessionId) }),
     queryClient.invalidateQueries({ queryKey: runtimeKeys.state(sessionId) }),
+    // An approved Profile card changes the name and zone that Settings and
+    // the sidebar show.
+    invalidateUserProfile(queryClient),
   ]);
 }

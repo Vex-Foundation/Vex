@@ -1,7 +1,10 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { BlockscoutErrorCodes } from "@tools/blockscout/errors.js";
-import { ROBINHOOD_BLOCKSCOUT_HOST } from "@tools/blockscout/operation.js";
-import { fetchBlockscoutAddressTokenBalances } from "../http.js";
+import {
+  BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+  ROBINHOOD_BLOCKSCOUT_HOST,
+} from "@tools/blockscout/operation.js";
+import { fetchBlockscoutAddressTokenBalances, fetchBlockscoutAddressTransactions } from "../http.js";
 
 const config = vi.hoisted(() => ({ blockscoutBaseUrls: {} as Record<string, string> }));
 vi.mock("@config/store.js", () => ({ loadConfig: () => config }));
@@ -204,6 +207,138 @@ describe("fetchBlockscoutAddressTokenBalances", () => {
     });
 
     await vi.advanceTimersByTimeAsync(25);
+    await rejected;
+  });
+});
+
+describe("fetchBlockscoutAddressTransactions", () => {
+  const json = { "content-type": "application/json" };
+
+  it("requests only the exact transactions path, with no query, and the same request context", async () => {
+    let capturedUrl: string | null = null;
+    let capturedInit: RequestInit | null = null;
+    const result = await fetchBlockscoutAddressTransactions(
+      async (url, init) => {
+        capturedUrl = url;
+        capturedInit = init;
+        return new Response('{"items":[],"next_page_params":null}', { status: 200, headers: json });
+      },
+      ROBINHOOD_CHAIN_ID,
+      PUBLIC_ADDRESS,
+      { timeoutMs: 15_000, maxBytes: BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES },
+    );
+    expect(capturedUrl).toBe(
+      `https://${ROBINHOOD_BLOCKSCOUT_HOST}/api/v2/addresses/${PUBLIC_ADDRESS}/transactions`,
+    );
+    expect(capturedInit).toEqual(
+      expect.objectContaining({
+        method: "GET",
+        redirect: "error",
+        credentials: "omit",
+        headers: {
+          Accept: "application/json",
+          Origin: `https://${ROBINHOOD_BLOCKSCOUT_HOST}`,
+          Referer: `https://${ROBINHOOD_BLOCKSCOUT_HOST}/`,
+          "Sec-Fetch-Dest": "empty",
+          "Sec-Fetch-Mode": "cors",
+          "Sec-Fetch-Site": "same-origin",
+        },
+      }),
+    );
+    expect(result.status).toBe(200);
+  });
+
+  it("keeps a path-prefix override's prefix", async () => {
+    config.blockscoutBaseUrls["4663"] = "https://proxy.example/rhc";
+    let requested: string | undefined;
+    await fetchBlockscoutAddressTransactions(async (url) => {
+      requested = url;
+      return new Response("{}", { headers: json });
+    }, ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS, { timeoutMs: 5_000, maxBytes: 1_000 });
+    expect(requested).toBe(`https://proxy.example/rhc/api/v2/addresses/${PUBLIC_ADDRESS}/transactions`);
+  });
+
+  it("refuses a redirect, and a final URL with a query", async () => {
+    await expect(
+      fetchBlockscoutAddressTransactions(
+        async () => Response.redirect("https://example.com/escaped", 302),
+        ROBINHOOD_CHAIN_ID,
+        PUBLIC_ADDRESS,
+        { timeoutMs: 5_000, maxBytes: 1_000 },
+      ),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.REDIRECT_REFUSED });
+    const moved = new Response("{}", { headers: json });
+    Object.defineProperty(moved, "url", {
+      value: `https://${ROBINHOOD_BLOCKSCOUT_HOST}/api/v2/addresses/${PUBLIC_ADDRESS}/transactions?filter=to`,
+    });
+    await expect(
+      fetchBlockscoutAddressTransactions(async () => moved, ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS, {
+        timeoutMs: 5_000,
+        maxBytes: 1_000,
+      }),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.REDIRECT_REFUSED });
+  });
+
+  it("fails a body over the cap, and never accepts more than 1 MiB whatever the caller asks", async () => {
+    const small = trackedStream([new Uint8Array(40), new Uint8Array(40)]);
+    await expect(
+      fetchBlockscoutAddressTransactions(
+        async () => new Response(small.stream, { status: 200, headers: json }),
+        ROBINHOOD_CHAIN_ID,
+        PUBLIC_ADDRESS,
+        { timeoutMs: 5_000, maxBytes: 50 },
+      ),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.RESPONSE_OVER_CAP });
+
+    const big = trackedStream([
+      new Uint8Array(BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES),
+      new Uint8Array(1),
+      new Uint8Array(1),
+      new Uint8Array(1),
+    ]);
+    await expect(
+      fetchBlockscoutAddressTransactions(
+        async () => new Response(big.stream, { status: 200, headers: json }),
+        ROBINHOOD_CHAIN_ID,
+        PUBLIC_ADDRESS,
+        { timeoutMs: 5_000, maxBytes: 10 * BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES },
+      ),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.RESPONSE_OVER_CAP });
+    expect(big.emitted()).toBeLessThan(4);
+    expect(big.cancelled()).toBe(true);
+  });
+
+  it("rejects an invalid address before the fetch capability is invoked", async () => {
+    let invoked = false;
+    await expect(
+      fetchBlockscoutAddressTransactions(
+        async () => {
+          invoked = true;
+          return new Response("{}");
+        },
+        ROBINHOOD_CHAIN_ID,
+        "0x1234/../../token-balances",
+        { timeoutMs: 5_000, maxBytes: 1_000 },
+      ),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.ADDRESS_INVALID });
+    expect(invoked).toBe(false);
+  });
+
+  it("owns a hard timeout", async () => {
+    vi.useFakeTimers();
+    const pending = fetchBlockscoutAddressTransactions(
+      async (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), {
+            once: true,
+          });
+        }),
+      ROBINHOOD_CHAIN_ID,
+      PUBLIC_ADDRESS,
+      { timeoutMs: 15_000, maxBytes: 1_000 },
+    );
+    const rejected = expect(pending).rejects.toMatchObject({ code: BlockscoutErrorCodes.TRANSPORT_TIMEOUT });
+    await vi.advanceTimersByTimeAsync(15_000);
     await rejected;
   });
 });

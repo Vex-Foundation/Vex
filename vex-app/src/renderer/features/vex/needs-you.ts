@@ -18,7 +18,11 @@
  *     and the other a sleep the mission ends by itself;
  *   - a cancellable Vex Inference withdrawal this app did not start (main's
  *     `withdrawalNotices` read): Review opens the funding page, where its
- *     Cancel and "It was me" keys are.
+ *     Cancel and "It was me" keys are;
+ *   - a question the agent asked and is waiting on (`askUser.listPending`), in
+ *     a chat session or in mission setup alike: Open takes the user to the
+ *     question card. Its title is fixed words, never the model-written
+ *     question, and answering it approves nothing.
  *
  * An unreadable approvals inbox is `unknown`, never an empty list, and so is
  * a withdrawal check that failed or could not read every withdrawal. "Needs
@@ -45,20 +49,21 @@
 import type { Result } from "@shared/ipc/result.js";
 import type { ApprovalPendingGlobalDto } from "@shared/schemas/approvals.js";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
+import type { AskUserRequestDto } from "@shared/schemas/ask-user.js";
 import type { VexCloudWithdrawalNotice, VexCloudWithdrawalNoticesResult } from "@shared/schemas/vex-cloud-funding.js";
 import { getSessionTitle } from "../appShell/sessionListModel.js";
 import { approvalProjectDisplay } from "../appShell/approvals/approvals-copy.js";
 import {
   approvalPlace,
   approvalSentence,
-  isUserMcpApproval,
+  isNoFundsApproval,
 } from "../appShell/ApprovalCard/approval-sentence.js";
 import { formatNeedsYouTime } from "./needs-you-words.js";
 
-export type NeedsYouKind = "approval" | "recover" | "contract" | "form" | "withdrawal";
+export type NeedsYouKind = "approval" | "recover" | "contract" | "form" | "withdrawal" | "question";
 
 export interface NeedsYouItem {
-  /** Stable React key: `approval:{id}`, `mission:{sessionId}` or `withdrawal:{id}`. */
+  /** Stable React key: `approval:{id}`, `mission:{sessionId}`, `withdrawal:{id}` or `question:{id}`. */
   readonly key: string;
   readonly kind: NeedsYouKind;
   /**
@@ -98,7 +103,7 @@ export interface NeedsYouModel {
   readonly unknownCopy: string | null;
   /** `null` while loading or unknown: a count nobody verified is not a zero. */
   readonly count: number | null;
-  /** In reading order: approvals newest first, then withdrawals this app did not start, then the missions that wait. */
+  /** In reading order: approvals newest first, then withdrawals this app did not start, then waiting questions, then the missions that wait. */
   readonly items: readonly NeedsYouItem[];
 }
 
@@ -179,7 +184,7 @@ export const NEEDS_YOU_NETWORK_WORD = "Mainnet";
  * user's own MCP tool, which moves no funds, where it was raised.
  */
 export function approvalPlaceLead(row: ApprovalPendingGlobalDto, raisedIn: string): string {
-  if (isUserMcpApproval(row)) return raisedIn;
+  if (isNoFundsApproval(row)) return raisedIn;
   return `${approvalPlace(row) ?? NEEDS_YOU_NETWORK_WORD}, real funds`;
 }
 
@@ -306,6 +311,49 @@ export function withdrawalNoticeNeedsYouItem(notice: VexCloudWithdrawalNotice, n
   };
 }
 
+/**
+ * A question the agent is waiting on, as a Needs you item: "Answer Vex's
+ * question", where it was asked, and when it expires. The title is fixed
+ * words: the question itself is model-written and is shown only on its card.
+ */
+export function questionNeedsYouItem(
+  request: AskUserRequestDto,
+  sessionTitle: string | null,
+  nowMs: number,
+): NeedsYouItem {
+  const where = sessionTitle !== null && sessionTitle.trim().length > 0 ? sessionTitle : "Untitled chat";
+  const at = formatNeedsYouTime(request.expiresAt, nowMs);
+  return {
+    key: `question:${request.id}`,
+    kind: "question",
+    title: "Answer Vex's question",
+    metaLead: at === null ? where : `${where} · expires`,
+    metaTime: at,
+    go: "Open",
+    where,
+    groupKey: `session:${request.sessionId}`,
+    sessionId: request.sessionId,
+    projectId: null,
+    approvalId: null,
+    createdAt: request.createdAt,
+    expiresAt: request.expiresAt,
+  };
+}
+
+/** The waiting questions as items, titled by their session from the sessions list. */
+export function questionNeedsYouItems(
+  questions: readonly AskUserRequestDto[],
+  sessions: readonly SessionListItem[] | null,
+  nowMs: number,
+): readonly NeedsYouItem[] {
+  return questions
+    .filter((request) => request.status === "pending")
+    .map((request) => {
+      const session = sessions?.find((row) => row.id === request.sessionId) ?? null;
+      return questionNeedsYouItem(request, session === null ? null : getSessionTitle(session), nowMs);
+    });
+}
+
 // -- The model --------------------------------------------------------------
 
 /**
@@ -357,6 +405,11 @@ export interface NeedsYouInput {
   readonly sessions: readonly SessionListItem[] | null;
   /** The check for withdrawals this app did not start. */
   readonly withdrawals: NeedsYouWithdrawalRead;
+  /**
+   * The questions the agent is waiting on, app-wide; `null` while unread or
+   * when the read failed. Omitted by callers that predate questions.
+   */
+  readonly questions?: readonly AskUserRequestDto[] | null;
   readonly nowMs: number;
 }
 
@@ -398,6 +451,7 @@ export function needsYouModelOf(input: NeedsYouInput): NeedsYouModel {
   // Withdrawals first among the non-approval items: a release time is a deadline.
   const missions = [
     ...withdrawalNoticesOf(input.withdrawals).map((notice) => withdrawalNoticeNeedsYouItem(notice, input.nowMs)),
+    ...questionNeedsYouItems(input.questions ?? [], input.sessions, input.nowMs),
     ...(input.sessions === null ? [] : missionNeedsYouItems(input.sessions)),
   ];
   const data = input.approvals;

@@ -213,3 +213,17 @@ export function withAuxReasoningEffort<T>(
   }
   return copy;
 }
+
+/**
+ * The explicit reasoning effort a request carries for `config`, or `null`
+ * when none is sent and the provider's own default applies. The same gate
+ * every provider's request builder applies (`buildOpenRouterParams` for
+ * OpenRouter): an explicit per-turn choice, and a model that advertises the
+ * reasoning parameter. Provider-neutral, so a recorder can say what was asked
+ * for without importing a provider's request builder.
+ */
+export function requestedReasoningEffort(config: InferenceConfig): ReasoningEffort | null {
+  return config.reasoningEffort !== undefined && config.supportsReasoningEffort
+    ? config.reasoningEffort
+    : null;
+}

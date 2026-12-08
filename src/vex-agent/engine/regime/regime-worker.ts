@@ -74,6 +74,7 @@ import {
 } from "./regime-prompt.js";
 import { withAuxReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import { isInferenceConfigured } from "@vex-agent/inference/config.js";
+import { createProviderFromEnv } from "@vex-agent/inference/registry.js";
 
 // ── Injectable IO ────────────────────────────────────────────────────
 
@@ -93,15 +94,14 @@ export interface RegimeWorkerDeps {
 }
 
 /**
- * Default provider factory - the env-driven, mode-aware provider (OpenRouter or
- * Vex Cloud), constructed FRESH per classification (judge.ts pattern). The
- * constructor throws when the active backend's credential or AGENT_MODEL is
+ * Default provider factory - the env-selected provider from the registry
+ * (`createProviderFromEnv`), constructed FRESH per classification (judge.ts
+ * pattern). It throws when the active backend's credential or AGENT_MODEL is
  * absent; the tick's `isInferenceConfigured()` gate prevents reaching here
  * without them.
  */
 async function defaultProvider(): Promise<JudgeProvider> {
-  const { OpenRouterProvider } = await import("@vex-agent/inference/openrouter.js");
-  return new OpenRouterProvider();
+  return createProviderFromEnv();
 }
 
 // The web seam returns a ToolResult whose `data` is handler-shaped; validate the

@@ -189,6 +189,12 @@ describe("prompt-stack — layer composition", () => {
       expect(agent.staticLayers.join("\n")).not.toContain("Portfolio at start:");
     });
 
+    it("the runtime clock states local time in the user's zone, in the turn state only", () => {
+      const { staticLayers, turnLayers } = buildPromptStack(makeContext({ userTimezone: "Africa/Lagos" }));
+      expect(turnLayers[0]).toContain("Current time local (Africa/Lagos): ");
+      expect(staticLayers.join("\n")).not.toContain("Africa/Lagos");
+    });
+
     it("turn layers always start with the runtime clock; memorySection lands only when provided", () => {
       const without = buildPromptStack(makeContext());
       expect(without.turnLayers[0]).toContain("# Runtime Clock");

@@ -43,12 +43,15 @@ export const SCENARIOS = [
  * the query name a company". Without it that namespace could hold no
  * protocol-aware row at all, and the dataset validator requires one per tool.
  *
+ * The exchanges the `market` namespace reads (Binance, Bybit, OKX,
+ * Hyperliquid) are brands a user names when asking about movers there.
+ *
  * PLURAL ONLY, on purpose. Several blind rows in other datasets legitimately say
  * "launchpad" in the ordinary sense ("the Robinhood Chain launchpad"), and those
  * must stay blind; only the exact namespace name is the identity.
  */
 const PROTOCOL_NAME_RE =
-  /\b(Khalani|KyberSwap|Jupiter|DexScreener|Morpho|Pendle|Relay|Virtuals|Trench|Uniswap|launchpads)\b|\bpools\.fun\b/i;
+  /\b(Khalani|KyberSwap|Jupiter|DexScreener|Morpho|Pendle|Relay|Virtuals|Trench|Uniswap|launchpads|Binance|Bybit|OKX|Hyperliquid)\b|\bpools\.fun\b/i;
 
 /**
  * Retired or internal vocabulary that must never reach a dataset query.

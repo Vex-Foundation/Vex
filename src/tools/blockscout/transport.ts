@@ -21,9 +21,9 @@ export interface BlockscoutTransportResponse {
 }
 
 /**
- * Operation-specific transport for the one Blockscout endpoint this seam
- * knows: an address's token balances, on one of the chain ids
- * `getBlockscoutBaseUrlForChain` resolves a host for.
+ * Operation-specific transport for the two Blockscout endpoints this seam
+ * knows: an address's token balances, and an address's newest transactions,
+ * on one of the chain ids `getBlockscoutBaseUrlForChain` resolves a host for.
  *
  * Deliberately not an HTTP client: accepting a URL here would turn Chromium's
  * Cloudflare-compatible network stack into a generic privileged fetch proxy.
@@ -33,6 +33,12 @@ export interface BlockscoutTransportResponse {
 export interface BlockscoutTransport {
   readonly name: "electron_net";
   fetchAddressTokenBalances(
+    chainId: number,
+    address: string,
+    options: BlockscoutFetchOptions,
+  ): Promise<BlockscoutTransportResponse>;
+  /** The newest page of the address's transactions; `maxBytes` is capped at 1 MiB. */
+  fetchAddressTransactions(
     chainId: number,
     address: string,
     options: BlockscoutFetchOptions,

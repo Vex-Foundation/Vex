@@ -28,12 +28,11 @@ import {
   settledAttemptOutcome,
   type InferenceAttemptTimer,
 } from "@vex-agent/inference/attempt-timing.js";
-import { toChatRequestEffort } from "@vex-agent/inference/openrouter/params.js";
+import { requestedReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import {
-  endpointFailoverDepsFrom,
-  getSwitchedEndpointTag,
-  resolveSessionInferenceConfig,
-} from "@vex-agent/inference/openrouter/endpoint-failover.js";
+  resolveSessionConfig,
+  switchedEndpointTag,
+} from "@vex-agent/inference/session-routing.js";
 import type { Message } from "@vex-agent/db/repos/messages.js";
 import type { BoardSpecV1 } from "../../../lib/board/index.js";
 import type { PromptStackOptions } from "../prompts/index.js";
@@ -256,7 +255,7 @@ export async function executeTurn(
   } finally {
     if (telemetry && timing) {
       recordAttemptTiming(
-        context, config, telemetry, timing, streamId, attemptStartedAt,
+        context, provider, config, telemetry, timing, streamId, attemptStartedAt,
         inference, inferenceError, signal,
       );
     }
@@ -305,17 +304,15 @@ export async function executeTurn(
     // Only the LOCAL price table is affected — the provider's own `usage.cost`
     // stays authoritative wherever it reported one. In-memory after the first
     // read, so this costs nothing on the common path.
-    const pricingConfig = await resolveSessionInferenceConfig(
-      config,
-      context.sessionId,
-      endpointFailoverDepsFrom(provider),
-    );
+    const pricingConfig = await resolveSessionConfig(provider, config, context.sessionId);
     const cost = provider.calculateCost(response.usage, pricingConfig);
     await usageRepo.logUsage(context.sessionId, {
       promptTokens,
       completionTokens,
       cachedTokens: response.usage.cachedTokens ?? 0,
       reasoningTokens: response.usage.reasoningTokens ?? 0,
+      // `null` is an UNKNOWN cost (an unpriced model), stored as NULL and
+      // counted apart from the priced total; it is never coerced to 0.
       cost: cost.totalCost,
       provider: config.provider,
       model: config.model,
@@ -375,6 +372,7 @@ export async function executeTurn(
  */
 function recordAttemptTiming(
   context: EngineContext,
+  provider: InferenceProvider,
   config: InferenceConfig,
   telemetry: TurnAttemptTelemetry,
   timing: InferenceAttemptTimer,
@@ -391,12 +389,9 @@ function recordAttemptTiming(
     // before its usage chunk carries a zero-filled placeholder, and recording
     // those zeros would make it look like a zero-token call.
     const usage = inference?.usageObserved === true ? response?.usage : undefined;
-    // The effort actually sent - mirrors the gate in `buildOpenRouterParams`
-    // (openrouter/params.ts). NULL means the provider's default applied.
-    const requestedEffort =
-      config.reasoningEffort !== undefined && config.supportsReasoningEffort
-        ? toChatRequestEffort(config.reasoningEffort)
-        : null;
+    // The effort actually sent - the same gate every provider's request
+    // builder applies. NULL means the provider's default applied.
+    const requestedEffort = requestedReasoningEffort(config);
     const settled = settledAttemptOutcome({ inference, error, signal });
     const row: InferenceAttemptRecord = {
       sessionId: context.sessionId,
@@ -411,11 +406,11 @@ function recordAttemptTiming(
       // The endpoint the session is on once this attempt settled: a failover
       // switch made during the attempt is adopted in memory before it returns
       // or throws, so this is the endpoint that served (or last failed) it -
-      // the same answer `resolveSessionInferenceConfig` gives for pricing,
+      // the same answer `resolveSessionConfig` gives for pricing,
       // read synchronously so the recorder does no IO. Keyed by the model the
       // attempt ran on, as the failover keys it.
       endpointTag:
-        getSwitchedEndpointTag({ sessionId: context.sessionId, model: config.model }) ??
+        switchedEndpointTag(provider, context.sessionId, config.model) ??
         config.endpointTag ??
         null,
       servingProvider: response?.servingProvider ?? null,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import type { InferenceConfig, InferenceUsage } from "../../../vex-agent/inference/types.js";
+import type { InferenceConfig, InferenceUsage, RequestCost } from "../../../vex-agent/inference/types.js";
 import { computeRequestCost } from "../../../vex-agent/inference/openrouter/cost.js";
 
 /**
@@ -210,5 +210,34 @@ describe("computeRequestCost — authoritative SDK cost preference", () => {
         config,
       ).totalCost,
     ).toBeCloseTo(0.06);
+  });
+});
+
+describe("an unpriced cost is unknown, never zero", () => {
+  it("the contract allows a null total, and OpenRouter pricing always returns a number", () => {
+    const unknown: RequestCost = {
+      totalCost: null,
+      currency: "USD",
+      breakdown: { promptCost: 0, completionCost: 0, cachedSavings: 0, reasoningCost: 0 },
+    };
+    expect(unknown.totalCost).toBeNull();
+
+    const priced = computeRequestCost(
+      { promptTokens: 1_000_000, completionTokens: 0, totalTokens: 1_000_000 },
+      {
+        provider: "openrouter",
+        model: "m",
+        contextLimit: 128_000,
+        maxOutputTokens: 4096,
+        inputPricePerM: 3,
+        outputPricePerM: 15,
+        priceCurrency: "USD",
+        cachePricePerM: null,
+        cacheWritePricePerM: null,
+        reasoningPricePerM: null,
+        supportsReasoningEffort: false,
+      },
+    );
+    expect(priced.totalCost).toBeCloseTo(3);
   });
 });

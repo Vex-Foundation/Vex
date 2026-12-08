@@ -47,7 +47,9 @@ export const TOOL_MAP_CATEGORIES: readonly ToolMapCategory[] = [
   },
   { label: "Live state reads", toolNames: ["WalletBalances", "ChainRead", "AgentScan"] },
   { label: "Local-chain token pinning (Robinhood - DB bookmark, no tx)", toolNames: ["WalletTrackToken"] },
-  { label: "Watchlist and price alerts (notify only, never trade - no card)", toolNames: ["Watchlist", "PriceAlert"] },
+  { label: "Watchlist, price alerts and followed wallets (notify only, never trade - no card)", toolNames: ["Watchlist", "PriceAlert", "FollowedWallets"] },
+  { label: "The user's name and time zone (always a card, no funds)", toolNames: ["Profile"] },
+  { label: "Ask the user (an answer is never an approval)", toolNames: ["AskUser"] },
   { label: "Token resolution", toolNames: ["TokenFind"] },
   // Sits with the reads because it is one: exact arithmetic the model must not
   // do in its head (wei/gwei, raw/human, bps, USD).

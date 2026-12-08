@@ -1,4 +1,13 @@
 import type { Result } from "../../../ipc/result.js";
+import type { AbortableInvocation } from "../common.js";
+import type {
+  MarketHeatmapInput,
+  MarketHeatmapOutput,
+  MarketLookupInput,
+  MarketLookupOutput,
+  MarketMoversInput,
+  MarketMoversOutput,
+} from "../../../schemas/market-overview.js";
 import type { VexMarketSnapshot } from "../../../schemas/market.js";
 import type {
   TechnicalAnalysisReadInput,
@@ -37,4 +46,19 @@ export interface MarketBridge {
   readonly readTechnicalAnalysis: (
     input: TechnicalAnalysisReadInput,
   ) => Promise<Result<TechnicalAnalysisReadOutput>>;
+  /**
+   * The Market overview page: movers, heatmap and one coin's markets, read in
+   * main by the handlers the agent's `market.*` tools run, over their shared
+   * 60 second cache. Each is abortable; an unavailable venue is part of the
+   * answer (`venues`), not an IPC error. Preload validates the view first.
+   */
+  readonly readOverviewMovers: (
+    input: MarketMoversInput,
+  ) => AbortableInvocation<MarketMoversOutput>;
+  readonly readOverviewHeatmap: (
+    input: MarketHeatmapInput,
+  ) => AbortableInvocation<MarketHeatmapOutput>;
+  readonly lookupOverview: (
+    input: MarketLookupInput,
+  ) => AbortableInvocation<MarketLookupOutput>;
 }

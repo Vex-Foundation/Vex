@@ -24,6 +24,7 @@ import { VxToken } from "../ui/vx-token.js";
 export const PROVIDER_DISPLAY_NAME: Readonly<Record<ProviderName, string>> = {
   vexcloud: "Vex Inference",
   openrouter: "OpenRouter",
+  "openai-compatible": "Your own provider",
 };
 
 export function ProviderMark({
@@ -56,6 +57,33 @@ export function ProviderMark({
             focusable={false}
             data-vex-brand-mark="openrouter"
           />
+        </span>
+      );
+    }
+    case "openai-compatible": {
+      // No vendor brand: the endpoint is the user's choice (a hosted preset,
+      // a local server or a custom address). A plain server glyph.
+      const glyph = Math.round((size * 4) / 5);
+      return (
+        <span
+          className="inline-flex shrink-0 items-center justify-center"
+          style={{ width: size, height: size }}
+          data-vex-provider-mark="openai-compatible"
+        >
+          <svg
+            width={glyph}
+            height={glyph}
+            viewBox="0 0 16 16"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.5}
+            aria-hidden
+            focusable={false}
+          >
+            <rect x="2" y="2.5" width="12" height="4.5" rx="1" />
+            <rect x="2" y="9" width="12" height="4.5" rx="1" />
+            <path d="M4.5 4.75h1M4.5 11.25h1" strokeLinecap="round" />
+          </svg>
         </span>
       );
     }

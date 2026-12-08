@@ -11,6 +11,7 @@
 import type { StopReason } from "../../types.js";
 import type { Message, MessageMetadata } from "@vex-agent/db/repos/messages.js";
 import type { ParsedToolCall } from "@vex-agent/inference/types.js";
+import type { PendingUserForm } from "@vex-agent/tools/types.js";
 import {
   appendMessage,
   appendMessagesUnderLease,
@@ -100,6 +101,15 @@ export const APPROVAL_AUTO_REJECTED_RUN_TERMINAL_OUTPUT =
 export const USER_FORM_ABANDONED_RUN_TERMINAL_OUTPUT =
   "user_form_abandoned: the launch form was drafted, but the run had already ended, so it was never "
   + "shown to the user. NOTHING was created and no funds moved. Do not retry it on this run.";
+
+/**
+ * The same arm for a question: the operator's Stop landed while AskUser was
+ * drafting it, so it was never shown and its row was removed with the park.
+ * The user gave no answer, and the result says so.
+ */
+export const ASK_USER_ABANDONED_STOPPED_OUTPUT =
+  "ask_user_abandoned: the question was never shown to the user, because the session was stopped. "
+  + "The user gave no answer. This is not approval of any action. Do not ask again on this turn.";
 
 /**
  * Synthetic tool-result for a call that returned "approval required" while the
@@ -347,8 +357,8 @@ export function mapBatchOutcome(args: {
   readonly batchStopPayload: StopPayload | undefined;
   readonly compactCommittedThisBatch: boolean;
   readonly approvalId: string | null;
-  /** Set iff the batch stopped on a parked launch form (§C3b). */
-  readonly userFormIntentId?: string | null;
+  /** Set iff the batch stopped on a parked human form (§C3b). */
+  readonly userForm?: PendingUserForm | null;
   readonly toolCallsExecuted: number;
   readonly lastText: string | null;
 }): ToolBatchOutcome {
@@ -358,7 +368,7 @@ export function mapBatchOutcome(args: {
     batchStopPayload,
     compactCommittedThisBatch,
     approvalId,
-    userFormIntentId,
+    userForm,
     toolCallsExecuted,
     lastText,
   } = args;
@@ -377,13 +387,13 @@ export function mapBatchOutcome(args: {
   }
   if (batchStopReason === "user_form_required") {
     // Same helper invariant as the approval arm: the path that sets this reason
-    // always names the intent the resume must answer.
-    if (!userFormIntentId) {
-      throw new Error("turn-loop-tool-batch: user_form_required without intentId");
+    // always names the form the resume must answer.
+    if (!userForm) {
+      throw new Error("turn-loop-tool-batch: user_form_required without a form");
     }
     return {
       kind: "user_form_pause",
-      intentId: userFormIntentId,
+      form: userForm,
       toolCallsExecuted,
       lastText,
     };

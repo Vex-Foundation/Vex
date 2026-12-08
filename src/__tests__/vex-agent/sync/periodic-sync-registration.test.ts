@@ -66,6 +66,10 @@ describe("every seeded periodic sync type is reachable", () => {
     expect(underDispatched).toEqual([]);
   });
 
+  it("includes the ask-user expiry sweep", async () => {
+    expect(await seededPeriodicSyncTypes()).toContain("ask_user_expiry");
+  });
+
   it("includes the launch identity sweep", async () => {
     expect(await seededPeriodicSyncTypes()).toContain("launch_identity_repair");
   });

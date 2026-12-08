@@ -38,6 +38,20 @@ export const sessionUsageTotalsDtoSchema = z
     currency: z.string().min(1).max(8),
     requestCount: z.number().int().min(0),
     lastRequestAt: z.string().datetime({ offset: true }).nullable(),
+    /**
+     * Requests whose cost is UNKNOWN (an unpriced model, migration 189).
+     * `totalCost` sums only the priced ones, so a reader must say "plus N
+     * unpriced" beside it, and never present the total as complete. Absent
+     * only from an older main; treat as 0.
+     */
+    unpricedCount: z.number().int().min(0).optional(),
+    /**
+     * The day (YYYY-MM-DD) of the bundled price table the costs of the
+     * user's own provider were computed from, or `null` when no request in
+     * the window used it. Shown beside the cost: a table can drift from the
+     * real bill.
+     */
+    priceTableDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
   })
   .strict();
 export type SessionUsageTotalsDto = z.infer<typeof sessionUsageTotalsDtoSchema>;
@@ -107,6 +121,14 @@ export const turnUsageRollupDtoSchema = z
      * as `$0`.
      */
     turnCost: z.number().nullable(),
+    /**
+     * Rounds of this turn whose cost is UNKNOWN (an unpriced model). When it
+     * equals `roundCount`, `turnCost` is `null`; otherwise `turnCost` is the
+     * priced rounds only. Absent only from an older main; treat as 0.
+     */
+    unpricedRoundCount: z.number().int().min(0).optional(),
+    /** As on the session totals: the price table's date, or `null`. */
+    priceTableDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional(),
     /**
      * RUNNING SUM of NET cache savings (read savings − write surcharge).
      * Deliberately NO `.min(0)`: a write-heavy explicit-cache turn yields a real

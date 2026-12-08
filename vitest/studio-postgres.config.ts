@@ -74,9 +74,33 @@ export default defineConfig({
       // F01: watchlist and price alerts (184): CHECKs, the active-alert unique
       // index, and the repo's locked limits under concurrent writers.
       "src/__tests__/integration/migrations/184-watchlist-price-alerts.int.test.ts",
+      // Lighter markets on the watchlist (185): 184's rows survive, and the
+      // kind, environment, key and quote asset CHECKs refuse a bad row.
+      "src/__tests__/integration/migrations/185-watchlist-lighter-markets.int.test.ts",
       "src/__tests__/integration/repos/price-alerts.int.test.ts",
+      // Profile: the user's time zone on the soul row (186), and the profile
+      // write that keeps every field the caller leaves out.
+      "src/__tests__/integration/migrations/186-soul-user-timezone.int.test.ts",
+      "src/__tests__/integration/repos/soul-user-profile.int.test.ts",
+      // Ask-user: the questions the agent asks the user (187): one row per
+      // tool call, one pending per session, answers only when answered.
+      "src/__tests__/integration/migrations/187-ask-user-requests.int.test.ts",
+      "src/__tests__/integration/repos/ask-user-requests.int.test.ts",
+      // Ask-user continuations: one result per call, one turn, no stranded
+      // lease, Stop while parked, and the setup continuation.
+      "src/__tests__/integration/engine/ask-user-continuation.int.test.ts",
+      // Followed wallets (188): every CHECK, the two unique keys, the chain
+      // carried by the composite foreign key, and the cascade on unfollow.
+      "src/__tests__/integration/migrations/188-followed-wallets.int.test.ts",
+      // The followed wallet repo: the limit under two concurrent follows, one
+      // notice per wallet and newest transaction, and the cursor's compare-and-set.
+      "src/__tests__/integration/repos/followed-wallets.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
+      // The wallet activity tick: a silent first read, one notice per count,
+      // and a lost cursor race that announces nothing (plus an opt-in live
+      // Solana leg under VEX_FOLLOWED_WALLETS_LIVE=1).
+      "src/__tests__/integration/followed-wallets/*.int.test.ts",
       // Vex Inference funding policy: 178's partial unique indexes, cap SQL and
       // concurrent admission, and 179 applied over a populated 178 schema.
       "src/__tests__/integration/repos/vex-inference-funding.int.test.ts",

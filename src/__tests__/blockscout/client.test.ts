@@ -3,13 +3,18 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it } from "vitest";
 import {
   BLOCKSCOUT_TOKEN_BALANCES_MAX_BYTES,
+  readBlockscoutAddressTransactions,
   readBlockscoutErc20IdentityCandidates,
 } from "@tools/blockscout/client.js";
 import {
   BlockscoutErrorCodes,
   blockscoutError,
 } from "@tools/blockscout/errors.js";
-import { buildBlockscoutTokenBalancesUrl } from "@tools/blockscout/operation.js";
+import {
+  BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+  buildBlockscoutAddressTransactionsUrl,
+  buildBlockscoutTokenBalancesUrl,
+} from "@tools/blockscout/operation.js";
 import {
   registerBlockscoutTransport,
   type BlockscoutTransport,
@@ -55,7 +60,11 @@ function response(
 function transportFor(
   implementation: BlockscoutTransport["fetchAddressTokenBalances"],
 ): BlockscoutTransport {
-  return { name: "electron_net", fetchAddressTokenBalances: implementation };
+  return {
+    name: "electron_net",
+    fetchAddressTokenBalances: implementation,
+    fetchAddressTransactions: async () => { throw new Error("address transactions are not read here"); },
+  };
 }
 
 let unregister: (() => void) | null = null;
@@ -574,5 +583,101 @@ describe("readBlockscoutErc20IdentityCandidates", () => {
     unregister();
     unregister();
     unregister = registerBlockscoutTransport(second);
+  });
+});
+
+describe("readBlockscoutAddressTransactions", () => {
+  const txUrl = buildBlockscoutAddressTransactionsUrl(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS).toString();
+
+  function mountTransactions(
+    implementation: BlockscoutTransport["fetchAddressTransactions"],
+  ): void {
+    unregister = registerBlockscoutTransport({
+      name: "electron_net",
+      fetchAddressTokenBalances: async () => { throw new Error("token balances are not read here"); },
+      fetchAddressTransactions: implementation,
+    });
+  }
+
+  function reply(body: Uint8Array, over: Partial<BlockscoutTransportResponse> = {}): BlockscoutTransportResponse {
+    return { finalUrl: txUrl, status: 200, contentType: "application/json; charset=utf-8", body, ...over };
+  }
+
+  it("parses the Robinhood fixture through the transport, with a 1 MiB cap and a 15 s deadline", async () => {
+    let seen: { chainId: number; address: string; timeoutMs: number; maxBytes: number } | null = null;
+    mountTransactions(async (chainId, address, options) => {
+      seen = { chainId, address, timeoutMs: options.timeoutMs, maxBytes: options.maxBytes };
+      return reply(fixtureBytes("address-transactions-page1.json"));
+    });
+    const result = await readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS);
+    expect(seen).toEqual({
+      chainId: ROBINHOOD_CHAIN_ID,
+      address: PUBLIC_ADDRESS,
+      timeoutMs: 15_000,
+      maxBytes: BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES,
+    });
+    expect(result).toMatchObject({ status: "ok", chainId: ROBINHOOD_CHAIN_ID, hasMore: true, responseBytes: 267_902 });
+    if (result.status !== "ok") throw new Error("expected ok");
+    expect(result.items).toHaveLength(50);
+  });
+
+  it.each([
+    ["a Cloudflare challenge", reply(encoder.encode("refused"), { status: 403, cfMitigatedChallenge: true }), "cloudflare_challenge"],
+    ["a rate limit", reply(encoder.encode("slow down"), { status: 429, contentType: "text/plain" }), "http_429"],
+    ["a server error", reply(encoder.encode("oops"), { status: 502, contentType: "text/html" }), "http_502"],
+    ["a non-JSON 200", reply(encoder.encode("<html></html>"), { contentType: "text/html" }), "invalid_response"],
+    ["a body that is not JSON", reply(encoder.encode("{"), {}), "invalid_response"],
+    ["a different shape", reply(encoder.encode('[{"value":"1"}]'), {}), "invalid_response"],
+    ["a moved final URL", reply(encoder.encode("{}"), { finalUrl: `${txUrl}?filter=to` }), "redirect_refused"],
+  ])("returns unavailable on %s", async (_name, response, reason) => {
+    mountTransactions(async () => response);
+    expect(await readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS)).toMatchObject({
+      status: "unavailable",
+      reason,
+    });
+  });
+
+  it("maps a transport timeout and an over-cap body", async () => {
+    mountTransactions(async () => {
+      throw blockscoutError(BlockscoutErrorCodes.TRANSPORT_TIMEOUT, "deadline", "retry");
+    });
+    expect(await readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS)).toMatchObject({
+      status: "unavailable",
+      reason: "timeout",
+    });
+    unregister?.();
+    mountTransactions(async () => reply(new Uint8Array(BLOCKSCOUT_ADDRESS_TRANSACTIONS_MAX_BYTES + 1)));
+    expect(await readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS)).toMatchObject({
+      status: "unavailable",
+      reason: "over_cap",
+    });
+  });
+
+  it("returns unavailable when no transport is mounted", async () => {
+    expect(await readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS)).toMatchObject({
+      status: "unavailable",
+      reason: "transport_unavailable",
+    });
+  });
+
+  it("propagates the caller's own cancellation", async () => {
+    mountTransactions(async () => {
+      throw blockscoutError(BlockscoutErrorCodes.TRANSPORT_CANCELLED, "cancelled", "retry");
+    });
+    await expect(readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS)).rejects.toMatchObject({
+      code: BlockscoutErrorCodes.TRANSPORT_CANCELLED,
+    });
+  });
+
+  it("refuses an invalid address before any transport call", async () => {
+    let called = false;
+    mountTransactions(async () => {
+      called = true;
+      return reply(encoder.encode("{}"));
+    });
+    await expect(readBlockscoutAddressTransactions(ROBINHOOD_CHAIN_ID, "not-an-address")).rejects.toMatchObject({
+      code: BlockscoutErrorCodes.ADDRESS_INVALID,
+    });
+    expect(called).toBe(false);
   });
 });

@@ -26,6 +26,9 @@ The MCP server exports the tool surface EXCEPT the session-bound groups:
 | Presentation | NO | board_compose |
 | Vex Inference | NO | vex_inference_status, vex_inference_deposit_prepare, vex_inference_deposit_confirm |
 | Watchlist and alerts | NO | watchlist, price_alert |
+| Profile | NO | profile |
+| Followed wallets | NO | followed_wallets |
+| Ask the user | NO | ask_user |
 | Knowledge | NO | already retired from the agent surface; stays retired in the export |
 | Meta / discovery | ToolSearch YES (read-only catalog search); execute_tool NO | see below and owner-decisions.md D2 |
 
@@ -39,6 +42,12 @@ one and not the other fails that test naming itself.
 
 - `launchpads.images` (`launchpads__images_list`) - lists the pictures the user
   staged in the Vex desktop app's local image locker.
+- `market.topMovers` (`market__top_movers_list`) - the biggest 24 hour movers
+  across exchanges, read keyless from the desktop user's own machine.
+- `market.heatmap` (`market__heatmap_get`) - the most traded markets across
+  exchanges with the market's breadth, read the same way.
+- `market.lookup` (`market__lookup_get`) - where one coin trades, on those
+  exchanges and in DEX pools.
 
 Reason, and it is a product decision rather than a filter of convenience: the
 locker is LOCAL to the desktop app. An external coding agent on the Studio MCP
@@ -48,6 +57,15 @@ Exporting a listing of a store that is always empty there would advertise a
 capability guaranteed to refuse, and the agent would spend a call and a turn
 learning what `tools/list` could have told it for free. The tool is UNCHANGED
 for the in-app Vex agent, which is the locker's owner.
+
+The `market` namespace (desktop update feature 6, 2026-12-07) is held back by
+that update's rule that no new tool is exported to Studio. Its reads go to
+Binance, Bybit, OKX, Lighter and Hyperliquid from the desktop user's own IP,
+through the same 60 second cache as the app's Market overview page, and an
+exchange that refuses that IP is reported as unavailable. Whether a coding
+agent should spend that IP's rate budget is a decision of its own; until it is
+made, the namespace has no exported tool, so the Studio instruction files give
+it no protocol block and no map row.
 
 `launchpads.image_publish` (`launchpads__image_publish`) WAS on this list and
 was removed on 2026-09-06. Withholding it did not withhold a locker: it withheld
@@ -101,6 +119,18 @@ The exclusion is enforced in one place and consumed by all three surfaces:
   notice is for the person at this machine; an external coding agent can
   neither see it nor need it, and the watchlist is personal data. Not
   exported (owner decision 2026-10-24).
+- Profile (`Profile`) sets the name the in-app agent calls the user and their
+  time zone. Both are personal to the person at this machine, the name lands
+  in the in-app agent's system prompt, and every change waits for an approval
+  card in the app. Not exported.
+- Followed wallets (`FollowedWallets`) follow any wallet address and raise a
+  notice when it makes new transactions. The notice is for the person at this
+  machine, and the list of addresses they follow is personal data. Following
+  never signs or sends. Not exported.
+- Ask the user (`AskUser`) parks the in-app turn on a question card that only
+  the person at this machine can answer, and the turn resumes in the app. An
+  external coding agent asks its own user in its own chat. An answer is never
+  an approval. Not exported.
 
 ## Design notes for the Studio phase (not Batch 1 work)
 

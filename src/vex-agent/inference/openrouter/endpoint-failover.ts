@@ -44,6 +44,7 @@ import type {
   EndpointCandidate,
   InferenceConfig,
   InferenceRequestContext,
+  SessionRoutingHook,
 } from "../types.js";
 import { resolveEffectiveContextLimit } from "../context-window.js";
 import { delay } from "@utils/cancellation.js";
@@ -66,6 +67,7 @@ import {
   type EndpointStateKey,
   adoptPersistedSwitch,
   clearPersistPending,
+  clearSessionEndpointState,
   commitEndpointSwitch,
   getPersistPending,
   getSwitchedEndpointTag,
@@ -346,6 +348,26 @@ export async function resolveSessionInferenceConfig(
     return { ...config, endpointTag: tag };
   }
   return applyEndpointToConfig(config, candidate);
+}
+
+/**
+ * The provider-neutral session routing hook (`types.ts`) over this failover.
+ *
+ * `deps` is read per call, not once: the producer's deps depend on its mode
+ * (Vex Cloud disables endpoint routing) and on its own client, so the hook
+ * must see what the provider would hand the failover at that moment.
+ *
+ * `switchedEndpointTag` and `clear` read the module's in-memory state exactly
+ * as `getSwitchedEndpointTag` and `clearSessionEndpointState` always have.
+ */
+export function sessionRoutingFromFailoverDeps(
+  deps: () => EndpointFailoverDeps,
+): SessionRoutingHook {
+  return {
+    resolve: (config, sessionId) => resolveSessionInferenceConfig(config, sessionId, deps()),
+    switchedEndpointTag: (sessionId, model) => getSwitchedEndpointTag({ sessionId, model }),
+    clear: (sessionId, model) => clearSessionEndpointState(sessionId, model),
+  };
 }
 
 /**

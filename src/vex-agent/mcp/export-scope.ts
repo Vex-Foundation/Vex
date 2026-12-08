@@ -80,6 +80,17 @@ export const NON_EXPORTED_INTERNAL_TOOLS: ReadonlySet<string> = new Set([
   // nor need, and the watchlist is personal data (owner decision 2026-10-24).
   "Watchlist",
   "PriceAlert",
+  // Followed wallets: the notices are for the person at this machine, and the
+  // list of addresses they follow is personal data.
+  "FollowedWallets",
+  // The user's name and time zone: personal to the person at this machine, and
+  // the name lands in the in-app agent's prompt, so an external client never
+  // writes it.
+  "Profile",
+  // Ask the user: the question card and the parked turn live in the desktop
+  // app, and only the person at this machine can answer. An external client
+  // asks its own user in its own chat.
+  "AskUser",
 ]);
 
 /** The read-only catalog-search tool, exported through its own adapter. */
@@ -113,6 +124,13 @@ export const EXPORTED_TOOL_SEARCH_NAME = "ToolSearch";
  */
 export const NON_EXPORTED_PROTOCOL_TOOLS: ReadonlySet<string> = new Set([
   "launchpads.images",
+  // The market overview tools (2026-12 desktop update) read exchange tickers
+  // from the desktop user's own IP and share the app's Market overview cache.
+  // The update's rule is that no new tool is exported to Studio, so they stay
+  // in-app until that is decided on its own.
+  "market.topMovers",
+  "market.heatmap",
+  "market.lookup",
 ]);
 
 /**

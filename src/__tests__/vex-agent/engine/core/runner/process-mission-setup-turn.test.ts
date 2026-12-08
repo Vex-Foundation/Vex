@@ -132,6 +132,11 @@ vi.mock("@vex-agent/engine/runtime/lease-and-status.js", () => ({
     lease: { sessionId: "s", missionRunId: null, ownerId: "test-owner", processKind: "electron_main", acquiredAt: new Date(), heartbeatAt: new Date(), expiresAt: new Date() },
   }),
   observeAndApplyControl: vi.fn().mockResolvedValue({ outcome: "no_request" }),
+  // The stop-gated continuation consults the gate under the control lock.
+  withSessionControlLock: vi.fn().mockImplementation(
+    async (_sessionId: string, fn: (client: unknown) => Promise<unknown>) => fn({}),
+  ),
+  gateOnOperatorStopWithClient: vi.fn().mockResolvedValue({ kind: "clear" }),
 }));
 
 vi.mock("@vex-agent/engine/runtime/lease-handle.js", () => ({
@@ -153,6 +158,13 @@ vi.mock("@vex-agent/tools/protocols/catalog.js", () => ({
 }));
 
 const runnerModule = await import("../../../../../vex-agent/engine/core/runner.js");
+const { runMissionSetupTurnUnderLease } = await import(
+  "../../../../../vex-agent/engine/core/runner/setup-turn.js"
+);
+const { runStopGatedSessionTurn } = await import(
+  "../../../../../vex-agent/engine/core/runner/gated-session-turn.js"
+);
+const releaseAndEmit = await import("@vex-agent/engine/runtime/release-and-emit.js");
 const { processAgentTurn, processMissionSetupTurn, startMission, resumeMissionRun } = runnerModule;
 const { MissionRunPausedError } = await import("../../../../../vex-agent/engine/types.js");
 const { ITERATION_LIMIT_REPLY, NO_PROGRESS_REPLY, STREAM_TIMEOUT_REPLY } = await import("../../../../../vex-agent/engine/core/runner/shared.js");
@@ -617,6 +629,98 @@ describe("runner", () => {
 
       const passedContext = mockRunTurnLoop.mock.calls[0][0] as { planMode?: boolean };
       expect(passedContext.planMode).toBe(false);
+    });
+  });
+  // ── A resumed setup turn (no new user message) ─────────────
+
+  describe("runMissionSetupTurnUnderLease", () => {
+    const callerLease = {
+      ownerId: "caller-owner",
+      lostSignal: new AbortController().signal,
+    } as unknown as Parameters<typeof runMissionSetupTurnUnderLease>[0]["runnerLease"];
+
+    function setupSession() {
+      mockHydrate.mockResolvedValueOnce(makeHydratedSession({
+        sessionKind: "mission",
+        missionId: "mission-1",
+      }));
+      mockGetMission.mockResolvedValue(makeMission());
+      mockRunTurnLoop.mockResolvedValueOnce({
+        text: "Got it, which chain?", toolCallsMade: 0, pendingApprovals: [], stopReason: null,
+      });
+    }
+
+    it("runs a setup turn under the caller's lease without appending a user message or releasing the lease", async () => {
+      setupSession();
+      const provider = makeProvider();
+      const config = await provider.loadConfig();
+
+      const result = await runMissionSetupTurnUnderLease({
+        sessionId: "session-1",
+        provider: provider as never,
+        config: config as never,
+        runnerLease: callerLease,
+      });
+
+      expect(result.text).toBe("Got it, which chain?");
+      expect(mockAddMessage).not.toHaveBeenCalledWith(
+        "session-1",
+        expect.objectContaining({ role: "user" }),
+        expect.anything(),
+      );
+      const context = mockRunTurnLoop.mock.calls[0][0] as {
+        sessionKind: string; missionRunId: string | null; leaseGuard: unknown;
+      };
+      expect(context.sessionKind).toBe("mission");
+      expect(context.missionRunId).toBeNull();
+      expect(context.leaseGuard).toBe(callerLease);
+      const loopConfig = mockRunTurnLoop.mock.calls[0][7] as { runnerOwnerId: string };
+      expect(loopConfig.runnerOwnerId).toBe("caller-owner");
+      // The caller owns the lease, so the setup turn never releases it.
+      expect(releaseAndEmit.releaseLeaseAndEmitControlState).not.toHaveBeenCalled();
+    });
+
+    it("runs no model turn when the resumed-turn guard refuses", async () => {
+      mockHydrate.mockResolvedValueOnce(makeHydratedSession({
+        sessionKind: "mission",
+        missionId: "mission-1",
+      }));
+      mockGetMission.mockResolvedValue(makeMission());
+      const provider = makeProvider();
+
+      const result = await runMissionSetupTurnUnderLease({
+        sessionId: "session-1",
+        provider: provider as never,
+        config: (await provider.loadConfig()) as never,
+        runnerLease: callerLease,
+        claimTurn: async () => false,
+      });
+
+      expect(mockRunTurnLoop).not.toHaveBeenCalled();
+      expect(result.stopReason).toBeNull();
+    });
+
+    it("the stop-gated continuation runs the setup runner for turn: mission_setup", async () => {
+      setupSession();
+
+      await runStopGatedSessionTurn({
+        sessionId: "session-1",
+        runnerLease: callerLease,
+        logScope: "test",
+        turn: "mission_setup",
+      });
+
+      expect(mockRunTurnLoop).toHaveBeenCalledTimes(1);
+      const context = mockRunTurnLoop.mock.calls[0][0] as { sessionKind: string };
+      expect(context.sessionKind).toBe("mission");
+      // The Stop signal reaches both loop positions, as in a typed setup turn.
+      expect(mockRunTurnLoop.mock.calls[0][9]).toBeInstanceOf(AbortSignal);
+      expect(mockRunTurnLoop.mock.calls[0][10]).toBe(mockRunTurnLoop.mock.calls[0][9]);
+      expect(mockAddMessage).not.toHaveBeenCalledWith(
+        "session-1",
+        expect.objectContaining({ role: "user" }),
+        expect.anything(),
+      );
     });
   });
 });

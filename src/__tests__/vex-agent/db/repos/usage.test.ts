@@ -15,14 +15,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 
 const mockExecute = vi.fn();
+const mockQueryOne = vi.fn();
 
 vi.mock("@vex-agent/db/client.js", () => ({
   execute: (...a: unknown[]) => mockExecute(...a),
   query: vi.fn().mockResolvedValue([]),
-  queryOne: vi.fn().mockResolvedValue(null),
+  queryOne: (...a: unknown[]) => mockQueryOne(...a),
 }));
 
-const { logUsage } = await import("@vex-agent/db/repos/usage.js");
+const { getStats, logUsage } = await import("@vex-agent/db/repos/usage.js");
 
 describe("usage repo — logUsage", () => {
   beforeEach(() => {
@@ -121,5 +122,49 @@ describe("usage repo — logUsage", () => {
     const placeholderCount = sql.split("VALUES (")[1].split(")")[0].split(",").length;
     expect(columnCount).toBe(placeholderCount);
     expect(params).toHaveLength(columnCount);
+  });
+});
+
+describe("usage repo: an unknown cost (migration 189)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockExecute.mockResolvedValue(undefined);
+  });
+
+  it("writes NULL, never 0, for an unpriced request", async () => {
+    await logUsage("session-1", { promptTokens: 10, completionTokens: 5, cost: null });
+    const call = mockExecute.mock.calls[0];
+    const params: unknown = call?.[1];
+    expect(Array.isArray(params) ? params[6] : undefined).toBeNull();
+  });
+
+  it("totals the priced rows and counts the unpriced ones", async () => {
+    mockQueryOne
+      .mockResolvedValueOnce({ tokens: "300", cost: "0.5", count: "3", unpriced: "2", last: "2026-12-07T00:00:00Z" })
+      .mockResolvedValueOnce({ tokens: "100", cost: "0.25", count: "2", unpriced: "1", last: "2026-12-07T00:00:00Z" });
+
+    const stats = await getStats("session-1");
+
+    expect(stats).toMatchObject({
+      lifetimeCost: 0.5,
+      requestCount: 3,
+      unpricedCount: 2,
+      sessionCost: 0.25,
+      sessionRequestCount: 2,
+      sessionUnpricedCount: 1,
+    });
+    for (const call of mockQueryOne.mock.calls) {
+      const sql: unknown = call[0];
+      expect(sql).toEqual(expect.stringContaining("COUNT(*) FILTER (WHERE cost IS NULL) AS unpriced"));
+      // SUM skips NULL: no COALESCE(cost, 0) that would fold unknown into free.
+      expect(sql).not.toEqual(expect.stringContaining("COALESCE(cost"));
+    }
+  });
+
+  it("reads zero unpriced rows when the store has none", async () => {
+    mockQueryOne.mockResolvedValueOnce(null);
+    const stats = await getStats();
+    expect(stats.unpricedCount).toBe(0);
+    expect(stats.sessionUnpricedCount).toBe(0);
   });
 });

@@ -9,6 +9,11 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+const createProviderFromEnv = vi.hoisted(() => vi.fn());
+vi.mock("@vex-agent/inference/registry.js", () => ({
+  createProviderFromEnv: () => createProviderFromEnv(),
+}));
+
 import { callChunkerLLM } from "@vex-agent/engine/compact-jobs/chunker-call.js";
 import { CHUNKER_CALL_TIMEOUT_MS } from "@vex-agent/engine/compact-jobs/policy.js";
 import type { JudgeProvider } from "@vex-agent/memory/manager/judge.js";
@@ -103,6 +108,16 @@ describe("callChunkerLLM — injection", () => {
     await expect(callChunkerLLM(job(), PREFIX, provider)).rejects.toThrow(
       "compact_worker_provider_config_load_failed",
     );
+  });
+
+  it("with nothing injected, builds a fresh provider from the registry on every call", async () => {
+    createProviderFromEnv.mockReset();
+    createProviderFromEnv.mockImplementation(stubProvider({}));
+
+    await callChunkerLLM(job(), PREFIX);
+    await callChunkerLLM(job(), PREFIX);
+
+    expect(createProviderFromEnv).toHaveBeenCalledTimes(2);
   });
 
   it("throws before touching the provider when env is missing", async () => {

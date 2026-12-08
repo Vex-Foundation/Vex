@@ -11,8 +11,9 @@
  * about to send, and this module measures THAT object. `buildTurnEnvelope` is
  * not reproducible (the turn-state segment embeds the current time), so a
  * ceiling computed over a second build would describe a request nobody issues.
- * The measurement itself is the real serialized provider body, not an estimate
- * (`inference/openrouter/request-bytes.ts`).
+ * The measurement itself is the real serialized provider body, not an estimate:
+ * the provider measures it (`InferenceProvider.measureRequestBodyBytes`), and a
+ * provider that cannot is a breach.
  *
  * THE ONE PROPERTY THAT MATTERS: on a breach, the request is never issued. Every
  * branch below either relieves the pressure and restarts the iteration, or
@@ -27,6 +28,7 @@ import type { InferenceConfig, ProviderMessage, ToolDefinition } from "@vex-agen
 import {
   checkPreInferenceCeiling,
   measureInferenceEnvelopeBytes,
+  type RequestBodyMeasurer,
 } from "../inference-envelope-bytes.js";
 import { tryCriticalBandFallback } from "../turn-loop-critical-fallback.js";
 import logger from "@utils/logger.js";
@@ -57,6 +59,11 @@ export interface PreInferenceGateInput {
   readonly sessionPermission: "restricted" | "full";
   /** False ⇒ the barrier is doing its job; the ceiling is skipped entirely. */
   readonly preparationBypassesBarrier: boolean;
+  /**
+   * The provider the request will be sent to; it measures its own wire body.
+   * One without a measure fails closed (a breach).
+   */
+  readonly provider: RequestBodyMeasurer;
   /** The messages of the envelope that will actually be sent. */
   readonly providerMessages: ProviderMessage[];
   readonly tools: ToolDefinition[];
@@ -86,6 +93,7 @@ export async function checkPreInferenceGate(
   if (!input.preparationBypassesBarrier) return { kind: "proceed" };
 
   const measurement = measureInferenceEnvelopeBytes({
+    provider: input.provider,
     providerMessages: input.providerMessages,
     tools: input.tools,
     config: input.config,

@@ -15,7 +15,7 @@ import {
   defaultBranchProvider,
   type BranchProviderFactory,
 } from "./branch-provider-call.js";
-import type { EndpointFailoverDeps } from "@vex-agent/inference/openrouter/endpoint-failover.js";
+import type { SessionRoutingHook } from "@vex-agent/inference/types.js";
 import { SUMMARY_CALL_TIMEOUT_MS } from "./policy.js";
 import {
   buildSummaryInstruction,
@@ -44,12 +44,12 @@ export interface SummaryCallResult {
 export async function callSummaryLLM(
   input: SummaryCallInput,
   makeProvider: BranchProviderFactory = defaultBranchProvider,
-  failoverDeps?: EndpointFailoverDeps,
+  sessionRouting?: SessionRoutingHook,
 ): Promise<SummaryCallResult> {
   const result = await callBranchProvider({
     label: "compaction_summary",
     sessionId: input.sessionId,
-    ...(failoverDeps ? { failoverDeps } : {}),
+    ...(sessionRouting ? { sessionRouting } : {}),
     prefix: input.prefix,
     systemPrompt: buildSummarySystemPrompt(),
     instruction: buildSummaryInstruction({ frozenSummary: input.frozenSummary }),

@@ -49,6 +49,19 @@ describe("usage schemas", () => {
     };
   }
 
+  it("carries unpriced counts and the price table date, bounded", () => {
+    expect(
+      turnUsageRollupDtoSchema.safeParse(
+        turnFixture({ turnCost: null, unpricedRoundCount: 3, priceTableDate: "2026-12-07", provider: "openai-compatible" }),
+      ).success,
+    ).toBe(true);
+    expect(
+      sessionUsageTotalsDtoSchema.safeParse(totalsFixture({ unpricedCount: 2, priceTableDate: null })).success,
+    ).toBe(true);
+    expect(turnUsageRollupDtoSchema.safeParse(turnFixture({ unpricedRoundCount: -1 })).success).toBe(false);
+    expect(sessionUsageTotalsDtoSchema.safeParse(totalsFixture({ priceTableDate: "Dec 7" })).success).toBe(false);
+  });
+
   it("turnUsageRollupDtoSchema accepts a typical multi-round rollup", () => {
     expect(turnUsageRollupDtoSchema.safeParse(turnFixture()).success).toBe(true);
   });

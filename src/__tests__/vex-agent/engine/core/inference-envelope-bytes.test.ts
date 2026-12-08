@@ -9,6 +9,10 @@ import {
   checkPreInferenceCeiling,
   measureInferenceEnvelopeBytes,
 } from "../../../../vex-agent/engine/core/inference-envelope-bytes.js";
+import { measureOpenRouterRequestBodyBytes } from "../../../../vex-agent/inference/openrouter/request-bytes.js";
+
+/** The OpenRouter provider's own measure, as `OpenRouterProvider` exposes it. */
+const OPENROUTER = { measureRequestBodyBytes: measureOpenRouterRequestBodyBytes };
 
 const CONFIG: InferenceConfig = {
   provider: "openrouter",
@@ -45,6 +49,7 @@ const TOOLS: ToolDefinition[] = [
 describe("measureInferenceEnvelopeBytes", () => {
   it("measures the real OpenRouter request body", () => {
     const result = measureInferenceEnvelopeBytes({
+      provider: OPENROUTER,
       providerMessages: MESSAGES,
       tools: TOOLS,
       config: CONFIG,
@@ -56,10 +61,10 @@ describe("measureInferenceEnvelopeBytes", () => {
 
   it("includes tool definitions in the count", () => {
     const withTools = measureInferenceEnvelopeBytes({
-      providerMessages: MESSAGES, tools: TOOLS, config: CONFIG,
+      provider: OPENROUTER, providerMessages: MESSAGES, tools: TOOLS, config: CONFIG,
     });
     const withoutTools = measureInferenceEnvelopeBytes({
-      providerMessages: MESSAGES, tools: [], config: CONFIG,
+      provider: OPENROUTER, providerMessages: MESSAGES, tools: [], config: CONFIG,
     });
 
     expect(withTools.kind).toBe("measured");
@@ -69,16 +74,48 @@ describe("measureInferenceEnvelopeBytes", () => {
     );
   });
 
-  it("an unknown provider is UNMEASURABLE — never silently estimated", () => {
+  it("a provider with no measure is UNMEASURABLE, never silently estimated", () => {
     // Fail-closed: the caller must fall back to the ordinary barrier rather
     // than bypass it on a wire size nobody has measured.
     const result = measureInferenceEnvelopeBytes({
+      provider: {},
       providerMessages: MESSAGES,
       tools: TOOLS,
       config: { ...CONFIG, provider: "some-future-provider" },
     });
 
     expect(result).toEqual({ kind: "unmeasurable", provider: "some-future-provider" });
+  });
+
+  it("a request the provider cannot encode is unmeasurable, not zero", () => {
+    const result = measureInferenceEnvelopeBytes({
+      provider: { measureRequestBodyBytes: () => null },
+      providerMessages: MESSAGES,
+      tools: TOOLS,
+      config: CONFIG,
+    });
+
+    expect(result).toEqual({ kind: "unmeasurable", provider: "openrouter" });
+  });
+
+  it("asks the provider with the envelope it was handed, context included", () => {
+    const seen: unknown[] = [];
+    const context = { sessionId: "s-1", missionRunId: null };
+    const result = measureInferenceEnvelopeBytes({
+      provider: {
+        measureRequestBodyBytes: (args) => {
+          seen.push(args);
+          return 1234;
+        },
+      },
+      providerMessages: MESSAGES,
+      tools: TOOLS,
+      config: CONFIG,
+      context,
+    });
+
+    expect(result).toEqual({ kind: "measured", bytes: 1234 });
+    expect(seen).toEqual([{ messages: MESSAGES, tools: TOOLS, config: CONFIG, context }]);
   });
 });
 
@@ -123,7 +160,7 @@ describe("checkPreInferenceCeiling", () => {
 
   it("a measured real envelope of a small request is far below a normal limit", () => {
     const measured = measureInferenceEnvelopeBytes({
-      providerMessages: MESSAGES, tools: TOOLS, config: CONFIG,
+      provider: OPENROUTER, providerMessages: MESSAGES, tools: TOOLS, config: CONFIG,
     });
     expect(measured.kind).toBe("measured");
     const bytes = measured.kind === "measured" ? measured.bytes : 0;

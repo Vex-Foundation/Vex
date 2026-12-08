@@ -25,7 +25,9 @@ import {
 } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
 import type {
-  ProviderName,
+  CatalogProviderName,
+  ProviderListOpenAICompatibleModelsInput,
+  ProviderListOpenAICompatibleModelsResult,
   ProviderPersistInput,
   ProviderPersistResult,
   ProviderListModelsResult,
@@ -39,9 +41,23 @@ export async function persistProvider(
   return window.vex.onboarding.providerPersist(input);
 }
 
+/**
+ * The user's own (OpenAI-compatible) endpoint's tool-capable models, joined
+ * with the bundled price table. A plain async function, NOT a query or a
+ * mutation, for the same reason as `persistProvider`: the input may carry a
+ * key typed in the form and not yet saved, which must never be parked in a
+ * query cache key or observer state. The caller reads the key from an
+ * uncontrolled ref at call time and keeps only the returned list.
+ */
+export async function listOpenAICompatibleModels(
+  input: ProviderListOpenAICompatibleModelsInput,
+): Promise<Result<ProviderListOpenAICompatibleModelsResult>> {
+  return window.vex.onboarding.providerListOpenAICompatibleModels(input);
+}
+
 const PROVIDER_MODELS_STALE_MS = 3_600_000;
 
-function providerModelsOptions(enabled: boolean, provider: ProviderName) {
+function providerModelsOptions(enabled: boolean, provider: CatalogProviderName) {
   return queryOptions({
     queryKey: onboardingKeys.providerModels(provider),
     queryFn: () =>
@@ -55,7 +71,7 @@ function providerModelsOptions(enabled: boolean, provider: ProviderName) {
 /** The model catalogue for a provider: OpenRouter's public list (default) or the Vex Cloud allowlist. */
 export function useProviderModels(
   enabled: boolean = true,
-  provider: ProviderName = "openrouter",
+  provider: CatalogProviderName = "openrouter",
 ): UseQueryResult<Result<ProviderListModelsResult>> {
   return useQuery(providerModelsOptions(enabled, provider));
 }

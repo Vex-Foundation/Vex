@@ -109,6 +109,7 @@ const EXACT_TITLES: Readonly<Record<string, string>> = {
   web_research: "Web research",
   discover_tools: "Tool discovery",
   describe_tools: "Tool manifests",
+  askuser: "Question for you",
 };
 
 /** snake_case / colon symbol → "Sentence case words" (bounded, lossless-ish). */

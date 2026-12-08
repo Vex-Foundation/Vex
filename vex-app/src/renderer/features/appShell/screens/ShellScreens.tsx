@@ -37,6 +37,7 @@ import { TokenHistoryScreen } from "./TokenHistoryScreen.js";
 import { PortfolioScreen } from "./PortfolioScreen.js";
 import { BoardScreen } from "./BoardScreen.js";
 import { WatchlistScreen } from "./WatchlistScreen.js";
+import { MarketOverviewScreen } from "./MarketOverviewScreen.js";
 import { NeedsYouScreen } from "./NeedsYouScreen.js";
 import { VexCloudFundingScreen } from "../../vexCloud/funding/VexCloudFundingScreen.js";
 
@@ -96,6 +97,8 @@ export function ShellScreens(): JSX.Element {
         <BoardScreen key="board" origin={route.origin} onClose={close} />
       ) : route.kind === "watchlist" ? (
         <WatchlistScreen key="watchlist" origin={route.origin} onClose={close} />
+      ) : route.kind === "marketOverview" ? (
+        <MarketOverviewScreen key="marketOverview" origin={route.origin} onClose={close} />
       ) : route.kind === "vexCloudFunding" ? (
         <VexCloudFundingScreen key="vexCloudFunding" origin={route.origin} onClose={close} />
       ) : route.kind === "needsYou" ? (

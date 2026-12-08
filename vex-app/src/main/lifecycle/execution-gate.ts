@@ -93,6 +93,8 @@ export const EXECUTION_GATED_CHANNELS: ReadonlySet<string> = new Set<string>([
   CH.chat.steer,
   CH.runtime.requestResume,
   CH.sessions.planAccept,
+  // An answer to a question resumes the turn that asked it.
+  CH.askUser.answer,
   // Mission runs.
   CH.mission.start,
   CH.mission.continue,
@@ -134,6 +136,8 @@ export const EXECUTION_GATE_EXEMPT_CHANNELS: ReadonlySet<string> = new Set<strin
   CH.approvals.reject,
   CH.poolsLaunch.cancel,
   CH.poolsLaunch.cancelAwaitingForm,
+  // Skipping a question declines it, like cancelling an awaiting launch form.
+  CH.askUser.skip,
   CH.settings.cancelLighterLeverage,
   CH.wallets.cancelPreparedIntent,
   // Cancelling a cooling Vex Inference withdrawal returns VEX to the balance;

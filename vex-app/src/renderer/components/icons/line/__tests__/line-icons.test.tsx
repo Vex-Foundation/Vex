@@ -36,6 +36,7 @@ const H3_NAMES: Readonly<Record<string, string>> = {
   "h3-chat": "rail-ask",
   "h3-missions": "cube",
   "h3-markets": "rail-chart",
+  "h3-overview": "cells",
   "h3-portfolio": "vault",
   "h3-activity": "list",
   "h3-settings": "gear",
@@ -46,7 +47,7 @@ const CHROME_NAMES = [
   "branch", "thumbs-down", "chat", "missions", "portfolio", "board", "lighter", "studio", "settings", "new-chat", "search",
   "panel-left", "panel-right", "close", "chevron-up", "chevron-down", "chevron-left",
   "chevron-right", "send", "stop", "attach", "lock", "bell", "more",
-  "h3-new-chat", "h3-chat", "h3-missions", "h3-markets", "h3-portfolio", "h3-activity",
+  "h3-new-chat", "h3-chat", "h3-missions", "h3-markets", "h3-overview", "h3-portfolio", "h3-activity",
   "h3-settings",
 ];
 

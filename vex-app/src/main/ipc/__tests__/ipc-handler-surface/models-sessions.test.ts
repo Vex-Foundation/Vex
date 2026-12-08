@@ -183,6 +183,9 @@ afterEach(() => {
   delete process.env.AGENT_PROVIDER;
   delete process.env.AGENT_MODEL;
   delete process.env.AGENT_CONTEXT_LIMIT;
+  delete process.env.AGENT_PROVIDER_PRESET;
+  delete process.env.AGENT_MODEL_CONTEXT_WINDOW;
+  delete process.env.GROQ_API_KEY;
 });
 
 type ResultShape = { ok: boolean; data?: unknown; error?: { code: string; domain: string } };
@@ -338,6 +341,67 @@ describe("models handler: the active backend's catalogue (F06)", () => {
     const data = result.data as { models: Array<{ modelId: string; isDefault: boolean; contextLength: number | null }> };
     expect(data.models[0]).toMatchObject({ modelId: "vendor/retired", isDefault: true, contextLength: null });
     expect(data.models).toHaveLength(2);
+  });
+});
+
+describe("models handler: the user's own provider", () => {
+  it("lists the configured model first, then only endpoint models with a known window and tools", async () => {
+    process.env.AGENT_PROVIDER = "openai-compatible";
+    process.env.AGENT_PROVIDER_PRESET = "groq";
+    process.env.AGENT_MODEL = "llama-3.3-70b-versatile";
+    process.env.GROQ_API_KEY = "gsk-env-key";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          data: [
+            { id: "llama-3.3-70b-versatile" },
+            { id: "llama-3.1-8b-instant" },
+            { id: "brand-new-model" },
+            { id: "allam-2-7b" },
+          ],
+        }),
+        { status: 200 },
+      ),
+    );
+    try {
+      const result = await call(CH.models.listAvailable, {});
+      const data = result.data as {
+        source: string;
+        models: Array<{ modelId: string; isDefault: boolean; providerId: string; contextLength: number | null; pricingInputPerMillion: string | null }>;
+      };
+      expect(data.source).toBe("catalog");
+      expect(data.models.map((m) => [m.modelId, m.isDefault])).toEqual([
+        ["llama-3.3-70b-versatile", true],
+        ["llama-3.1-8b-instant", false],
+      ]);
+      expect(data.models.every((m) => m.providerId === "openai-compatible")).toBe(true);
+      expect(data.models[0]?.contextLength).toBe(131_072);
+      expect(data.models[0]?.pricingInputPerMillion).toBe("0.59");
+      expect(String(fetchSpy.mock.calls[0]?.[0])).toBe("https://api.groq.com/openai/v1/models");
+      // The OpenRouter catalogue is never asked.
+      expect(mocks.loadProviderModelCatalog).not.toHaveBeenCalled();
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+
+  it("shows a local model with the window the user gave and no price", async () => {
+    process.env.AGENT_PROVIDER = "openai-compatible";
+    process.env.AGENT_PROVIDER_PRESET = "ollama";
+    process.env.AGENT_MODEL = "qwen3:8b";
+    process.env.AGENT_MODEL_CONTEXT_WINDOW = "32768";
+    const fetchSpy = vi.spyOn(globalThis, "fetch").mockRejectedValue(
+      Object.assign(new Error("connect ECONNREFUSED"), { cause: { code: "ECONNREFUSED" } }),
+    );
+    try {
+      const result = await call(CH.models.listAvailable, {});
+      const data = result.data as { source: string; models: Array<{ modelId: string; contextLength: number | null; pricingInputPerMillion: string | null }> };
+      expect(data.source).toBe("global_default");
+      expect(data.models).toHaveLength(1);
+      expect(data.models[0]).toMatchObject({ modelId: "qwen3:8b", contextLength: 32_768, pricingInputPerMillion: null });
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 });
 

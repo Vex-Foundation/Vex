@@ -154,3 +154,31 @@ describe("a multi-round turn reports the turn, not its last round", () => {
     ).toBe(25);
   });
 });
+
+describe("turnStatGroups on a model with no known price", () => {
+  it("says the cost is unknown when every round was unpriced, never $0", () => {
+    const groups = turnStatGroups(
+      usage({ turnCost: null, roundCount: 3, unpricedRoundCount: 3, priceTableDate: "2026-12-07" }),
+    );
+    expect(groups).toContain("Cost unknown");
+    expect(groups.join(" ")).not.toContain("$0");
+    expect(groups.join(" ")).not.toContain("prices of");
+  });
+
+  it("shows the priced part with the unpriced count and the table date", () => {
+    expect(
+      turnStatGroups(usage({ turnCost: 0.0042, roundCount: 3, unpricedRoundCount: 1, priceTableDate: "2026-12-07" })),
+    ).toEqual(["12.4K in / 830 out", "80% cached", "$0.0042 + 1 unpriced", "prices of 2026-12-07", "3 rounds"]);
+  });
+
+  it("dates a fully table-priced turn and leaves an OpenRouter turn as it was", () => {
+    expect(turnStatGroups(usage({ unpricedRoundCount: 0, priceTableDate: "2026-12-07" }))).toContain(
+      "prices of 2026-12-07",
+    );
+    expect(turnStatGroups(usage({ unpricedRoundCount: 0, priceTableDate: null }))).toEqual([
+      "12.4K in / 830 out",
+      "80% cached",
+      "$0.0042",
+    ]);
+  });
+});

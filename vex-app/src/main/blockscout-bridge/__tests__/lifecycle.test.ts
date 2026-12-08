@@ -70,4 +70,29 @@ describe("createBlockscoutBridgeTransport", () => {
     expect(fetcher).not.toHaveBeenCalled();
     await handle.dispose();
   });
+
+  it("aborts an address-transactions read on dispose and drains it", async () => {
+    const handle = createBlockscoutBridgeTransport(
+      async (_url, init) =>
+        new Promise<Response>((_resolve, reject) => {
+          init.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), {
+            once: true,
+          });
+        }),
+    );
+    const read = handle.transport.fetchAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS, {
+      timeoutMs: 15_000,
+      maxBytes: 1_000,
+    });
+    await Promise.resolve();
+    const disposed = handle.dispose();
+    await expect(read).rejects.toMatchObject({ code: BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE });
+    await disposed;
+    await expect(
+      handle.transport.fetchAddressTransactions(ROBINHOOD_CHAIN_ID, PUBLIC_ADDRESS, {
+        timeoutMs: 15_000,
+        maxBytes: 1_000,
+      }),
+    ).rejects.toMatchObject({ code: BlockscoutErrorCodes.TRANSPORT_UNAVAILABLE });
+  });
 });

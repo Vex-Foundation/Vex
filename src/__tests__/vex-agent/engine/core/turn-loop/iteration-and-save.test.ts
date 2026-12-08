@@ -389,6 +389,7 @@ describe("turn-loop", () => {
       id: "fake",
       displayName: "Fake",
       loadConfig: async () => null,
+      describeModel: async () => null,
       chatCompletion: async (): Promise<InferenceResponse> => {
         parts.onChatCompletion?.();
         const scripted = parts.completions ?? [{ content: "" }];

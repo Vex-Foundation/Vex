@@ -138,6 +138,16 @@ export const EV = {
     formRequested: "vex:event:launch:formRequested",
   },
   /**
+   * The agent asked the user a question, or a question was settled (answered,
+   * skipped, expired, or dismissed by a typed message). Fires after the row's
+   * transaction has COMMITTED. Payload is IDS ONLY: the renderer re-reads
+   * `askUser.list` / `askUser.listPending`, so no model-written question text
+   * rides this channel. Its own channel, never the launch form's.
+   */
+  askUser: {
+    changed: "vex:event:questions:changed",
+  },
+  /**
    * A pending transaction reached a terminal status (Wave P).
    *
    * Payload is IDS ONLY — the renderer invalidates its Agent Scan / portfolio
@@ -171,6 +181,16 @@ export const EV = {
   alerts: {
     priceAlertFired: "vex:event:alerts:priceAlertFired",
     openWatchlist: "vex:event:alerts:openWatchlist",
+  },
+  /**
+   * Followed wallets. `activity` carries one notice, broadcast to every window
+   * AFTER the poller's write stored it, validated with
+   * `walletActivityEventSchema` at both boundaries. The renderer raises the
+   * in-app notice and re-reads the list; a click on the OS notification opens
+   * the Watchlist through `alerts.openWatchlist`.
+   */
+  followedWallets: {
+    activity: "vex:event:wallets:followedActivity",
   },
   /**
    * Vex Studio terminals (stage B2).
