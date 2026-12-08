@@ -121,6 +121,22 @@ function githubRelease(baseUrl) {
 
 const releaseAssetsCache = new Map();
 
+/**
+ * GitHub refused the token itself (401: expired, revoked or malformed). A
+ * public release still answers without one, and every asset is checked
+ * against the lock's sha256 and size before it is used, so the download goes
+ * on anonymously after a visible warning. A private release then answers 404
+ * and fails with its own message.
+ */
+class RejectedTokenError extends Error {
+  constructor(key) {
+    super(`GitHub rejected the token (401) for release ${key}`);
+    this.name = "RejectedTokenError";
+  }
+}
+
+let tokenRejected = false;
+
 /** The API URL of one release asset, through the authenticated releases API. */
 async function githubAssetApiUrl(release, assetName, auth) {
   const key = `${release.owner}/${release.repo}@${release.tag}`;
@@ -129,6 +145,10 @@ async function githubAssetApiUrl(release, assetName, auth) {
     const response = await fetch(url, {
       headers: { Authorization: `Bearer ${auth}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
     });
+    if (response.status === 401) {
+      await response.body?.cancel();
+      throw new RejectedTokenError(key);
+    }
     if (!response.ok) {
       throw new Error(`GitHub API ${response.status} for release ${key}; does the token have read access to ${release.owner}/${release.repo}?`);
     }
@@ -147,9 +167,21 @@ async function githubAssetApiUrl(release, assetName, auth) {
  */
 async function openAsset(baseUrl, assetName) {
   const release = githubRelease(baseUrl);
-  const auth = token();
+  const auth = tokenRejected ? undefined : token();
+  let apiUrl;
   if (release !== undefined && auth !== undefined) {
-    const apiUrl = await githubAssetApiUrl(release, assetName, auth);
+    try {
+      apiUrl = await githubAssetApiUrl(release, assetName, auth);
+    } catch (err) {
+      if (!(err instanceof RejectedTokenError)) throw err;
+      tokenRejected = true;
+      console.warn(
+        `::warning::${err.message}; reading the public release download instead. `
+          + "Renew VEX_NATIVE_RUNTIME_TOKEN, or remove it while the release is public."
+      );
+    }
+  }
+  if (apiUrl !== undefined) {
     const redirect = await fetch(apiUrl, {
       headers: { Authorization: `Bearer ${auth}`, Accept: "application/octet-stream", "X-GitHub-Api-Version": "2022-11-28" },
       redirect: "manual",
