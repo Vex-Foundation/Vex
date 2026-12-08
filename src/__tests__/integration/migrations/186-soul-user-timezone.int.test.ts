@@ -18,7 +18,10 @@ async function setZone(zone: string | null): Promise<void> {
   await execute("UPDATE soul SET user_timezone = $1 WHERE id = 1", [zone]);
 }
 
+// A full reset in an earlier file of this lane (`resetDb` TRUNCATEs every
+// table) removes the singleton row migration 001 seeds, so restore it.
 beforeEach(async () => {
+  await execute("INSERT INTO soul (id) VALUES (1) ON CONFLICT DO NOTHING");
   await setZone(null);
 });
 
