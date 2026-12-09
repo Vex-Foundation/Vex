@@ -167,16 +167,26 @@ describe("the left cell", () => {
     expect(title()).toBeUndefined();
   });
 
-  it("names the open page, its count on Needs you, and a crumb for a subpage", () => {
+  it("leaves a top-level page's name to its own h1, and keeps a subpage's crumb", () => {
     expect(titleBarPageOf({ kind: "none" })).toBeNull();
-    useUiStore.setState({ shellRoute: { kind: "portfolio", origin: null } });
-    renderHead("agent", SESSION);
-    expect(title()).toBe("Portfolio");
-    cleanup();
+    for (const route of [
+      { kind: "portfolio", origin: null },
+      { kind: "needsYou", origin: null },
+      { kind: "watchlist", origin: null },
+      { kind: "agentScan", origin: null, sessionId: null },
+      { kind: "settings", origin: null, section: null },
+    ] satisfies ShellRoute[]) {
+      useUiStore.setState({ shellRoute: route });
+      const head = renderHead("agent", SESSION);
+      expect(title(), route.kind).toBeUndefined();
+      // Not the session's title either: the cell stands empty over a page.
+      expect(head.textContent).not.toContain("Portfolio check");
+      cleanup();
+    }
 
-    useUiStore.setState({ shellRoute: { kind: "needsYou", origin: null } });
+    useUiStore.setState({ shellRoute: { kind: "assets", origin: null, sessionId: null } });
     renderHead("agent", SESSION);
-    expect(title()).toBe("Needs you3 decisions");
+    expect(title()).toBe("Portfolio/All assets");
     cleanup();
 
     // Agent Scan is a nav row of its own, so it has no crumb; All assets is
@@ -188,11 +198,17 @@ describe("the left cell", () => {
     expect(titleBarPageOf(assets)?.parents.map((parent) => parent.label)).toEqual(["Portfolio"]);
   });
 
-  it("leaves Memory's Read-only word to the page's own head", () => {
+  it("leaves Memory's name and its Read-only word to the page's own head", () => {
     useUiStore.setState({ shellRoute: { kind: "memory", origin: null } });
     renderHead("agent", SESSION);
-    expect(title()).toBe("Memory");
+    expect(title()).toBeUndefined();
     expect(screen.queryByText("Read-only")).toBeNull();
+  });
+
+  it("still names an open page in Studio, whose cell is left as it was", () => {
+    useUiStore.setState({ shellRoute: { kind: "settings", origin: null, section: null } });
+    renderHead("studio", null);
+    expect(title()).toBe("Settings");
   });
 
   it("opens its right cluster with the slot a page's own keys land in (Portfolio's refresh)", () => {

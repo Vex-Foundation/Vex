@@ -16,7 +16,13 @@
 
 import { describe, expect, it } from "vitest";
 import type { ShellRoute, ShellRouteReturnTo } from "../../../../stores/uiStore/shell-route.js";
-import { PORTFOLIO_CRUMB, UNNAMED_TOKEN, titleBarPageOf, tokenDisplayName } from "../page-crumbs.js";
+import {
+  PORTFOLIO_CRUMB,
+  UNNAMED_TOKEN,
+  titleBarPageOf,
+  titleCellNamesPage,
+  tokenDisplayName,
+} from "../page-crumbs.js";
 
 const SESSION = "00000000-0000-4000-8000-0000000000aa";
 const PROJECT = "00000000-0000-4000-8000-0000000000bb";
@@ -39,6 +45,16 @@ function hasRouteKind(value: unknown): value is ShellRoute {
 function history(returnTo: ShellRouteReturnTo): ShellRoute {
   return { kind: "tokenHistory", origin: null, token: TOKEN, returnTo };
 }
+
+describe("titleCellNamesPage", () => {
+  it("names only a subpage, whose parents are its way up; a top-level page's h1 names it", () => {
+    expect(titleCellNamesPage({ name: "Portfolio", parents: [] })).toBe(false);
+    const memory = titleBarPageOf({ kind: "memory", origin: null });
+    expect(memory !== null && titleCellNamesPage(memory)).toBe(false);
+    const assets = titleBarPageOf({ kind: "assets", origin: null, sessionId: null });
+    expect(assets !== null && titleCellNamesPage(assets)).toBe(true);
+  });
+});
 
 describe("titleBarPageOf", () => {
   it("is null with no page open, and a top-level page has no parents", () => {

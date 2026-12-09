@@ -6,10 +6,11 @@
  *
  *   - the TITLE cell, over the chat, says where you are: the session title
  *     with its mode ("Agent · Restricted", and the mission badge for a
- *     mission), the page name when a page is open ("Portfolio", "Needs you"
- *     with its count, and for a subpage its crumb, "Portfolio / All assets",
- *     each parent a link up to it: `screens/page-crumbs.ts`), or the Studio
- *     project with its access. The page itself draws no crumb or close row.
+ *     mission), a subpage's crumb when one is open ("Portfolio / All
+ *     assets", each parent a link up to it: `screens/page-crumbs.ts`), or
+ *     the Studio project with its access. A top-level page leaves the cell:
+ *     its own h1 names it (`ShellScreen`). In Studio the cell still names
+ *     any open page, as it did. The page itself draws no crumb or close row.
  *     The cell ends in the cluster (gap 8): the page keys (a page's own keys
  *     such as Portfolio's refresh, through `pageKeysSlot.tsx`; export; a
  *     close key for a page with no other way back), the Studio host status
@@ -74,7 +75,12 @@ import { SessionExportControl } from "./SessionExportControl.js";
 import { StudioHostStatusWord } from "./StudioHostStatusWord.js";
 import { getSessionTitle } from "./sessionListModel.js";
 import { setPageKeysSlot } from "./pageKeysSlot.js";
-import { assetsPageTitle, titleBarPageOf, type PageTitle } from "./screens/page-crumbs.js";
+import {
+  assetsPageTitle,
+  titleBarPageOf,
+  titleCellNamesPage,
+  type PageTitle,
+} from "./screens/page-crumbs.js";
 import { assetsRouteScope } from "../../stores/uiStore/shell-route.js";
 import { closePageToPrevious, goUpToPage } from "./screens/page-trail.js";
 
@@ -208,22 +214,29 @@ function useProjectName(projectId: string | null): string | null {
 }
 
 /**
- * The open page's title as the left cell draws it (section 3: "Pages put
- * their name there"), or null with no page open. A project's register names
- * its project, as its own dialog does ("Project assets: vex-core"). Lighter's
- * title row draws the same title while a page stands over the desk
- * (`LighterSidebar.tsx`), so a page opened from Lighter is named too.
+ * The open page's title as a title cell draws it, or null with no page open.
+ * A project's register names its project, as its own dialog does ("Project
+ * assets: vex-core"). With `subpagesOnly` (the agent shell's title cell) a
+ * top-level page draws nothing, since its own h1 names it, and only a
+ * subpage's crumb stands (`titleCellNamesPage`). Lighter's title row draws
+ * the whole title while a page stands over the desk (`LighterSidebar.tsx`),
+ * so a page opened from Lighter is named there as before.
  */
-export function OpenPageTitle(): JSX.Element | null {
+export function OpenPageTitle({
+  subpagesOnly = false,
+}: {
+  readonly subpagesOnly?: boolean;
+} = {}): JSX.Element | null {
   const route = useUiStore((s) => s.shellRoute);
   const scope = route.kind === "assets" ? assetsRouteScope(route) : null;
   const projectName = useProjectName(scope?.kind === "project" ? scope.projectId : null);
   const page = titleBarPageOf(route);
   if (page === null) return null;
+  if (subpagesOnly && !titleCellNamesPage(page)) return null;
   if (route.kind === "needsYou") return <NeedsYouPageTitle />;
   const named: PageTitle = scope === null ? page : { ...page, name: assetsPageTitle(scope, projectName) };
   return named.parents.length === 0 ? (
-    <TitleText name={named.name} sub={named.sub ?? null} />
+    <TitleText name={named.name} sub={null} />
   ) : (
     <PageCrumbTitle page={named} />
   );
@@ -239,7 +252,8 @@ function TitleBarContext({
 }): JSX.Element | null {
   const routeKind = useUiStore((s) => s.shellRoute.kind);
   const activeProjectId = useUiStore((s) => s.activeProjectId);
-  if (routeKind !== "none") return <OpenPageTitle />;
+  // A top-level page names itself; Studio's cell is left as it was.
+  if (routeKind !== "none") return <OpenPageTitle subpagesOnly={runtimeMode !== "studio"} />;
   if (runtimeMode === "studio") return <ProjectTitle projectId={activeProjectId} />;
   return <SessionTitle sessionId={sessionId} />;
 }

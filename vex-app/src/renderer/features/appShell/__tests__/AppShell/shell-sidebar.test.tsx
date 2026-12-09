@@ -1335,7 +1335,7 @@ describe("AppShell", () => {
     expect(useUiStore.getState().leftOpen).toBe(true);
   });
 
-  it("a page opened from the welcome keeps its name, and the Vex key its cell", () => {
+  it("a page opened from the welcome names itself, and the Vex key keeps its cell", () => {
     const view = renderShell();
     const head = (): Element | null =>
       view.container.querySelector("[data-vex-area='shell-status-strip']");
@@ -1347,9 +1347,9 @@ describe("AppShell", () => {
     // A page covers the welcome and is not part of it.
     act(() => useUiStore.getState().navigate("portfolio"));
     expect(head()?.hasAttribute("data-empty")).toBe(false);
-    expect(
-      view.container.querySelector("[data-vex-area='title-bar-title']")?.textContent,
-    ).toBe("Portfolio");
+    // A top-level page's own h1 says its name; the title cell does not repeat it.
+    expect(view.container.querySelector("[data-vex-area='title-bar-title']")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Portfolio" })).not.toBeNull();
     expect(view.container.querySelector("[data-vex-area='vex-key']")).not.toBeNull();
 
     // Back on the welcome, the stage is as it was.
