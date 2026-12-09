@@ -9,7 +9,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import type { AskUserRequestDto } from "@shared/schemas/ask-user.js";
+import type { Result } from "@shared/ipc/result.js";
+import type { AskUserRequestDto, AskUserSettleResultDto } from "@shared/schemas/ask-user.js";
+import type { AskUserBridge } from "@shared/types/bridge/agent/ask-user.js";
 import { AskUserCard } from "../AskUserCard.js";
 
 const SESSION = "00000000-0000-4000-8000-0000000000a1";
@@ -37,15 +39,15 @@ function request(over: Partial<AskUserRequestDto> = {}): AskUserRequestDto {
   };
 }
 
-let resolveAnswer: ((value: unknown) => void) | null = null;
+let resolveAnswer: ((value: Result<AskUserSettleResultDto>) => void) | null = null;
 const askUser = {
-  answer: vi.fn(
+  answer: vi.fn<AskUserBridge["answer"]>(
     () =>
       new Promise((resolve) => {
         resolveAnswer = resolve;
       }),
   ),
-  skip: vi.fn(async () => ({ ok: true, data: { outcome: "settled" } })),
+  skip: vi.fn<AskUserBridge["skip"]>(async () => ({ ok: true, data: { outcome: "settled" } })),
 };
 
 function mount(req: AskUserRequestDto = request()): void {
@@ -174,7 +176,7 @@ describe("AskUserCard", () => {
   });
 
   it("shows a refusal in words", async () => {
-    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "already_settled" } } as never);
+    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "already_settled" } });
     mount();
     fireEvent.click(screen.getByRole("button", { name: /Base/ }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -184,7 +186,7 @@ describe("AskUserCard", () => {
   });
 
   it("uses the kit's keys and field, and leads its error line with the error swatch", async () => {
-    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "not_found" } } as never);
+    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "not_found" } });
     mount();
     const skip = screen.getByRole("button", { name: "Skip" });
     const submit = screen.getByRole("button", { name: "Submit" });
