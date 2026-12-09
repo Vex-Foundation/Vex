@@ -8,7 +8,7 @@
  *     keeps every declared place, and the venue's own precision (`0.0050`)
  *     survives - a `Number` round-trip would silently rewrite both;
  *   - SETTLED IS NOT ESTIMATED: the venue's USD notional prints plain, a fee
- *     estimate prints with the `~ ... est.` marker, its basis and its tick;
+ *     estimate prints with "about", its basis and its tick;
  *   - UNKNOWN IS NOT ZERO: a null leverage reads `unknown`, a null account
  *     half reads "position facts unknown", an unproven charge prints nothing;
  *   - TOLERANT READER: a vocabulary value this build predates renders its own
@@ -99,6 +99,7 @@ describe("lighter USD - settled versus estimated", () => {
     expect(lighterUsdSettledText("12.990450")).toBe("$12.99");
     expect(lighterUsdSettledText("12.990450")).not.toContain("est.");
     expect(lighterUsdSettledText("12.990450")).not.toContain("~");
+    expect(lighterUsdSettledText("12.990450")).not.toContain("about");
   });
 
   it("TRUNCATES the cents rather than rounding a settled figure up", () => {
@@ -108,7 +109,7 @@ describe("lighter USD - settled versus estimated", () => {
   });
 
   it("marks an ESTIMATE and keeps every place it carries (a sub-cent fee is not $0.00)", () => {
-    expect(lighterUsdEstimateText("0.004546")).toBe("~$0.004546 est.");
+    expect(lighterUsdEstimateText("0.004546")).toBe("about $0.004546");
   });
 });
 
@@ -242,13 +243,13 @@ describe("lighter fees - provenance intact", () => {
     });
     const text = lighterIntegratorFeeText(fill.integratorFee);
     expect(text).toBe("0.012990 USDG");
-    expect(text).not.toContain("est.");
+    expect(text).not.toContain("about");
   });
 
-  it("prints the ESTIMATE with the marker, the basis and the tick it used", () => {
+  it("prints the ESTIMATE with \"about\", the basis and the tick it used", () => {
     const fill = lighterFill({ id: "1" });
     expect(lighterIntegratorFeeText(fill.integratorFee)).toBe(
-      "~ 0.012990 USDG est., on quote notional, observed tick · ~$0.012990 est.",
+      "about 0.012990 USDG, on quote notional, observed tick · about $0.012990",
     );
   });
 
@@ -270,7 +271,7 @@ describe("lighter fees - provenance intact", () => {
       },
     });
     expect(lighterIntegratorFeeText(fill.integratorFee)).toBe(
-      "~ 0.012990 USDG est., on the received base, authorized tick",
+      "about 0.012990 USDG, on the received base, authorized tick",
     );
   });
 
@@ -303,7 +304,7 @@ describe("lighter fees - provenance intact", () => {
 
   it("falls back to the exchange fee's USD estimate, marked as one", () => {
     const fill = lighterFill({ id: "1" });
-    expect(lighterExchangeFeeText(fill.exchangeFee)).toBe("~$0.004546 est.");
+    expect(lighterExchangeFeeText(fill.exchangeFee)).toBe("about $0.004546");
   });
 
   it("never trades a RECORDED charge for an estimate: a 37-decimal asset still prints the charge", () => {
@@ -320,7 +321,7 @@ describe("lighter fees - provenance intact", () => {
       tickObserved: 350,
     });
     expect(exchange).toBe(`0.${"0".repeat(34)}123 ASSET`);
-    expect(exchange).not.toContain("est.");
+    expect(exchange).not.toContain("about");
   });
 
   it("states a charge it cannot scale in raw units rather than falling through to the estimate", () => {
@@ -370,7 +371,7 @@ describe("lighter fees - provenance intact", () => {
         tickObserved: null,
         tickAuthorized: null,
       }),
-    ).toBe(`~ 123 raw units at ${absurd} decimals ASSET est., on quote notional, observed tick`);
+    ).toBe(`about 123 raw units at ${absurd} decimals ASSET, on quote notional, observed tick`);
   });
 
   it("prints the settled USD whole for the drawer, with no cents cut", () => {

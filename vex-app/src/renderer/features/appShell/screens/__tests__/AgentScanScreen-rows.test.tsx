@@ -10,7 +10,7 @@
  *     retain a DOM node per fetched row - while the spacer still reserves
  *     height for the FULL feed;
  *   - a row renders its badge, legs, quote-time USD marker and main-resolved
- *     explorer link, marks an ESTIMATED basis with `~`/`est.`, expands to its
+ *     explorer link, says "about" on an ESTIMATED basis, expands to its
  *     audit detail (per-leg explorer links, Vex fee, failure code/reason), and
  *     flags a STALE pending row as tracking delayed rather than implying
  *     progress;
@@ -165,7 +165,7 @@ describe("AgentScanScreen - rows and audit detail", () => {
     expect(link.getAttribute("href")).toBe("https://basescan.org/tx/0xabc");
   });
 
-  it("marks an ESTIMATED bridge amount with ~ and an est. tag", () => {
+  it("says \"about\" on each leg of an ESTIMATED bridge amount, with no ~ or est. tag", () => {
     mockQuery([
       availablePage([
         entry({
@@ -180,8 +180,9 @@ describe("AgentScanScreen - rows and audit detail", () => {
     ]);
     mountScreen();
     expect(screen.getByText("BRIDGE·FILL")).not.toBeNull();
-    expect(screen.getByText(/~50 USDC/)).not.toBeNull();
-    expect(screen.getByText("est.")).not.toBeNull();
+    expect(screen.getAllByText(/^about 50 USDC/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/~50 USDC/)).toBeNull();
+    expect(screen.queryByText("est.")).toBeNull();
     expect(screen.getByText("base → arbitrum")).not.toBeNull();
   });
 
@@ -379,11 +380,11 @@ describe("AgentScanScreen - Lighter fill rows", () => {
 
     expect(screen.getByText("PERP·OPEN")).not.toBeNull();
     expect(screen.getByText("Buy 0.0050 ETH @ 2,598.09")).not.toBeNull();
-    // The venue's OWN settled figure: plain, never the `~ ... est.` marker the
-    // activity arm's quote-time USD wears.
+    // The venue's OWN settled figure: plain, never the "about" the activity
+    // arm's quote-time USD wears.
     const usd = screen.getByText("$12.99");
     expect(usd).not.toBeNull();
-    expect(usd.textContent).not.toContain("est.");
+    expect(usd.textContent).not.toContain("about");
     // The whole value is still reachable - the two-decimal cell hides nothing.
     expect(usd.getAttribute("title")).toBe("12.990450");
     expect(screen.getByText("10x")).not.toBeNull();
@@ -426,10 +427,10 @@ describe("AgentScanScreen - Lighter fill rows", () => {
     // The fee is only ESTIMATED, so it carries the marker, the basis and the tick.
     expect(
       screen.getByText(
-        "~ 0.012990 USDG est., on quote notional, observed tick · ~$0.012990 est.",
+        "about 0.012990 USDG, on quote notional, observed tick · about $0.012990",
       ),
     ).not.toBeNull();
-    expect(screen.getByText("~$0.004546 est.")).not.toBeNull();
+    expect(screen.getByText("about $0.004546")).not.toBeNull();
     expect(screen.getByText("Trade")).not.toBeNull();
     expect(screen.getByText("Lighter Core")).not.toBeNull();
     expect(screen.getByText("18412771")).not.toBeNull();
