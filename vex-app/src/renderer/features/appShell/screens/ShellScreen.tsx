@@ -33,11 +33,11 @@
  * takes H3's frame (`data-frame="h3"`): an optional tabs row of cells at the
  * top (`bar`, built from `PageBar.tsx`: the page's tabs, "Updated {time}"
  * and the page's keys), standing above the scroller so it never scrolls
- * away, then the page body 24 in from each edge across the whole column
- * rather than R3's centred reading column. The frame's rules live in
- * `book.css` beside the pages that use them; R3's sheet rules in
- * `overlay.css` stay for the parts H3 keeps (the sheet's box, its layer, the
- * scroller).
+ * away, then the page body in one column centred in the room, at most 1440
+ * wide and at least 40 from its edges (VEX Cloud's page kit). The frame's
+ * rules live in `book.css` beside the pages that use them; R3's sheet rules
+ * in `overlay.css` stay for the parts H3 keeps (the sheet's box, its layer,
+ * the scroller).
  *
  * Motion: a FLIP of the sheet from the trigger row's rect (plumbed via the
  * route's per-kind `origin`), MOTION-POLICY compliant (no `layout` or

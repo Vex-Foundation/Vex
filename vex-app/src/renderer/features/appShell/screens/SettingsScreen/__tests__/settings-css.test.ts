@@ -87,10 +87,12 @@ describe("settings.css", () => {
     expect(rule(settings, ".vex-set__kvl")).toContain("border: 1px solid var(--vex-alias-rule)");
   });
 
-  it("keeps the nav flush under the H3 frame, whose padding rule it outranks by loading later", () => {
+  it("keeps the nav flush under the H3 frame, whose column rule it outranks", () => {
     const frame = rule(settings, '.vex-ov[data-frame="h3"]:has([data-vex-settings-page])');
-    expect(frame).toContain("--vex-ov-pad: 0px");
     expect(frame).toContain("--vex-ov-top: 0px");
+    const body = rule(settings, '.vex-ov[data-frame="h3"][data-width]:has([data-vex-settings-page]) .vex-ov__body');
+    expect(body).toContain("max-width: none;");
+    expect(body).toContain("margin-inline: 0;");
   });
 
   it("selects a row with H3's selected-row fill and ink", () => {

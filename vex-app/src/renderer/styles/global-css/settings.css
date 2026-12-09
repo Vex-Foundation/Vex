@@ -22,15 +22,17 @@
  * column at most 760; each block a box on the card ground, its 44 head band
  * the 12 caps name (600) with its link at the right.
  *
- * The sheet's own column gives way to the full width here: the nav sits
- * flush against the left sidebar's rule. The frame's padding rule in
- * book.css names `[data-frame="h3"]`, so this one names it too and, loading
- * later, wins. */
+ * The page column gives way to the full width here: the nav sits flush
+ * against the left sidebar's rule. The frame's column rule in book.css names
+ * `[data-frame="h3"][data-width]`, so this one names it too, with the page it
+ * is for, and outranks it. */
 
 .vex-ov[data-frame="h3"]:has([data-vex-settings-page]) {
-  --vex-ov-max: none;
-  --vex-ov-pad: 0px;
   --vex-ov-top: 0px;
+}
+.vex-ov[data-frame="h3"][data-width]:has([data-vex-settings-page]) .vex-ov__body {
+  max-width: none;
+  margin-inline: 0;
 }
 .vex-ov[data-frame="h3"]:has([data-vex-settings-page]) .vex-ov__scroll[data-fill] {
   padding-bottom: 0;

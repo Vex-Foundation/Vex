@@ -21,30 +21,29 @@ function rule(css: string, selector: string): string {
   return match[1] ?? "";
 }
 
-describe("the page frame: width and the reading line (C3-E-03)", () => {
-  it("stands its blocks at the left, 24 in, at most 1136 wide", () => {
-    const frame = rule(book, '.vex-ov[data-frame="h3"][data-width]');
-    expect(frame).toContain("--vex-ov-in: 24px;");
-    expect(frame).toContain("--vex-ov-max: calc(var(--vex-ov-in) + 1136px + var(--vex-ov-pad));");
-    expect(frame).not.toContain("--vex-ov-max: none");
+describe("the page frame: one centred column (VEX Cloud's page kit)", () => {
+  it("centres the body in the room, at most 1440 wide and at least 40 in", () => {
     const body = rule(book, '.vex-ov[data-frame="h3"][data-width] .vex-ov__body');
-    expect(body).toContain("margin-inline: 0;");
-    expect(body).toContain("padding-inline-start: var(--vex-ov-in);");
+    expect(body).toContain("width: auto;");
+    expect(body).toContain("max-width: 1440px;");
+    expect(body).toContain("margin-inline: max(40px, calc((100% - 1440px) / 2));");
+    expect(body).toContain("padding-inline: 0;");
+    // The old left-standing column and the reading-line inset are gone.
+    expect(book).not.toContain("1136px + var(--vex-ov-pad)");
+    expect(book).not.toContain("--vex-ov-in");
   });
 
-  it("with her column standing, starts the body and the tabs row on the reading line", () => {
+  it("starts the tabs row's cells on the page column's edge, zoom included", () => {
+    expect(rule(book, '.vex-ov[data-frame="h3"] > .vex-pg-bar')).toMatch(
+      /padding-inline: max\(\s*calc\(40px \* var\(--vex-zoom, 1\)\),\s*calc\(\(100% - 1440px \* var\(--vex-zoom, 1\)\) \/ 2\)\s*\);/,
+    );
+  });
+
+  it("measures the room clear of her panel, shown or hidden (the money rule's first leg)", () => {
+    const overlay = readFileSync(resolve(here, "../../../../styles/global-css/overlay.css"), "utf8");
     expect(
-      rule(
-        book,
-        '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-ov[data-frame="h3"][data-width]',
-      ),
-    ).toContain("--vex-ov-in: calc(var(--vex-read-x) / var(--vex-zoom, 1));");
-    expect(
-      rule(
-        book,
-        '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-ov[data-frame="h3"] > .vex-pg-bar',
-      ),
-    ).toContain("padding-left: var(--vex-read-x);");
+      rule(overlay, '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-shell-centre .vex-ov'),
+    ).toContain("padding-right: var(--vex-panel-w);");
   });
 });
 
@@ -74,9 +73,9 @@ describe("the page's head (VEX Cloud's `.vx-pgtitle` and `.vx-pglead`)", () => {
 });
 
 describe("the Board keeps the whole column (section 4.9)", () => {
-  it("lifts the cap and the reading line for the board's grid", () => {
-    expect(book).toMatch(
-      /\.vex-ov\[data-frame="h3"\]\[data-width\]:has\(> \.vex-ov__scroll > \.vex-ov__body > \.vex-bd\)[^{]*\{\s*--vex-ov-in: 24px;\s*--vex-ov-max: none;/,
+  it("lifts the cap and keeps 24 each side for the board's grid", () => {
+    expect(rule(book, '.vex-ov[data-frame="h3"][data-width] .vex-ov__body:has(> .vex-bd)')).toMatch(
+      /max-width: none;\s*margin-inline: 24px;/,
     );
   });
 });
