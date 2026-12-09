@@ -179,9 +179,13 @@ describe("the left cell", () => {
     expect(title()).toBe("Needs you3 decisions");
     cleanup();
 
+    // Agent Scan is a nav row of its own, so it has no crumb; All assets is
+    // Portfolio's subpage.
     const scan: ShellRoute = { kind: "agentScan", origin: null, sessionId: null };
     expect(titleBarPageOf(scan)?.name).toBe("Agent Scan");
-    expect(titleBarPageOf(scan)?.parents.map((parent) => parent.label)).toEqual(["Portfolio"]);
+    expect(titleBarPageOf(scan)?.parents).toEqual([]);
+    const assets: ShellRoute = { kind: "assets", origin: null, sessionId: null };
+    expect(titleBarPageOf(assets)?.parents.map((parent) => parent.label)).toEqual(["Portfolio"]);
   });
 
   it("marks the Memory page read-only beside its name, as the render draws it", () => {
@@ -310,7 +314,7 @@ describe("the page close key", () => {
   });
 
   it("is absent on a subpage, whose crumb parent is the way back", () => {
-    useUiStore.setState({ shellRoute: { kind: "agentScan", origin: null, projectId: PROJECT } });
+    useUiStore.setState({ shellRoute: { kind: "assets", origin: null, projectId: PROJECT } });
     renderHead("studio", SESSION);
     expect(screen.queryByRole("button", { name: /^Close / })).toBeNull();
     expect(screen.getByRole("button", { name: "Portfolio" })).not.toBeNull();

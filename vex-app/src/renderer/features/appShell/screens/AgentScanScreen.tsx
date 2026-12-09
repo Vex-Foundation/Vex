@@ -1,8 +1,8 @@
 /**
  * AGENT SCAN - the full-history ledger of everything Vex has executed
- * on-chain, a Portfolio subpage (docs/design/R3-MINIMAL.md section 9.2:
- * the title bar's "Portfolio / Agent Scan", the lead, four named filter
- * menus, rows by day, every row ending in a word). Opened from the profile
+ * on-chain, a nav row of its own (docs/design/H3-DESKTOP.md section 4.6;
+ * R3-MINIMAL.md section 9.2: the title bar's "Agent Scan", the lead, four
+ * named filter menus, rows by day, every row ending in a word). Opened from the profile
  * menu or Portfolio (the whole feed) or PRESET to a scope: one session, or
  * one Vex Studio project's own wallets (the Vex sidebar's "This project"
  * link). The preset is a scope, not a user filter - it survives Clear and

@@ -75,8 +75,9 @@ const NAV_ROWS: readonly {
   { destination: "missions", label: "Missions", Icon: LineH3Missions },
   // H3's Markets row, under desktop's name, with H3's glyph.
   { destination: "watchlist", label: "Watchlist", Icon: LineH3Markets },
-  // Desktop's own Market overview (feature 6), directly under the Watchlist.
-  { destination: "marketOverview", label: "Overview", Icon: LineH3Overview },
+  // Desktop's own Market overview (feature 6), directly under the Watchlist,
+  // named as its page title and crumb name it.
+  { destination: "marketOverview", label: "Market overview", Icon: LineH3Overview },
   { destination: "portfolio", label: "Portfolio", Icon: LineH3Portfolio },
   // H3's Activity row, under desktop's name: Agent Scan's full feed.
   { destination: "agentScan", label: "Agent Scan", Icon: LineH3Activity },
