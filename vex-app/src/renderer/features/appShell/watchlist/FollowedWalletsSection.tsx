@@ -1,18 +1,23 @@
 /**
  * The Watchlist page's "Followed wallets" section: one row per followed
  * address with its read status, its last activity (linked to the chain's
- * explorer) and Unfollow, then the follow form. Following only reads public
- * activity; nothing here signs or sends.
+ * explorer) and Unfollow, then the follow form. The first read stands as
+ * cover rows; a read that fails says so with Retry. Following only reads
+ * public activity; nothing here signs or sends.
  */
 
-import { useState, type JSX } from "react";
+import type { JSX } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FollowedWalletDto } from "@shared/schemas/followed-wallets.js";
 import { alertChainName, shortWalletAddress, walletActivitySentence } from "@shared/alerts-copy.js";
 import { explorerTxUrl } from "@shared/explorer-links.js";
 import { invalidateFollowedWallets, useFollowedWallets } from "../../../lib/api/followed-wallets.js";
 import { StatusMark } from "../screens/agent-scan/StatusMark.js";
+import { CoverRows, PageLoading } from "../screens/PageLoading.js";
+import { LoadFailedBlock } from "../screens/RefreshNotice.js";
 import { FollowWalletForm } from "./FollowWalletForm.js";
+import { RowErrorLine } from "./RowErrorLine.js";
+import { useRowAction } from "./useRowAction.js";
 
 export const FOLLOWED_WALLETS_PRIVACY =
   "Each address you follow is checked about every 5 minutes, and only with that chain's own explorer or RPC. Following never signs, sends or approves anything.";
@@ -39,12 +44,18 @@ export function FollowedWalletsSection(): JSX.Element | null {
           </span>
         ) : null}
       </div>
-      {result === undefined ? (
-        <p className="vex-mk__note">Loading…</p>
-      ) : !result.ok ? (
-        <p className="vex-mk__note" role="alert">
-          {result.error.message}
-        </p>
+      {result === undefined && !query.isError ? (
+        // The first read in the section's shape: the word over cover rows.
+        <PageLoading label="Reading your followed wallets…">
+          <CoverRows rows={2} />
+        </PageLoading>
+      ) : result === undefined || !result.ok ? (
+        <LoadFailedBlock
+          scope="Followed wallets"
+          text="Couldn't load your followed wallets."
+          detail={result?.ok === false ? result.error.message : undefined}
+          onRetry={query.refetch}
+        />
       ) : (
         <>
           {result.data.wallets.length === 0 ? (
@@ -77,21 +88,18 @@ export function FollowedWalletsSection(): JSX.Element | null {
 
 function WalletRow({ wallet }: { readonly wallet: FollowedWalletDto }): JSX.Element {
   const queryClient = useQueryClient();
-  const [removing, setRemoving] = useState(false);
+  const name = wallet.label ?? shortWalletAddress(wallet.address);
+  const unfollow = useRowAction(() => window.vex.followedWallets.unfollow({ walletId: wallet.id }), {
+    thrown: `Couldn't unfollow ${name}. Try again.`,
+    onDone: () => invalidateFollowedWallets(queryClient),
+  });
   const activity = wallet.latestActivity;
   const link = activity === null ? null : explorerTxUrl(wallet.chain, activity.latest);
-  const unfollow = (): void => {
-    setRemoving(true);
-    void window.vex.followedWallets.unfollow({ walletId: wallet.id }).then(() => {
-      setRemoving(false);
-      void invalidateFollowedWallets(queryClient);
-    });
-  };
   return (
     <div className="vex-mk__item" data-testid="followed-wallet-row" data-wallet-id={wallet.id}>
       <div className="vex-mk__row">
         <span className="vex-mk__name">
-          <span className="vex-mk__label">{wallet.label ?? shortWalletAddress(wallet.address)}</span>
+          <span className="vex-mk__label">{name}</span>
           <span className="vex-mk__sub">
             {alertChainName(wallet.chain)} · <span className="font-mono">{shortWalletAddress(wallet.address)}</span>
           </span>
@@ -103,11 +111,18 @@ function WalletRow({ wallet }: { readonly wallet: FollowedWalletDto }): JSX.Elem
           />
         </span>
         <span className="vex-mk__keys">
-          <button type="button" className="vex-mk__key" onClick={unfollow} disabled={removing}>
+          <button
+            type="button"
+            className="vex-mk__key"
+            onClick={unfollow.start}
+            disabled={unfollow.busy}
+            aria-busy={unfollow.busy}
+          >
             Unfollow
           </button>
         </span>
       </div>
+      <RowErrorLine words={unfollow.error} testId="followed-wallet-error" />
       {activity === null ? null : (
         <p className="vex-mk__note" data-testid="followed-wallet-activity">
           {walletActivitySentence(activity)}{" "}

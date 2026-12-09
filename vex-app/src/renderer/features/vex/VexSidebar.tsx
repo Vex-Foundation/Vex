@@ -58,7 +58,7 @@
  * ones.
  */
 
-import { useEffect, useRef, type JSX } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from "react";
 import { LineBack } from "../../components/icons/line/index.js";
 import { cn } from "../../lib/utils.js";
 import { useLighterAnalysisStore } from "../../stores/lighterAnalysisStore.js";
@@ -66,6 +66,7 @@ import { useUiStore, vexPageClass } from "../../stores/uiStore.js";
 import { BookInspectPanel } from "../appShell/book/inspect/BookInspectPanel.js";
 import { useToolInspectStore } from "../appShell/book/inspect/inspect-store.js";
 import { LighterChatRail } from "../appShell/lighterTrading/LighterChatRail.js";
+import { TranscriptViewInsetContext } from "../appShell/SessionTranscript/transcriptViewInset.js";
 import { useAllMissions, useVexPresence } from "./useVexPresence.js";
 import { VexConsoleTop } from "./VexConsole.js";
 import { VexColumnBody } from "./VexColumn.js";
@@ -292,8 +293,11 @@ function VexSidebarContent({
 /**
  * The desk's column (the approved desk plate, unchanged by D2): the
  * console's top block, her section laid over it, and the desk chat under
- * her strip; her open section covers its top and moves nothing in it
- * (section 3.6).
+ * her strip. While her section is open the chat's view starts at her foot
+ * (section 3.6): the desk passes her overhang to the transcript's scroll
+ * model as its view inset (`useDeskViewInset`), so a send, a landing on the
+ * head or a jump puts its row below her, and opening or closing her moves
+ * nothing on screen.
  */
 function VexDeskBody({
   plate,
@@ -305,14 +309,60 @@ function VexDeskBody({
   readonly presence: ReturnType<typeof useVexPresence>;
 }): JSX.Element {
   const missions = useAllMissions();
+  const deskRef = useRef<HTMLDivElement | null>(null);
+  const inset = useDeskViewInset(deskRef, plate);
   return (
     <>
       <VexConsoleTop needsYou={presence.needsYou} missions={missions} />
       <VexPortraitPlate state={presence.state} open={plate} onHide={onHide} />
-      <div data-vex-area="vex-desk-chat" className="vex-vs__desk">
+      <div ref={deskRef} data-vex-area="vex-desk-chat" data-vex-view-inset={inset} className="vex-vs__desk">
         <div ref={setVexSidebarSlot} data-vex-area="vex-sidebar-slot" className="vex-vs__slot" />
-        <LighterChatRail />
+        <TranscriptViewInsetContext.Provider value={inset}>
+          <LighterChatRail />
+        </TranscriptViewInsetContext.Provider>
       </div>
     </>
   );
+}
+
+/**
+ * Her overhang on the desk chat, in px: how far her open section reaches
+ * below the top of the chat's view (her section's foot less the chat's top
+ * under the strip: 216 less 56 from a 1024 window up, 132 less 56 under),
+ * measured, so a zoom or a new size needs no number here. 0 while she is
+ * folded. Measured in a layout effect, so the transcript takes the new inset
+ * in the same frame her choice changes, before anything paints.
+ */
+function useDeskViewInset(deskRef: RefObject<HTMLDivElement | null>, open: boolean): number {
+  const [inset, setInset] = useState(0);
+  useLayoutEffect(() => {
+    const desk = deskRef.current;
+    if (desk === null) return;
+    const measure = (): void => {
+      setInset(open ? deskOverhang(desk) : 0);
+    };
+    measure();
+    if (!open || typeof ResizeObserver === "undefined") return;
+    const section = kimmSectionOf(desk);
+    const observer = new ResizeObserver(measure);
+    observer.observe(desk);
+    if (section !== null) observer.observe(section);
+    return () => {
+      observer.disconnect();
+    };
+  }, [deskRef, open]);
+  return inset;
+}
+
+function kimmSectionOf(desk: HTMLElement): HTMLElement | null {
+  return desk.parentElement?.querySelector<HTMLElement>('[data-vex-area="kimm-section"]') ?? null;
+}
+
+/** Her section's foot below the chat's own top (the desk under its strip padding), whole px. */
+function deskOverhang(desk: HTMLElement): number {
+  const section = kimmSectionOf(desk);
+  if (section === null) return 0;
+  const padding = Number.parseFloat(getComputedStyle(desk).paddingTop);
+  const viewTop = desk.getBoundingClientRect().top + (Number.isFinite(padding) ? padding : 0);
+  return Math.max(0, Math.round(section.getBoundingClientRect().bottom - viewTop));
 }

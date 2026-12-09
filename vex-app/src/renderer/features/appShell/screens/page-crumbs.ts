@@ -1,6 +1,6 @@
 /**
  * What a page is called, and where it sits: the title bar's left cell names
- * the open page and, for a subpage, its crumb ("Portfolio / Agent Scan",
+ * the open page and, for a subpage, its crumb ("Portfolio / All assets",
  * "Portfolio / All assets / USD Coin history"), each parent a link up to it
  * (docs/design/R3-MINIMAL.md sections 3 and 9.2). The page itself draws no
  * crumb and no close row: its content starts right under the title bar.
@@ -105,15 +105,16 @@ export function titleBarPageOf(route: ShellRoute): PageTitle | null {
     case "watchlist":
       return { name: "Watchlist", parents: [] };
     case "marketOverview":
-      return { name: "Market overview", parents: [] };
+      return { name: "Overview", parents: [] };
     case "vexCloudFunding":
       return { name: "Vex Inference funds", parents: [] };
     case "needsYou":
       return { name: "Needs you", parents: [] };
     case "settings":
       return { name: "Settings", parents: [] };
+    // A nav row of its own (H3-DESKTOP.md section 4.6), so no parent.
     case "agentScan":
-      return { name: "Agent Scan", parents: [PORTFOLIO_CRUMB] };
+      return { name: "Agent Scan", parents: [] };
     case "assets":
       return { name: assetsPageName(assetsRouteScope(route)), parents: [PORTFOLIO_CRUMB] };
     case "tokenHistory": {

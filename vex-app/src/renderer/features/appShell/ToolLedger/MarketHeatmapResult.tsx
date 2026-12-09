@@ -65,7 +65,7 @@ export function MarketHeatmapResult({ result }: { readonly result: MarketHeatmap
         </ol>
       )}
       {more > 0 ? (
-        <p className="mt-2 text-[12px] text-ink-tertiary">{`${String(more)} more in the reply's data; the Market overview page draws them all.`}</p>
+        <p className="mt-2 text-[12px] text-ink-tertiary">{`${String(more)} more in the reply's data; the Overview page draws them all.`}</p>
       ) : null}
       <CardVenueLine venues={result.venues} />
       <p className="mt-3 text-[12px] leading-[1.45] text-ink-tertiary">

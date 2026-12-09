@@ -12,7 +12,7 @@
  * which one the app uses.
  */
 
-import { useEffect, useId, useMemo, useRef, useState, type JSX } from "react";
+import { useEffect, useId, useMemo, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import {
   DISPLAY_NAME_MAX_LENGTH,
   DISPLAY_NAME_RULE_MESSAGE,
@@ -21,6 +21,7 @@ import {
 import { Button } from "../../../../components/ui/button.js";
 import { Input } from "../../../../components/ui/input.js";
 import { useSetUserProfile, useUserProfile } from "../../../../lib/api/user-profile.js";
+import { cn } from "../../../../lib/utils.js";
 import { deviceTimeZone, listTimeZones, searchTimeZones, timeZoneLabel } from "./time-zones.js";
 
 export function ProfileSection(): JSX.Element {
@@ -31,11 +32,19 @@ export function ProfileSection(): JSX.Element {
   return (
     <div className="vex-prefs__list" data-vex-settings-profile>
       <NameRow storedName={loaded === null ? undefined : (loaded.displayName ?? null)} />
-      <ZoneRow storedZone={loaded === null ? undefined : (loaded.timezone ?? null)} />
+      <ZoneRow storedZone={loaded === null ? undefined : (loaded.timezone ?? null)} readFailed={loadFailed} />
       {loadFailed ? (
-        <p role="status" className="vex-set__note">
-          Could not read your profile. Reopen this section to retry.
-        </p>
+        <div role="status" className="vex-set__note flex items-center gap-3" data-vex-profile-load-failed>
+          <span>Could not read your profile.</span>
+          <Button
+            variant="quiet"
+            size="sm"
+            disabled={profileQuery.isFetching}
+            onClick={() => void profileQuery.refetch()}
+          >
+            {profileQuery.isFetching ? "Retrying…" : "Retry"}
+          </Button>
+        </div>
       ) : null}
     </div>
   );
@@ -123,12 +132,27 @@ function NameRow({ storedName }: { readonly storedName: string | null | undefine
   );
 }
 
-/** `storedZone` is `undefined` until the profile loads, `null` when following this device. */
-function ZoneRow({ storedZone }: { readonly storedZone: string | null | undefined }): JSX.Element {
+/**
+ * `storedZone` is `undefined` until the profile loads, `null` when following
+ * this device.
+ *
+ * The search is a combobox over a listbox, as `LighterMarketField`: focus
+ * stays in the field, the active zone is its `aria-activedescendant`,
+ * ArrowUp and ArrowDown move, Enter chooses, Escape closes the list.
+ */
+function ZoneRow({
+  storedZone,
+  readFailed,
+}: {
+  readonly storedZone: string | null | undefined;
+  readonly readFailed: boolean;
+}): JSX.Element {
   const setProfile = useSetUserProfile();
   const searchId = useId();
   const listId = useId();
   const [query, setQuery] = useState("");
+  const [open, setOpen] = useState(true);
+  const [activeIndex, setActiveIndex] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
   const zones = useMemo(() => listTimeZones(), []);
   const device = useMemo(() => deviceTimeZone(), []);
@@ -136,6 +160,9 @@ function ZoneRow({ storedZone }: { readonly storedZone: string | null | undefine
   const saving = setProfile.isPending;
   const loaded = storedZone !== undefined;
   const chosen = storedZone ?? null;
+  const showList = open && matches.length > 0;
+
+  useEffect(() => setActiveIndex(0), [query]);
 
   const choose = async (zone: string | null): Promise<void> => {
     if (!loaded || saving || zone === chosen) return;
@@ -146,7 +173,26 @@ function ZoneRow({ storedZone }: { readonly storedZone: string | null | undefine
       return;
     }
     setQuery("");
+    setOpen(true);
     setMessage(zone === null ? "Saved. Vex follows this device's time zone." : `Saved. Vex states times in ${timeZoneLabel(zone)}.`);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
+    if (!showList) return;
+    if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.min(matches.length - 1, index + 1));
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setActiveIndex((index) => Math.max(0, index - 1));
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const zone = matches[activeIndex];
+      if (zone !== undefined) void choose(zone);
+    } else if (event.key === "Escape") {
+      event.preventDefault();
+      setOpen(false);
+    }
   };
 
   return (
@@ -157,7 +203,9 @@ function ZoneRow({ storedZone }: { readonly storedZone: string | null | undefine
         </label>
         <p className="vex-pref__help" data-vex-profile-zone-current>
           {!loaded
-            ? "-"
+            ? readFailed
+              ? "Your time zone could not be read."
+              : "Loading your time zone…"
             : chosen === null
               ? `This device's time zone (${timeZoneLabel(device)}).`
               : `${timeZoneLabel(chosen)}. Vex states local times in this zone.`}
@@ -180,32 +228,41 @@ function ZoneRow({ storedZone }: { readonly storedZone: string | null | undefine
           placeholder="Search a city or zone"
           autoComplete="off"
           role="combobox"
-          aria-expanded={matches.length > 0}
+          aria-expanded={showList}
           aria-controls={listId}
           aria-autocomplete="list"
+          aria-activedescendant={showList ? `${listId}-${String(activeIndex)}` : undefined}
           disabled={!loaded || saving}
           value={query}
           onChange={(event) => {
             setMessage(null);
+            setOpen(true);
             setQuery(event.target.value);
           }}
+          onKeyDown={onKeyDown}
         />
-        {matches.length > 0 ? (
+        {showList ? (
           <ul id={listId} role="listbox" aria-label="Time zones" className="flex w-[220px] flex-col">
-            {matches.map((zone) => (
-              <li key={zone} role="option" aria-selected={zone === chosen}>
-                <button
-                  type="button"
-                  className="w-full px-2 py-1 text-left text-[14px] text-ink-primary hover:bg-surface-field"
-                  disabled={saving}
-                  onClick={() => void choose(zone)}
-                >
-                  {timeZoneLabel(zone)}
-                </button>
+            {matches.map((zone, index) => (
+              <li
+                key={zone}
+                id={`${listId}-${String(index)}`}
+                role="option"
+                aria-selected={index === activeIndex}
+                aria-disabled={saving || undefined}
+                data-vex-zone-chosen={zone === chosen ? "true" : undefined}
+                onClick={() => void choose(zone)}
+                onMouseEnter={() => setActiveIndex(index)}
+                className={cn(
+                  "cursor-pointer px-2 py-1 text-left text-[14px] text-ink-primary",
+                  index === activeIndex && "bg-interactive-hover outline outline-2 -outline-offset-2 outline-focus",
+                )}
+              >
+                {timeZoneLabel(zone)}
               </li>
             ))}
           </ul>
-        ) : query.trim() !== "" ? (
+        ) : open && query.trim() !== "" ? (
           <p className="vex-pref__help">No zone matches.</p>
         ) : null}
         <Button

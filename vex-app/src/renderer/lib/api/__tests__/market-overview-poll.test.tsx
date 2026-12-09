@@ -7,10 +7,11 @@ import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Result } from "@shared/ipc/result.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
-import { OVERVIEW_POLL_MS, useOverviewPoll } from "../market-overview.js";
+import { OVERVIEW_POLL_MS, OVERVIEW_READ_CUT_OFF, useOverviewPoll } from "../market-overview.js";
 
 interface Pending {
   readonly resolve: (value: Result<string>) => void;
+  readonly reject: () => void;
   cancelled: boolean;
 }
 
@@ -20,13 +21,19 @@ function fakeReader() {
   let maxOpen = 0;
   const read = vi.fn((): AbortableInvocation<string> => {
     let resolve: (value: Result<string>) => void = () => undefined;
-    const promise = new Promise<Result<string>>((r) => {
+    let reject: (reason: unknown) => void = () => undefined;
+    const promise = new Promise<Result<string>>((r, j) => {
       resolve = r;
+      reject = j;
     });
     const entry: Pending = {
       resolve: (value) => {
         open -= 1;
         resolve(value);
+      },
+      reject: () => {
+        open -= 1;
+        reject(new Error("torn down"));
       },
       cancelled: false,
     };
@@ -192,5 +199,110 @@ describe("useOverviewPoll", () => {
       vi.advanceTimersByTime(OVERVIEW_POLL_MS * 2);
     });
     expect(reader.read).not.toHaveBeenCalled();
+  });
+});
+
+function refused(message: string): Result<string> {
+  return {
+    ok: false,
+    error: {
+      code: "internal.unexpected",
+      domain: "market",
+      message,
+      retryable: true,
+      userActionable: false,
+      redacted: true,
+      correlationId: "11111111-1111-4111-8111-111111111111",
+    },
+  };
+}
+
+async function fail(entry: Pending | undefined, message: string): Promise<void> {
+  await act(async () => {
+    entry?.resolve(refused(message));
+    await Promise.resolve();
+  });
+}
+
+describe("useOverviewPoll - a failed refresh", () => {
+  it("keeps the last good answer when a later read is refused, names the failure, and clears it on the next good read", async () => {
+    const now = vi.fn(() => 1_000);
+    const reader = fakeReader();
+    const { result } = renderHook(() => useOverviewPoll("movers:merged", reader.read, { now }));
+    await settle(reader.pending[0], "first");
+    now.mockReturnValue(61_000);
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_POLL_MS);
+    });
+    await fail(reader.pending[1], "OKX timed out");
+    expect(result.current.result).toEqual({ ok: true, data: "first" });
+    expect(result.current.settledAt).toBe(1_000);
+    expect(result.current.refreshFailed).toEqual({ message: "OKX timed out", at: 61_000 });
+    expect(result.current.reading).toBe(false);
+
+    // The poll goes on, and a good read clears the failure.
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_POLL_MS);
+    });
+    await settle(reader.pending[2], "second");
+    expect(result.current.result).toEqual({ ok: true, data: "second" });
+    expect(result.current.refreshFailed).toBeNull();
+  });
+
+  it("keeps the last good answer when a read is cut off, and says so", async () => {
+    const reader = fakeReader();
+    const { result } = renderHook(() => useOverviewPoll("heatmap:merged", reader.read));
+    await settle(reader.pending[0], "first");
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_POLL_MS);
+    });
+    await act(async () => {
+      reader.pending[1]?.reject();
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(result.current.result).toEqual({ ok: true, data: "first" });
+    expect(result.current.refreshFailed?.message).toBe(OVERVIEW_READ_CUT_OFF);
+  });
+
+  it("with nothing good yet, holds the refused answer itself", async () => {
+    const reader = fakeReader();
+    const { result } = renderHook(() => useOverviewPoll("movers:merged", reader.read));
+    await fail(reader.pending[0], "Every venue failed");
+    expect(result.current.result).toEqual(refused("Every venue failed"));
+    expect(result.current.refreshFailed?.message).toBe("Every venue failed");
+  });
+
+  it("starts a new view clean, never borrowing the old view's figures or failure", async () => {
+    const reader = fakeReader();
+    const { result, rerender } = renderHook(({ view }) => useOverviewPoll(view, reader.read), {
+      initialProps: { view: "movers:merged" },
+    });
+    await settle(reader.pending[0], "first");
+    await act(async () => {
+      vi.advanceTimersByTime(OVERVIEW_POLL_MS);
+    });
+    await fail(reader.pending[1], "OKX timed out");
+    rerender({ view: "movers:okx" });
+    expect(result.current.result).toBeUndefined();
+    expect(result.current.refreshFailed).toBeNull();
+  });
+
+  it("refresh answers when the read it starts has settled", async () => {
+    const reader = fakeReader();
+    const { result } = renderHook(() => useOverviewPoll("movers:merged", reader.read));
+    await fail(reader.pending[0], "boom");
+    let done = false;
+    await act(async () => {
+      void result.current.refresh().then(() => {
+        done = true;
+      });
+      await Promise.resolve();
+    });
+    expect(reader.read).toHaveBeenCalledTimes(2);
+    expect(done).toBe(false);
+    await settle(reader.pending[1], "back");
+    expect(done).toBe(true);
+    expect(result.current.refreshFailed).toBeNull();
   });
 });

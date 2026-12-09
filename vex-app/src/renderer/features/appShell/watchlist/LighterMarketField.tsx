@@ -14,6 +14,7 @@
 import { useEffect, useId, useState, type JSX, type KeyboardEvent } from "react";
 import { lighterEnvironmentLabel } from "@shared/alerts-copy.js";
 import { cn } from "../../../lib/utils.js";
+import { Input } from "../../../components/ui/input.js";
 import { useLighterAlertMarkets, type LighterAlertMarket } from "../../../lib/api/alerts.js";
 
 /** At most this many matches are listed; typing narrows the rest. */
@@ -90,7 +91,7 @@ export function LighterMarketField({
 
   return (
     <div className="relative flex flex-col gap-1.5">
-      <input
+      <Input
         id={inputId}
         type="text"
         role="combobox"
@@ -111,7 +112,7 @@ export function LighterMarketField({
         onKeyDown={onKeyDown}
         placeholder="Market, e.g. BTC or ETH/USDC"
         data-testid="watchlist-add-market"
-        className="h-10 border border-rule bg-surface-field px-3 font-mono text-[13px] text-ink-primary outline-none focus:border-accent-primary"
+        className="h-10 font-mono text-[13px]"
       />
 
       {picked !== null ? (

@@ -182,7 +182,7 @@ describe("the nav", () => {
     expect(useUiStore.getState().shellRoute.kind).toBe("watchlist");
     expect(navRow("Watchlist").getAttribute("aria-current")).toBe("page");
 
-    // Market overview sits directly under it, and selects its own row.
+    // Overview sits directly under it, and selects its own row.
     fireEvent.click(navRow("Overview"));
     expect(useUiStore.getState().shellRoute.kind).toBe("marketOverview");
     expect(navRow("Overview").getAttribute("aria-current")).toBe("page");
@@ -264,6 +264,129 @@ describe("the nav", () => {
     fireEvent.click(navRow("Chat"));
     expect(useUiStore.getState().sessionModeFilter).toBe("all");
     expect(screen.getByRole("button", { name: "New chat" })).not.toBeNull();
+  });
+});
+
+/**
+ * A window whose height `matchMedia` answers from `height`, telling the
+ * listeners of a query when a resize crosses it, as the browser does.
+ */
+function stubWindowHeight(initial: number): { readonly resize: (height: number) => void; readonly restore: () => void } {
+  let height = initial;
+  const queries: { readonly max: number; readonly listeners: Set<EventListenerOrEventListenerObject> }[] = [];
+  const original = window.matchMedia;
+  window.matchMedia = (query: string): MediaQueryList => {
+    const max = Number(/max-height:\s*(\d+)px/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY);
+    const entry = { max, listeners: new Set<EventListenerOrEventListenerObject>() };
+    queries.push(entry);
+    const list: MediaQueryList = {
+      get matches() {
+        return height <= entry.max;
+      },
+      media: query,
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
+        if (listener !== null) entry.listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
+        if (listener !== null) entry.listeners.delete(listener);
+      },
+      dispatchEvent: () => false,
+    };
+    return list;
+  };
+  return {
+    resize: (next) => {
+      height = next;
+      act(() => {
+        for (const entry of queries) {
+          for (const listener of entry.listeners) {
+            const change = new Event("change");
+            if (typeof listener === "function") listener(change);
+            else listener.handleEvent(change);
+          }
+        }
+      });
+    },
+    restore: () => {
+      window.matchMedia = original;
+    },
+  };
+}
+
+describe("the nav on a short window (H3-DESKTOP.md section 4.6)", () => {
+  const rowNames = (): (string | null)[] =>
+    within(nav())
+      .getAllByRole("button")
+      .filter((button) => !button.hasAttribute("data-vex-nav-fold"))
+      .map((button) => button.textContent);
+
+  it("stands whole, with no fold key, on a tall window", () => {
+    const height = stubWindowHeight(900);
+    try {
+      renderSidebar();
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds to the current page's row with an unfold key under 820 high", () => {
+    const height = stubWindowHeight(768);
+    try {
+      useUiStore.setState({ shellRoute: { kind: "watchlist", origin: null } });
+      renderSidebar();
+      expect(rowNames()).toEqual(["Watchlist"]);
+      expect(nav().getAttribute("data-folded")).toBe("true");
+      const key = screen.getByRole("button", { name: "Show every page" });
+      expect(key.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("keeps a person's unfold until the window grows past 820, then folds on the next short window", () => {
+    const height = stubWindowHeight(720);
+    try {
+      renderSidebar();
+      expect(rowNames()).toEqual(["Chat"]);
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      expect(rowNames()).toHaveLength(10);
+      expect(screen.getByRole("button", { name: "Show Chat alone" }).getAttribute("aria-expanded")).toBe("true");
+
+      // Still short: the unfold holds.
+      height.resize(760);
+      expect(rowNames()).toHaveLength(10);
+
+      // Tall: no fold at all.
+      height.resize(900);
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+
+      // Short again: folded by default once more.
+      height.resize(720);
+      expect(rowNames()).toEqual(["Chat"]);
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds with the key again, and the rail keeps every key", () => {
+    const height = stubWindowHeight(720);
+    try {
+      const { rerender } = renderSidebar();
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show Chat alone" }));
+      expect(rowNames()).toEqual(["Chat"]);
+      rerender(true);
+      expect(within(nav()).getAllByRole("button")).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
   });
 });
 

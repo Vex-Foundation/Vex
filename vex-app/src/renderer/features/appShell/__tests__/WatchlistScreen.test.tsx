@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import { announceOnWatchlist } from "../../../lib/api/alerts.js";
 import { WatchlistPage } from "../screens/WatchlistScreen.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -221,9 +222,111 @@ describe("WatchlistPage", () => {
     await waitFor(() => expect(alerts.acknowledgeFired).toHaveBeenCalledWith({ alertIds: [FIRED_ID], clear: true }));
   });
 
+  it("puts the fired time under the words and states the price once", async () => {
+    renderPage();
+    const row = await screen.findByTestId("watchlist-fired-row");
+    const text = row.textContent ?? "";
+    expect(text.split("3325.2")).toHaveLength(2);
+    const time = within(row).getByTestId("watchlist-fired-time");
+    expect(time.textContent).toBe("12:00 UTC, 24 Oct");
+    // The sentence and the time share one text block, the time after the words.
+    const block = time.parentElement;
+    expect(block?.className).toContain("vex-mk__fired");
+    expect(block?.firstElementChild?.textContent).toBe("WETH on Base fell 5%, at $3325.2.");
+    expect(block?.lastElementChild).toBe(time);
+  });
+
+  it("draws the follow and alert fields as the kit Input, figures in mono", async () => {
+    renderPage();
+    const token = await screen.findByTestId("watchlist-add-address");
+    fireEvent.click(screen.getByRole("button", { name: "Set alert" }));
+    const value = screen.getByTestId("watchlist-alert-value");
+    const note = screen.getByLabelText("Note (optional)");
+    for (const field of [token, value, note]) {
+      expect(field.className).toContain("border-line-input");
+      expect(field.className).toContain("h-10");
+    }
+    expect(token.className).toContain("font-mono");
+    expect(value.className).toContain("font-mono");
+    // The combobox keeps its role and list wiring through the primitive.
+    expect(token.getAttribute("role")).toBe("combobox");
+    expect(token.getAttribute("aria-autocomplete")).toBe("list");
+  });
+
   it("says what an alert is not", async () => {
     renderPage();
     expect((await screen.findByTestId("watchlist-footnote")).textContent).toContain("it never trades");
+  });
+});
+
+describe("WatchlistPage - a row key that fails says so", () => {
+  const IPC_ERROR = {
+    ok: false,
+    error: {
+      code: "internal.unexpected",
+      domain: "alerts",
+      message: "The alerts store could not be reached.",
+      retryable: true,
+      userActionable: false,
+      redacted: true,
+      correlationId: "11111111-1111-4111-8111-111111111111",
+    },
+  };
+
+  it("Remove shows the engine's refusal under the row, keeps the row and frees the key", async () => {
+    alerts.editWatchlist.mockResolvedValue({
+      ok: true,
+      data: { ok: false, reason: "not_found", message: "WETH on Base is not on your watchlist." },
+    });
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    const remove = within(row).getByRole("button", { name: "Remove" });
+    fireEvent.click(remove);
+    const line = await within(row).findByTestId("watchlist-row-error");
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent).toBe("WETH on Base is not on your watchlist.");
+    expect(line.querySelector("[data-s='error']")).not.toBeNull();
+    expect(remove).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-row")).toBe(row);
+    expect(alerts.getWatchlist).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancel that rejects re-enables the key and says it could not cancel", async () => {
+    alerts.cancelPriceAlert.mockRejectedValue(new Error("bridge gone"));
+    renderPage();
+    const row = await screen.findByTestId("watchlist-active-row");
+    const cancel = within(row).getByRole("button", { name: "Cancel" });
+    fireEvent.click(cancel);
+    expect(cancel).toHaveProperty("disabled", true);
+    expect((await screen.findByTestId("watchlist-active-error")).textContent).toBe(
+      "Couldn't cancel the WETH alert. Try again.",
+    );
+    expect(cancel).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-active-row")).toBeTruthy();
+  });
+
+  it("Clear and Clear all show an IPC failure by its message and keep the fired row", async () => {
+    alerts.acknowledgeFired.mockResolvedValue(IPC_ERROR);
+    renderPage();
+    const row = await screen.findByTestId("watchlist-fired-row");
+    fireEvent.click(within(row).getByRole("button", { name: "Clear" }));
+    expect((await screen.findByTestId("watchlist-fired-row-error")).textContent).toBe(
+      "The alerts store could not be reached.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect((await screen.findByTestId("watchlist-fired-error")).textContent).toBe(
+      "The alerts store could not be reached.",
+    );
+    expect(screen.getByRole("button", { name: "Clear all" })).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-fired-row")).toBeTruthy();
+  });
+
+  it("a Remove that goes through refreshes the list", async () => {
+    alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "remove", assetKey: `base:${WETH}` } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(alerts.getWatchlist).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("watchlist-row-error")).toBeNull();
   });
 });
 
@@ -288,6 +391,17 @@ describe("WatchlistPage - Cloud's built watchlist as the plate (owner decision 2
     alerts.getWatchlist.mockResolvedValue({ ok: true, data: SNAPSHOT });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
+describe("WatchlistPage - what fires while it is open", () => {
+  it("says the sentence politely in place of a toast", async () => {
+    renderPage();
+    await screen.findByText("$3500.25");
+    act(() => announceOnWatchlist("WETH on Base rose 5%, at $3680."));
+    const said = screen.getByTestId("watchlist-announcer");
+    expect(said.getAttribute("aria-live")).toBe("polite");
+    expect(said.textContent).toBe("WETH on Base rose 5%, at $3680.");
   });
 });
 
@@ -394,7 +508,6 @@ describe("WatchlistPage - Lighter markets", () => {
     const fired = await screen.findAllByTestId("watchlist-fired-row");
     const text = fired.map((row) => row.textContent ?? "").join(" ");
     expect(text).toContain("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
-    expect(text).toContain("· 100012.5 USDG");
     expect(text).not.toContain("$100012.5");
   });
 

@@ -92,9 +92,15 @@ vi.mock("../../../lib/api/sessions.js", async (importOriginal) => ({
   useSession: () => ({ data: undefined }),
   useSessionsList: () => ({ data: undefined, isError: false }),
 }));
-vi.mock("../../appShell/lighterTrading/LighterChatRail.js", () => ({
-  LighterChatRail: () => <div data-testid="desk-chat" />,
-}));
+vi.mock("../../appShell/lighterTrading/LighterChatRail.js", async () => {
+  // The desk chat reads its view inset from the transcript's context; the
+  // stand-in shows the value it was given.
+  const { useContext } = await import("react");
+  const { TranscriptViewInsetContext } = await import("../../appShell/SessionTranscript/transcriptViewInset.js");
+  return {
+    LighterChatRail: () => <div data-testid="desk-chat" data-inset={useContext(TranscriptViewInsetContext)} />,
+  };
+});
 
 const { VexSidebar } = await import("../VexSidebar.js");
 const { useVexSidebarSlot } = await import("../vex-sidebar-slot.js");
@@ -216,7 +222,7 @@ describe("VexSidebar, the page strip (H3-DESKTOP.md section 1.9)", () => {
     expect(line?.querySelector("[data-vex-area='vex-strip-missions']")?.textContent).toBe(
       "1 mission running on Mainnet",
     );
-    expect(within(line ?? sidebar()).getByRole("button", { name: "Open activity" })).not.toBeNull();
+    expect(within(line ?? sidebar()).getByRole("button", { name: "Open Agent Scan" })).not.toBeNull();
     // Nothing of her column stands: no Needs you section, no plate.
     expect(area("vex-needs-you")).toBeNull();
     expect(document.querySelector("[data-vex-k2]")).toBeNull();
@@ -271,7 +277,7 @@ describe("VexSidebar, open (D2's column)", () => {
     expect(top?.querySelector("[data-vex-area='vex-needs-you']")?.textContent).toContain("Nothing needs you.");
     expect(top?.querySelector("[data-vex-area='vex-missions']")?.textContent).toBe("1 mission running on Mainnet");
     const foot = area("vex-column-foot");
-    expect(within(foot ?? sidebar()).getByRole("button", { name: "Open activity" })).not.toBeNull();
+    expect(within(foot ?? sidebar()).getByRole("button", { name: "Open Agent Scan" })).not.toBeNull();
 
     // Her bars are the panel's foot strip, a display with no words.
     const bars = area("vex-column-bars");
@@ -381,7 +387,7 @@ describe("VexSidebar, hidden in a chat (D2, section 6.4)", () => {
         <VexSidebar open onHide={() => {}} />
       </>,
     );
-    const inside = within(sidebar()).getByRole("button", { name: "Open activity" });
+    const inside = within(sidebar()).getByRole("button", { name: "Open Agent Scan" });
     inside.focus();
     act(() => {
       requestVexHide(() => {});
@@ -609,7 +615,7 @@ describe("VexSidebar in Studio: This project", () => {
   it("opens the project's activity from Open activity", () => {
     render(<VexSidebar open onHide={() => {}} />);
     expect(area("vex-open-activity")?.getAttribute("data-vex-activity-scope")).toBe("project");
-    fireEvent.click(screen.getByRole("button", { name: "Open activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Agent Scan" }));
     const route = useUiStore.getState().shellRoute;
     expect(route.kind).toBe("agentScan");
     if (route.kind !== "agentScan") throw new Error("unreachable");
@@ -638,5 +644,34 @@ describe("VexSidebar on the Lighter desk", () => {
     expect(before(area("kimm-section"), chat)).toBe(true);
     expect(area("vex-portrait-plate")).toBeNull();
     expect(screen.queryByRole("switch", { name: "Show avatar" })).toBeNull();
+  });
+
+  it("starts the chat's view at her foot while her section is open: the desk body marks the open inset and hands it to the chat", () => {
+    // Her section's foot at 440, the desk at 224 under its 56 strip: the
+    // overhang is 160 (216 less 56).
+    useUiStore.setState({ runtimeMode: "lighter" });
+    const realRect = Element.prototype.getBoundingClientRect;
+    vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
+      const name = this.getAttribute("data-vex-area");
+      if (name === "kimm-section") return { top: 224, bottom: 440, left: 0, right: 0, width: 0, height: 216, x: 0, y: 224, toJSON: () => ({}) } as DOMRect;
+      if (name === "vex-desk-chat") return { top: 224, bottom: 800, left: 0, right: 0, width: 0, height: 576, x: 0, y: 224, toJSON: () => ({}) } as DOMRect;
+      return realRect.call(this);
+    });
+    const realStyle = window.getComputedStyle.bind(window);
+    vi.spyOn(window, "getComputedStyle").mockImplementation((element: Element, pseudo?: string | null) => {
+      const style = realStyle(element, pseudo);
+      if (element.getAttribute("data-vex-area") !== "vex-desk-chat") return style;
+      return new Proxy(style, {
+        get: (target, key) => (key === "paddingTop" ? "56px" : Reflect.get(target, key) as unknown),
+      });
+    });
+    const { rerender } = render(<VexSidebar open plate stays onHide={() => {}} />);
+    expect(area("vex-desk-chat")?.getAttribute("data-vex-view-inset")).toBe("160");
+    expect(screen.getByTestId("desk-chat").getAttribute("data-inset")).toBe("160");
+    // Folded to her strip: no inset, the chat's view starts under the strip.
+    rerender(<VexSidebar open plate={false} stays onHide={() => {}} />);
+    expect(area("vex-desk-chat")?.getAttribute("data-vex-view-inset")).toBe("0");
+    expect(screen.getByTestId("desk-chat").getAttribute("data-inset")).toBe("0");
+    vi.restoreAllMocks();
   });
 });

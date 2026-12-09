@@ -5,8 +5,9 @@
  *
  * Pins:
  *   - no page: null; a top-level page: its name and no parents;
- *   - Agent Scan and All assets: Portfolio as their parent; a narrowed
- *     register names its scope ("Session assets", "Project assets");
+ *   - Agent Scan: a nav row of its own, so no parent; All assets: Portfolio
+ *     as its parent; a narrowed register names its scope ("Session
+ *     assets", "Project assets");
  *   - the token history: "{name} history" (main-sanitized name, else the
  *     sanitized symbol, else the truncated address), Portfolio always, plus
  *     the register it was opened from, whose crumb goes back to THAT scope
@@ -54,6 +55,8 @@ describe("titleBarPageOf", () => {
       ["portfolio", "Portfolio"],
       ["board", "Board"],
       ["needsYou", "Needs you"],
+      // One name everywhere: the nav row, the page's head and its crumb
+      ["marketOverview", "Overview"],
     ] as const) {
       expect(titleBarPageOf({ kind, origin: null })).toEqual({ name, parents: [] });
     }
@@ -63,10 +66,10 @@ describe("titleBarPageOf", () => {
     });
   });
 
-  it("puts Agent Scan and All assets under Portfolio, and names a narrowed register by its scope", () => {
+  it("names Agent Scan alone, as its nav row does, puts All assets under Portfolio, and names a narrowed register by its scope", () => {
     expect(titleBarPageOf({ kind: "agentScan", origin: null, sessionId: null })).toEqual({
       name: "Agent Scan",
-      parents: [PORTFOLIO_CRUMB],
+      parents: [],
     });
     expect(titleBarPageOf({ kind: "assets", origin: null, sessionId: null })?.name).toBe("All assets");
     expect(titleBarPageOf({ kind: "assets", origin: null, sessionId: SESSION })?.name).toBe(

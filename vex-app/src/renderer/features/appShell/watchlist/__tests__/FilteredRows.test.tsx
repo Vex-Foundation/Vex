@@ -39,6 +39,16 @@ describe("FilteredRows", () => {
     expect(screen.getAllByTestId("row")).toHaveLength(10);
   });
 
+  it("draws its filter as the kit field, at the form's 40 high", () => {
+    mount(names(FILTER_THRESHOLD + 1));
+    const filter = screen.getByTestId("list-filter");
+    // The Input primitive's own stroke and caret, with the page's height.
+    expect(filter.className).toContain("border-line-input");
+    expect(filter.className).toContain("caret-accent-primary");
+    expect(filter.className).toContain("h-10");
+    expect(filter.getAttribute("type")).toBe("search");
+  });
+
   it("shows a filter at 11 rows and narrows them in order", () => {
     mount([...names(9), "BTC perp on Lighter RHC", "1000PEPE perp on Lighter Core"]);
     const filter = screen.getByTestId("list-filter");

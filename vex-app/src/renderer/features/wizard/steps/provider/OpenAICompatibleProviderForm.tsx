@@ -391,7 +391,7 @@ export function OpenAICompatibleProviderForm({
                 void loadModels();
               }}
             >
-              {loading ? "Loading models..." : loaded === null ? "Load models" : "Reload models"}
+              {loading ? "Loading models…" : loaded === null ? "Load models" : "Reload models"}
             </button>
           </div>
           <ModelPicker
@@ -400,6 +400,7 @@ export function OpenAICompatibleProviderForm({
             models={pickerModels}
             loading={loading}
             failed={listError !== null}
+            failedMessage={listError}
             disabled={submitting || advancePending}
             onChange={setModel}
             onRetry={() => {
@@ -408,11 +409,6 @@ export function OpenAICompatibleProviderForm({
             sourceName={preset.displayName}
             noteFor={noteFor}
           />
-          {listError !== null ? (
-            <p className="text-sm text-ink-primary" role="alert" data-vex-provider-list-error="">
-              {listError}
-            </p>
-          ) : null}
           <p className="vex-wz-hint">
             <span>
               {loaded === null

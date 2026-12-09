@@ -19,6 +19,8 @@
  *
  * Migration 108 retired Trench Express, so pools.fun is the only launchpad and
  * the platform selector, its chips and the dialog's platform prop went with it.
+ * Its lane is live in the app (main's handlers and the preload's `poolsLaunch`
+ * are mounted); see `PoolsLaunchLane.tsx` for the one case it is not.
  * The facade is kept rather than collapsed into the lane: it is the stable
  * public name of the launch surface, and a future second launchpad reintroduces
  * the choice HERE, in one place, instead of at every mount site.

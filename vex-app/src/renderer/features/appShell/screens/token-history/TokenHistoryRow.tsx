@@ -12,10 +12,10 @@
  *  - leg token identity goes through the shared token-leg policy
  *    (`lib/token-leg-display.ts`) - a known mint address is the only thing
  *    that authorizes a brand ticker/logo; hostile symbols degrade safely;
- *  - an `estimated` bridge marks BOTH legs `~...` plus one trailing "est." tag,
- *    so a quoted amount never reads as an executed quantity (R14);
- *  - the USD figure is `usdText` untouched: an estimated one keeps its
- *    `~ ... est.` marker, a missing one prints no `$` at all;
+ *  - an `estimated` bridge says "about" on BOTH legs, so a quoted amount
+ *    never reads as an executed quantity (R14);
+ *  - the USD figure is `usdText` untouched: an estimated one reads
+ *    "about $X", a missing one prints no `$` at all;
  *  - explorer links are BUILT from `txRefs` through the shared allowlist
  *    (`txRefUrl`); an unresolved chain id renders no link, never a guess;
  *  - a pending bridge reads "Settling" - or "Status unknown" with "tracking
@@ -34,6 +34,7 @@ import { truncateAddress } from "../../../../lib/format.js";
 import { resolveProtocolMark } from "../../../../lib/protocol-marks.js";
 import { tokenDisplay } from "../../../../lib/token-leg-display.js";
 import { ActivityBadge } from "../../ActivityBadge.js";
+import { USD_ESTIMATE_WORD } from "../agent-scan/agent-scan-display.js";
 import { ScanKind, ScanMeta, ScanState, ScanTxLink } from "../agent-scan/ScanRowParts.js";
 import { BridgeLegs } from "./BridgeLegsDetail.js";
 import {
@@ -70,9 +71,8 @@ function badgeVocabulary(entry: TokenHistoryEntry): {
 
 /**
  * One leg's inline display: optional safe icon + quantity + policy-gated symbol
- * text. When `estimated` (a Q2 bridge quote), a renderable quantity is prefixed
- * `~` so it never reads as a settled quantity (R14) - paired with a single row
- * "est." marker in `EntryRow`.
+ * text. When `estimated` (a Q2 bridge quote), a renderable quantity is said
+ * "about" so it never reads as a settled quantity (R14).
  */
 function LegText({
   token,
@@ -89,7 +89,7 @@ function LegText({
 }): JSX.Element {
   const display = tokenDisplay(token, symbol, localSymbol);
   const quantity = quantityText(amount);
-  const shown = estimated && quantity !== "-" ? `~${quantity}` : quantity;
+  const shown = estimated && quantity !== "-" ? `${USD_ESTIMATE_WORD} ${quantity}` : quantity;
   return (
     <span
       title={display.full ?? undefined}
@@ -148,16 +148,16 @@ export function EntryRow({ entry }: { readonly entry: TokenHistoryEntry }): JSX.
 
   // Primary USD figure (swap/bridge legs; transfers carry no trade
   // economics). Output value leads; input value is the fallback. Carries its
-  // own `usdProvenance` tag (C35): `usdText` renders an `"estimated"` figure
-  // with an explicit `~ ... est.` marker, never as bare execution-time USD.
+  // own `usdProvenance` tag (C35): `usdText` says an `"estimated"` figure as
+  // "about $X", never as bare execution-time USD.
   const usdPrimary =
     entry.kind === "transfer"
       ? null
       : primaryUsdField(entry.input.valueUsd, entry.output.valueUsd);
   const unitPrice = entry.kind === "swap" ? unitPriceText(entry.unitPriceUsd) : null;
   // R14: a bridge whose displayed amounts are the QUOTE (not an independently
-  // verified fill) marks both legs `~...` + a single trailing "est." tag, so a
-  // quoted bridge amount never reads as an executed quantity.
+  // verified fill) says "about" on each leg, so a quoted bridge amount never
+  // reads as an executed quantity.
   const bridgeEstimated = entry.kind === "bridge" && entry.amountBasis === "estimated";
   const hasNativeBound = entry.kind === "swap" && entry.input.amount.basis === "lower_bound";
 
@@ -195,7 +195,6 @@ export function EntryRow({ entry }: { readonly entry: TokenHistoryEntry }): JSX.
                 amount={entry.output.amount}
                 estimated={bridgeEstimated}
               />
-              {bridgeEstimated ? <span className="vex-scan-est">est.</span> : null}
             </>
           )}
         </span>

@@ -50,19 +50,18 @@ describe("the chat's header cells", () => {
     expect(rule(".vex-chat-funds__mark")).toMatch(/text-transform:\s*uppercase;/);
   });
 
-  it("say Main with the hatch under 1280, keeping Mainnet and Real funds for assistive tech", () => {
+  it("say Mainnet with the hatch under 1280, keeping Real funds for assistive tech, never Main", () => {
     const [funds] = cells();
-    const short = funds?.querySelector(".vex-chat-funds__short");
-    expect(short?.textContent).toBe("Main");
-    expect(short?.getAttribute("aria-hidden")).toBe("true");
-    expect(rule(".vex-chat-funds__short")).toMatch(/display:\s*none;/);
+    // No short word: "Main" read like the "Main wallet" label.
+    expect(funds?.querySelector(".vex-chat-funds__short")).toBeNull();
+    expect(funds?.textContent).not.toMatch(/^Main(?!net)/);
+    expect(SHEET).not.toContain(".vex-chat-funds__short");
     const narrow = SHEET.slice(SHEET.indexOf("@media (max-width: 1279px)"));
-    // The long word and the mark's words are clipped out of sight, never
-    // removed from the accessibility tree; the hatch (`::before`) stays.
-    expect(narrow).toMatch(
-      /\.vex-chat-funds__net,\s*\.vex-chat-funds__words \{[^}]*clip-path:\s*inset\(50%\);/,
-    );
-    expect(narrow).toMatch(/\.vex-chat-funds__short \{\s*display:\s*inline;/);
+    // Only the mark's words are clipped out of sight, never removed from the
+    // accessibility tree; the hatch (`::before`) and Mainnet stay.
+    expect(narrow).toMatch(/^@media \(max-width: 1279px\) \{\s*\.vex-chat-funds__words \{[^}]*clip-path:\s*inset\(50%\);/);
+    expect(narrow.slice(0, narrow.indexOf("}\n}"))).not.toContain(".vex-chat-funds__net");
+    expect(funds?.querySelector(".vex-chat-funds__net")?.textContent).toBe("Mainnet");
     expect(funds?.querySelector(".vex-chat-funds__words")?.textContent).toBe("Real funds");
   });
 

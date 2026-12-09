@@ -66,6 +66,8 @@ const STATES = [
   "thought",
   "swap-waiting",
   "approval-kinds",
+  // The question card in the composer's seat (an answer, not an approval).
+  "ask-user",
   "filled",
   // A mission chat with its contract drafted: the next-step bar
   // (H3-DESKTOP.md section 5.10).
@@ -75,6 +77,9 @@ const STATES = [
   // section 4.9): captured so the owner's plates can be judged against them.
   "activity",
   "markets",
+  // Market overview on its first read, and after a refresh that failed.
+  "market-overview",
+  "market-overview-refresh-failed",
   "how-vex-works",
   // Studio on a project (our approved Studio plates, H3-DESKTOP.md section
   // 4.9): one terminal, a split, and under 1024 the rail's files drawer.

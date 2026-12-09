@@ -18,8 +18,10 @@
  * following, and a stored landing that keeps an old anchor's space.
  *
  * Desktop additions: a load-older prepend (`shifted`) that must not swallow a
- * reader gesture still in its sample, and a saved reader position
- * (`restore`) that lands free, or follows when it lands near the floor.
+ * reader gesture still in its sample, a saved reader position (`restore`)
+ * that lands free, or follows when it lands near the floor, and the view
+ * inset (`viewMoved`, Kimm's section on the Lighter desk) that must move no
+ * row on screen in any mode and must not read as the reader.
  *
  * The scrollport and the timer are fakes: `write` counts every programmatic
  * scroll; the timer runs only when the test fires it; `reserve` sizes the tail
@@ -126,6 +128,19 @@ function world(initialHeight = 2_000) {
       height += delta;
       if (anchor !== null) anchor += delta;
       top = Math.max(0, Math.min(top + delta, floor()));
+    },
+    /**
+     * The view's top moved by `delta` (Kimm's section opened or closed on the
+     * desk): the scrollport's top padding changes by `delta`, so the content
+     * height does too (the browser clamps on a shrink), the anchor's measured
+     * top stays (its content top and the inset move together), and the hook
+     * tells the controller the scroll top that keeps the screen still.
+     */
+    moveView(delta: number) {
+      const before = top;
+      height += delta;
+      top = Math.max(0, Math.min(top, floor()));
+      this.follow.viewMoved(before + delta);
     },
     /** Fires the pending sample timer, as 500ms elapsing would. */
     elapse() {
@@ -705,5 +720,101 @@ describe("scroll follow: Desktop paging and saved positions", () => {
     expect(w.top).toBe(1_400);
     expect(w.follow.mode).toBe("tail");
     expect(w.follow.behind).toBe(false);
+  });
+});
+
+describe("scroll follow: the view inset (Desktop, the Lighter desk)", () => {
+  const OPEN = 160;
+
+  test("tail: the view's top moving keeps the floor followed, with nothing on screen moved", () => {
+    const w = world();
+    w.follow.land();
+    expect(w.top).toBe(1_400);
+    w.moveView(OPEN);
+    // The content moved down by the inset and the view with it.
+    expect(w.top).toBe(1_560);
+    expect(w.top).toBe(w.floor());
+    expect(w.follow.mode).toBe("tail");
+    w.grow(100);
+    w.follow.onGrowth();
+    expect(w.top).toBe(w.floor());
+    w.moveView(-OPEN);
+    expect(w.top).toBe(w.floor());
+    expect(w.follow.mode).toBe("tail");
+    expect(w.follow.pending).toBe(false);
+  });
+
+  test("free: the reader's place holds through open and close, and is not read as the reader", () => {
+    const w = world();
+    w.follow.land();
+    w.scrollBy(-900);
+    w.follow.onScroll();
+    w.elapse();
+    expect(w.follow.mode).toBe("free");
+    const count = w.writes.length;
+    w.moveView(OPEN);
+    expect(w.top).toBe(500 + OPEN);
+    expect(w.writes.length).toBe(count + 1);
+    w.follow.onScroll();
+    expect(w.follow.pending).toBe(false);
+    w.grow(300);
+    w.follow.onGrowth();
+    expect(w.top).toBe(500 + OPEN);
+    w.moveView(-OPEN);
+    expect(w.top).toBe(500);
+    expect(w.follow.mode).toBe("free");
+    expect(w.follow.behind).toBe(true);
+  });
+
+  test("anchor: an anchored turn is held where it sits when her section opens, never written to the new top", () => {
+    const w = anchored();
+    w.moveView(OPEN);
+    expect(w.top).toBe(1_484 + OPEN);
+    expect(w.follow.mode).toBe("anchor");
+    // The reply keeps growing under it: no write takes it to the new top.
+    const count = w.writes.length;
+    for (let chunk = 0; chunk < 4; chunk += 1) {
+      w.grow(48);
+      w.follow.onGrowth();
+      expect(w.top).toBe(1_484 + OPEN);
+    }
+    expect(w.writes.length).toBe(count);
+    // Closing puts it back where it was, still held.
+    w.moveView(-OPEN);
+    expect(w.top).toBe(1_484);
+    w.grow(48);
+    w.follow.onGrowth();
+    expect(w.top).toBe(1_484);
+    expect(w.follow.mode).toBe("anchor");
+  });
+
+  test("anchor: the tail space keeps the held place reachable while she is open", () => {
+    const w = anchored();
+    w.moveView(OPEN);
+    expect(w.floor()).toBeGreaterThanOrEqual(w.top);
+  });
+
+  test("the next send anchors afresh at the measured top: the hold offset is dropped", () => {
+    const w = anchored();
+    w.moveView(OPEN);
+    w.send(2_000);
+    w.follow.anchor();
+    expect(w.top).toBe(2_000);
+    expect(w.follow.mode).toBe("anchor");
+  });
+
+  test("closing at the head: the browser clamps at 0, the ledger takes it, nothing reads as the reader", () => {
+    const w = world();
+    w.follow.land();
+    w.moveView(OPEN);
+    w.scrollBy(-w.top + 60);
+    w.follow.onScroll();
+    w.elapse();
+    expect(w.top).toBe(60);
+    w.moveView(-OPEN);
+    expect(w.top).toBe(0);
+    w.follow.onScroll();
+    expect(w.follow.pending).toBe(false);
+    expect(w.follow.mode).toBe("free");
   });
 });

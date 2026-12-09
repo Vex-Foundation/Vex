@@ -252,3 +252,39 @@ describe("parseContextWindow", () => {
     expect(parseContextWindow("")).toBeNull();
   });
 });
+
+describe("OpenAICompatibleProviderForm: loading and a failed list", () => {
+  it("says loading with one ellipsis character while the list is read", async () => {
+    mockList.mockReturnValue(new Promise(() => undefined));
+    renderForm();
+    pickPreset(/^Groq$/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load models" }));
+    });
+    expect(screen.getByRole("button", { name: "Loading models…" })).toBeTruthy();
+    expect(screen.queryByText(/Loading models\.\.\./)).toBeNull();
+  });
+
+  it("says a failed list read once, under the model field, with Retry", async () => {
+    mockList.mockResolvedValue({
+      ok: false,
+      error: { code: "provider.unavailable", message: "Groq rejected the API key", correlationId: "c" },
+    });
+    renderForm();
+    pickPreset(/^Groq$/);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Load models" }));
+    });
+    const alerts = screen.getAllByRole("alert");
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]?.textContent).toBe("Groq rejected the API key. Manual entry still works.");
+    // Opening the picker does not say it a second time.
+    fireEvent.focus(document.getElementById("vex-provider-oac-model") as HTMLInputElement);
+    expect(screen.queryByText(/Catalogue unavailable/)).toBeNull();
+    expect(screen.getAllByText(/Groq rejected the API key/)).toHaveLength(1);
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    });
+    expect(mockList).toHaveBeenCalledTimes(2);
+  });
+});

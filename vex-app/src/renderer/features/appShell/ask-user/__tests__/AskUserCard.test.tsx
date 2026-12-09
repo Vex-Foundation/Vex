@@ -1,14 +1,17 @@
 /**
  * The question card: labels render as plain text; there is no Approve button
  * and no REAL FUNDS stamp; Submit is active only once every question has an
- * answer; a double click sends once; Skip declines; a refusal is shown.
+ * answer; a double click sends once; Skip declines; a refusal is shown, led
+ * by the error swatch; the keys and the Other field are the kit's.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
-import type { AskUserRequestDto } from "@shared/schemas/ask-user.js";
+import type { Result } from "@shared/ipc/result.js";
+import type { AskUserRequestDto, AskUserSettleResultDto } from "@shared/schemas/ask-user.js";
+import type { AskUserBridge } from "@shared/types/bridge/agent/ask-user.js";
 import { AskUserCard } from "../AskUserCard.js";
 
 const SESSION = "00000000-0000-4000-8000-0000000000a1";
@@ -36,15 +39,15 @@ function request(over: Partial<AskUserRequestDto> = {}): AskUserRequestDto {
   };
 }
 
-let resolveAnswer: ((value: unknown) => void) | null = null;
+let resolveAnswer: ((value: Result<AskUserSettleResultDto>) => void) | null = null;
 const askUser = {
-  answer: vi.fn(
+  answer: vi.fn<AskUserBridge["answer"]>(
     () =>
       new Promise((resolve) => {
         resolveAnswer = resolve;
       }),
   ),
-  skip: vi.fn(async () => ({ ok: true, data: { outcome: "settled" } })),
+  skip: vi.fn<AskUserBridge["skip"]>(async () => ({ ok: true, data: { outcome: "settled" } })),
 };
 
 function mount(req: AskUserRequestDto = request()): void {
@@ -173,12 +176,31 @@ describe("AskUserCard", () => {
   });
 
   it("shows a refusal in words", async () => {
-    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "already_settled" } } as never);
+    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "already_settled" } });
     mount();
     fireEvent.click(screen.getByRole("button", { name: /Base/ }));
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("already answered");
+  });
+
+  it("uses the kit's keys and field, and leads its error line with the error swatch", async () => {
+    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "not_found" } });
+    mount();
+    const skip = screen.getByRole("button", { name: "Skip" });
+    const submit = screen.getByRole("button", { name: "Submit" });
+    expect(skip.getAttribute("data-vex-button")).toBe("ghost");
+    expect(skip.getAttribute("data-vex-button-size")).toBe("sm");
+    expect(submit.getAttribute("data-vex-button")).toBe("primary");
+    expect(submit.getAttribute("data-vex-button-size")).toBe("sm");
+    // The kit field: its own ground and edge, not a hand-drawn outline.
+    expect(screen.getByLabelText("Other").className).toContain("bg-surface-field");
+
+    fireEvent.click(screen.getByRole("button", { name: /Base/ }));
+    fireEvent.click(submit);
+    const alert = await screen.findByRole("alert");
+    expect(alert.firstElementChild?.getAttribute("data-s")).toBe("error");
+    expect(alert.textContent).toBe("This question is no longer waiting.");
   });
 });

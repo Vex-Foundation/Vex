@@ -17,9 +17,14 @@
  *            typed query enters the search mode: the All, Agent and Mission
  *            tabs take the nav's place under the field, New chat staying
  *            above it; Escape clears a query, then brings back the sections.
- *   NAV      Chat, Missions, Watchlist, Portfolio, Agent Scan, Lighter, Studio,
- *            Board, Settings: nine H3 rows on the 40 pitch between two rules
- *            (`SidebarNav`; H3-DESKTOP.md section 4.6).
+ *   NAV      Chat, Missions, Watchlist, Overview, Portfolio, Agent
+ *            Scan, Lighter, Studio, Board, Settings: ten H3 rows on the 40
+ *            pitch between two rules (`SidebarNav`; H3-DESKTOP.md section
+ *            4.6). On a window under 820 high (`useShortWindow`) the nav
+ *            folds to the current page's row with Studio's chevron key
+ *            beside it, so the chat list keeps its room; an unfold holds
+ *            until the window grows past 820, and a later short window
+ *            folds it again. The rail keeps every key.
  *   CHATS    the CHATS heading (13, 600, caps, ink), then the chats by name
  *            in Pinned, Today, Yesterday and Earlier on the 36 pitch; the one
  *            scroller, under the heading, which stays put. In the search mode
@@ -57,7 +62,8 @@ import { cn } from "../../lib/utils.js";
 import { useSessionsList } from "../../lib/api/sessions.js";
 import { useQuietScrollbars } from "../../lib/useQuietScrollbars.js";
 import { useScrollbarVisibility } from "../../lib/useScrollbarVisibility.js";
-import { useUiStore, type SessionModeFilter } from "../../stores/uiStore.js";
+import { useShortWindow } from "../../lib/useShortWindow.js";
+import { selectNavDestination, useUiStore, type SessionModeFilter } from "../../stores/uiStore.js";
 import { AgentSidebarHeader } from "./AgentSidebarHeader.js";
 import { CHATS_PANEL_KEY_ATTR, type ChatsPanelFocus } from "./ChatsPanel.js";
 import { SessionDeleteDialog } from "./SessionDeleteDialog.js";
@@ -78,7 +84,7 @@ import {
   SessionModeTabs,
   SessionSearchField,
 } from "./SessionRows/SessionSearch.js";
-import { NavKey, SidebarNav } from "./SessionRows/SidebarNav.js";
+import { NavFoldKey, NavKey, SidebarNav } from "./SessionRows/SidebarNav.js";
 import {
   filterSessionsByMode,
   filterSessionsByTitle,
@@ -196,6 +202,30 @@ export function SessionsList({
         : (query.data.data.find((row) => row.id === activeSessionId)?.mode ?? null),
     [activeSessionId, query.data],
   );
+
+  // The nav's fold on a short window (H3-DESKTOP.md section 4.6): folded to
+  // the current page's row by default; a person's unfold holds until the
+  // window grows past 820, and the next short window folds it again.
+  const shortWindow = useShortWindow();
+  const [navUnfolded, setNavUnfolded] = useState(false);
+  useEffect(() => {
+    if (!shortWindow) setNavUnfolded(false);
+  }, [shortWindow]);
+  const navCurrent =
+    useUiStore((s) => selectNavDestination(s, activeSessionMode)) ?? "chat";
+  const navFold = shortWindow
+    ? {
+        folded: !navUnfolded,
+        destination: navCurrent,
+        toggle: (
+          <NavFoldKey
+            folded={!navUnfolded}
+            destination={navCurrent}
+            onToggle={() => setNavUnfolded((unfolded) => !unfolded)}
+          />
+        ),
+      }
+    : undefined;
 
   const visibleRows = useMemo(
     () => filterSessionsByMode(titleRows, sessionModeFilter),
@@ -403,6 +433,7 @@ export function SessionsList({
                 rail={false}
                 onMissions={openMissions}
                 activeSessionMode={activeSessionMode}
+                {...(navFold === undefined ? {} : { fold: navFold })}
               />
             )}
             {/* CHATS (section 1.4): the list's section head, under the nav's

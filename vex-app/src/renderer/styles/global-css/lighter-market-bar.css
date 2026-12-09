@@ -153,14 +153,21 @@ button.lit-market-select .lit-chevron { width: 14px; height: 14px; flex: 0 0 aut
 
 /* The bar answers to its own width (`.lit-desk-top` is the container), not
  * the viewport: the rail and her column decide how much it gets. Under 1100
- * it sheds Index and 24h volume, under 760 Mark and Open interest; each
- * figure goes whole, so the row never shows half a label. */
+ * it sheds Index and 24h volume, under 900 Open interest (so Mark and
+ * Funding / countdown stay whole on a 1280 to 1366 window), under 760 Mark
+ * and the label's "/ countdown" (the figure still carries the countdown);
+ * each figure goes whole, so the row never shows half a label. */
 @container (max-width: 1100px) {
   .lit-market-bar .lit-market-metric:is([data-metric="index"], [data-metric="volume"]) { display: none; }
 }
 
+@container (max-width: 900px) {
+  .lit-market-bar .lit-market-metric[data-metric="open-interest"] { display: none; }
+}
+
 @container (max-width: 760px) {
-  .lit-market-bar .lit-market-metric:is([data-metric="mark"], [data-metric="open-interest"], [data-metric="mid"]) { display: none; }
+  .lit-market-bar .lit-market-metric:is([data-metric="mark"], [data-metric="mid"]) { display: none; }
+  .lit-market-bar .lit-market-metric__tail { display: none; }
   /* The band's desk (624 at the window floor): the cells sit 12 in. */
   .lit-market-bar > :is(.lit-market-price, .lit-market-metric),
   .lit-live-status { padding-inline: 12px; }

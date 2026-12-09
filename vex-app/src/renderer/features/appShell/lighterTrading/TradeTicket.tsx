@@ -299,7 +299,9 @@ export function TradeTicket({
             <LineChevronRight size={14} />
           </button>
         ) : null}
-        <span className="lit-ticket-available">
+        {/* In a 340 ticket the word steps out of sight but stays in the
+            figure's reading ("Available 3,136.18 USDC") and its tooltip. */}
+        <span className="lit-ticket-available" title="Available">
           <small>Available</small>
           <b>{availableForSide === null ? NO_VALUE : `${formatDecimalString(availableForSide)} ${availableSymbol}`}</b>
         </span>

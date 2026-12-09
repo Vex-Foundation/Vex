@@ -9,11 +9,16 @@ import { useId, useState, type FormEvent, type JSX } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FollowableChainDto, UnavailableChainDto } from "@shared/schemas/followed-wallets.js";
 import { Button } from "../../../components/ui/button.js";
+import { Input } from "../../../components/ui/input.js";
 import { SelectMenu } from "../../../components/ui/select-menu.js";
 import { invalidateFollowedWallets } from "../../../lib/api/followed-wallets.js";
+import { RowErrorLine } from "./RowErrorLine.js";
 
-const FIELD_CLASS =
-  "h-10 border border-rule bg-surface-field px-3 font-mono text-[13px] text-ink-primary outline-none focus:border-accent-primary";
+/** Said when the follow call itself rejects. */
+export const FOLLOW_THROWN = "Couldn't follow that wallet. Try again.";
+
+/** The kit field at the form's 40 high, its figures in mono. */
+const FIELD_CLASS = "h-10 font-mono text-[13px]";
 
 export function FollowWalletForm({
   available,
@@ -46,20 +51,28 @@ export function FollowWalletForm({
     const trimmedLabel = label.trim();
     void window.vex.followedWallets
       .follow({ chain, address: address.trim(), ...(trimmedLabel === "" ? {} : { label: trimmedLabel }) })
-      .then((result) => {
-        setBusy(false);
-        if (!result.ok) {
-          setRefusal(result.error.message);
-          return;
-        }
-        if (!result.data.ok) {
-          setRefusal(result.data.message);
-          return;
-        }
-        setAddress("");
-        setLabel("");
-        void invalidateFollowedWallets(queryClient);
-      });
+      .then(
+        (result) => {
+          setBusy(false);
+          if (!result.ok) {
+            setRefusal(result.error.message);
+            return;
+          }
+          if (!result.data.ok) {
+            setRefusal(result.data.message);
+            return;
+          }
+          setAddress("");
+          setLabel("");
+          void invalidateFollowedWallets(queryClient);
+        },
+        // A rejected call (a torn-down bridge) frees the form and says so;
+        // the address stays in the field for another try.
+        () => {
+          setBusy(false);
+          setRefusal(FOLLOW_THROWN);
+        },
+      );
   };
 
   return (
@@ -84,7 +97,7 @@ export function FollowWalletForm({
           <label htmlFor={addressId} className="text-[12px] font-medium text-ink-tertiary">
             Address
           </label>
-          <input
+          <Input
             id={addressId}
             type="text"
             autoComplete="off"
@@ -100,7 +113,7 @@ export function FollowWalletForm({
           <label htmlFor={labelId} className="text-[12px] font-medium text-ink-tertiary">
             Label (optional)
           </label>
-          <input
+          <Input
             id={labelId}
             type="text"
             autoComplete="off"
@@ -123,11 +136,7 @@ export function FollowWalletForm({
       {full ? (
         <p className="m-0 text-[13px] text-ink-secondary">You follow the most wallets Vex allows. Unfollow one to follow another.</p>
       ) : null}
-      {refusal === null ? null : (
-        <p role="alert" className="m-0 text-[13px] text-ink-primary" data-testid="follow-wallet-refusal">
-          {refusal}
-        </p>
-      )}
+      <RowErrorLine words={refusal} testId="follow-wallet-refusal" />
       {unavailable.length === 0 ? null : (
         <details className="text-[13px] text-ink-secondary" data-testid="follow-wallet-unavailable">
           <summary>Chains you cannot follow yet ({unavailable.length})</summary>

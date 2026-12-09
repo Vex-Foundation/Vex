@@ -34,8 +34,8 @@
  * has fallen behind or whose checks stalled, or whose nonce was taken, has an
  * unknown status (nothing has failed); a superseded row's outcome is unproven,
  * so it is unknown too. Amounts use `displayAmount` ONLY, never `amountHuman`
- * (a raw unscaled figure); an estimated basis is marked `~` on the legs and
- * `est.` on the row, so a quote never reads as a settled amount. The explorer
+ * (a raw unscaled figure); an estimated basis says "about" on each leg, as
+ * Agent Scan does, so a quote never reads as a settled amount. The explorer
  * URL is the pre-built, main-resolved one; this file NEVER derives a URL.
  */
 
@@ -63,6 +63,7 @@ import {
   legAmountText,
   legSymbolText,
   primaryUsdEstText,
+  USD_ESTIMATE_WORD,
 } from "../screens/agent-scan/agent-scan-display.js";
 import {
   lighterAttentionTradeTypeText,
@@ -356,7 +357,6 @@ function AgentActivityRow({ entry }: { readonly entry: AgentScanActivityEntry })
           {" → "}
         </span>
         <Leg amount={legAmountText(entry.output)} symbol={legSymbolText(entry.output)} estimated={estimated} />
-        {estimated ? <span className="vex-pf-muted"> est.</span> : null}
       </td>
       <td className="vex-pf-r vex-pf-muted vex-num">{usd ?? ""}</td>
       <td className="vex-pf-r vex-pf-when vex-num">
@@ -379,7 +379,7 @@ function AgentActivityRow({ entry }: { readonly entry: AgentScanActivityEntry })
   );
 }
 
-/** One `IN`/`OUT` leg: quantity (marked `~` when quoted) + main-resolved symbol. */
+/** One `IN`/`OUT` leg: quantity (said "about" when quoted) + main-resolved symbol. */
 function Leg({
   amount,
   symbol,
@@ -389,10 +389,11 @@ function Leg({
   readonly symbol: string;
   readonly estimated: boolean;
 }): JSX.Element {
-  const shown = amount !== null && estimated ? `~${amount}` : amount;
+  // The word stays in the sans face; only the figure is set as a number.
   return (
     <span>
-      {shown !== null ? <span className="vex-num">{`${shown} `}</span> : null}
+      {amount !== null && estimated ? `${USD_ESTIMATE_WORD} ` : null}
+      {amount !== null ? <span className="vex-num">{`${amount} `}</span> : null}
       {symbol}
     </span>
   );

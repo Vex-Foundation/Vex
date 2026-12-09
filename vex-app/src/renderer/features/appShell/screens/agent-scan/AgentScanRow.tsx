@@ -43,6 +43,7 @@ import {
   legSymbolText,
   primaryUsdEstText,
   timestampText,
+  USD_ESTIMATE_WORD,
   usdEstText,
   vexFeeText,
 } from "./agent-scan-display.js";
@@ -51,7 +52,7 @@ import { activityFollowUpMessage } from "./event-follow-up.js";
 import { ScanKind, ScanMeta, ScanState, ScanTxLink } from "./ScanRowParts.js";
 import { StatusMark, outcomeStatus } from "./StatusMark.js";
 
-/** One `IN`/`OUT` leg: quantity (marked `~` when quoted) + main-resolved symbol. */
+/** One `IN`/`OUT` leg: quantity (said "about" when quoted) + main-resolved symbol. */
 function LegText({
   amount,
   symbol,
@@ -63,7 +64,7 @@ function LegText({
   readonly estimated: boolean;
   readonly bound?: boolean;
 }): JSX.Element {
-  const shown = amount !== null && estimated ? `~${amount}` : amount;
+  const shown = amount !== null && estimated ? `${USD_ESTIMATE_WORD} ${amount}` : amount;
   return (
     <span className={bound ? "min-w-0 break-all" : "min-w-0 truncate"}>
       {shown !== null ? `${shown} ` : ""}
@@ -214,7 +215,6 @@ export function AgentScanRow({
             symbol={legSymbolText(entry.output)}
             estimated={estimated}
           />
-          {estimated ? <span className="vex-scan-est">est.</span> : null}
         </span>
         <ScanMeta parts={metaParts}>
           {entry.explorerUrl !== null ? (

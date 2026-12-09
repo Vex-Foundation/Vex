@@ -108,7 +108,7 @@ Cells at 1440, measured from the rules in `h3-merged__welcome-closed-1440`:
 
 Text sits 24 in from a cell's left edge (the chat title at 704); the Vex key's state cell sets its text 20 in (at 344) and 12 from its right. Under 1024 the Vex key's cell is 288 wide with the waiting count (section 1.10).
 
-The three Vex key cells span the Vex column, so they narrow with it: at 1024 the state cell is 307 - 76 - 61 = 170 wide (the chevron's 60 and the column's rule), and the chat column's 469 must hold the title, the network cell and, on Windows, the 138px caption reserve. How they give way is VEX Cloud's (the H3 mockup's width rules, 2026-11-05), on the window's width: under 1440 the Vex key drops its keycaps and sets its state line at 12; under 1280 the key says the short state word ("Waiting") and the network cell says MAIN with the hatch, its words kept for assistive tech (section 1.6, Appendix A.1).
+The three Vex key cells span the Vex column, so they narrow with it: at 1024 the state cell is 307 - 76 - 61 = 170 wide (the chevron's 60 and the column's rule), and the chat column's 469 must hold the title, the network cell and, on Windows, the 138px caption reserve. How they give way is VEX Cloud's (the H3 mockup's width rules, 2026-11-05), on the window's width: under 1440 the Vex key drops its keycaps and sets its state line at 12; under 1280 the key says the short state word ("Waiting") and the network cell keeps MAINNET with the hatch, the REAL FUNDS words kept for assistive tech only (section 1.6, Appendix A.1). Desktop does not take Cloud's MAIN: beside the wallet label "Main wallet" it read as the wallet's name (Phase A, D29).
 
 ### 1.4 The chats column
 248 wide. Measured in `h3-merged__welcome-closed-1440`, top to bottom:
@@ -567,7 +567,7 @@ Opening or closing her section never moves, resizes or covers a waiting money ca
 2. **Her section is a fixed box laid over Vex's column** (section 1.5). Open and closed differ only in its clip-path, so neither the column's content nor the grid reflows.
 3. **Only clip-path, transform and opacity animate.** None of them changes layout.
 
-Beyond that, Vex's cue never changes her section's state, and under 1024 the band rests for the whole turn, so a card's arrival and Approve change nothing either.
+Beyond that, Vex's cue never changes her section's state, and under 1024 the band rests for the whole turn, so a card's arrival and Approve change nothing either. The nav's fold on a short window (section 4.6) is inside the chats column and changes no track, so folding or unfolding it never moves a waiting card either. On the Lighter desk her open section starts the desk chat's view at her foot (section 4.9) without moving a row: the transcript's content moves with the view's top as she opens or closes, and the Review order card stands in the ticket's column, outside it.
 
 What the proof read (printed, `h3-merged__plate-proof`, in Chromium on the GPU at DPR 2): the seeked open and close, every 30ms from 0 to 720ms at 1440 x 900, 25 frames each; live presses at 1440 and 2560 on every painted frame; the card arriving with her open (50 frames) and closed (241 frames); the press's footprint at 1024, 1280, 1440 and 2560; a press during the motion; the narrow layouts at 390 and 900; and the card's pixels open against closed at 1280, 1366, 1440, 1920 and 2560. The card moved 0 in every row, and 0 of its pixels differed.
 
@@ -609,7 +609,8 @@ Desktop is mainnet only ("Nothing here is a sandbox or testnet", `src/vex-agent/
 8. The card's FROM row with the wallet's available balance.
 9. The card's QUOTED PRICE.
 10. The card's editable amount. The card shows the signed arguments; a new amount is a new proposal.
-11. A network fee figure and a total debit with an unknown part. Network fee reads "Not available", and the total stays hidden until every part is known.
+<!-- PHASE A, A7 (Track A): the line as Track A handed it over. -->
+11. Fees: a swap or bridge card draws one Fees row (Vex's fee as the engine states it) and no Network fee row until a lane binds a network fee estimate; a plain transfer keeps its single "Fees: Not available" row (its network fee); a transfer that states a Vex fee takes the swap's one Fees row; no Total debit is drawn while any part is unknown. This reverses the earlier rule, "Network fee reads Not available" (Phase A, A7: the owner's default, which the owner may overrule).
 
 **Filled from what is real:**
 
@@ -667,13 +668,17 @@ Adopting the tick and the card keys later needs the owner's decision and a safet
 Every H3 plate is dark. Desktop retires its light theme (Celeris) and the "system" choice, and saved choices move to dark (S1-04). The window background, the Windows caption overlay and the theme-matrix test follow the one ground (section 2.1).
 
 ### 4.6 The nav
-Chat, Missions, Watchlist, Portfolio, Agent Scan, Lighter, Studio, Board, Settings.
+Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio, Board, Settings: ten rows.
 - Desktop keeps its page names (owner decision, 2026-11-04): H3's MARKETS is desktop's Watchlist and H3's ACTIVITY is desktop's Agent Scan, which joins the nav. Their titles, nav rows and links keep those names.
+- Overview is desktop's own page, the market across exchanges (section 4.15), directly under the Watchlist. Its nav row (open column and folded row), its page title and its crumb all read "Overview", one name everywhere. "Market overview" fit the open column at 1440 but the folded row cut it to "MARKET OVERVIE…" at 1280 x 800, the commonest laptop window; the shorter name was the plan's fallback (Phase A, D28).
+- Agent Scan is a nav row of its own, so its title bar names it alone, with no Portfolio crumb; like any top-level page it has the title bar's close key in Studio.
 - No Strategies until F11.
 - Lighter, Studio and Board are desktop's; H3 does not draw them.
-- Icons are VEX's filled glyphs on the 24 grid, VEX Cloud's DG-1 set (`components/icons/glyph/`, a byte copy of Cloud's `glyph-sprite-data.ts`, VEX's own art; owner approval 2026-11-08): New chat `rail-plus`, Chat `rail-ask`, Missions `cube` in its three tones, Watchlist `rail-chart`, Portfolio `vault`, Agent Scan `list`, Settings `gear`, as Cloud's nav. They replace the line redrawings S5-04 first made from the captures; the components (`LineH3Chat` and the rest) keep their names and props. Desktop draws a glyph's parts inline, where Cloud clones a mounted sprite by `<use>`, so a glyph needs no sprite mounted first. Desktop's three extra entries (Lighter, Studio, Board) keep their line drawings. The Vex key's open portrait is the set's `portrait` (section 1.6).
+- Icons are VEX's filled glyphs on the 24 grid, VEX Cloud's DG-1 set (`components/icons/glyph/`, a byte copy of Cloud's `glyph-sprite-data.ts`, VEX's own art; owner approval 2026-11-08): New chat `rail-plus`, Chat `rail-ask`, Missions `cube` in its three tones, Watchlist `rail-chart`, Overview `globe`, Portfolio `vault`, Agent Scan `list`, Settings `gear`, as Cloud's nav. Overview takes the set's globe, not its four `cells`, which read like Board's 2x2 grid two rows down. They replace the line redrawings S5-04 first made from the captures; the components (`LineH3Chat` and the rest) keep their names and props. Desktop draws a glyph's parts inline, where Cloud clones a mounted sprite by `<use>`, so a glyph needs no sprite mounted first. Desktop's three extra entries (Lighter, Studio, Board) keep their line drawings. The Vex key's open portrait is the set's `portrait` (section 1.6).
 
-Nine rows on the 40px pitch take 360 where H3's seven take 280, so the chats list's rule moves from 472 to about 552. The CHATS heading, the first group head and the first row need about 114 under that rule, so at a 720-high window (bottom row at 648) not one chat row fits; H3's own seven rows leave about one. Open: whether the nav condenses or the column scrolls at short heights. Settled in the harness at 1000 x 720 and 1280 x 800.
+Ten rows on the 40px pitch take 400 where H3's seven take 280, so the chats list's rule moves from 472 to about 592. The CHATS heading, the first group head and the first row need about 114 under that rule, so at a 720-high window (bottom row at 648) not one chat row fits, and at 800 hardly one; H3's own seven rows leave about one.
+
+**The fold** answers the question this left open (Phase A, D32: the owner's default, which the owner may overrule). On a window under 820 high (`useShortWindow`, `matchMedia("(max-height: 819px)")`) the open chats column folds its nav to the current page's row, Chat where no page is current, and Studio's chevron key stands at that row's right end (`NavFoldKey`, `SidebarNav`'s `fold`): "Show every page" while folded, "Show {page} alone" while unfolded. A press unfolds the ten rows in place; a person's unfold holds until the window grows to 820 or more, and the next short window folds it again. So the nav folds at 1000 x 720, 1280 x 800 and 1366 x 768 and stands whole at 1440 x 900 and up. The rail keeps every key, and the search mode's tabs take the nav's place as before. The fold is the chats column's own, never a track, so it moves no waiting card (section 3.6).
 
 ### 4.7 Window chrome
 - `titleBarStyle: 'hidden'` stays on every OS. The header row is the drag region; every control in it opts out.
@@ -705,6 +710,8 @@ They get our own H3 plates, composed in the harness from this document's tokens 
 
 Already known for those plates:
 - The Lighter desk keeps its chat on the right until its own restyle (S2-06). The money rule binds its Review order card too: opening or closing her never moves it.
+- The desk chat's view starts at Kimm's foot while her section is open (owner, Phase A B12): the desk passes her overhang (216 less the 56 strip from a 1024 window up, 132 less 56 under) to the transcript's scroll model as a view inset, so a send, a landing on the head or a jump puts its row below her, and opening or closing her moves nothing on screen: the content moves with the view's top in tail, free and anchored reading alike.
+- The positions table declares its columns once (head and rows are subgrids). TP / SL keeps a floor of one whole leg. Under a 900 dock the margin's "of" line goes, under 820 PROTECT keeps its shield, under 760 Margin and TP / SL go. The summary strip sheds whole items: Margin's percentage under 1000, Margin under 880, Equity under 680. The market bar drops Open interest under 900, and Mark and the label's "/ countdown" under 760. The ticket's word "Available" is read but not drawn in a 340 ticket, and under 760 high the book hint steps aside so REDUCE-ONLY and TP/SL stay whole.
 - Studio's console adds "This project" (S8-06).
 - Kimm replaces K2 everywhere, including the stage screens, and K2 retires at the end of wave 4 (S8-16).
 
@@ -761,6 +768,59 @@ Owner decision, 2026-11-09: "full split, keep the local screen simple". The unlo
 - **The handoffs.** The gate's reveal over the unlock lifts her stage away with it, as it does over the shell (`ChronosGate.tsx`), so the wake crossfades into the lock screen; the stage store keeps the launch for the headline and settles the spent crossfade (`stageVexSettle`). After a successful unlock the handoff is today's: the curtain (`CurtainExit`) flips the view beneath, and the lock screen fades out over the shell; no stage stands to lift away. Unlocking back into the wizard brings the wizard's stage back with it.
 - **Unchanged**: the unlock logic, the password's handling (an uncontrolled field, never in React state, never logged or stored), the minimum length, the throttle and its countdown, the wrong-password handling, the vault reset flow and its confirmation, autofocus, the accessible names of the field and keys, and the IPC.
 
+### 4.14 The Watchlist with Lighter markets
+Desktop's Watchlist (H3's MARKETS, section 4.6; Cloud's built `WatchlistPage` as its look, section 4.9), in the page frame (section 1.9): the tabs row carries "Updated {time}", the time the engine priced the list, and the page draws no head of its own (`WatchlistScreen.tsx`).
+
+- **Followed things.** A DEX token (a chain, then a ticker from DexScreener's list for that chain, or a pasted address) or a Lighter market (an environment, Core (USDC) or RHC (USDG), then an active market from the desk's own market list, `LighterMarketField`). The follow form's first choice is "DEX token" or "Lighter market" (`WatchlistAddRow`). The engine resolves either against its closed set, and a refusal comes back by name and is shown as it is.
+- **A Lighter row** reads as what it is: its sub line names the venue, the environment, the product and the price it shows ("Lighter · RHC · Perp, mark price"; spot shows the last trade), the bundled unit where there is one ("per 1,000 PEPE"), and its prices are in its quote asset (USDC, USDG), never with `$`. The footnote says what a Lighter outage means for alerts.
+- **List filters.** A list past ten rows (Following, Active alerts, Fired) grows a filter field above its rows (`FilteredRows`); ten rows or fewer show none. The filter only hides rows, never reorders them, and a filter that matches nothing says so.
+- **Keys.** A followed row ends in Set alert and Remove; an active alert in Cancel; a fired alert in Clear. Each says when it fails, on the row, and never leaves a key held (`useRowAction`, `RowErrorLine`). The Fired row states the price it fired at once, with its time under the words.
+- **States.** The first read is cover rows. A failed refresh keeps the rows with "Couldn't refresh your watchlist." and Retry.
+- **Toasts.** On the Watchlist a fired alert or a followed wallet's new activity raises no toast (section 5.1).
+
+### 4.15 Overview
+Desktop's own page, named "Overview" in its nav row, its title and its crumb, under the Watchlist in the nav (section 4.6): the market across exchanges, read keyless from this machine (`MarketOverviewScreen.tsx`). Its figures are the answers of the same handlers the agent's `market.*` tools run, over the cache they share, so the page and the chat never disagree.
+
+- **Tabs**: Movers, Heatmap and Lookup, in the page frame's tabs row with "Updated {time}", the time the venues were read (for a lookup, when its read settled). Movers lists the 24 hour gainers and losers side by side; Heatmap is the most traded markets as tiles sized by their share of the volume shown and coloured by their change, with the breadth over them; Lookup takes a coin ("A ticker, a name or a token address") and says where it trades.
+- **Keys** at the tabs row's right, on Movers and Heatmap: Stocks, the kit switch (off by default: stock and other real-world contracts are left out until it is on), and Venue, the kit menu ("All venues, merged", then each venue alone). Each mover row ends in Ask Vex.
+- **The poll.** The view on screen is read again a minute after its last read settled, never on a fixed interval; only the tab on screen polls, a hidden window starts no read, and closing the page stops it (`useOverviewPoll`).
+- **States.** The first read is "Reading the exchanges…" over cover rows. A venue that did not answer gets its own line ("{venue} ... so it is not in this list."); the list never pretends to cover it. A refresh that fails keeps the last figures with one line, "Couldn't refresh the market.", and Retry ("Retrying…" while it runs). A first read that fails is the error block, "Couldn't read the exchanges.", with Retry. The footnote says what is listed and how often it is read.
+- **Harness**: `?state=market-overview` and `?state=market-overview-refresh-failed` (the window returns after a minute and the next read fails).
+
+### 4.16 Followed wallets
+The Watchlist's "Followed wallets" section, after its alerts (`FollowedWalletsSection.tsx`). Following only reads public activity: nothing here signs, sends or approves.
+
+- **Rows**: one per followed address, its name or short address, its chain, its read status ("Checked", "Waiting for the first check" (DRAFT, PD-27), "Could not check it last time" (DRAFT, PD-27)), its last activity linked to the chain's explorer, and Unfollow, which says when it fails. The head carries the count ("{n} of {limit}").
+- **The form**: a chain (the kit menu), the address ("0x address", "Solana address"), an optional label, and Follow wallet ("Following…" while it runs). At the limit the form gives way to "You follow the most wallets Vex allows. Unfollow one to follow another."
+- **The privacy line**, under the section: each address is checked about every 5 minutes, only with that chain's own explorer or RPC.
+- **States.** The first read is "Reading your followed wallets…" over cover rows; a failed read is "Couldn't load your followed wallets." with Retry.
+- **New activity** is one sentence ("{wallet} on {chain}: {n} new transactions, {direction}."), as a toast with Open watchlist on every page but the Watchlist (section 5.1).
+
+### 4.17 The question card
+When the agent asks the person something mid-turn, the question card takes the composer's seat over the field (`ask-user/AskUserCard.tsx`, mounted by `SessionComposer`). It is an answer, never an approval: no Approve key, no REAL FUNDS stamp, and nothing on it authorises an action; an action the answer leads to raises its own card in a Restricted chat.
+
+- **Anatomy**: "Vex is asking" (12 caps, muted), then each question (one to four): its header (12, muted) over the question (14), "Pick any that apply." for a multi-pick, the options as framed keys (the label over its description; a pressed option takes the hover fill and the ink frame), and Other, the kit field ("Type your own answer"). The keys at the foot are the kit's: Skip, the `ghost` key, and Submit, the `primary` key, both `sm`; Submit is held until every question has an answer. Under them: "Your answer goes back to Vex as a reply. It is not an approval." (DRAFT, PD-27).
+- **Words are plain text.** Headers, questions, labels and descriptions are the model's, so each renders as a text node, never markdown or a link.
+- **Behaviour**: the answer is rebuilt from the person's clicks and typing, never from the request; a double press sends once; main checks the answer against the stored question. A refusal is the error line, led by the error swatch: "This question was already answered, skipped or expired.", "This question is no longer waiting.", "These answers no longer fit the question. Check them and send again.", or "Vex could not send this right now. Try again."
+- **The field stays below** it with "Or type a reply instead. This skips the question." (DRAFT, PD-27): a typed reply answers instead and dismisses the question.
+- **Harness**: `?state=ask-user` (one single-pick question in the swap chat).
+
+### 4.18 Profile
+Settings' Profile section (`SettingsScreen/ProfileSection.tsx`): the stored profile the "Personalize Vex" dialog also edits, saved as a patch, so a save here never clears what the dialog set.
+
+- **Name**: what Vex calls the person, one line, no links, up to its limit; empty means no name. Save is held until the name changes and while it is refused; "Saved. Vex will call you {name}.", "Cleared. Vex will not use a name.", or "Could not save. Try again.".
+- **Time zone**: the zone Vex states local times in, or this device's. The current line says "This device's time zone ({zone})." or "{zone}. Vex states local times in this zone.", and when the two differ, which zone the app's own dates follow. "Search a city or zone" is a combobox over a listbox: the zones are the options themselves, the active one named by the field's `aria-activedescendant` and ringed; Arrow keys move, Enter chooses, Escape closes the list; "No zone matches." when nothing does. "Use this device's time zone" goes back to the device's.
+- **States.** Until the profile arrives the current line says "Loading your time zone…" (DRAFT, PD-27); a profile that cannot be read says "Could not read your profile." with Retry, and the zone line says it could not be read.
+
+### 4.19 Your own provider
+The provider step's "your own provider" branch (`wizard/steps/provider/OpenAICompatibleProviderForm.tsx`, mounted by `ProviderStep`): any OpenAI-compatible endpoint, by preset (OpenAI, DeepSeek, Groq, Mistral, xAI, Ollama, LM Studio) or by a Custom address.
+
+- **The form**: Provider (the kit menu), the Endpoint address (Custom only: https for any host, plain http only for localhost), the API key (an uncontrolled field, cleared before the save is awaited, never in React state; "Stored" when one is), Model, and the Context window where the model's window is not known. The one action is "Use {provider}"; main checks everything with one real tool-carrying call before anything is written.
+- **Models**: Load models, "Loading models…" while the list is read, then Reload models. The picker (`ModelPicker`) is a combobox over the endpoint's tool-capable models; a model whose tool support is unknown says so ("Tool support unknown: ..."). Prices come from a dated table, and an unpriced model's cost is shown as unknown, never as $0.
+- **A failed list read is said once**, under the model field, open or closed, with Retry: main's own reason, then "Manual entry still works." (DRAFT, PD-27). The open picker says nothing more about it, and a model id can still be typed.
+
+The words marked DRAFT (PD-27) in sections 4.15 to 4.19, with the nav fold's "Show every page" and "Show {page} alone" (section 4.6) and Overview's "Couldn't refresh the market." (section 4.15), are desktop's own and wait for Cloud's copy pass; they are strings, cheap to change.
+
 ---
 
 ## 5. The kit
@@ -774,6 +834,9 @@ The primitives H3's app plates do not draw, taken from what VEX Cloud decided an
 - **Place.** 12 under the header, centred on the content column (the chat, a page or the desk), clamped 12 from the window's edges. Before the shell exists, 12 under the old 44 title row.
 - **Never over a waiting card** (Cloud's DG-3 decision 16). A card's strip carries the network and REAL FUNDS, and on a short window it starts at the header's rule. When any `[data-vex-area="approval-card"]` would meet the toast's box, or come within 8 of its foot, the toast takes the header's message slot instead: the header's title cell, for its hold, on the header's ground with no plate of its own, the words 24 in at H3's `.hd-msg` (12/1.35), its keys as the cell's key cells. The words are clamped to three lines with an ellipsis (Cloud's `IN_SLOT_TEXT`; three lines of 12/1.35 fit the cell), never scrolled, and the slot never grows onto the card; the whole sentence stays in the notification center and was announced. An action there is the cell's key with its left rule, padding 0 12 (Cloud's `IN_SLOT_ACTION`). The seat is measured on show, on resize, on any scroll and whenever the document's tree changes, once a frame at most, and only while a toast is on screen (`toastSeat`, `components/ui/notification-toast.tsx`). The desk's Review order is a modal dialog, and a toast never paints while a modal holds the top layer: it waits in the center (unchanged). `e2e/h3-card-proof.spec.ts` proves both in a real browser at 1280 x 720 to 1920 x 1080.
 - **Timings,** Cloud's: the hold is 3s, 6s for a toast with an action or whose words (title, message and action labels) reach 75 characters; then a 1000ms fade (Cloud's `toastFade`; Cloud's `HANDOFF.md` records the hold plus 1000ms as a deviation it keeps, against the drawn 300). The toast arrives in 620ms on the push curve, which has the control points of Cloud's caption curve, 8px down and in; reduced motion drops the arrival and keeps the fade. Hover or focus pauses the hold, and a sticky notification (progress still running, a failure with a working primary action) never fades, as before.
+- **An approval waiting in another mode** (a chat's card while Studio is open, a Studio project's while a chat is) toasts in words: its tool's title from `approvalToolTitle` ("pools.fun · Launch") and where it waits, "{tool title} in {project}"; never an approval id or a raw tool name such as `launch_execute` (Phase A, Track A).
+<!-- PHASE A, C18 (Track C): the line as Track C handed it over. -->
+- **On the Watchlist,** a fired price alert or a followed wallet's new activity raises no toast: the page refreshes, the item is acknowledged as Open watchlist would, and the sentence is announced politely; on every other page the toast with Open watchlist is unchanged (Phase A, C18).
 - **What waits** behind the slot is reported under the words ("+2 more in the notification center"), never dropped: the queue, the center and the announcer are unchanged. An urgent notification still passes the slot and stands under it; nothing raises one yet.
 
 ### 5.2 Keys and dialogs
@@ -888,7 +951,7 @@ Top to bottom (`VexColumn.tsx`, vex-sidebar.css):
 2. **The state row**, 44 under a rule: her state square (`VEX_STATE_SQUARE`) and word in caps 13, the live timer at the right end in mono, muted, while a turn runs.
 3. **THIS CHAT** (this mission, this project), caps 11 muted, over one line from real parts (`thisChatLineOf`): the narration desktop already writes (`narration.ts`); with none, "{n} decision(s) wait(s) for you." while decisions wait elsewhere, or "Nothing waiting in your chats." once the Needs you read says nothing waits; nothing while that read has not answered. At least 68 high. In Studio with a project open, This project's block takes its place.
 4. **Needs you and the missions row**: the console's top block as before (section 1.5), Review rows that never decide.
-5. A page's own block (the Board's Ask Vex), then **OPEN ACTIVITY**, 44 high.
+5. A page's own block (the Board's Ask Vex), then **OPEN AGENT SCAN** (H3's OPEN ACTIVITY, under desktop's page name, section 4.6), 44 high.
 6. **Her bars**, the panel's foot strip, 48 high, no words (`TaglineCell` with `words` false, section 6.5), then the panel's foot rule. Under the panel, the chat's ground.
 
 Gone from the shell's panel: Kimm's section over the console, its wipe, strip, scan head, drop, corner key, guard and first-close hint, the console's rest (AI permission, recent activity). The chat's AI permission stands in the composer box's row (section 6.5). Retired with their tests, since nothing reads them after D2: the console's AI permission and recent activity blocks (`VexConsolePermission`, `VexConsoleActivity`, `vex-console-activity.ts`), the console's rest rules (`.vex-vs__rest`, and kimm.css's strip room and guard rules over it, so the guard's `data-kimm-guard` attribute has no reader in the sheet now), and the R3 token chip and avatar-off token (`VexTokenChip`, `VexStatus`), which nothing mounted any more. Her section itself (`KimmSection`, `VexPortraitPlate`, `KimmHint`) stays for the desk, her band and the stages.
@@ -945,7 +1008,7 @@ Every word the H3 app screens show, and the word desktop shows in its place. "Sa
 | READY, THINKING 0:03, WAITING FOR APPROVAL, DONE | Ready, Listening, Thinking, Working, Waiting for approval, Done, Concerned, Error, Sleeping, Waking up (`features/vex/vex-state.ts`), with the timer while Thinking or Working | desktop's state machine has ten states |
 | HIDE VEX, SHOW VEX | same | |
 | (spoken) "Vex shown.", "Vex hidden." | same, on every toggle's press | Cloud's EC-24 pair, DRAFT in Cloud (PD-27 copy pass) |
-| under 1280: WAITING for WAITING FOR APPROVAL in the Vex key; MAIN and the hatch for MAINNET and REAL FUNDS | same | Cloud's short words (`.vk-short`, `.hd-short`); the long words stay for assistive tech |
+| under 1280: WAITING for WAITING FOR APPROVAL in the Vex key; MAIN and the hatch for MAINNET and REAL FUNDS | WAITING in the Vex key, the same; MAINNET and the hatch, REAL FUNDS for assistive tech only | Cloud's short words (`.vk-short`, `.hd-short`); the long words stay for assistive tech; desktop keeps MAINNET because MAIN read like the "Main wallet" label (section 1.3) |
 | keycaps CTRL, SHIFT, B | same on Windows and Linux; ⇧, ⌘, B on macOS, in Apple's modifier order | each platform's keys (section A.9) |
 | "SAMPLE DATA" under the chat title | the chat's kind and access: "Agent · Restricted", "Mission · Full access"; a page's own line, or none | "SAMPLE DATA" marks the mockup |
 | MAINNET, REAL FUNDS, a chevron | MAINNET and REAL FUNDS, no chevron | desktop is mainnet only; there is nothing to choose |
@@ -988,7 +1051,7 @@ Every word the H3 app screens show, and the word desktop shows in its place. "Sa
 | FILLED | Confirmed | desktop knows a transaction confirmed, not an order filled (`agent-scan-outcome.ts`) |
 | RUNNING | Submitted, awaiting confirmation | desktop's pending word |
 | DID NOT EXECUTE | Failed or Refunded, with the failed cross; Status unknown with the concerned hatch (section 2.2) | "did not execute" for a rejected approval needs the approval history, which activity does not join yet; nobody knows an unknown outcome, so it is never drawn as a failure |
-| OPEN ACTIVITY | same; it opens Agent Scan | |
+| OPEN ACTIVITY | OPEN AGENT SCAN; it opens Agent Scan | the key says the page it opens, as desktop's links keep its name (section 4.6) |
 | the first-close hint: "Show Vex" and keycaps | same | |
 
 ### A.4 The welcome
@@ -1031,7 +1094,7 @@ An error, a concern, sleep and the rest keep the rest line. The band's foot row 
 | H3 | Desktop | Why |
 |---|---|---|
 | THOUGHT FOR 2.8s, "5 steps" | same after a live turn; a turn reopened from history reads THOUGHT with no total, and "{n} steps" (VEX Cloud's EC-07 and its stored trace head; "Thought", "Thought for {s}" and "{n} steps" are Cloud DRAFT words); every other thinking row of a turn reads THOUGHT, and the live frame's writing scope "Thought · 1.2K tokens" | desktop does not store a turn's duration |
-| the strip: the state square, CONFIRM THIS SWAP in 12 caps muted, "Expires in 14 min" (`role="timer"`, 12 caps muted tabular at 0.04em), MAINNET in 12 caps ink, 18 from the stamp (Cloud's `TakeoverStrip`, `TakeoverTimer`) | same: the square is the target while the card waits and the blinking square while a decision runs; the expiry counts down from the approval's own bound `expiresAt`: "Expires in N min" while an hour or less is left, "Expires in m:ss" for the last two minutes and in ink for the last one, "Expired" at zero; further out than an hour, the clock time ("Expires at 15:30 UTC"). The whole ISO instant stays in the signed fields | words and paint only: the engine's sweep owns the deadline, and the keys never read the countdown; a count of hundreds of minutes reads worse than a time |
+| the strip: the state square, CONFIRM THIS SWAP in 12 caps muted, "Expires in 14 min" (`role="timer"`, 12 caps muted tabular at 0.04em), MAINNET in 12 caps ink, 18 from the stamp (Cloud's `TakeoverStrip`, `TakeoverTimer`) | same: the square is the target while the card waits and the blinking square while a decision runs; the expiry counts down from the approval's own bound `expiresAt`: "Expires in N min" while an hour or less is left, "Expires in m:ss" for the last two minutes and in ink for the last one, "Expired" at zero; further out than an hour, the clock time ("Expires at 15:30 UTC"). The signed fields' Expires row shows the same instant in this device's local time, with seconds and its zone, never the raw ISO string (Phase A) | words and paint only: the engine's sweep owns the deadline, and the keys never read the countdown; a count of hundreds of minutes reads worse than a time |
 | CONFIRM THIS SWAP | "Confirm this swap", "Confirm this bridge", "Confirm this transfer", "Confirm this order"; any other card, the tool's own title ("Lighter · Fees approve"), and "Confirm this action" only where no tool name is readable | desktop's card serves every tool family (`approvalActionWord`); a card outside them is named as Cloud names its generic card, by the tool's title (DG5-01) |
 | MAINNET, REAL FUNDS | same | every desktop approval moves real funds |
 | "Swap 200 USDC for ETH on Base." | desktop's sentence from the signed arguments; else "{tool title}: review the signed fields" | |
@@ -1042,7 +1105,7 @@ An error, a concern, sleep and the rest keep the rest line. The band's foot row 
 | YOU RECEIVE, "Not available" | same, in muted (Cloud's `.vx-fr[data-na]`); a row's note ("on Base", "slippage limit 0.5%", the fee's percent) is its own line under the value, 11 muted, 3 above (`.vx-fr-note`) | |
 | SLIPPAGE LIMIT | MINIMUM RECEIPT, with the slippage limit in its note | desktop's real line |
 | FEES, "Vex fee 0.25% of the amount: about 0.5 USDC" | FEES, the Vex fee as the engine states it ("Vex fee 0.5 USDC (0.25%)"), on a swap and a bridge; on a transfer, FEES is the network fee and reads "Not available" | Cloud's rows (DG5-06): a transfer has no Vex fee, so its one fee row is the network fee |
-| NETWORK FEE, "Not available" | same, on a swap and a bridge; no second row on a transfer | one unknown said once (DG5-06); the word is DRAFT in Cloud |
+| NETWORK FEE, "Not available" | no Network fee row on a swap, a bridge or a transfer that states a Vex fee, which draw one Fees row; a plain transfer keeps "Fees: Not available" (section 4.1 item 11) | desktop binds no network fee estimate yet, so a row would only say it does not know (Phase A, A7); the word is DRAFT in Cloud |
 | TOTAL DEBIT, "Not available" | shown only when every part is known | desktop never shows a total it cannot add up |
 | "up to 10,000 USD per order, 50,000 USD a day", "Change in Settings" | left out | no spend limits (F04 has not started) |
 | ALL SIGNED FIELDS | same, drawn as Cloud's toggle (`SignedFields`): 36 high, 12 caps in ink 2, a muted 14 chevron that swaps its glyph and never turns; open, the fields have no fill, the names mono 12 muted in a column up to 200 and the values mono 13 in ink, ruled edge to edge. It still opens on mount when the card has no readable facts above it | desktop's open-by-default rule stays (Cloud closes it on every mount) |
@@ -1074,7 +1137,7 @@ An error, a concern, sleep and the rest keep the rest line. The band's foot row 
 | ALLOCATION, "62% in use", by venue | left out | no allocation |
 | OPEN POSITIONS, "Marked at the live price. Stopping a strategy closes its positions at market." | OPEN POSITIONS for Lighter perps, without the strategy line | positions are real only for Lighter |
 | MARKET, QUANTITY, ENTRY, COST, PRICE, OPEN PNL, STOP-LOSS, TARGET; CLOSE, STOP | Lighter's columns: Position, Size, Entry, Mark, Liq. price, Margin, uPnL | desktop's real position fields |
-| the page strip: NEEDS YOU, the decision, the missions cell, the strategies cell, OPEN ACTIVITY | the same without the strategies cell | |
+| the page strip: NEEDS YOU, the decision, the missions cell, the strategies cell, OPEN ACTIVITY | the same without the strategies cell, and OPEN AGENT SCAN for OPEN ACTIVITY | |
 
 ### A.9 Keys
 | Key | H3 | Desktop |

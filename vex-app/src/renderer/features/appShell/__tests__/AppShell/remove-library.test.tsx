@@ -370,8 +370,13 @@ describe("AppShell", () => {
 
     // With the Sessions screen open, both the sidebar and the library render
     // the same row → two trash buttons total. Click the library one (last).
-    const trashButtons = await screen.findAllByRole("button", { name: "Remove session" });
-    expect(trashButtons.length).toBeGreaterThanOrEqual(2);
+    // The library renders a beat after the sidebar, so wait for both rows
+    // rather than taking the first that appears.
+    const trashButtons = await waitFor(() => {
+      const found = screen.getAllByRole("button", { name: "Remove session" });
+      expect(found.length).toBeGreaterThanOrEqual(2);
+      return found;
+    });
     fireEvent.click(trashButtons[trashButtons.length - 1]!);
 
     fireEvent.click(await screen.findByRole("button", { name: "Remove" }));

@@ -42,6 +42,7 @@ vi.mock("../../../lib/api/approvals.js", () => ({
 }));
 
 const { ApprovalCard } = await import("../ApprovalCard.js");
+const { approvalExpiryLocal } = await import("../ApprovalCard/ApprovalDetails.js");
 const {
   approvalActorLine,
   APPROVAL_UNNAMED_MCP_CLIENT,
@@ -144,11 +145,24 @@ describe("the approval card carries what rule 90 binds", () => {
     );
   });
 
-  it("shows when the proposal stops being decidable, in UTC and whole", () => {
+  it("shows when the proposal stops being decidable in local time, the exact instant kept", () => {
     renderCard(bridgeSummary());
-    expect(screen.getByTestId("approval-expiry").textContent).toContain(
-      EXPIRES_AT,
-    );
+    const field = screen.getByTestId("approval-expiry");
+    const time = field.querySelector("time");
+    // The exact instant rides on the element and its hover title.
+    expect(time?.getAttribute("dateTime")).toBe(EXPIRES_AT);
+    expect(time?.getAttribute("title")).toBe(EXPIRES_AT);
+    // What is read is the local date and time, never the raw ISO string.
+    expect(time?.textContent).toBe(approvalExpiryLocal(EXPIRES_AT));
+    expect(field.textContent).not.toContain(EXPIRES_AT);
+  });
+
+  it("reads the expiry with seconds and its zone, and leaves a value that is no date as it was", () => {
+    const words = approvalExpiryLocal(EXPIRES_AT, "en-GB");
+    expect(words).toMatch(/2026/);
+    expect(words).toMatch(/\d{2}:\d{2}:\d{2}/);
+    expect(words).not.toContain("T18:41");
+    expect(approvalExpiryLocal("not a date")).toBe("not a date");
   });
 
   it("shows the project whose scope authorized the call", () => {

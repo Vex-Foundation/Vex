@@ -47,9 +47,11 @@ export function approvalProjectDetail(
  *
  * It NAMES the tool and the project so the sentence is actionable on its own -
  * the toast is not clickable, so it has to carry its own answer to "which
- * one". `tool` arrives already resolved by the caller ("(unknown tool)" is the
- * established fallback), and nothing here is derived from an approval's
- * arguments.
+ * one". Both in words, never ids: `tool` arrives as the tool's human title
+ * (the card's own, `approvalToolTitle`), and a Studio project with no name on
+ * the read is "a Studio project", not its id. The card's Project field keeps
+ * the id fallback (`approvalProjectDisplay`); a toast is no place to identify
+ * a project by a UUID. Nothing here is derived from an approval's arguments.
  *
  * `othersAwaiting` is the count of the OTHER cross-mode approvals observed in
  * the same tick. There is one transient slot, so a toast per row would
@@ -66,10 +68,13 @@ export function crossModeApprovalToast(input: {
   readonly projectName: string | null;
   readonly othersAwaiting: number;
 }): string {
+  const named = input.projectName?.trim() ?? "";
   const where = input.originatedInStudio
     ? input.projectId === null
       ? "Vex Studio"
-      : approvalProjectDisplay(input.projectId, input.projectName)
+      : named.length > 0
+        ? named
+        : "a Studio project"
     : "the agent shell";
   const line = `Approval waiting in ${where}: ${input.tool}`;
   if (input.othersAwaiting <= 0) return line;

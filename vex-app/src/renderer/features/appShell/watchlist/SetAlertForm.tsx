@@ -11,6 +11,7 @@ import { useId, useState, type FormEvent, type JSX } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { ALERT_NOTE_MAX_CHARS, type PriceAlertCondition, type WatchlistItemDto } from "@shared/schemas/alerts.js";
 import { Button } from "../../../components/ui/button.js";
+import { Input } from "../../../components/ui/input.js";
 import { SelectMenu } from "../../../components/ui/select-menu.js";
 import { invalidateWatchlist } from "../../../lib/api/alerts.js";
 import { CONDITION_OPTIONS, alertUnitWords, isLighterAsset, valueHint } from "./watchlist-format.js";
@@ -112,7 +113,7 @@ export function SetAlertForm({
           <label htmlFor={valueId} className="text-[12px] font-medium text-ink-tertiary">
             {valueLabel(item, condition)}
           </label>
-          <input
+          <Input
             id={valueId}
             type="text"
             inputMode="decimal"
@@ -121,20 +122,20 @@ export function SetAlertForm({
             onChange={(event) => setValue(event.target.value)}
             placeholder={placeholderFor(item, condition)}
             data-testid="watchlist-alert-value"
-            className="h-10 border border-rule bg-surface-field px-3 font-mono text-[13px] text-ink-primary outline-none focus:border-accent-primary"
+            className="h-10 font-mono text-[13px]"
           />
         </div>
         <div className="flex min-w-[12rem] flex-1 flex-col gap-1.5">
           <label htmlFor={noteId} className="text-[12px] font-medium text-ink-tertiary">
             Note (optional)
           </label>
-          <input
+          <Input
             id={noteId}
             type="text"
             maxLength={ALERT_NOTE_MAX_CHARS}
             value={note}
             onChange={(event) => setNote(event.target.value)}
-            className="h-10 border border-rule bg-surface-field px-3 text-[13px] text-ink-primary outline-none focus:border-accent-primary"
+            className="h-10 text-[13px]"
           />
         </div>
         <Button type="submit" disabled={busy || value.trim() === ""} aria-busy={busy}>

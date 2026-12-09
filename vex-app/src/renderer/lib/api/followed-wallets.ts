@@ -14,7 +14,7 @@ import type { Result } from "@shared/ipc/result.js";
 import type { FollowedWalletsSnapshotDto, WalletActivityEventDto } from "@shared/schemas/followed-wallets.js";
 import { walletActivitySentence } from "@shared/alerts-copy.js";
 import { notify } from "../notifications/index.js";
-import { openWatchlistPage } from "./alerts.js";
+import { announceOnWatchlist, onWatchlistPage, openWatchlistPage } from "./alerts.js";
 import { followedWalletsKeys } from "./queryKeys.js";
 
 export function useFollowedWallets(): UseQueryResult<Result<FollowedWalletsSnapshotDto>> {
@@ -35,8 +35,17 @@ export function invalidateFollowedWallets(queryClient: QueryClient): Promise<voi
  * Raise the in-app notice for one followed wallet's new activity. Closing it
  * (by the user or by its "Open watchlist" action) acknowledges it, so it is
  * not shown again on the next launch; a replacement or eviction does not.
+ *
+ * ON THE WATCHLIST no notice is raised: the section refreshes and shows the
+ * activity, it is acknowledged as "Open watchlist" would, and the sentence is
+ * said politely. Elsewhere nothing changes.
  */
 export function notifyWalletActivity(event: WalletActivityEventDto): void {
+  if (onWatchlistPage()) {
+    void window.vex.followedWallets.acknowledgeActivity({ activityIds: [event.activityId] });
+    announceOnWatchlist(walletActivitySentence(event));
+    return;
+  }
   const handle = notify({
     dedupKey: `wallet_activity:${event.activityId}`,
     severity: "info",

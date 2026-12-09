@@ -7,7 +7,7 @@
  *   - the TITLE cell, over the chat, says where you are: the session title
  *     with its mode ("Agent · Restricted", and the mission badge for a
  *     mission), the page name when a page is open ("Portfolio", "Needs you"
- *     with its count, and for a subpage its crumb, "Portfolio / Agent Scan",
+ *     with its count, and for a subpage its crumb, "Portfolio / All assets",
  *     each parent a link up to it: `screens/page-crumbs.ts`), or the Studio
  *     project with its access. The page itself draws no crumb or close row.
  *     The cell ends in the cluster (gap 8): the page keys (a page's own keys

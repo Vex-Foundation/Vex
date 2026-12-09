@@ -119,7 +119,8 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
   it("names what the market bar sheds by its metric, never by its position", () => {
     const bar = sheetRules("lighter-market-bar.css");
     expect(bar).toMatch(/@container \(max-width: 1100px\)\s*\{[^}]*data-metric="index"[^}]*data-metric="volume"/s);
-    expect(bar).toMatch(/@container \(max-width: 760px\)\s*\{[^}]*data-metric="mark"[^}]*data-metric="open-interest"/s);
+    expect(bar).toMatch(/@container \(max-width: 900px\)\s*\{[^}]*data-metric="open-interest"/s);
+    expect(bar).toMatch(/@container \(max-width: 760px\)\s*\{[^}]*data-metric="mark"/s);
     expect(css).not.toMatch(/\.lit-market-metric:nth-of-type/);
     expect(css).not.toMatch(/@media \(max-width: 1440px\)/);
   });
@@ -298,5 +299,19 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
   it("themes live thinking with the desk's focus blue, flat", () => {
     expect(css).toMatch(/\.lit-chat-shell \.vex-turn-shimmer\s*\{[^}]*background: none;[^}]*color: var\(--lit-focus\);/s);
     expect(rules).not.toMatch(/linear-gradient\(\s*(?:90deg|180deg)/);
+  });
+
+  it("keeps the ticket's Available figure and its option ticks whole: the word steps out of sight in a 340 ticket, the hint goes on a short window", () => {
+    const ticket = sheetRules("lighter-ticket.css");
+    // The word is visually hidden, never `display: none`, so the figure is
+    // still read as "Available 3,136.18 USDC".
+    expect(ticket).toMatch(/@container \(max-width: 340px\)\s*\{\s*\.lit-ticket-available small\s*\{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);/s);
+    expect(ticket).not.toMatch(/\.lit-ticket-available small\s*\{[^}]*display: none/s);
+    // Under 760 high the fields close up and the book hint steps aside; the
+    // footer (Review, LONG and SHORT) is not touched.
+    const short = /@media \(max-height: 759px\)\s*\{([^}]*\}[^}]*\})\s*\}/s.exec(ticket)?.[1] ?? "";
+    expect(short).toContain(".lit-ticket-book-hint { display: none; }");
+    expect(short).toContain(".lit-ticket-body { gap: 10px; }");
+    expect(short).not.toContain("lit-ticket-footer");
   });
 });

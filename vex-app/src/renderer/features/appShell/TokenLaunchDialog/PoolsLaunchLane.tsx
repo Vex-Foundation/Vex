@@ -10,14 +10,15 @@
  * authorizes exactly that (STAGE 2). The rule that keeps the two stages honest
  * lives in `pools/machine.ts`: any edit voids the fingerprint.
  *
- * ── NOT YET WIRED, AND SAYING SO ──────────────────────────────────────────
- * The main-process flow behind `PoolsLaunchBridge` is being built in parallel.
- * Until it exists this lane receives NO bridge and renders its form with the
- * preparation control disabled and an explicit note. That is deliberate: an
- * enabled Deploy button with nothing behind it is worse than an honest
- * "not available yet", and inventing the main-side call would have meant
- * fabricating a money path. Passing a bridge is the only change needed to make
- * this lane live.
+ * ── LIVE, AND HONEST WHERE IT IS NOT ──────────────────────────────────────
+ * The lane is live: main registers the pools.fun launch handlers
+ * (`main/ipc/register-all.ts`), the preload exposes them as `poolsLaunch`
+ * (`preload/agent/index.ts`), and `isPoolsLaunchAvailable()`
+ * (`lib/api/pools-launch.ts`) is true in the app. Only a running preload that
+ * predates the domain has no bridge; there the lane still renders its form
+ * with the preparation control disabled and says "not available in this
+ * build yet" (`StateNote`), because an enabled Deploy button with nothing
+ * behind it would be worse than an honest note.
  *
  * Chrome: NONE written here. The panel, its ink frame and the flat scrim come
  * from `DialogContent` (`backdrop="scrim"`, because this is the one dialog that

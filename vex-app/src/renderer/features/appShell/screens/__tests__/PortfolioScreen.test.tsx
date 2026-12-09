@@ -612,8 +612,8 @@ describe("PortfolioScreen - the scope chips", () => {
     expect(header().contains(group)).toBe(false);
     expect(chipNames()).toEqual([
       "All wallets",
-      "Main · Primary",
-      "SOL · Primary",
+      "Main",
+      "SOL",
     ]);
     expect(chip("All wallets").getAttribute("aria-pressed")).toBe("true");
     expect(chip(/^Main/).getAttribute("aria-pressed")).toBe("false");
@@ -685,8 +685,8 @@ describe("PortfolioScreen - the scope chips", () => {
 
       expect(chipNames()).toEqual([
         "All wallets",
-        "Main · Primary",
-        "SOL · Primary",
+        "Main",
+        "SOL",
         "This chat",
       ]);
     },
@@ -703,8 +703,8 @@ describe("PortfolioScreen - the scope chips", () => {
 
     expect(chipNames()).toEqual([
       "All wallets",
-      "Main · Primary",
-      "SOL · Primary",
+      "Main",
+      "SOL",
       "This project",
     ]);
   });

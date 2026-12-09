@@ -1,13 +1,13 @@
 /**
  * THE MONEY LINES of an approval card (docs/design/R3-MINIMAL.md section 8.1,
- * item 4): You send, You receive, Minimum receipt, Fees and Network fee.
+ * item 4): You send, You receive, Minimum receipt and Fees.
  *
  * Each line reads its own bound key when the approval carries it. A line the
  * tool did not quote reads "Not available" in muted type. Nothing is computed
  * from another figure and nothing is filled from a sample: the bridge lane,
- * for one, binds no expected output and no network fee, so those lines say so.
- * Total debit appears only when every part of it is known, and no lane binds
- * a network fee estimate today, so no card draws it yet.
+ * for one, binds no expected output, so that line says so. Total debit
+ * appears only when every part of it is known, and no lane binds a network
+ * fee estimate today, so no card draws it yet.
  *
  * Which keys exist per tool family (the producers, read in source):
  *   - bridge: `bridgeAmount` ("1 USDC | 1000000 raw units | 6 decimals"),
@@ -31,13 +31,15 @@
  * have no line here at all, because the approval binds none of them (section
  * 4.1). The look changed in the H3 slice; what a line reads did not.
  *
- * THE FEE ROWS ARE CLOUD'S (the money gaps sheet, DG5-06). A swap and a
- * bridge carry two: "Fees", Vex's fee as the engine states it, and "Network
- * fee", which no lane binds, so it reads "Not available". A transfer has no
- * Vex fee, so its one "Fees" row IS the network fee and reads "Not
- * available"; a second row would say the same unknown twice. Should a
- * transfer ever state a Vex fee, it takes the swap's two rows rather than
- * calling that fee a network fee.
+ * THE FEE ROW (Cloud's money gaps sheet, DG5-06; owner default 2026-12-09,
+ * reversing H3-DESKTOP.md section 4.1 item 11). A swap and a bridge carry one
+ * row, "Fees": Vex's fee as the engine states it. They draw no "Network fee"
+ * row until a lane binds a network fee estimate, since a row that can only
+ * ever read "Not available" says nothing a person can act on. A plain
+ * transfer has no Vex fee, so its one "Fees" row IS the network fee and reads
+ * "Not available"; dropping it would leave a send card with no fee line at
+ * all. A transfer that states a Vex fee takes the swap's one row, and never
+ * calls that fee a network fee.
  *
  * Pure: no React, no IO.
  */
@@ -124,9 +126,8 @@ function slippageNote(args: Args): MoneyPart | null {
   return percent === null ? null : note(`· slippage limit ${percent}`);
 }
 
-/** The two fee rows' labels, Cloud's words ("Network fee" is DRAFT there, G6). */
+/** The fee row's label, Cloud's word. */
 export const FEES_LABEL = "Fees";
-export const NETWORK_FEE_LABEL = "Network fee";
 
 /** "Fees": Vex's fee as the engine states it, or "Not available" where it states none readable. */
 function vexFeeLine(fee: VexFee | null): MoneyLine {
@@ -137,21 +138,22 @@ function vexFeeLine(fee: VexFee | null): MoneyLine {
   return { label: FEES_LABEL, parts };
 }
 
-/** "Network fee": no money lane on this card binds a network fee estimate. */
-const NETWORK_FEE_LINE: MoneyLine = { label: NETWORK_FEE_LABEL, parts: [MISSING] };
-
-/** A swap's and a bridge's fee rows: Vex's fee, then the network fee. */
+/**
+ * A swap's and a bridge's fee row: Vex's fee only. No "Network fee" row is
+ * drawn until a lane binds a network fee estimate (module note).
+ */
 function feeLines(args: Args): MoneyLine[] {
-  return [vexFeeLine(parseVexFee(argText(args, "vexFee"))), NETWORK_FEE_LINE];
+  return [vexFeeLine(parseVexFee(argText(args, "vexFee")))];
 }
 
 /**
  * A transfer's fee row: its "Fees" is the network fee, which no lane binds
- * (DG5-06). A transfer that states a Vex fee takes the swap's two rows.
+ * (DG5-06), so it reads "Not available". A transfer that states a Vex fee
+ * takes the swap's one row instead.
  */
 function transferFeeLines(args: Args): MoneyLine[] {
   const fee = parseVexFee(argText(args, "vexFee"));
-  if (fee !== null) return [vexFeeLine(fee), NETWORK_FEE_LINE];
+  if (fee !== null) return [vexFeeLine(fee)];
   return [{ label: FEES_LABEL, parts: [MISSING] }];
 }
 

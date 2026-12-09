@@ -25,6 +25,9 @@ import { useQueryClient } from "@tanstack/react-query";
 
 import type { AskUserRequestDto, AskUserSettleResultDto } from "@shared/schemas/ask-user.js";
 import type { Result } from "@shared/ipc/result.js";
+import { Button } from "../../../components/ui/button.js";
+import { Input } from "../../../components/ui/input.js";
+import { Swatch } from "../../../components/ui/swatch.js";
 import { answerQuestion, skipQuestion } from "../../../lib/api/ask-user.js";
 import { cn } from "../../../lib/utils.js";
 import {
@@ -54,9 +57,6 @@ function refusalText(result: Result<AskUserSettleResultDto>): string | null {
       return "These answers no longer fit the question. Check them and send again.";
   }
 }
-
-const KEY_CLASS =
-  "inline-flex h-8 shrink-0 items-center px-3 font-sans text-[13px] font-medium outline outline-1 -outline-offset-1 outline-rule transition-colors duration-100 hover:bg-interactive-hover focus-visible:outline-2 focus-visible:outline-focus disabled:cursor-not-allowed disabled:text-ink-tertiary";
 
 export function AskUserCard({ request }: AskUserCardProps): JSX.Element {
   const queryClient = useQueryClient();
@@ -142,41 +142,31 @@ export function AskUserCard({ request }: AskUserCardProps): JSX.Element {
             <label htmlFor={otherId} className="mt-2 block text-[12px] text-ink-secondary">
               Other
             </label>
-            <input
+            <Input
               id={otherId}
-              type="text"
               value={current?.other ?? ""}
               maxLength={500}
               disabled={sending}
               placeholder="Type your own answer"
               onChange={(event) => setSelection((s) => setOther(s, questions, index, event.target.value))}
-              className="mt-1 w-full bg-transparent px-2 py-1 text-[13px] text-ink-primary outline outline-1 -outline-offset-1 outline-rule focus-visible:outline-2 focus-visible:outline-focus"
+              className="mt-1"
             />
           </fieldset>
         );
       })}
       {error !== null ? (
-        <p role="alert" className="mb-2 text-[13px] text-ink-primary">
-          {error}
+        <p role="alert" className="mb-2 flex items-center gap-2 text-[13px] text-ink-primary">
+          <Swatch state="error" size={9} />
+          <span>{error}</span>
         </p>
       ) : null}
       <div className="flex items-center justify-end gap-2">
-        <button
-          type="button"
-          disabled={sending}
-          onClick={() => void send("skip")}
-          className={cn(KEY_CLASS, "text-ink-secondary")}
-        >
+        <Button variant="ghost" size="sm" disabled={sending} onClick={() => void send("skip")}>
           Skip
-        </button>
-        <button
-          type="button"
-          disabled={sending || !ready}
-          onClick={() => void send("answer")}
-          className={cn(KEY_CLASS, "text-accent-primary")}
-        >
+        </Button>
+        <Button variant="primary" size="sm" disabled={sending || !ready} onClick={() => void send("answer")}>
           Submit
-        </button>
+        </Button>
       </div>
       <p className="mt-2 text-[12px] text-ink-tertiary">
         Your answer goes back to Vex as a reply. It is not an approval.

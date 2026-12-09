@@ -254,7 +254,7 @@ describe("approvalEyebrowWord and approvalConsequence (H3-DESKTOP.md Appendix A.
     ["lighter withdrawal", LIGHTER_WITHDRAW, "Confirm this transfer", TRANSFER_LINE],
     ["lighter fee authorization", LIGHTER_FEES, "Lighter · Fees approve", null],
     ["token launch", LAUNCH, "pools.fun · Launch", null],
-    ["generic signed transaction", GENERIC_TX, "Wallet evm transaction confirm", null],
+    ["generic signed transaction", GENERIC_TX, "EVM transaction · confirm", null],
     ["the user's own MCP tool", MCP, "Deepwiki / read wiki structure", null],
   ];
 
@@ -449,7 +449,8 @@ describe("approvalSentence", () => {
 
   it("reads a Lighter market create, a limit create and a limit with no price", () => {
     expect(approvalSentence(approvalFrom(LIGHTER_MARKET))).toBe("Buy 0.0002 BTC at market.");
-    expect(approvalSentence(approvalFrom(LIGHTER_LIMIT))).toBe("Buy 0.0002 BTC at 77199.7.");
+    // The price groups its digits as the Price row does; no decimal changes.
+    expect(approvalSentence(approvalFrom(LIGHTER_LIMIT))).toBe("Buy 0.0002 BTC at 77,199.7.");
     const noPrice = previewOf(
       "order.create",
       { ...without(LIGHTER_MARKET_ARGS, "priceDisplay"), orderType: "limit", timeInForce: "good-till-time" },
@@ -834,9 +835,9 @@ function textsOf(rows: readonly MoneyLine[]): string[] {
 }
 
 describe("approvalMoneyLines: bridge", () => {
-  it("gives exactly the four labels", () => {
-    expect(labelsOf(lines(BRIDGE))).toEqual(["You send", "You receive", "Minimum receipt", "Fees", "Network fee"]);
-    expect(labelsOf(lines(BRIDGE_NAMESPACED))).toEqual(["You send", "You receive", "Minimum receipt", "Fees", "Network fee"]);
+  it("gives exactly the four labels, and no Network fee row until a lane binds one", () => {
+    expect(labelsOf(lines(BRIDGE))).toEqual(["You send", "You receive", "Minimum receipt", "Fees"]);
+    expect(labelsOf(lines(BRIDGE_NAMESPACED))).toEqual(["You send", "You receive", "Minimum receipt", "Fees"]);
   });
 
   it("reads the whole bridge card", () => {
@@ -858,7 +859,6 @@ describe("approvalMoneyLines: bridge", () => {
           { kind: "note", text: "(0.25%)" },
         ],
       },
-      { label: "Network fee", parts: [{ kind: "missing" }] },
     ]);
   });
 
@@ -866,15 +866,14 @@ describe("approvalMoneyLines: bridge", () => {
     const rows = lines(BRIDGE);
     expect(lineNamed(rows, "You receive").parts[0]).toEqual({ kind: "missing" });
     expect(lineNamed(rows, "Minimum receipt").parts[0]).toEqual({ kind: "missing" });
-    expect(lineNamed(rows, "Network fee").parts).toEqual([{ kind: "missing" }]);
   });
 
-  it("carries the Vex fee figure and rate on Fees, and the network fee on its own row (DG5-06)", () => {
+  it("carries the Vex fee figure and rate on Fees, and draws no Network fee row (DG5-06)", () => {
     const fees = lineNamed(lines(BRIDGE), "Fees").parts;
     expect(fees).toContainEqual({ kind: "figure", text: "0.0025 USDC" });
     expect(fees).toContainEqual({ kind: "note", text: "(0.25%)" });
     expect(fees).not.toContainEqual({ kind: "missing" });
-    expect(lineNamed(lines(BRIDGE), "Network fee").parts).toEqual([{ kind: "missing" }]);
+    expect(labelsOf(lines(BRIDGE))).not.toContain("Network fee");
   });
 
   it("reads Fees as missing when the Vex fee statement is unreadable or absent", () => {
@@ -882,7 +881,7 @@ describe("approvalMoneyLines: bridge", () => {
     expect(lineNamed(lines(dropped(BRIDGE, "vexFee")), "Fees").parts).toEqual(expected);
     const garbled = previewOf("BridgeExecute", { ...BRIDGE_ARGS, vexFee: "fee to be decided" });
     expect(lineNamed(lines(garbled), "Fees").parts).toEqual(expected);
-    expect(lineNamed(lines(garbled), "Network fee").parts).toEqual(expected);
+    expect(labelsOf(lines(garbled))).not.toContain("Network fee");
   });
 
   it("says no Vex fee when the engine states none", () => {
@@ -891,7 +890,7 @@ describe("approvalMoneyLines: bridge", () => {
       vexFee: "Vex fee: none on this swap (below the minimum); the full 100 raw units are swapped.",
     });
     expect(lineNamed(lines(none), "Fees").parts).toEqual([{ kind: "text", text: "No Vex fee" }]);
-    expect(lineNamed(lines(none), "Network fee").parts).toEqual([{ kind: "missing" }]);
+    expect(labelsOf(lines(none))).not.toContain("Network fee");
   });
 
   it("leaves out the notes whose arguments are absent", () => {
@@ -901,7 +900,6 @@ describe("approvalMoneyLines: bridge", () => {
       { label: "You receive", parts: [{ kind: "missing" }] },
       { label: "Minimum receipt", parts: [{ kind: "missing" }] },
       { label: "Fees", parts: [{ kind: "missing" }] },
-      { label: "Network fee", parts: [{ kind: "missing" }] },
     ]);
   });
 
@@ -919,7 +917,7 @@ describe("approvalMoneyLines: bridge", () => {
 describe("approvalMoneyLines: swap", () => {
   it("reads the Kyber quote as You receive and Minimum receipt", () => {
     const rows = lines(KYBER);
-    expect(labelsOf(rows)).toEqual(["You send", "You receive", "Minimum receipt", "Fees", "Network fee"]);
+    expect(labelsOf(rows)).toEqual(["You send", "You receive", "Minimum receipt", "Fees"]);
     expect(lineNamed(rows, "You send").parts).toEqual([
       { kind: "figure", text: "1.5 ETH" },
       { kind: "note", text: "· on Base" },
@@ -933,7 +931,6 @@ describe("approvalMoneyLines: swap", () => {
       { kind: "note", text: "· slippage limit 4%" },
     ]);
     expect(lineNamed(rows, "Fees").parts).toEqual([{ kind: "missing" }]);
-    expect(lineNamed(rows, "Network fee").parts).toEqual([{ kind: "missing" }]);
   });
 
   it("reads both receive lines as missing when the lane binds no quote", () => {
@@ -973,14 +970,14 @@ describe("approvalMoneyLines: swap", () => {
       { kind: "figure", text: "0.00375 ETH" },
       { kind: "note", text: "(0.25%)" },
     ]);
-    expect(lineNamed(lines(rated), "Network fee").parts).toEqual([{ kind: "missing" }]);
+    expect(labelsOf(lines(rated))).not.toContain("Network fee");
     const none = previewOf(
       "solana.swap.execute",
       { ...JUPITER_ARGS, vexFee: "Vex fee: none on this swap (below the minimum); the full 100 raw units are swapped." },
       "solana",
     );
     expect(lineNamed(lines(none), "Fees").parts).toEqual([{ kind: "text", text: "No Vex fee" }]);
-    expect(lineNamed(lines(none), "Network fee").parts).toEqual([{ kind: "missing" }]);
+    expect(labelsOf(lines(none))).not.toContain("Network fee");
   });
 
   it("cuts an address input token short and sends nothing when there is no amount", () => {
@@ -1002,10 +999,15 @@ describe("approvalMoneyLines: wallet send", () => {
     expect(labelsOf(lines(SEND_USDC))).toEqual(["You send", "To", "Fees"]);
   });
 
-  it("takes the swap's two fee rows only if a transfer ever states a Vex fee", () => {
+  it("keeps a plain transfer's one Fees row as Not available", () => {
+    expect(lineNamed(lines(SEND_USDC), "Fees").parts).toEqual([{ kind: "missing" }]);
+    expect(lineNamed(lines(SEND_NATIVE), "Fees").parts).toEqual([{ kind: "missing" }]);
+  });
+
+  it("takes the swap's one fee row only if a transfer ever states a Vex fee, never calling it a network fee", () => {
     const fee = "Vex fee 0.25% (25 bps): 0.00125 USDC | 1250 raw units | 6 decimals.";
     const rows = lines(previewOf("WalletSendConfirm", { ...SEND_USDC.criticalArgs, vexFee: fee }));
-    expect(labelsOf(rows)).toEqual(["You send", "To", "Fees", "Network fee"]);
+    expect(labelsOf(rows)).toEqual(["You send", "To", "Fees"]);
     expect(lineNamed(rows, "Fees").parts[1]).toEqual({ kind: "figure", text: "0.00125 USDC" });
   });
 
@@ -1120,13 +1122,12 @@ describe("approvalMoneyLines: nothing is invented", () => {
     }
   });
 
-  it("draws no total debit and no figure for a fee the lane does not quote", () => {
+  it("draws no total debit and no Network fee row on any lane", () => {
     for (const preview of MONEY_PREVIEWS) {
       const rows = lines(preview) ?? [];
       expect(labelsOf(rows)).not.toContain("Total debit");
-      // The network fee is unknown on every lane: its row (a transfer's Fees) reads missing.
-      const network = rows.find((row) => row.label === "Network fee") ?? lineNamed(rows, "Fees");
-      expect(network.parts).toEqual([{ kind: "missing" }]);
+      // No lane binds a network fee estimate, so no card draws a row for it.
+      expect(labelsOf(rows)).not.toContain("Network fee");
     }
   });
 });

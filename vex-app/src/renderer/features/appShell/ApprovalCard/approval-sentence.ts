@@ -24,7 +24,7 @@ import { chainDisplay, chainDisplayBySlug } from "@shared/chains/display.js";
 import { LIGHTER_ENVIRONMENT_NAMES } from "@shared/lighter-environment-labels.js";
 import { APPROVAL_ACTION_WORDS, approvalActionWord, formatNeedsYouTime } from "../../vex/needs-you-words.js";
 import { resolveToolIdentity } from "../ToolLedger/toolIdentity.js";
-import { lighterOrderFacts } from "./lighter-order-facts.js";
+import { groupDigits, lighterOrderFacts } from "./lighter-order-facts.js";
 import { isHighRisk } from "./risk.js";
 
 type ApprovalTarget = Pick<ApprovalSummaryDto, "toolName" | "preview">;
@@ -185,7 +185,8 @@ function lighterOrderSentence(args: Args): string | null {
   if (args.toolId !== "lighter.order.create" || args.groupingType === "one-cancels-the-other") {
     return sentence(action);
   }
-  const price = argText(args, "priceDisplay");
+  // Grouped as the Price row reads it ("at 64,000.0"); display only.
+  const price = groupDigits(argText(args, "priceDisplay"));
   const where = args.orderType === "market" ? "at market" : price === null ? null : `at ${price}`;
   return sentence(joinWords([action, where]));
 }

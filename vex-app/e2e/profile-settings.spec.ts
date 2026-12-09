@@ -78,7 +78,7 @@ test("PROFILE-1: the name and zone set in Settings survive a relaunch", async ({
 
   const zoneRow = first.locator("[data-vex-settings-profile-zone]");
   await zoneRow.getByRole("combobox").fill("Lagos");
-  await zoneRow.getByRole("option", { name: ZONE }).getByRole("button").click();
+  await zoneRow.getByRole("option", { name: ZONE }).click();
   await expect(zoneRow.getByRole("status")).toHaveText(`Saved. Vex states times in ${ZONE}.`);
 
   // The database holds exactly what was saved.
