@@ -119,7 +119,8 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
   it("names what the market bar sheds by its metric, never by its position", () => {
     const bar = sheetRules("lighter-market-bar.css");
     expect(bar).toMatch(/@container \(max-width: 1100px\)\s*\{[^}]*data-metric="index"[^}]*data-metric="volume"/s);
-    expect(bar).toMatch(/@container \(max-width: 760px\)\s*\{[^}]*data-metric="mark"[^}]*data-metric="open-interest"/s);
+    expect(bar).toMatch(/@container \(max-width: 900px\)\s*\{[^}]*data-metric="open-interest"/s);
+    expect(bar).toMatch(/@container \(max-width: 760px\)\s*\{[^}]*data-metric="mark"/s);
     expect(css).not.toMatch(/\.lit-market-metric:nth-of-type/);
     expect(css).not.toMatch(/@media \(max-width: 1440px\)/);
   });
