@@ -28,6 +28,97 @@
   user-select: none;
 }
 
+/* ---- her circle (Phase B, B2; VEX Cloud's SYSTEM.md part 3, header.css
+ * and kimm.css) ----
+ * Her face, 46 across (`KimmCircle`): a 2px ring and a 3px gap round the
+ * field of letters, her chip at about 70% of the circle on its foot, its top
+ * and side edges faded into the field. The ring is SVG geometry and the seat
+ * a clipped circle, so the shape law (base.css) keeps radius 0 everywhere.
+ *
+ * Her circle's own values, read from Cloud's and written over the sheet's
+ * aliases (no colour is spelled here; the guard reads every sheet but
+ * tokens.css):
+ *   --vex-kimm-face          46px, Cloud's `--vx-face`; the component sets
+ *                            its own size over it
+ *   --vex-kimm-ring          the ring at rest, Cloud's `--vx-ring`: white 60%
+ *   --vex-kimm-ring-work     her working ring (G1, the owner's option b):
+ *                            ink 2, not Cloud's blue, so the blue stays the
+ *                            one key's; the word "Thinking" carries it
+ *   --vex-kimm-ring-arc      the still light arc on that ring: the ink
+ *   --vex-kimm-fill-chosen   her key's ground while her panel shows, Cloud's
+ *                            `--vx-fill-chosen`: white 10%
+ *   --vex-kimm-fill-hover    her key's ground under the pointer, Cloud's
+ *                            `--vx-fill-hover`: white 6% */
+:root {
+  --vex-kimm-face: 46px;
+  --vex-kimm-ring: color-mix(in srgb, var(--vex-alias-label-primary) 60%, transparent);
+  --vex-kimm-ring-work: var(--vex-alias-label-secondary);
+  --vex-kimm-ring-arc: var(--vex-alias-label-primary);
+  --vex-kimm-fill-chosen: color-mix(in srgb, var(--vex-alias-label-primary) 10%, transparent);
+  --vex-kimm-fill-hover: color-mix(in srgb, var(--vex-alias-label-primary) 6%, transparent);
+}
+.vex-kimm-circle {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--vex-kimm-face);
+  height: var(--vex-kimm-face);
+}
+.vex-kimm-circle__rings {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.vex-kimm-circle__ring {
+  stroke: var(--vex-kimm-ring);
+  transition: stroke var(--vex-duration-fast) var(--vex-ease-standard);
+}
+.vex-kimm-circle[data-kimm-ring="think"] .vex-kimm-circle__ring {
+  stroke: var(--vex-kimm-ring-work);
+}
+.vex-kimm-circle__arc {
+  stroke: var(--vex-kimm-ring-arc);
+}
+.vex-kimm-circle[data-kimm-ring="needs"] .vex-kimm-circle__ring {
+  stroke: var(--vex-alias-label-primary);
+}
+/* The seat: inside the ring and its gap (2 + 3), the field of letters set
+ * as Cloud sets it (from its left, 40% down, three times the seat's width),
+ * on the page's ground where the field's file is missing. */
+.vex-kimm-circle__seat {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  clip-path: circle(50%);
+  background: var(--vex-kimm-circle-field, none) 0% 40% / 300% auto no-repeat, var(--vex-alias-bg-base);
+}
+.vex-kimm-circle__chip {
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  width: 70%;
+  height: 70%;
+  overflow: hidden;
+  mask-image:
+    linear-gradient(to right, transparent, var(--vex-alias-label-primary) 25%, var(--vex-alias-label-primary) 75%, transparent),
+    linear-gradient(transparent, var(--vex-alias-label-primary) 35%);
+  mask-composite: intersect;
+}
+.vex-kimm-circle__sheet {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-kimm-circle__ring {
+    transition: none;
+  }
+}
+html[data-still] .vex-kimm-circle__ring {
+  transition: none;
+}
+
 /* ---- held: the offer pose, dimmed (section 1.6) ----
  * Held has no art of its own: the seam draws it from offer's cell and file
  * (`KIMM_ART_MOOD`, kimm-assets.ts), and here it is dimmed to half its
@@ -35,7 +126,8 @@
  * measures 0.50 of the offer cell's) and as desktop holds a locked vault.
  * A still value, never animated: a change of mood is a change of picture. */
 .vex-kimm-key[data-kimm-mood="held"] .vex-kimm-key__sheet,
-.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure {
+.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure,
+.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip {
   opacity: 0.5;
 }
 
