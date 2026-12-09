@@ -431,8 +431,9 @@ html[data-still] .vex-latest {
 
 /* The turn's clock and message keys, under the prose (VEX Cloud's
  * `.vx-tx-acts`): a row 32 high, 6 out to the left so the first glyph stands
- * on the answer's edge, the keys 2 apart, the clock 8 before them. Revealed
- * on hover over 200 ms; the latest turn's always show. */
+ * on the answer's edge, the keys 2 apart, the clock 8 before them. The latest
+ * answer's always show; an earlier answer's take no room and show on hover
+ * over 200 ms (HOVER REVEALS, below). */
 .vex-reply__tail {
   display: flex;
   align-items: center;
@@ -1639,8 +1640,26 @@ html[data-still] .vex-trace-head__chev {
 
 /* Hover-revealed clock and message keys. hover:hover guards touch (always
  * visible there); :focus-within keeps keyboard parity; opacity (never
- * display) so nothing shifts. */
+ * display) so nothing shifts.
+ *
+ * An EARLIER answer's tail takes no room at all (VEX Cloud's
+ * `.vx-tx-acts-hover`, `thread.css`): 0 high, its keys hung from its top so
+ * they stand over the gap under the answer, shown on hover of the answer or
+ * on focus inside it. Hidden, the tail lets the pointer through to the row
+ * under it; shown, it stands over that row. The latest answer's tail keeps
+ * its 32, and the flow rhythm (`flowRhythm.ts`) never counted a tail. */
 @media (hover: hover) {
+  .vex-reply:not([data-vex-latest]) .vex-reply__tail {
+    position: relative;
+    z-index: 1;
+    align-items: flex-start;
+    height: 0;
+    pointer-events: none;
+  }
+  .vex-reply:not([data-vex-latest]) [data-time-hover-root]:is(:hover, :focus-within) > .vex-reply__tail,
+  .vex-reply:not([data-vex-latest])[data-time-hover-root]:is(:hover, :focus-within) > .vex-reply__tail {
+    pointer-events: auto;
+  }
   [data-time-hover-root] .vex-time-reveal,
   [data-time-hover-root] .vex-action-reveal {
     opacity: 0;

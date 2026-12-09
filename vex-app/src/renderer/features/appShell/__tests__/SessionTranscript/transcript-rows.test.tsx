@@ -260,6 +260,26 @@ describe("TranscriptRows - the latest messages", () => {
     expect(latest(5)).toBe(false);
   });
 
+  it("folds an earlier answer's keys to no room until hover; the latest answer keeps its row", () => {
+    const css = readFileSync(
+      join(process.cwd(), "src/renderer/styles/global-css/chat-transcript.css"),
+      "utf8",
+    );
+    // VEX Cloud's `.vx-tx-acts-hover`: 0 high, hung from the top, shown on
+    // hover or focus; hidden, it lets the pointer through.
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.vex-reply:not\(\[data-vex-latest\]\) \.vex-reply__tail \{[^}]*align-items: flex-start;\s*height: 0;\s*pointer-events: none;/,
+    );
+    expect(css).toContain(
+      ".vex-reply:not([data-vex-latest])[data-time-hover-root]:is(:hover, :focus-within) > .vex-reply__tail",
+    );
+    // The latest answer's tail keeps its 32 and always shows.
+    expect(css).toMatch(/\.vex-reply__tail \{[^}]*height: 32px;/);
+    expect(css).toContain(
+      ".vex-reply[data-vex-latest] .vex-reply__tail > :is(.vex-time-reveal, .vex-action-reveal)",
+    );
+  });
+
   it("gives Vex no latest answer while the newest turn has none yet", () => {
     const { container } = renderRows([row(1, "user"), row(2, "assistant"), row(3, "user")], new Set([1, 2, 3]));
     expect(entry(container, 2).querySelector("[data-latest]")).toBeNull();
