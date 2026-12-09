@@ -53,7 +53,7 @@ Styled in `global-css/left-sidebar.css`. Open, top to bottom:
   edge, then the nav (`SessionRows/SidebarNav.tsx`, H3-DESKTOP.md section 4.6):
   Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio,
   Board, Settings (desktop's names where H3 says Markets and Activity; Overview
-  is desktop's own Market overview page), ten caps rows
+  is desktop's own page, the market across exchanges), ten caps rows
   on the 40 pitch between two rules, the selected one on
   `--vex-alias-row-selected`. One action backs every row,
   `navigate(destination, origin)` (`navigationTarget`, `uiStore/shell-route.ts`):

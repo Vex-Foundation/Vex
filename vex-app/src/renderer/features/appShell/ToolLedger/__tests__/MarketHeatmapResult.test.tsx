@@ -97,7 +97,7 @@ describe("MarketHeatmapResult", () => {
     expect(cells[2]?.textContent).toContain("-6.27%");
     // No trading colour on a chat card.
     expect(document.querySelector("[data-trade]")).toBeNull();
-    expect(screen.getByText("2 more in the reply's data; the Market overview page draws them all.")).toBeTruthy();
+    expect(screen.getByText("2 more in the reply's data; the Overview page draws them all.")).toBeTruthy();
     expect(document.querySelector("[data-vex-area='market-card-venues']")?.textContent).toContain("OKX");
   });
 });

@@ -105,7 +105,7 @@ export function titleBarPageOf(route: ShellRoute): PageTitle | null {
     case "watchlist":
       return { name: "Watchlist", parents: [] };
     case "marketOverview":
-      return { name: "Market overview", parents: [] };
+      return { name: "Overview", parents: [] };
     case "vexCloudFunding":
       return { name: "Vex Inference funds", parents: [] };
     case "needsYou":

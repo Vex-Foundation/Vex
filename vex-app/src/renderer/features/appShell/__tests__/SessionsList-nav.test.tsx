@@ -123,7 +123,7 @@ beforeEach(() => {
 });
 
 describe("the nav", () => {
-  it("lists Chat, Missions, Watchlist, Market overview, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
+  it("lists Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
     // docs/design/H3-DESKTOP.md section 4.6: H3's order, with desktop's own
     // page names where H3 says Markets and Activity (the owner's decision).
     // The words stay in sentence case in the source; the row's label style
@@ -133,7 +133,7 @@ describe("the nav", () => {
       "Chat",
       "Missions",
       "Watchlist",
-      "Market overview",
+      "Overview",
       "Portfolio",
       "Agent Scan",
       "Lighter",
@@ -162,7 +162,7 @@ describe("the nav", () => {
       ["Chat", "h3-chat"],
       ["Missions", "h3-missions"],
       ["Watchlist", "h3-markets"],
-      ["Market overview", "h3-overview"],
+      ["Overview", "h3-overview"],
       ["Portfolio", "h3-portfolio"],
       ["Agent Scan", "h3-activity"],
       ["Lighter", "lighter"],
@@ -182,10 +182,10 @@ describe("the nav", () => {
     expect(useUiStore.getState().shellRoute.kind).toBe("watchlist");
     expect(navRow("Watchlist").getAttribute("aria-current")).toBe("page");
 
-    // Market overview sits directly under it, and selects its own row.
-    fireEvent.click(navRow("Market overview"));
+    // Overview sits directly under it, and selects its own row.
+    fireEvent.click(navRow("Overview"));
     expect(useUiStore.getState().shellRoute.kind).toBe("marketOverview");
-    expect(navRow("Market overview").getAttribute("aria-current")).toBe("page");
+    expect(navRow("Overview").getAttribute("aria-current")).toBe("page");
     expect(navRow("Watchlist").hasAttribute("aria-current")).toBe(false);
 
     fireEvent.click(navRow("Agent Scan"));

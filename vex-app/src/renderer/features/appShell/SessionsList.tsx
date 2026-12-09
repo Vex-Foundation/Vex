@@ -17,7 +17,7 @@
  *            typed query enters the search mode: the All, Agent and Mission
  *            tabs take the nav's place under the field, New chat staying
  *            above it; Escape clears a query, then brings back the sections.
- *   NAV      Chat, Missions, Watchlist, Market overview, Portfolio, Agent
+ *   NAV      Chat, Missions, Watchlist, Overview, Portfolio, Agent
  *            Scan, Lighter, Studio, Board, Settings: ten H3 rows on the 40
  *            pitch between two rules (`SidebarNav`; H3-DESKTOP.md section
  *            4.6). On a window under 820 high (`useShortWindow`) the nav

@@ -668,13 +668,13 @@ Adopting the tick and the card keys later needs the owner's decision and a safet
 Every H3 plate is dark. Desktop retires its light theme (Celeris) and the "system" choice, and saved choices move to dark (S1-04). The window background, the Windows caption overlay and the theme-matrix test follow the one ground (section 2.1).
 
 ### 4.6 The nav
-Chat, Missions, Watchlist, Market overview, Portfolio, Agent Scan, Lighter, Studio, Board, Settings: ten rows.
+Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio, Board, Settings: ten rows.
 - Desktop keeps its page names (owner decision, 2026-11-04): H3's MARKETS is desktop's Watchlist and H3's ACTIVITY is desktop's Agent Scan, which joins the nav. Their titles, nav rows and links keep those names.
-- Market overview is desktop's own page (section 4.15), directly under the Watchlist. Its nav row, its page title and its crumb all read "Market overview".
+- Overview is desktop's own page, the market across exchanges (section 4.15), directly under the Watchlist. Its nav row (open column and folded row), its page title and its crumb all read "Overview", one name everywhere. "Market overview" fit the open column at 1440 but the folded row cut it to "MARKET OVERVIE…" at 1280 x 800, the commonest laptop window; the shorter name was the plan's fallback (Phase A, D28).
 - Agent Scan is a nav row of its own, so its title bar names it alone, with no Portfolio crumb; like any top-level page it has the title bar's close key in Studio.
 - No Strategies until F11.
 - Lighter, Studio and Board are desktop's; H3 does not draw them.
-- Icons are VEX's filled glyphs on the 24 grid, VEX Cloud's DG-1 set (`components/icons/glyph/`, a byte copy of Cloud's `glyph-sprite-data.ts`, VEX's own art; owner approval 2026-11-08): New chat `rail-plus`, Chat `rail-ask`, Missions `cube` in its three tones, Watchlist `rail-chart`, Market overview `globe`, Portfolio `vault`, Agent Scan `list`, Settings `gear`, as Cloud's nav. Market overview takes the set's globe, not its four `cells`, which read like Board's 2x2 grid two rows down. They replace the line redrawings S5-04 first made from the captures; the components (`LineH3Chat` and the rest) keep their names and props. Desktop draws a glyph's parts inline, where Cloud clones a mounted sprite by `<use>`, so a glyph needs no sprite mounted first. Desktop's three extra entries (Lighter, Studio, Board) keep their line drawings. The Vex key's open portrait is the set's `portrait` (section 1.6).
+- Icons are VEX's filled glyphs on the 24 grid, VEX Cloud's DG-1 set (`components/icons/glyph/`, a byte copy of Cloud's `glyph-sprite-data.ts`, VEX's own art; owner approval 2026-11-08): New chat `rail-plus`, Chat `rail-ask`, Missions `cube` in its three tones, Watchlist `rail-chart`, Overview `globe`, Portfolio `vault`, Agent Scan `list`, Settings `gear`, as Cloud's nav. Overview takes the set's globe, not its four `cells`, which read like Board's 2x2 grid two rows down. They replace the line redrawings S5-04 first made from the captures; the components (`LineH3Chat` and the rest) keep their names and props. Desktop draws a glyph's parts inline, where Cloud clones a mounted sprite by `<use>`, so a glyph needs no sprite mounted first. Desktop's three extra entries (Lighter, Studio, Board) keep their line drawings. The Vex key's open portrait is the set's `portrait` (section 1.6).
 
 Ten rows on the 40px pitch take 400 where H3's seven take 280, so the chats list's rule moves from 472 to about 592. The CHATS heading, the first group head and the first row need about 114 under that rule, so at a 720-high window (bottom row at 648) not one chat row fits, and at 800 hardly one; H3's own seven rows leave about one.
 
@@ -778,8 +778,8 @@ Desktop's Watchlist (H3's MARKETS, section 4.6; Cloud's built `WatchlistPage` as
 - **States.** The first read is cover rows. A failed refresh keeps the rows with "Couldn't refresh your watchlist." and Retry.
 - **Toasts.** On the Watchlist a fired alert or a followed wallet's new activity raises no toast (section 5.1).
 
-### 4.15 Market overview
-Desktop's own page, under the Watchlist in the nav (section 4.6): the market across exchanges, read keyless from this machine (`MarketOverviewScreen.tsx`). Its figures are the answers of the same handlers the agent's `market.*` tools run, over the cache they share, so the page and the chat never disagree.
+### 4.15 Overview
+Desktop's own page, named "Overview" in its nav row, its title and its crumb, under the Watchlist in the nav (section 4.6): the market across exchanges, read keyless from this machine (`MarketOverviewScreen.tsx`). Its figures are the answers of the same handlers the agent's `market.*` tools run, over the cache they share, so the page and the chat never disagree.
 
 - **Tabs**: Movers, Heatmap and Lookup, in the page frame's tabs row with "Updated {time}", the time the venues were read (for a lookup, when its read settled). Movers lists the 24 hour gainers and losers side by side; Heatmap is the most traded markets as tiles sized by their share of the volume shown and coloured by their change, with the breadth over them; Lookup takes a coin ("A ticker, a name or a token address") and says where it trades.
 - **Keys** at the tabs row's right, on Movers and Heatmap: Stocks, the kit switch (off by default: stock and other real-world contracts are left out until it is on), and Venue, the kit menu ("All venues, merged", then each venue alone). Each mover row ends in Ask Vex.
@@ -819,7 +819,7 @@ The provider step's "your own provider" branch (`wizard/steps/provider/OpenAICom
 - **Models**: Load models, "Loading models…" while the list is read, then Reload models. The picker (`ModelPicker`) is a combobox over the endpoint's tool-capable models; a model whose tool support is unknown says so ("Tool support unknown: ..."). Prices come from a dated table, and an unpriced model's cost is shown as unknown, never as $0.
 - **A failed list read is said once**, under the model field, open or closed, with Retry: main's own reason, then "Manual entry still works." (DRAFT, PD-27). The open picker says nothing more about it, and a model id can still be typed.
 
-The words marked DRAFT (PD-27) in sections 4.15 to 4.19, with the nav fold's "Show every page" and "Show {page} alone" (section 4.6) and Market overview's "Couldn't refresh the market." (section 4.15), are desktop's own and wait for Cloud's copy pass; they are strings, cheap to change.
+The words marked DRAFT (PD-27) in sections 4.15 to 4.19, with the nav fold's "Show every page" and "Show {page} alone" (section 4.6) and Overview's "Couldn't refresh the market." (section 4.15), are desktop's own and wait for Cloud's copy pass; they are strings, cheap to change.
 
 ---
 
