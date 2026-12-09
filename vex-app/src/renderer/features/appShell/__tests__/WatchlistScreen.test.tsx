@@ -221,6 +221,20 @@ describe("WatchlistPage", () => {
     await waitFor(() => expect(alerts.acknowledgeFired).toHaveBeenCalledWith({ alertIds: [FIRED_ID], clear: true }));
   });
 
+  it("puts the fired time under the words and states the price once", async () => {
+    renderPage();
+    const row = await screen.findByTestId("watchlist-fired-row");
+    const text = row.textContent ?? "";
+    expect(text.split("3325.2")).toHaveLength(2);
+    const time = within(row).getByTestId("watchlist-fired-time");
+    expect(time.textContent).toBe("12:00 UTC, 24 Oct");
+    // The sentence and the time share one text block, the time after the words.
+    const block = time.parentElement;
+    expect(block?.className).toContain("vex-mk__fired");
+    expect(block?.firstElementChild?.textContent).toBe("WETH on Base fell 5%, at $3325.2.");
+    expect(block?.lastElementChild).toBe(time);
+  });
+
   it("says what an alert is not", async () => {
     renderPage();
     expect((await screen.findByTestId("watchlist-footnote")).textContent).toContain("it never trades");
@@ -465,7 +479,6 @@ describe("WatchlistPage - Lighter markets", () => {
     const fired = await screen.findAllByTestId("watchlist-fired-row");
     const text = fired.map((row) => row.textContent ?? "").join(" ");
     expect(text).toContain("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
-    expect(text).toContain("· 100012.5 USDG");
     expect(text).not.toContain("$100012.5");
   });
 

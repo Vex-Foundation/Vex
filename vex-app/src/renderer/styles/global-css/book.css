@@ -1554,6 +1554,25 @@
   flex: 1;
   font-size: 15px;
 }
+/* A fired row's text: the sentence, then the time. Side by side where the
+   column is wide; in a narrow one the time wraps under the words, on one
+   line of its own. */
+.vex-mk__alert > .vex-mk__fired {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding-block: 8px;
+}
+.vex-mk__fired > .vex-mk__words {
+  flex: 1 1 16rem;
+}
+.vex-mk__time {
+  white-space: nowrap;
+}
 .vex-mk__link {
   margin-left: auto;
   padding: 0;

@@ -4,8 +4,8 @@
  *
  * The followed tokens as rows (name, chain, price and 24 hour change in mono,
  * the pool's DEX), each with "Set alert" and "Remove"; a form to follow
- * another token; the active alerts with Cancel; the fired ones with the time
- * and the price they fired at, and Clear. The footnote says what an alert is
+ * another token; the active alerts with Cancel; the fired ones with the
+ * sentence (the price they fired at, said once) over the time, and Clear. The footnote says what an alert is
  * and is not: a heads-up about a minute late at worst, only while Vex runs,
  * and never a trade.
  *
@@ -61,7 +61,6 @@ import { useRowAction } from "../watchlist/useRowAction.js";
 import { WatchlistAddRow } from "../watchlist/WatchlistAddRow.js";
 import {
   alertChainName,
-  alertPriceWords,
   alertRowWords,
   alertUnitWords,
   firedTimeText,
@@ -439,10 +438,15 @@ function FiredAlertRow({ alert }: { readonly alert: PriceAlertDto }): JSX.Elemen
     <div className="vex-mk__item">
       <div className="vex-mk__alert" data-testid="watchlist-fired-row">
         <StatusMark status="filled" word="Fired" />
-        <span className="vex-mk__words">{firedWords(alert)}</span>
-        <span className="vex-num vex-mk__muted">
-          {alert.triggeredAt === null ? "" : firedTimeText(alert.triggeredAt)}
-          {alert.triggeredPrice === null ? "" : ` · ${alertPriceWords(alert.triggeredPrice, alert)}`}
+        {/* The sentence already states the price it fired at, so the time
+            stands alone; in a narrow column it drops under the words. */}
+        <span className="vex-mk__fired">
+          <span className="vex-mk__words">{firedWords(alert)}</span>
+          {alert.triggeredAt === null ? null : (
+            <span className="vex-num vex-mk__muted vex-mk__time" data-testid="watchlist-fired-time">
+              {firedTimeText(alert.triggeredAt)}
+            </span>
+          )}
         </span>
         <button
           type="button"
