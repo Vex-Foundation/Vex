@@ -62,6 +62,16 @@
  * on the same ROW rather than the same pixel. Following or anchored saves
  * null: opening the session again lands at the floor, with no tail space.
  *
+ * THE VIEW INSET (Desktop, the Lighter desk). Where something lies over the
+ * scrollport's top (Kimm's open section over the desk chat), the provider of
+ * `TranscriptViewInsetContext` says how far, and the view's top is measured
+ * from there: the scrollport pads its content by the inset, so the head can
+ * reach the view's top, and a send writes the newest turn below the inset.
+ * When the inset changes, the content moves with the view's top (the scroll
+ * top changes by the same amount) and the controller is told (`viewMoved`),
+ * so nothing on screen moves in any mode. Everywhere else the inset is 0 and
+ * nothing here runs.
+ *
  * DELIBERATE DEVIATION from the deepseek reference the paging model is ported
  * from: the paging anchor scans `[data-vex-anchor-key]` rather than
  * hit-testing with `document.elementsFromPoint`. The mounted row set is
@@ -71,6 +81,7 @@
 
 import {
   useCallback,
+  useContext,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -86,6 +97,8 @@ import {
 } from "./scrollFollow.js";
 import {
   anchorElement,
+  appliedViewInset,
+  applyViewInset,
   capturePosition,
   flowTop,
   isReaderIntent,
@@ -97,6 +110,7 @@ import {
   TAIL_SELECTOR,
   type SavedScrollPosition,
 } from "./transcriptScrollGeometry.js";
+import { TranscriptViewInsetContext } from "./transcriptViewInset.js";
 
 /** Proximity to the head that arms an older-page fetch. */
 const LOAD_OLDER_THRESHOLD_PX = 64;
@@ -194,6 +208,7 @@ export function useTranscriptScroll({
   previewSig,
   steeringSig,
 }: TranscriptScrollInput): TranscriptScroll {
+  const viewInset = Math.max(0, Math.round(useContext(TranscriptViewInsetContext)));
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const columnRef = useRef<HTMLDivElement | null>(null);
   // Bumped whenever either node attaches or detaches, so the listener and the
@@ -262,7 +277,12 @@ export function useTranscriptScroll({
         const list = scrollRef.current;
         return list === null
           ? null
-          : newestAnchorTop(list, scrollport, headLoadedRef.current);
+          : newestAnchorTop(
+            list,
+            scrollport,
+            headLoadedRef.current,
+            appliedViewInset(scrollport),
+          );
       },
       reserve: (anchorTop) => {
         sizeTail(scrollport, anchorTop);
@@ -294,6 +314,23 @@ export function useTranscriptScroll({
     lastSteeringRef.current = steeringSig;
     followSigRef.current = followSig;
   };
+
+  // THE VIEW INSET, before the landing below so a first landing already
+  // measures from it. After the landing a change moves the content with the
+  // view's top: the scroll top changes by the inset's change, so every row
+  // stays where it was on screen, and the controller takes the landed top.
+  useLayoutEffect(() => {
+    const local = scrollRef.current;
+    if (local === null) return;
+    const el = scrollportOf(local);
+    const applied = appliedViewInset(el);
+    if (applied === viewInset) return;
+    const before = el.scrollTop;
+    applyViewInset(el, viewInset);
+    if (openedFor.current !== sessionId) return;
+    followFor(local).viewMoved(before + viewInset - applied);
+    persistRef.current();
+  }, [viewInset, nodeEpoch, sessionId, followFor]);
 
   // Runs on EVERY commit by design (no dependency array): the decision is the
   // signature comparison above, not React's identity comparison.
@@ -442,6 +479,7 @@ export function useTranscriptScroll({
       if (bound === null) return;
       bound.follow.dispose();
       sizeTail(bound.scrollport, null);
+      applyViewInset(bound.scrollport, 0);
       followRef.current = null;
     },
     [],

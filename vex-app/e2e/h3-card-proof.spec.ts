@@ -449,6 +449,90 @@ test.describe("H3 card proof on the Lighter desk: the Review order never moves",
 });
 
 /**
+ * THE DESK CHAT UNDER HER SECTION (docs/design/H3-DESKTOP.md sections 3.6 and
+ * 4.9; Phase A B12): while her section is open the desk chat's view starts at
+ * her foot. Her press moves no row of the chat on any painted frame, open or
+ * closed, and at the transcript's head its first row stands below her foot,
+ * never under her. Read on the plain desk (`lighter-desk`), where the chat
+ * lands at its floor.
+ */
+const DESK_CHAT = '[data-vex-area="vex-desk-chat"]';
+const DESK_ROWS = `${DESK_CHAT} [data-vex-entry-id]`;
+
+async function deskRowTops(page: Page): Promise<number[]> {
+  return page.evaluate(
+    (rows) => [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top)),
+    DESK_ROWS,
+  );
+}
+
+/** Presses her key and reads every row's top on every painted frame of the motion. */
+async function deskRowFrames(page: Page): Promise<number[][]> {
+  return page.evaluate(
+    async ({ rows, key, ms }) => {
+      const keyEl = document.querySelector<HTMLElement>(key);
+      if (keyEl === null) throw new Error("her key is missing");
+      const read = (): number[] =>
+        [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top));
+      const frames: number[][] = [];
+      keyEl.click();
+      const start = performance.now();
+      await new Promise<void>((resolve) => {
+        const step = (): void => {
+          frames.push(read());
+          if (performance.now() - start > ms) resolve();
+          else requestAnimationFrame(step);
+        };
+        requestAnimationFrame(step);
+      });
+      return frames;
+    },
+    { rows: DESK_ROWS, key: KEY, ms: OPEN_MS + 200 },
+  );
+}
+
+test.describe("H3 card proof on the Lighter desk: the desk chat starts at her foot and never moves", () => {
+  for (const size of DESK_SIZES) {
+    test(`her press moves no row of the desk chat, and its head stands below her foot at ${sizeName(size)}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.setViewportSize(size);
+      await openHarness(page, "/?state=lighter-desk&vex=open", 30_000);
+      await page.evaluate(async () => {
+        await document.fonts.ready;
+      });
+      await expect(page.locator(SECTION)).toHaveAttribute("data-kimm-phase", "open");
+      const inset = Number(await page.locator(DESK_CHAT).getAttribute("data-vex-view-inset"));
+      expect(inset).toBeGreaterThan(0);
+
+      const rest = await deskRowTops(page);
+      expect(rest.length).toBeGreaterThan(0);
+      const closing = await deskRowFrames(page);
+      await expect(page.locator(SECTION)).toHaveAttribute("data-kimm-phase", "closed");
+      expect(await page.locator(DESK_CHAT).getAttribute("data-vex-view-inset")).toBe("0");
+      const opening = await deskRowFrames(page);
+      await expect(page.locator(SECTION)).toHaveAttribute("data-kimm-phase", "open");
+      for (const [index, frame] of [...closing, ...opening].entries()) {
+        expect(frame, `frame ${String(index)}`).toEqual(rest);
+      }
+
+      // At the head, the conversation's first row stands below her foot.
+      const head = await page.evaluate((chat) => {
+        const scroller = document.querySelector<HTMLElement>(`${chat} [data-vex-conversation-scroll]`);
+        const content = document.querySelector<HTMLElement>(`${chat} [data-vex-session-content]`);
+        const section = document.querySelector<HTMLElement>('[data-vex-area="kimm-section"]');
+        if (scroller === null || content === null || section === null) throw new Error("desk chat missing");
+        scroller.scrollTop = 0;
+        const first = content.firstElementChild?.getBoundingClientRect() ?? content.getBoundingClientRect();
+        return { first: first.top, foot: section.getBoundingClientRect().bottom };
+      }, DESK_CHAT);
+      expect(head.first).toBeGreaterThanOrEqual(head.foot - 0.5);
+      expect(errors).toEqual([]);
+    });
+  }
+});
+
+/**
  * THE CHATS PANEL LEG (docs/design/H3-DESKTOP.md sections 4.12 and 6): under
  * 1280 the chats column is the rail at every moment, and its key slides the
  * chats panel over the chat beside it. Nothing in the grid changes, so a waiting card
