@@ -1,8 +1,9 @@
 /**
  * The Watchlist page's "Followed wallets" section: one row per followed
  * address with its read status, its last activity (linked to the chain's
- * explorer) and Unfollow, then the follow form. Following only reads public
- * activity; nothing here signs or sends.
+ * explorer) and Unfollow, then the follow form. The first read stands as
+ * cover rows; a read that fails says so with Retry. Following only reads
+ * public activity; nothing here signs or sends.
  */
 
 import type { JSX } from "react";
@@ -12,6 +13,8 @@ import { alertChainName, shortWalletAddress, walletActivitySentence } from "@sha
 import { explorerTxUrl } from "@shared/explorer-links.js";
 import { invalidateFollowedWallets, useFollowedWallets } from "../../../lib/api/followed-wallets.js";
 import { StatusMark } from "../screens/agent-scan/StatusMark.js";
+import { CoverRows, PageLoading } from "../screens/PageLoading.js";
+import { LoadFailedBlock } from "../screens/RefreshNotice.js";
 import { FollowWalletForm } from "./FollowWalletForm.js";
 import { RowErrorLine } from "./RowErrorLine.js";
 import { useRowAction } from "./useRowAction.js";
@@ -41,12 +44,18 @@ export function FollowedWalletsSection(): JSX.Element | null {
           </span>
         ) : null}
       </div>
-      {result === undefined ? (
-        <p className="vex-mk__note">Loading…</p>
-      ) : !result.ok ? (
-        <p className="vex-mk__note" role="alert">
-          {result.error.message}
-        </p>
+      {result === undefined && !query.isError ? (
+        // The first read in the section's shape: the word over cover rows.
+        <PageLoading label="Reading your followed wallets…">
+          <CoverRows rows={2} />
+        </PageLoading>
+      ) : result === undefined || !result.ok ? (
+        <LoadFailedBlock
+          scope="Followed wallets"
+          text="Couldn't load your followed wallets."
+          detail={result?.ok === false ? result.error.message : undefined}
+          onRetry={query.refetch}
+        />
       ) : (
         <>
           {result.data.wallets.length === 0 ? (
