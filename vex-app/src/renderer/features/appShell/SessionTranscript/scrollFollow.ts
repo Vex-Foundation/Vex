@@ -46,6 +46,11 @@
  *   to the floor, or the anchor held).
  * - Jump to latest (`repin`) and initial landing (`land`): clear the pending
  *   sample, jump to the floor, follow the tail.
+ * - The view's top moved (`viewMoved`; Desktop): the scrollport's owner put
+ *   in or took out a top inset (Kimm's open section on the Lighter desk) and
+ *   moved the content with it, so nothing on screen moved. The ledger takes
+ *   the landed top, the mode stays, and an anchored turn is held where it now
+ *   sits (a hold offset) until the next send anchors afresh at the new top.
  * - `behind` (the jump pill): `free`, or `anchor` with more than 25px of
  *   content below the view.
  *
@@ -170,8 +175,13 @@ export interface ScrollFollowOptions {
 export class ScrollFollow {
   private current: FollowMode = "tail";
   private lagging = false;
-  /** The newest turn's anchor top, or null (no anchor since the landing). */
+  /** The newest turn's held top (its anchor top plus `holdOffset`), or null (no anchor since the landing). */
   private anchorAt: number | null = null;
+  /**
+   * How far the held top sits from the measured anchor top: 0 from a send
+   * until the view's top moves under an anchored turn (`viewMoved`).
+   */
+  private holdOffset = 0;
   private acknowledged: number | null = null;
   private sampling = false;
   private sampleHandle: unknown = null;
@@ -220,6 +230,7 @@ export class ScrollFollow {
   land(): void {
     this.cancel();
     this.anchorAt = null;
+    this.holdOffset = 0;
     this.port.reserve?.(null);
     this.jump();
   }
@@ -232,6 +243,7 @@ export class ScrollFollow {
   restore(top: number): void {
     this.cancel();
     this.anchorAt = null;
+    this.holdOffset = 0;
     this.port.reserve?.(null);
     const before = this.port.read();
     if (Math.abs(before.top - top) > MOVEMENT_EPSILON_PX) this.port.write(top);
@@ -247,6 +259,7 @@ export class ScrollFollow {
   /** Send or steer: the newest turn at the top; clears any pending sample. */
   anchor(): void {
     this.cancel();
+    this.holdOffset = 0;
     const target = this.port.anchorTop?.() ?? null;
     this.anchorAt = target;
     this.port.reserve?.(target);
@@ -266,6 +279,29 @@ export class ScrollFollow {
   shifted(delta: number): void {
     if (this.acknowledged !== null) this.acknowledged += delta;
     this.reserveTail();
+  }
+
+  /**
+   * The view's top edge moved and the caller moved the content with it:
+   * `top` is the scroll top that keeps every row where it was on screen
+   * (written here, clamped by the browser at the content's ends). Nothing is
+   * read as the reader: the ledger takes the landed top and the mode stays.
+   * An anchored turn is held at its landed place rather than written back to
+   * the new top, so opening or closing the inset never moves it; a following
+   * tail lands on the new floor by the same arithmetic.
+   */
+  viewMoved(top: number): void {
+    const before = this.port.read();
+    if (Math.abs(before.top - top) > MOVEMENT_EPSILON_PX) this.port.write(top);
+    const landed = this.port.read();
+    this.acknowledged = landed.top;
+    if (this.anchorAt !== null) {
+      const measured = this.port.anchorTop?.() ?? null;
+      this.holdOffset = measured === null ? 0 : landed.top - measured;
+      this.anchorAt = measured === null ? null : landed.top;
+      this.port.reserve?.(this.anchorAt);
+    }
+    this.set(this.current, landed);
   }
 
   /** A `scroll` event on the scrollport. */
@@ -341,7 +377,8 @@ export class ScrollFollow {
   /** Keeps the tail space on the newest anchor, measured again (it can move). */
   private reserveTail(): void {
     if (this.anchorAt === null) return;
-    const target = this.port.anchorTop?.() ?? null;
+    const measured = this.port.anchorTop?.() ?? null;
+    const target = measured === null ? null : measured + this.holdOffset;
     this.anchorAt = target;
     this.port.reserve?.(target);
   }

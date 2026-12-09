@@ -102,11 +102,17 @@ export function capturePosition(
  * The scroll top that shows the newest turn anchor at the top of the view, or
  * null without one. The first turn of a session whose head is loaded opens
  * it: 0, so the day label above it stays in view.
+ *
+ * `viewInset` is how far below the scrollport's top the view starts (Kimm's
+ * open section on the Lighter desk; 0 everywhere else). The scrollport pads
+ * its content by the same amount (`applyViewInset`), so the head at 0 already
+ * sits at the view's top, and a later turn is written that much higher.
  */
 export function newestAnchorTop(
   list: HTMLElement,
   scrollport: HTMLElement,
   headLoaded: boolean,
+  viewInset = 0,
 ): number | null {
   const anchors = list.querySelectorAll<HTMLElement>(TURN_ANCHOR_SELECTOR);
   const newest = anchors[anchors.length - 1];
@@ -114,8 +120,24 @@ export function newestAnchorTop(
   if (anchors.length === 1 && headLoaded) return 0;
   return Math.max(
     0,
-    Math.round(contentTop(newest, scrollport) - ANCHOR_AIR_PX),
+    Math.round(contentTop(newest, scrollport) - ANCHOR_AIR_PX - viewInset),
   );
+}
+
+/** The view inset the scrollport carries now (its inline top padding), in px. */
+export function appliedViewInset(scrollport: HTMLElement): number {
+  const value = Number.parseFloat(scrollport.style.paddingTop);
+  return Number.isFinite(value) ? value : 0;
+}
+
+/**
+ * Puts the view inset on the scrollport as top padding: scrollable room above
+ * the conversation, so its head can reach the view's top and everything else
+ * scrolls as before. 0 removes it (the scrollport's own styles return).
+ */
+export function applyViewInset(scrollport: HTMLElement, inset: number): void {
+  const value = inset > 0 ? `${String(inset)}px` : "";
+  if (scrollport.style.paddingTop !== value) scrollport.style.paddingTop = value;
 }
 
 /** The tail space that lets the floor reach `anchorTop`; 0 removes it. */
