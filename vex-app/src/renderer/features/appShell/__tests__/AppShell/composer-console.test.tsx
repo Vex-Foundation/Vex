@@ -270,10 +270,10 @@ describe("composer capsule - chrome", () => {
     }
   });
 
-  it("raw-CSS contract: the box is the card ground in the chosen rule, the field 16 20 in, the row 56 under the 7% rule", () => {
+  it("raw-CSS contract: the box is the card ground in the 35% control edge, the field 16 20 in, the row 56 under the rule", () => {
     const css = CONSOLE_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(css).toMatch(
-      /\.vex-composer-box \{\s*border: 1px solid var\(--vex-alias-rule-chosen\);\s*background: var\(--vex-alias-card\);\s*\}/,
+      /\.vex-composer-box \{\s*border: 1px solid var\(--vex-alias-edge\);\s*background: var\(--vex-alias-card\);\s*\}/,
     );
     expect(css).toMatch(
       /\.vex-composer-box > \.vex-composer-field \{\s*min-height: 0;\s*padding: 16px 20px;\s*border-top: 0;\s*\}/,
@@ -652,11 +652,11 @@ describe("composer capsule - slash commands (combobox)", () => {
       join(process.cwd(), "src/renderer/styles/global-css/composer.css"),
       "utf8",
     );
-    expect(css).toMatch(/\.vex-slash \{[^}]*right: 0;[^}]*bottom: 100%;[^}]*left: 0;[^}]*border-top: 1px solid var\(--vex-alias-rule-chosen\);[^}]*background: var\(--vex-alias-card\);/);
+    expect(css).toMatch(/\.vex-slash \{[^}]*right: 0;[^}]*bottom: 100%;[^}]*left: 0;[^}]*border-top: 1px solid var\(--vex-alias-edge\);[^}]*background: var\(--vex-alias-card\);/);
     // On the box it is the box's width, its frame continuing the box's, its
     // foot on the box's top rule (section 6.5).
     expect(css).toMatch(
-      /\.vex-composer-box > \.vex-slash \{\s*right: -1px;\s*bottom: calc\(100% \+ 1px\);\s*left: -1px;\s*border-inline: 1px solid var\(--vex-alias-rule-chosen\);\s*\}/,
+      /\.vex-composer-box > \.vex-slash \{\s*right: -1px;\s*bottom: calc\(100% \+ 1px\);\s*left: -1px;\s*border-inline: 1px solid var\(--vex-alias-edge\);\s*\}/,
     );
     expect(menu?.parentElement?.className).toContain("vex-composer-box");
     expect(css).toMatch(/\.vex-slash__head \{[^}]*height: 32px;/);

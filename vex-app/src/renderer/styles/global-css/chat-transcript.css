@@ -57,7 +57,7 @@
   pointer-events: none;
 }
 /* The key (VEX Cloud's `.vx-tx-latest`): a 44 square at the column's right
- * end, raised on the chosen rule (24%), the down arrow in ink; the open cell
+ * end, raised in the control edge (35%, a key at rest), the down arrow in ink; the open cell
  * under the pointer; it fades in over 160 ms. */
 .vex-latest {
   display: grid;
@@ -66,7 +66,7 @@
   height: 44px;
   margin-top: -44px;
   padding: 0;
-  border: 1px solid var(--vex-alias-rule-chosen);
+  border: 1px solid var(--vex-alias-edge);
   background: var(--vex-alias-bg-layer-3);
   color: var(--vex-alias-label-primary);
   cursor: pointer;

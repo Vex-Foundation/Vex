@@ -198,7 +198,7 @@ dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))):has(> :n
 }
 
 /* THE DANGER CONFIRM (Cloud's D2-3 and D2-4): the strong ink key, raised in
- * the 40% control edge, on the right, beside a frameless Cancel on the left.
+ * the 58% edge (Cloud's strong key), on the right, beside a frameless Cancel on the left.
  * Never red and never blue: red is never a key. Which key acts, the order the
  * keys take focus in and what Esc does are the call site's, unchanged. */
 dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))):has(> [data-vex-button="ink"]:last-child):has(> :nth-child(2)) {
@@ -216,11 +216,11 @@ dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))):has(> [d
 }
 
 dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))) > [data-vex-button="ink"]:last-child {
-  border: 1px solid var(--vex-alias-rule-control);
+  border: 1px solid var(--vex-alias-edge-hover);
 }
 
 dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))) > [data-vex-button="ink"]:last-child:disabled {
-  border-color: var(--vex-alias-rule);
+  border-color: var(--vex-alias-edge);
 }
 
 /* ── Sheet over the centre column ──────────────────────────────────────────

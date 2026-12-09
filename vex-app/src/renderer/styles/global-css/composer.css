@@ -433,7 +433,7 @@ html[data-still] .vex-starter-grid {
  * ============================================================ */
 
 /* VEX Cloud's `/` menu (`.vx-cmp-slash`): the chat column's width, its foot
- * flush on the composer's top, the card ground under the chosen rule (24%),
+ * flush on the composer's top, the card ground under the control edge (35%),
  * no shadow, at most 480 or half the window. A 32 head "Commands" in caps 11
  * muted, 24 in, over the 1px rule; each row 40 high at least, 24 in, on a
  * 148 grid 16 apart: the command in the mono 13 ink, what it does in 14 ink
@@ -447,7 +447,7 @@ html[data-still] .vex-starter-grid {
   display: flex;
   flex-direction: column;
   max-height: min(480px, 50dvh);
-  border-top: 1px solid var(--vex-alias-rule-chosen);
+  border-top: 1px solid var(--vex-alias-edge);
   background: var(--vex-alias-card);
 }
 /* On the box (docs/design/H3-DESKTOP.md section 6.5) it is the box's width,
@@ -458,7 +458,7 @@ html[data-still] .vex-starter-grid {
   right: -1px;
   bottom: calc(100% + 1px);
   left: -1px;
-  border-inline: 1px solid var(--vex-alias-rule-chosen);
+  border-inline: 1px solid var(--vex-alias-edge);
 }
 .vex-slash__head {
   display: flex;

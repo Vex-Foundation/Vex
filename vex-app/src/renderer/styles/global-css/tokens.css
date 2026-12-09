@@ -380,10 +380,12 @@
   --vex-alias-button-accent-ink: var(--color-white);
   --vex-alias-button-accent-edge: transparent;
   /* The general key (components/ui/button.tsx, section 5.2): VEX Cloud's
-   * v99 keys. The fill that rises on hover is white at 7% (on the blue key,
-   * the blue hover); a strong key wears the 40% control edge, because the
-   * raised ground alone is 1.02:1 on the card (Cloud's --vx-rule-control). */
-  --vex-alias-key-fill-hover: rgba(255, 255, 255, 0.07);
+   * keys. The fill that rises on hover is white at 6% (Cloud's
+   * --vx-fill-hover; on the blue key, the blue hover); a key at rest wears
+   * the 35% edge on the 5% key fill, a strong key the 58% edge, because the
+   * raised ground alone is 1.02:1 on the card. The 40% control rule stays
+   * for fields. */
+  --vex-alias-key-fill-hover: rgba(255, 255, 255, 0.06);
   --vex-alias-rule-control: rgba(255, 255, 255, 0.4);
 
   /* The accent as TYPE AND LINES is the ink: the blue measures 2.42:1 on the

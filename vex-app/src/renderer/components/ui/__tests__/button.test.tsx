@@ -55,13 +55,13 @@ describe("Button variants", () => {
     for (const variant of ["ink", "stop"] as const) {
       const classes = buttonVariants({ variant });
       expect(has(classes, "bg-interactive-solid")).toBe(true);
-      expect(has(classes, "border-rule-control")).toBe(true);
+      expect(has(classes, "border-edge-hover")).toBe(true);
       expect(has(classes, "text-ink-primary")).toBe(true);
     }
     for (const variant of ["ghost", "quiet", "armed"] as const) {
       const classes = buttonVariants({ variant });
-      expect(has(classes, "bg-surface-3")).toBe(true);
-      expect(has(classes, "border-rule")).toBe(true);
+      expect(has(classes, "bg-fill-key")).toBe(true);
+      expect(has(classes, "border-edge")).toBe(true);
     }
     expect(buttonVariants({ variant: "bare" })).not.toMatch(/(^| )bg-(surface|interactive|button)/);
     for (const variant of VARIANTS) {
@@ -87,10 +87,10 @@ describe("Button variants", () => {
     expect(has(buttonVariants({ size: "icon" }), "w-8")).toBe(true);
   });
 
-  it("holds a key that will not act: the cell ground, a muted word, the 7% edge, never dimmed", () => {
+  it("holds a key that will not act: no ground, a muted word, the 35% edge, never dimmed", () => {
     for (const variant of VARIANTS) {
       const classes = buttonVariants({ variant });
-      for (const token of ["disabled:bg-surface-3", "disabled:text-ink-tertiary", "disabled:border-rule"]) {
+      for (const token of ["disabled:bg-transparent", "disabled:text-ink-tertiary", "disabled:border-edge"]) {
         expect(has(classes, token), `${variant} ${token}`).toBe(true);
       }
       expect(classes).not.toMatch(/disabled:(opacity|border-dotted)/);
