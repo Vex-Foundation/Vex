@@ -76,7 +76,7 @@ export function MarketOverviewScreen({
         : heatmap.result?.ok === true ? heatmap.result.data.observedAt : null;
   return (
     <ShellScreen
-      title="Market overview"
+      title="Overview"
       origin={origin}
       onClose={onClose}
       chapter={null}
@@ -84,7 +84,7 @@ export function MarketOverviewScreen({
       bar={
         <PageBar
           tabs={
-            <PageTabs label="Market overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
+            <PageTabs label="Overview view" tabs={TABS} selectedKey={tab} onSelect={(key) => setTab(key as OverviewTab)} />
           }
           updatedAt={updatedAt}
           reading={current.reading && answered}
@@ -134,7 +134,7 @@ export function MarketOverviewScreen({
         ) : (
           // Nothing has loaded for this view: the block in place of the rows.
           <LoadFailedBlock
-            scope="Market overview"
+            scope="Overview"
             text="Couldn't read the exchanges."
             detail={current.refreshFailed.message}
             onRetry={current.refresh}

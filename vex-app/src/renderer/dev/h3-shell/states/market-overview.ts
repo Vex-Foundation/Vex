@@ -16,7 +16,7 @@ import type { HarnessState } from "./types.js";
 
 export const marketOverview: HarnessState = {
   id: "market-overview",
-  title: "Market overview: movers merged over every venue",
+  title: "Overview: movers merged over every venue",
   answers: () =>
     mergeAnswers(
       baseAnswers({ sessions: [...CHATS], pendingAll: [] }),

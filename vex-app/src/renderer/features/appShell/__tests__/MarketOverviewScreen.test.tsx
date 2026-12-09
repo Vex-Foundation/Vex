@@ -178,6 +178,12 @@ async function renderPage() {
 }
 
 describe("MarketOverviewScreen", () => {
+  it("is named Overview, the word its nav row and crumb use", async () => {
+    await renderPage();
+    expect(screen.getByRole("region", { name: "Overview" })).toBeTruthy();
+    expect(screen.queryByText("Market overview")).toBeNull();
+  });
+
   it("shows the merged movers with the venue each figure comes from", async () => {
     await renderPage();
     expect(calls).toEqual([{ venue: "merged", includeStocks: false }]);

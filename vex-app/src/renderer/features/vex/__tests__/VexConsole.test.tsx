@@ -451,14 +451,14 @@ describe("the console's This project (Studio)", () => {
 
   it("opens the project's activity through Agent Scan's own project scope", () => {
     render(<OpenActivityKey projectId={PROJECT_ID} />);
-    fireEvent.click(screen.getByRole("button", { name: "Open activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Agent Scan" }));
     const route = useUiStore.getState().shellRoute;
     expect(route.kind).toBe("agentScan");
     if (route.kind !== "agentScan") throw new Error("unreachable");
     expect(route.projectId).toBe(PROJECT_ID);
     cleanup();
     render(<OpenActivityKey />);
-    fireEvent.click(screen.getByRole("button", { name: "Open activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Agent Scan" }));
     expect(useUiStore.getState().shellRoute).toEqual({ kind: "agentScan", origin: null, sessionId: null });
   });
 });

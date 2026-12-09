@@ -55,6 +55,8 @@ describe("titleBarPageOf", () => {
       ["portfolio", "Portfolio"],
       ["board", "Board"],
       ["needsYou", "Needs you"],
+      // One name everywhere: the nav row, the page's head and its crumb
+      ["marketOverview", "Overview"],
     ] as const) {
       expect(titleBarPageOf({ kind, origin: null })).toEqual({ name, parents: [] });
     }

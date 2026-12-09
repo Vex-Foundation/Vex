@@ -49,7 +49,7 @@ async function failTheRefresh(_bridge: HarnessBridge): Promise<void> {
 
 export const marketOverviewRefreshFailed: HarnessState = {
   id: "market-overview-refresh-failed",
-  title: "Market overview: a refresh that failed after a good read",
+  title: "Overview: a refresh that failed after a good read",
   answers: () =>
     mergeAnswers(
       baseAnswers({ sessions: [...CHATS], pendingAll: [] }),

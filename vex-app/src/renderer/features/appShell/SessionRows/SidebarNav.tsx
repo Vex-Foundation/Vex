@@ -79,7 +79,7 @@ const NAV_ROWS: readonly {
   { destination: "watchlist", label: "Watchlist", Icon: LineH3Markets },
   // Desktop's own Market overview (feature 6), directly under the Watchlist,
   // named as its page title and crumb name it.
-  { destination: "marketOverview", label: "Market overview", Icon: LineH3Overview },
+  { destination: "marketOverview", label: "Overview", Icon: LineH3Overview },
   { destination: "portfolio", label: "Portfolio", Icon: LineH3Portfolio },
   // H3's Activity row, under desktop's name: Agent Scan's full feed.
   { destination: "agentScan", label: "Agent Scan", Icon: LineH3Activity },
