@@ -93,7 +93,8 @@ size and sha256 in `scripts/kimm-brand-assets.mjs`, and
   (https://www.live2d.com/eula/live2d-proprietary-software-license-agreement_en.html);
   the file keeps its header. It is not MIT: its terms are Live2D's, and a
   commercial release may need Live2D's SDK release licence (see the notice
-  beside the files).
+  beside the files). The owner confirmed on 2026-12-09 that VEX Labs' Live2D
+  publication licence covers the commercial desktop release.
 
 The MIT licence of PIXI.js, @pixi/unsafe-eval and pixi-live2d-display:
 

@@ -69,7 +69,9 @@ fallback wherever the live model does not stand.
     as its header says. Live2D's SDK release terms may require a publication
     licence for a commercial release, depending on the publisher's size; VEX
     Cloud's design notes record that the owner or legal must confirm VEX Labs'
-    position before a commercial release.
+    position before a commercial release. On 2026-12-09 the owner confirmed
+    that VEX Labs' Live2D publication licence covers shipping Cubism Core and
+    Kimm's model in the commercial desktop release.
   - PIXI.js 6.5.10 (`lib/pixi.min.js`) and `@pixi/unsafe-eval` 6.5.10
     (`lib/unsafe-eval.min.js`): MIT, their headers kept.
   - pixi-live2d-display 0.4.0 (`lib/cubism4.min.js`): MIT.
