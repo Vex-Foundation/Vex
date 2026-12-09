@@ -567,7 +567,7 @@ Opening or closing her section never moves, resizes or covers a waiting money ca
 2. **Her section is a fixed box laid over Vex's column** (section 1.5). Open and closed differ only in its clip-path, so neither the column's content nor the grid reflows.
 3. **Only clip-path, transform and opacity animate.** None of them changes layout.
 
-Beyond that, Vex's cue never changes her section's state, and under 1024 the band rests for the whole turn, so a card's arrival and Approve change nothing either. The nav's fold on a short window (section 4.6) is inside the chats column and changes no track, so folding or unfolding it never moves a waiting card either.
+Beyond that, Vex's cue never changes her section's state, and under 1024 the band rests for the whole turn, so a card's arrival and Approve change nothing either. The nav's fold on a short window (section 4.6) is inside the chats column and changes no track, so folding or unfolding it never moves a waiting card either. On the Lighter desk her open section starts the desk chat's view at her foot (section 4.9) without moving a row: the transcript's content moves with the view's top as she opens or closes, and the Review order card stands in the ticket's column, outside it.
 
 What the proof read (printed, `h3-merged__plate-proof`, in Chromium on the GPU at DPR 2): the seeked open and close, every 30ms from 0 to 720ms at 1440 x 900, 25 frames each; live presses at 1440 and 2560 on every painted frame; the card arriving with her open (50 frames) and closed (241 frames); the press's footprint at 1024, 1280, 1440 and 2560; a press during the motion; the narrow layouts at 390 and 900; and the card's pixels open against closed at 1280, 1366, 1440, 1920 and 2560. The card moved 0 in every row, and 0 of its pixels differed.
 
@@ -710,7 +710,7 @@ They get our own H3 plates, composed in the harness from this document's tokens 
 
 Already known for those plates:
 - The Lighter desk keeps its chat on the right until its own restyle (S2-06). The money rule binds its Review order card too: opening or closing her never moves it.
-<!-- PHASE A (Track B): the line as Track B handed it over; B12, the desk chat starting at Kimm's foot, waits for the owner. -->
+- The desk chat's view starts at Kimm's foot while her section is open (owner, Phase A B12): the desk passes her overhang (216 less the 56 strip from a 1024 window up, 132 less 56 under) to the transcript's scroll model as a view inset, so a send, a landing on the head or a jump puts its row below her, and opening or closing her moves nothing on screen: the content moves with the view's top in tail, free and anchored reading alike.
 - The positions table declares its columns once (head and rows are subgrids). TP / SL keeps a floor of one whole leg. Under a 900 dock the margin's "of" line goes, under 820 PROTECT keeps its shield, under 760 Margin and TP / SL go. The summary strip sheds whole items: Margin's percentage under 1000, Margin under 880, Equity under 680. The market bar drops Open interest under 900, and Mark and the label's "/ countdown" under 760. The ticket's word "Available" is read but not drawn in a 340 ticket, and under 760 high the book hint steps aside so REDUCE-ONLY and TP/SL stay whole.
 - Studio's console adds "This project" (S8-06).
 - Kimm replaces K2 everywhere, including the stage screens, and K2 retires at the end of wave 4 (S8-16).
