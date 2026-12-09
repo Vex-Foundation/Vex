@@ -205,10 +205,22 @@ describe("MarketOverviewScreen", () => {
     expect(stamp?.getAttribute("dateTime")).toBe(new Date(NOW).toISOString());
   });
 
+  it("offers the venues in the kit menu, merged first", async () => {
+    await renderPage();
+    const trigger = screen.getByRole("combobox", { name: "Venue" });
+    expect(trigger.textContent).toBe("All venues, merged");
+    fireEvent.click(trigger);
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(options[0]).toBe("All venues, merged");
+    expect(options).toContain("Hyperliquid");
+    expect(document.querySelector("select")).toBeNull();
+  });
+
   it("reads one venue alone when the filter names it", async () => {
     await renderPage();
+    fireEvent.click(screen.getByRole("combobox", { name: "Venue" }));
     await act(async () => {
-      fireEvent.change(screen.getByTestId("overview-venue-filter"), { target: { value: "hyperliquid" } });
+      fireEvent.click(screen.getByRole("option", { name: "Hyperliquid" }));
       await Promise.resolve();
     });
     expect(calls.at(-1)).toEqual({ venue: "hyperliquid", includeStocks: false });
@@ -275,10 +287,14 @@ describe("MarketOverviewScreen", () => {
     await renderPage();
     expect(calls).toEqual([{ venue: "merged", includeStocks: false }]);
     expect(screen.queryByTestId("overview-us-market")).toBeNull();
+    const stocks = screen.getByRole("switch", { name: "Stocks" });
+    expect(stocks.getAttribute("aria-checked")).toBe("false");
+    expect(stocks.className).toContain("vex-switch");
     await act(async () => {
-      fireEvent.click(screen.getByLabelText("Include stocks"));
+      fireEvent.click(stocks);
       await Promise.resolve();
     });
+    expect(stocks.getAttribute("aria-checked")).toBe("true");
     expect(calls.at(-1)).toEqual({ venue: "merged", includeStocks: true });
     // NOW is Monday 09:24 in New York: six minutes before the open.
     expect(screen.getByTestId("overview-us-market").textContent).toContain("US market closed (regular hours)");

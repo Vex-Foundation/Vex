@@ -13,10 +13,11 @@
  * only a view that never loaded shows the failure in place of its rows.
  */
 
-import { useState, type JSX } from "react";
+import { useId, useState, type JSX } from "react";
 import { MARKET_VENUES, type MarketVenue } from "@vex-lib/market-overview/ticker.js";
 import type { MoversScope } from "@vex-lib/market-overview/result-schema.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
+import { SelectMenu } from "../../../components/ui/select-menu.js";
 import {
   useOverviewHeatmap,
   useOverviewLookup,
@@ -147,6 +148,12 @@ export function MarketOverviewScreen({
   );
 }
 
+/** The venue filter's choices: every venue merged, then each venue alone. */
+export const VENUE_OPTIONS: ReadonlyArray<{ readonly value: MoversScope; readonly label: string }> = [
+  { value: "merged", label: "All venues, merged" },
+  ...MARKET_VENUES.map((v: MarketVenue) => ({ value: v, label: venueName(v) })),
+];
+
 function VenueFilter({
   venue,
   onChange,
@@ -154,22 +161,22 @@ function VenueFilter({
   readonly venue: MoversScope;
   readonly onChange: (venue: MoversScope) => void;
 }): JSX.Element {
+  const labelId = useId();
   return (
-    <label className="vex-mk__filter">
-      <span className="vex-mk__sub">Venue</span>
-      <select
-        aria-label="Venue"
+    <div className="vex-mk__filter" data-testid="overview-venue-filter">
+      <span id={labelId} className="vex-mk__sub">
+        Venue
+      </span>
+      <SelectMenu
         value={venue}
-        onChange={(event) => onChange(event.target.value as MoversScope)}
-        data-testid="overview-venue-filter"
-      >
-        <option value="merged">All venues, merged</option>
-        {MARKET_VENUES.map((v: MarketVenue) => (
-          <option key={v} value={v}>
-            {venueName(v)}
-          </option>
-        ))}
-      </select>
-    </label>
+        options={VENUE_OPTIONS}
+        onChange={(next) => {
+          const picked = VENUE_OPTIONS.find((option) => option.value === next);
+          if (picked !== undefined) onChange(picked.value);
+        }}
+        ariaLabelledBy={labelId}
+        className="h-9 w-52 text-[13px]"
+      />
+    </div>
   );
 }
