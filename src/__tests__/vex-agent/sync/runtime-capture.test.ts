@@ -11,6 +11,13 @@ vi.mock("@vex-agent/db/repos/sync.js", () => ({
   enqueueRun: vi.fn().mockResolvedValue(1),
 }));
 
+// The read tool below answers from this stub, not the live Khalani API.
+const searchTokens = vi.fn(async () => ({ data: [] }));
+vi.mock("@tools/khalani/client.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tools/khalani/client.js")>()),
+  getKhalaniClient: () => ({ searchTokens }),
+}));
+
 const { executeProtocolTool } = await import("../../../vex-agent/tools/protocols/runtime.js");
 
 describe("runtime approval gate", () => {
@@ -36,7 +43,8 @@ describe("runtime approval gate", () => {
       makeProtocolContext(),
     );
 
-    // Will fail at network level but NOT at approval gate
+    // Passes the approval gate and reaches the handler.
     expect(result.pendingApproval).toBeUndefined();
+    expect(searchTokens).toHaveBeenCalledTimes(1);
   });
 });
