@@ -88,6 +88,7 @@ export function TranscriptRows({
   workingAgentEntryKey,
   forkActions,
   live = false,
+  liveThinking = false,
 }: {
   readonly rows: readonly TranscriptEntry[];
   /** Owning session - stamps each row's per-message feedback context (G7). */
@@ -100,6 +101,11 @@ export function TranscriptRows({
   readonly forkActions?: MessageForkActions;
   /** A turn is in flight (the live frame shows at the tail). */
   readonly live?: boolean;
+  /**
+   * The turn in flight is in the model's reasoning (the live preview's
+   * `thinking` status): its trace head says "Thinking" rather than "Working".
+   */
+  readonly liveThinking?: boolean;
 }): JSX.Element {
   const markKeys = useMemo(() => turnMarkKeys(rows), [rows]);
   // Each whole turn's head, its steps and the message that opened it, and
@@ -157,10 +163,11 @@ export function TranscriptRows({
     return {
       shut,
       runningAnchorId: fold.runningAnchorId,
+      runningThinks: live && liveThinking,
       toggle: fold.toggle,
       reveal: fold.reveal,
     };
-  }, [fold, traces.heads]);
+  }, [fold, traces.heads, live, liveThinking]);
   // Where a day line stands, and which rows only continue the steps above.
   // Day lines only in a chat that spans more than one day.
   const dated = useMemo(() => spansLocalDays(rows), [rows]);

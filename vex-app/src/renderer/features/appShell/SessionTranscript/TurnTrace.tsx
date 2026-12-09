@@ -26,13 +26,15 @@
  * opens the turn instead. Nothing slides: the chevron turns, the body goes
  * at once.
  *
- * The head. While the turn runs: the running node, "Working" (muted), the
- * steps so far; the live frame at the transcript's tail keeps the clock, so
- * the turn never shows two. Settled: H3's dot grid, "Thought for 2.8s" only
- * after a turn watched live (`TurnIsland/turnClock.ts`), else "Thought", and
- * "{n} steps". A stopped or failed turn's head is a label ("Stopped",
- * "Failed"): no key, no chevron, its steps stay in view. The head carries no
- * summary of the trace.
+ * The head (VEX Cloud's `traceHead`, `trace-steps.ts`) draws no glyph but a
+ * failed turn's cross; the step nodes below carry each step's state. While
+ * the turn runs it says "Thinking" (muted) while the model reasons and
+ * "Working" otherwise, then the steps so far; the live frame at the
+ * transcript's tail keeps the clock, so the turn never shows two. Settled:
+ * "Thought for 2.8s" only after a turn watched live
+ * (`TurnIsland/turnClock.ts`), else "Thought", and "{n} steps". A stopped or
+ * failed turn's head is a label ("Stopped", "Failed"): no key, no chevron,
+ * its steps stay in view. The head carries no summary of the trace.
  *
  * Silent: no live region; the live frame announces the run.
  */
@@ -59,40 +61,20 @@ export interface TraceHeadFacts {
   readonly thoughtMs: number | null;
 }
 
-/**
- * The head's 3x3 cells (VEX Cloud's `TraceCells`, `.vx-trace-cells`): 3px
- * cells 2 apart in ink. Resting at 18% with the centre at 50%; done at 30%
- * with the centre lit; stopped at 30%; while the turn runs the light steps
- * round the ring into the centre (1100 ms, 120 ms a cell), held still under
- * reduced motion and Save-Data. A failed turn draws the 9px ink cross.
- */
-function TraceCells({ tone }: { readonly tone: "run" | "done" | "stopped" }): JSX.Element {
-  return (
-    <span aria-hidden="true" data-tone={tone} data-vex-trace-cells="" className="vex-trace-cells">
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-      <i />
-    </span>
-  );
-}
-
 function TraceHead({
   anchorId,
   facts,
   open,
   running,
+  thinking,
   onToggle,
 }: {
   readonly anchorId: number;
   readonly facts: TraceHeadFacts;
   readonly open: boolean;
   readonly running: boolean;
+  /** While running: the model is reasoning ("Thinking"), else "Working". */
+  readonly thinking: boolean;
   readonly onToggle: (anchorId: number) => void;
 }): JSX.Element {
   const count = stepsLabel(facts.steps);
@@ -102,15 +84,15 @@ function TraceHead({
     : facts.outcome === "completed"
       ? "done"
       : facts.outcome;
+  // No glyph but the failed cross: the step nodes carry each step's state.
   const glyph =
     tone === "failed" ? (
       <span aria-hidden="true" data-vex-trace-cross="" className="vex-trace-cross" />
-    ) : (
-      <TraceCells tone={tone} />
-    );
+    ) : null;
+  const runWord = thinking ? "Thinking" : "Working";
   const label =
     tone === "run" ? (
-      "Working"
+      runWord
     ) : tone === "stopped" ? (
       "Stopped"
     ) : tone === "failed" ? (
@@ -137,7 +119,7 @@ function TraceHead({
   );
   // The key's name, said as one phrase: "Thought for 2.8s, 5 steps".
   const name = [
-    tone === "run" ? "Working" : time === null ? "Thought" : `Thought for ${time}`,
+    tone === "run" ? runWord : time === null ? "Thought" : `Thought for ${time}`,
     count,
   ]
     .filter((part) => part !== null)
@@ -245,6 +227,7 @@ export function TraceGroup({
       head={head}
       shut={fold.shut.has(anchorId)}
       running={fold.runningAnchorId === anchorId}
+      thinking={fold.runningThinks}
       onToggle={fold.toggle}
       onReveal={fold.reveal}
     >
@@ -283,6 +266,7 @@ function FoldedGroup({
   head,
   shut,
   running,
+  thinking,
   onToggle,
   onReveal,
   children,
@@ -291,6 +275,7 @@ function FoldedGroup({
   readonly head: TraceHeadFacts | null;
   readonly shut: boolean;
   readonly running: boolean;
+  readonly thinking: boolean;
   readonly onToggle: (anchorId: number) => void;
   readonly onReveal: (anchorId: number) => void;
   readonly children: ReactNode;
@@ -305,6 +290,7 @@ function FoldedGroup({
           facts={head}
           open={!shut}
           running={running}
+          thinking={thinking}
           onToggle={onToggle}
         />
       )}
