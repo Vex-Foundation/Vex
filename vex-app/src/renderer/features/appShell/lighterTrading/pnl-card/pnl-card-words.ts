@@ -29,6 +29,8 @@ export const PNL_CARD_WORDS = {
   funding: "Funding so far",
   open: "Open for",
   noMark: "No mark price right now.",
+  /** The position left the account read while its card was open. */
+  closed: "This position is closed.",
   noPnl: "No PnL from Lighter right now.",
   noReturn: "No margin figure, so no return.",
   /** Under the rows: what the figure is, and that funding is not inside it. */

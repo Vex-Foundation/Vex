@@ -1,0 +1,126 @@
+/* ============================================================ *
+ *  THE PnL CARD (PnlCardDialog.tsx; VEX Cloud's position card,  *
+ *  #107) in the kit's 560 dialog. The return is the one large   *
+ *  figure; words in the sans, figures in the mono; the gain and  *
+ *  loss inks only on the two trading figures ([data-trade]).     *
+ * ============================================================ */
+
+.vex-pnl-card__head {
+  padding-bottom: 8px;
+}
+
+.vex-pnl-card__terms {
+  margin: 0;
+  color: var(--vex-alias-label-secondary);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+.vex-pnl-card__body {
+  gap: 20px;
+  padding-top: 8px;
+}
+
+.vex-pnl-card__hero {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.vex-pnl-card__figure {
+  margin: 0;
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-sans);
+  font-size: 56px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vex-pnl-card__amount {
+  margin: 0;
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}
+
+.vex-pnl-card__figure[data-trade="up"],
+.vex-pnl-card__amount[data-trade="up"] {
+  color: var(--vex-alias-trade-up);
+}
+
+.vex-pnl-card__figure[data-trade="down"],
+.vex-pnl-card__amount[data-trade="down"] {
+  color: var(--vex-alias-trade-down);
+}
+
+.vex-pnl-card__basis,
+.vex-pnl-card__said {
+  margin: 0;
+  color: var(--vex-alias-label-secondary);
+  font-size: 13px;
+}
+
+/* The rows: a label at the left in the sans, its figure at the right in the
+ * mono, each on its own rule. */
+.vex-pnl-card__rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+
+.vex-pnl-card__rows > div {
+  display: flex;
+  min-height: 40px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+
+.vex-pnl-card__rows dt {
+  color: var(--vex-alias-label-secondary);
+  font-size: 13px;
+}
+
+.vex-pnl-card__rows dd {
+  margin: 0;
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.vex-pnl-card__note {
+  margin: 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+/* The foot: the amount's choice at the left, how a save went, then the key. */
+.vex-pnl-card__foot {
+  align-items: center;
+}
+
+.vex-pnl-card__include {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: auto;
+  color: var(--vex-alias-label-secondary);
+  font-size: 13px;
+}
+
+.vex-pnl-card__status {
+  color: var(--vex-alias-label-secondary);
+  font-size: 12px;
+}
+
+.vex-pnl-card__status[data-failed] {
+  color: var(--vex-alias-label-primary);
+}
