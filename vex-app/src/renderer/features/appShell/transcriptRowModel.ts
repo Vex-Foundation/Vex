@@ -25,7 +25,7 @@ import type { ToolCallActView } from "./transcriptRowModel/act-ledger.js";
 
 /** How a row is laid out + styled. */
 export type TranscriptRowVariant =
-  | "user" // right-aligned operator card + "You · HH:MM" caption (S3)
+  | "user" // right-aligned bubble, its clock as the tooltip (S3)
   | "assistant" // full-width countersigned document flow (S3)
   | "assistant_stopped" // assistant document + "Stopped" line (9-5b)
   | "tool" // compact mono tool call/result
@@ -41,7 +41,7 @@ export interface TranscriptRowModel {
   readonly content: string;
   /**
    * ISO timestamp threaded from `SessionMessageDto.createdAt` (S3): the
-   * persistent "You · 14:32" / "Vex · 14:32" register captions print it.
+   * person's bubble shows it as its tooltip, Vex's tail row prints it.
    */
   readonly createdAt: string;
   /**

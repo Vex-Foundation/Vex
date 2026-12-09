@@ -609,7 +609,7 @@ describe("SessionActivityCard - two ledgers, one table", () => {
 });
 
 describe("SessionActivityCard - every row ends in a status mark", () => {
-  it("closes each row with its word and its square's colour", () => {
+  it("closes each row with its word and its status family", () => {
     mockFeed([
       entry({ id: "a-1", status: "confirmed" }),
       entry({ id: "a-2", status: "failed" }),
@@ -646,14 +646,16 @@ describe("SessionActivityCard - every row ends in a status mark", () => {
     expect(outcomeOf(firstRow(container))).toEqual({ status: "concerned", word: "Status unknown" });
   });
 
-  it("the outcome cell holds the word and its square and nothing else", () => {
+  it("the outcome cell holds the word in its edged tag and nothing else", () => {
     mockFeed([entry({ id: "a-1", status: "confirmed" })]);
     const { container } = renderCard(SESSION_SCOPE);
     const outcome = cell(firstRow(container), 4);
     expect(outcome.textContent).toBe("Confirmed");
     expect(outcome.querySelectorAll(".vex-status-mark")).toHaveLength(1);
-    // The square is decoration: the word beside it says the state.
-    expect(outcome.querySelector(".vex-status-mark__sq")?.getAttribute("aria-hidden")).toBe("true");
+    // On a page table the word stands in a tag and carries the state alone
+    // (Cloud's page status word): no square.
+    expect(outcome.querySelector(".vex-status-mark")?.classList.contains("vex-status-tag")).toBe(true);
+    expect(outcome.querySelector(".vex-status-mark__sq")).toBeNull();
   });
 });
 

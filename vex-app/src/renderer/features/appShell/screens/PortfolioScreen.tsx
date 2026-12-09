@@ -85,7 +85,6 @@ export function PortfolioScreen({
       title="Portfolio"
       origin={origin}
       onClose={onClose}
-      chapter={null}
       busy={read.loading}
       bar={
         <PageBar

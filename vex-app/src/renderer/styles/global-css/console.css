@@ -547,17 +547,18 @@ html[data-chrome="overlay"] .vex-shell-head > [data-vex-head-cell="caption-reser
  * 2026-11-10, "Framed box on the column") ───────────────────────────────
  * In the shell the composer is one framed box standing on the conversation
  * column (its place and its lift off the window's foot are composer.css's):
- * the card ground in the chosen rule, 1px, square, no shadow, no blur. The
+ * the card ground in the control edge (white 35%, Cloud's message field),
+ * 1px, square, no shadow, no blur. The
  * field on top, 16 / 24 sans, 16 20 in, its resting words in ink 2; under
- * it, on the 7% rule, one row 56 high: the model cell (the cell fill, its
+ * it, on the rule, one row 56 high: the model cell (the cell fill, its
  * right rule), the strip's cells (AI PERMISSION and the promise as caps
- * chips in the 7% rule, the state taking the room left, the context key in
+ * chips in the rule, the state taking the room left, the context key in
  * its left rule) and SEND at the right end, the row's height. While the
  * field holds the focus the frame brightens to the kit's white focus rule:
  * the frame is the focus, so the field still draws no ring of its own. The
  * Lighter desk's composer (no `.vex-composer-box`) keeps the cells above. */
 .vex-composer-box {
-  border: 1px solid var(--vex-alias-rule-chosen);
+  border: 1px solid var(--vex-alias-edge);
   background: var(--vex-alias-card);
 }
 .vex-composer-box:has(> .vex-composer-field [data-vex-composer-field]:focus) {

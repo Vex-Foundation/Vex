@@ -12,7 +12,9 @@
  * The later row owns the gap, the larger of the two edges wins, and a row
  * the fold hides adds no gap. A row that only continues the steps of the row
  * above (`continuesStepRun`) joins its card: no gap. Inside one of Vex's
- * rows its parts stand 12 apart (chat-transcript.css).
+ * rows its parts stand 12 apart (chat-transcript.css). An earlier answer's
+ * clock and keys take no room until hover (chat-transcript.css), so the gap
+ * under it is its text's and no tail is counted.
  *
  * Pure; display only.
  */

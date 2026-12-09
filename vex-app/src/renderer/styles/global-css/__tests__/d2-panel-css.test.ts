@@ -268,7 +268,7 @@ describe("what else stands in the chat keeps clear of her (section 6.3)", () => 
     // starts (section 6.6): neither needs a rule of her panel's width.
     expect(sheet("composer.css")).not.toContain(`${PANEL} .vex-slash`);
     expect(rule(sheet("composer.css"), ".vex-composer-box > .vex-slash")).toBe(
-      "right: -1px; bottom: calc(100% + 1px); left: -1px; border-inline: 1px solid var(--vex-alias-rule-chosen);",
+      "right: -1px; bottom: calc(100% + 1px); left: -1px; border-inline: 1px solid var(--vex-alias-edge);",
     );
     expect(sheet("console.css")).not.toContain('[data-vex-panel="shown"] .vex-composer-strip__context');
   });

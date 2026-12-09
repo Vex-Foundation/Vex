@@ -651,7 +651,7 @@ const TRADE_SOURCE_PREFIXES: readonly string[] = [
   "features/appShell/screens/BoardScreen.tsx",
   "features/appShell/screens/PortfolioScreen.tsx",
 ];
-/** Their sheets, plus tokens.css, which declares the pair. */
+/** Their sheets (the Lighter PnL card's among them), plus tokens.css, which declares the pair. */
 function isTradeSheet(file: string): boolean {
   return (
     file === "tokens.css" ||
@@ -661,6 +661,7 @@ function isTradeSheet(file: string): boolean {
     file === "market-picker.css" ||
     file === "chart-tools.css" ||
     file === "trade-ticket-controls.css" ||
+    file === "pnl-card.css" ||
     file.startsWith("lighter-")
   );
 }
@@ -853,6 +854,7 @@ describe("shell design guard (R3 bans)", () => {
     expect(isTradeSource("features/appShell/lighterTrading/TradeTicket.tsx")).toBe(true);
     expect(isTradeSource("features/appShell/SessionPanel.tsx")).toBe(false);
     expect(isTradeSheet("lighter-book.css")).toBe(true);
+    expect(isTradeSheet("pnl-card.css")).toBe(true);
     expect(isTradeSheet("approval.css")).toBe(false);
   });
 

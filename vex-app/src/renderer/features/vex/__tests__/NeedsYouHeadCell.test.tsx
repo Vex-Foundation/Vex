@@ -1,6 +1,6 @@
 /**
  * NEEDS YOU in the header (docs/design/H3-DESKTOP.md section 6.2): one key
- * with the word and the count, and a press that OPENS THE NEEDS YOU PAGE and
+ * with the word and the count (no figure at zero), and a press that OPENS THE NEEDS YOU PAGE and
  * never decides. The count is the console's own model (`useNeedsYou`,
  * mocked here): a count nobody verified is not a number.
  */
@@ -25,7 +25,7 @@ vi.mock("../../appShell/ApprovalCard/reveal-approval-card.js", () => ({
   },
 }));
 
-const { NeedsYouHeadCell, NEEDS_YOU_HEAD_HINT } = await import("../NeedsYouHeadCell.js");
+const { NeedsYouHeadCell, NEEDS_YOU_HEAD_HINT, NEEDS_YOU_HEAD_NONE } = await import("../NeedsYouHeadCell.js");
 const { useUiStore } = await import("../../../stores/uiStore.js");
 
 function arrange(overrides: Partial<NeedsYouResult> = {}): void {
@@ -67,10 +67,12 @@ describe("Needs you in the header", () => {
     expect(hint?.textContent).toBe(NEEDS_YOU_HEAD_HINT);
   });
 
-  it("mutes a zero and says no count while the read runs or after it failed", () => {
+  it("draws no zero counter and says no count while the read runs or after it failed", () => {
     arrange({ count: 0, items: [] });
     const view = render(<NeedsYouHeadCell />);
-    expect(key().querySelector(".vex-head-needs__count")?.hasAttribute("data-zero")).toBe(true);
+    expect(key().querySelector(".vex-head-needs__count")).toBeNull();
+    expect(key().textContent).toBe("Needs you");
+    expect(key().getAttribute("aria-label")).toBe(NEEDS_YOU_HEAD_NONE);
     arrange({ status: "loading", count: null });
     view.rerender(<NeedsYouHeadCell />);
     expect(key().querySelector(".vex-head-needs__count")).toBeNull();

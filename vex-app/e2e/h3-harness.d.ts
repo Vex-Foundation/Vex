@@ -9,6 +9,8 @@
  */
 declare global {
   interface Window {
+    /** The last PNG the PnL card's Save picture drew (`lighter-pnl-card`). */
+    __vexH3Picture?: Uint8Array;
     readonly __vexH3Harness: {
       /** The loaded state's id, or null on the state index. */
       readonly state: string | null;
@@ -18,6 +20,11 @@ declare global {
       readonly calls: () => readonly string[];
       /** Every bridge member the shell called that the state did not answer. */
       readonly unanswered: () => readonly string[];
+      /**
+       * A decision raised in another chat joins the app-wide inbox (the
+       * swap-waiting state's); returns how many listeners heard the push.
+       */
+      readonly arriveElsewhere: () => number;
       /**
        * Raise a notification through the window's own model (the toast).
        * The input is the renderer's `NotificationInput`; returns its id.

@@ -157,7 +157,7 @@ export function NeedsYouScreen({
   return (
     <ShellScreen
       title="Needs you"
-      chapter={null}
+      lead={NEEDS_YOU_LEAD}
       origin={origin}
       onClose={onClose}
       // The H3 frame's row (docs/design/H3-DESKTOP.md section 1.9): no tabs,
@@ -166,8 +166,6 @@ export function NeedsYouScreen({
       bar={<PageBar updatedAt={query.dataUpdatedAt} />}
     >
       <div className="vex-needs-page" data-vex-area="needs-you-page" data-state={model.status}>
-        <p className="vex-needs-page__lead">{NEEDS_YOU_LEAD}</p>
-
         {model.status === "loading" ? (
           <EmptyBlock scope="Needs you" title="Checking for pending approvals" loading className="mt-6" />
         ) : null}

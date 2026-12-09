@@ -62,12 +62,15 @@
  * The frame carries `data-vex-h3-ready` once the state's own element is on
  * screen and no query is still fetching; a spec waits for it rather than for
  * a timer. `window.__vexH3Harness` exposes the bridge's record (`calls()`,
- * `unanswered()`), its `emit`, the state ids and `notify` (a toast through the
- * window's own notification model, for the toast's seat proof), for the spec
- * and for a person at the console.
+ * `unanswered()`), its `emit`, the state ids, `notify` (a toast through the
+ * window's own notification model, for the toast's seat proof) and
+ * `arriveElsewhere` (a decision raised in another chat joins the app-wide
+ * inbox, `states/swap-waiting.ts`), for the spec and for a person at the
+ * console.
  */
 
 import "./boot.js";
+import { CONTROL_STATE_EVENT_TYPE } from "@shared/schemas/runtime.js";
 import { StrictMode, useEffect, useState, type JSX } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider, type QueryClient } from "@tanstack/react-query";
@@ -103,6 +106,7 @@ import type { HarnessPlate } from "./plates/types.js";
 import { HARNESS_STAGES, stageById } from "./stages/index.js";
 import type { HarnessStage } from "./stages/types.js";
 import { HARNESS_STATES, stateById } from "./states/index.js";
+import { ELSEWHERE } from "./states/swap-waiting.js";
 import type { HarnessState, HarnessUi } from "./states/types.js";
 import "./harness.css";
 
@@ -443,6 +447,22 @@ Object.defineProperty(window, "__vexH3Harness", {
     unanswered: () => bridge?.unanswered() ?? [],
     emit: (path: `${string}.on${string}`, event: unknown) => bridge?.emit(path, event) ?? 0,
     notify: (input: NotificationInput) => notifications.notify(input).id,
+    // A decision raised in another chat arrives: the inbox reads again on the
+    // control-state push, as it does on main's (`useGlobalApprovalsLiveSync`).
+    arriveElsewhere: () => {
+      ELSEWHERE.arrived = true;
+      return bridge?.emit("engine.onControlState", {
+        type: CONTROL_STATE_EVENT_TYPE,
+        sessionId: "h3-elsewhere",
+        missionRunId: null,
+        runStatus: "paused_approval",
+        stopReason: null,
+        pendingControlKind: null,
+        leaseActive: false,
+        leaseExpiresAt: null,
+        correlationId: H3_HARNESS_MARK,
+      }) ?? 0;
+    },
   },
 });
 

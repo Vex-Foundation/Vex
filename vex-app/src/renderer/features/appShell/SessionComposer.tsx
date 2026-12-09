@@ -503,6 +503,7 @@ export function SessionComposer({
       stopRequested={stopRequested}
       onStop={onStop}
       submitDisabled={submitDisabled}
+      awaitingApproval={awaitingApproval}
       onKeepFocus={keepFocus}
     />
   );

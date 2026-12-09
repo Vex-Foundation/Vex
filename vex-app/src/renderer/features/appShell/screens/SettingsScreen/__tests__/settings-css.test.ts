@@ -59,7 +59,7 @@ describe("settings.css", () => {
     expect(group).toMatch(/padding: 12px 24px 6px;\s*font-size: 11px;[\s\S]*text-transform: uppercase/);
     expect(rule(settings, ".vex-set__icon")).toContain("color: var(--vex-alias-label-tertiary)");
     const hover = rule(settings, ".vex-set__item:hover");
-    expect(hover).toContain("background: var(--set-sel)");
+    expect(hover).toContain("background: var(--vex-alias-interactive-hover)");
     expect(hover).toContain("color: var(--vex-alias-label-primary)");
     // A block's head is Cloud's 12 caps (600), 12 above its content.
     expect(rule(settings, ".vex-set__sh-title")).toMatch(
@@ -87,10 +87,12 @@ describe("settings.css", () => {
     expect(rule(settings, ".vex-set__kvl")).toContain("border: 1px solid var(--vex-alias-rule)");
   });
 
-  it("keeps the nav flush under the H3 frame, whose padding rule it outranks by loading later", () => {
+  it("keeps the nav flush under the H3 frame, whose column rule it outranks", () => {
     const frame = rule(settings, '.vex-ov[data-frame="h3"]:has([data-vex-settings-page])');
-    expect(frame).toContain("--vex-ov-pad: 0px");
     expect(frame).toContain("--vex-ov-top: 0px");
+    const body = rule(settings, '.vex-ov[data-frame="h3"][data-width]:has([data-vex-settings-page]) .vex-ov__body');
+    expect(body).toContain("max-width: none;");
+    expect(body).toContain("margin-inline: 0;");
   });
 
   it("selects a row with H3's selected-row fill and ink", () => {

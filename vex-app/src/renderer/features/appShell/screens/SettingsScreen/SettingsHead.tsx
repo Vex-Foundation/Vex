@@ -1,8 +1,8 @@
 /**
  * The head of one Settings section (docs/design/R3-MINIMAL.md section 9.6;
  * VEX Cloud's built `PageHeader` as the plate, owner decision 2026-11-09,
- * H3-DESKTOP section 4.9): the section's name is the visually hidden h2 (the
- * nav's chosen row and the header name it), and the lead row says the status
+ * H3-DESKTOP section 4.9): the section's name is its visible h2 in the page
+ * title's type (the nav's chosen row names it too), and the lead row says the status
  * word first (11 caps, ink 2, its swatch before it), then the lead (14, ink 2,
  * at most 760). The section sheet draws it for the sections that draw their own
  * content (Preferences, Superboard key, Lighter); a section that hosts a
@@ -25,7 +25,7 @@ export function SettingsHead({
 }): JSX.Element {
   return (
     <header className="vex-set__head" data-vex-settings-head>
-      <h2 className="vex-set__title sr-only">{title}</h2>
+      <h2 className="vex-set__title">{title}</h2>
       <p className="vex-set__lead">
         {status === null ? null : (
           <span className="vex-set__stw" data-vex-settings-head-status>

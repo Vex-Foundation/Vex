@@ -204,6 +204,11 @@ export interface TurnFoldView {
   /** Turns whose steps are folded away now (never a stopped or failed one). */
   readonly shut: ReadonlySet<number>;
   readonly runningAnchorId: number | null;
+  /**
+   * The running turn's live phase is the model reasoning: its head says
+   * "Thinking", else "Working" (VEX Cloud's `traceHead`).
+   */
+  readonly runningThinks: boolean;
   readonly toggle: (anchorId: number) => void;
   readonly reveal: (anchorId: number) => void;
 }

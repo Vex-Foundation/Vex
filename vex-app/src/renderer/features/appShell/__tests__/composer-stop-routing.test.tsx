@@ -361,4 +361,33 @@ describe("ComposerSendControl", () => {
     const key = screen.getByRole("button", { name: /stopping/i });
     expect((key as HTMLButtonElement).disabled).toBe(true);
   });
+
+  it("while a card waits Send steps down to the framed key and still sends", () => {
+    renderControl({ awaitingApproval: true });
+    const key = screen.getByRole("button", { name: "Send message" });
+    expect(key.hasAttribute("data-vex-send-quiet")).toBe(true);
+    // A look only: still the form's submit, not held.
+    expect(key.getAttribute("type")).toBe("submit");
+    expect(key.getAttribute("aria-disabled")).toBeNull();
+    expect((key as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a held Send stays held while a card waits (EC-04)", () => {
+    renderControl({ awaitingApproval: true, submitDisabled: true });
+    const key = screen.getByRole("button", { name: "Send message" });
+    expect(key.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("Stop is unchanged while a card waits", () => {
+    renderControl({ awaitingApproval: true, stopAvailable: true });
+    const key = screen.getByRole("button", { name: /stop/i });
+    expect(key.getAttribute("data-vex-send-cell")).toBe("stop");
+    expect(key.hasAttribute("data-vex-send-quiet")).toBe(false);
+  });
+
+  it("with no card waiting Send is the blue key", () => {
+    renderControl({});
+    const key = screen.getByRole("button", { name: "Send message" });
+    expect(key.hasAttribute("data-vex-send-quiet")).toBe(false);
+  });
 });

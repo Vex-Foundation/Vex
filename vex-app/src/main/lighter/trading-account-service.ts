@@ -34,6 +34,7 @@ import {
 } from "./trading-panel-service.js";
 import { log } from "../logger/index.js";
 import { resolveLighterSessionAccount } from "./session-account.js";
+import { readLighterPositionOpenings } from "../database/lighter-position-openings-db.js";
 
 const MAX_ROWS = 200;
 const LIGHTER_TRADING_FILLS_MAX = 100;
@@ -174,6 +175,12 @@ function projectPosition(
       positionInitialMarginFractionToProviderScale(raw.initial_margin_fraction)),
     marginMode: readOrNull(() => marginModeFromWire(raw.margin_mode)),
     allocatedMargin: cleanUnsigned(raw.allocated_margin),
+    // Optional on the wire: absent, unreadable or oversized becomes null,
+    // never a zero that would read as "no funding".
+    fundingPaidOut: cleanDecimal(raw.total_funding_paid_out),
+    // Filled in by the live read from Desktop's own fill ledger; the
+    // projection alone never knows when a position opened.
+    openedAt: null,
   };
 }
 
@@ -432,6 +439,7 @@ export async function readLighterTradingAccount(
   now: () => number = Date.now,
   signal?: AbortSignal,
   sessionId?: string,
+  readOpenings: typeof readLighterPositionOpenings = readLighterPositionOpenings,
 ): Promise<LighterTradingAccount> {
   throwIfAborted(signal);
   const scopes = await listUnlockedLighterTradingCredentialScopes(environment);
@@ -503,7 +511,7 @@ export async function readLighterTradingAccount(
   const exchangeFees = await exchangeFeesRead;
   throwIfAborted(signal);
 
-  return projectLighterTradingAccount({
+  const projected = projectLighterTradingAccount({
     environment,
     accountIndex,
     account,
@@ -515,6 +523,30 @@ export async function readLighterTradingAccount(
     symbolFor,
     now,
   });
+  return withOpenings(projected, await readOpenings({
+    environment,
+    accountIndex,
+    positions: projected.positions,
+  }));
+}
+
+/**
+ * The positions with the opening times Desktop's own fill ledger accounts
+ * for; every other position keeps `openedAt: null`. The reader never throws,
+ * so an unreadable ledger leaves the read exactly as Lighter answered it.
+ */
+export function withOpenings(
+  account: LighterTradingAccount,
+  openings: ReadonlyMap<number, string>,
+): LighterTradingAccount {
+  if (openings.size === 0) return account;
+  return {
+    ...account,
+    positions: account.positions.map((position) => ({
+      ...position,
+      openedAt: openings.get(position.marketId) ?? null,
+    })),
+  };
 }
 
 /** The account's own exchange fee tier, or null when it cannot be read. Never throws. */

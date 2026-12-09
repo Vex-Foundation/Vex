@@ -87,7 +87,7 @@ describe("held is offer, dimmed", () => {
     expect(Object.keys(KIMM_FILES.stills)).not.toContain("held");
   });
 
-  it("dims held's figure and portrait to half their light in the sheet, and nothing else", () => {
+  it("dims held's figure, portrait and circle chip to half their light in the sheet, and nothing else", () => {
     const css = KIMM_CSS.replace(/\/\*[\s\S]*?\*\//g, "");
     const rule = /([^{}]+)\{\s*opacity:\s*0\.5;\s*\}/.exec(css);
     expect(rule).not.toBeNull();
@@ -95,6 +95,10 @@ describe("held is offer, dimmed", () => {
     expect(selectors).toEqual([
       '.vex-kimm-key[data-kimm-mood="held"] .vex-kimm-key__sheet',
       '.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure',
+      // Her circle's chip (Phase B, B2).
+      '.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip',
+      // Her circle's live frame (Phase B, B4).
+      '.vex-kimm-circle[data-kimm-live="live"][data-kimm-mood="held"] .vex-kimm-circle__mirror',
     ]);
   });
 });

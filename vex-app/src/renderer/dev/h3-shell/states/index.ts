@@ -18,6 +18,7 @@ import {
   lighterDesk,
   lighterDeskReview,
   lighterDeskTwoStep,
+  lighterPnlCard,
   lighterZen,
   lighterZenAsk,
   lighterZenFolded,
@@ -27,6 +28,7 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
+import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
 import { settings } from "./settings.js";
@@ -34,6 +36,7 @@ import { studioBandFiles, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
 import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
+import { twoDayChat } from "./two-day-chat.js";
 import type { HarnessState } from "./types.js";
 
 const shell: HarnessState = {
@@ -50,9 +53,11 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   thinking,
   thought,
   swapWaiting,
+  needsElsewhere,
   approvalKindsState,
   askUser,
   filled,
+  twoDayChat,
   missionReady,
   portfolio,
   activity,
@@ -70,6 +75,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZen,
   lighterZenFolded,
   lighterZenAsk,
+  lighterPnlCard,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

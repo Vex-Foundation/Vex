@@ -443,6 +443,32 @@ html[data-still] .vex-swatch {
   color: var(--vex-alias-label-tertiary);
 }
 
+/* ── The status tag on a page (Cloud's `.vx-sq-word`, SYSTEM.md part 7) ─────
+ * On a page table (Agent Scan's outcomes, Portfolio's activity rows) a
+ * status word stands in a tag: 24 high, 8 in, caps 11 at 400, the 12% tag
+ * ground in the rule edge, the word in ink. No square: in a table the word
+ * carries the state; the transcript, the trace and the state row keep their
+ * drawn squares (PD-03). A failure's word keeps the refusal ink
+ * (`.vex-status-mark[data-status="failed"]`, book.css). Not the risk tag
+ * above, which is the money card's ink-edged word. */
+.vex-status-tag {
+  display: inline-flex;
+  align-items: center;
+  box-sizing: border-box;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-tag);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vex-alias-label-primary);
+}
+
 /* ── The quiet REAL FUNDS mark ─────────────────────────────────────────────
  * Cloud's quiet form (`.vx-rf`, status contract section 2; PD-05, EC-10):
  * where real money is SHOWN rather than decided, the hatch and the word in

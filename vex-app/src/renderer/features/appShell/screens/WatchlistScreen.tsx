@@ -18,7 +18,8 @@
  * in mono (the change in the gain or loss colour: it is a trading value,
  * section 2.2), and the row's keys as cells at its end; an alert row ends in
  * H3's status mark (an armed alert is WAITING, its square ink; a fired one
- * is green). The page's name stays in the title bar, so the page draws no head.
+ * is green). The page draws its visible title, with the lead under it
+ * (`ShellScreen`).
  *
  * THE LOOK IS VEX CLOUD'S BUILT WATCHLIST (owner decision 2026-11-09, H3-DESKTOP
  * section 4.9: Cloud's built pages are the plates, look only; Cloud's
@@ -111,7 +112,7 @@ export function WatchlistScreen({
       title="Watchlist"
       origin={origin}
       onClose={onClose}
-      chapter={null}
+      lead={WATCHLIST_LEAD}
       busy={query.isLoading}
       bar={
         <PageBar
@@ -194,8 +195,6 @@ function WatchlistBody({ snapshot }: { readonly snapshot: WatchlistSnapshotDto }
   const { items, activeAlerts, firedAlerts, limits } = snapshot;
   return (
     <div className="vex-mk" data-testid="watchlist-page">
-      <p className="vex-mk__lead">{WATCHLIST_LEAD}</p>
-
       <div className="vex-mk__cols">
         <div className="vex-mk__col">
           <section aria-label="Followed tokens" className="vex-mk__sec">

@@ -29,6 +29,7 @@
 @import "./global-css/vex-console.css";
 @import "./global-css/overlay.css";
 @import "./global-css/settings.css";
+@import "./global-css/needs-band.css";
 @import "./global-css/wizard.css";
 @import "./global-css/console.css";
 @import "./global-css/chronos-gate.css";
@@ -40,6 +41,7 @@
 @import "./global-css/lighter-book.css";
 @import "./global-css/lighter-ticket.css";
 @import "./global-css/lighter-account.css";
+@import "./global-css/pnl-card.css";
 @import "./global-css/lighter-chat.css";
 @import "./global-css/market-picker.css";
 @import "./global-css/chart-tools.css";

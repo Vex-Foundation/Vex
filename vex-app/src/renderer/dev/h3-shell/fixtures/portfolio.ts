@@ -277,6 +277,8 @@ const LIGHTER_ACCOUNT: LighterTradingAccount = fixture("lighter-account", {
       initialMarginFraction: 1000,
       marginMode: "cross",
       allocatedMargin: null,
+      fundingPaidOut: null,
+      openedAt: null,
     },
     {
       marketId: 1,
@@ -290,6 +292,8 @@ const LIGHTER_ACCOUNT: LighterTradingAccount = fixture("lighter-account", {
       initialMarginFraction: 2000,
       marginMode: "isolated",
       allocatedMargin: "77.90",
+      fundingPaidOut: null,
+      openedAt: null,
     },
   ],
   marginTerms: [],

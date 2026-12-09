@@ -25,6 +25,11 @@
  *      the same way, the card standing.
  *   4. PIXELS. The card's own pixels in the shown render of the state
  *      against the hidden render (`?vex=closed`): not one may differ.
+ *   5. PHASE B. Her circle key hides and shows her, and a decision arrives
+ *      in another chat: the card stands and no Needs-you band is drawn over
+ *      the chat that holds it. Her circle mirrors her live figure only
+ *      while her panel holds her (with it hidden the circle shows her chip),
+ *      and under reduced motion it keeps her chip.
  *
  * On every frame of every path the card's box must equal the shown render's,
  * and the grid's column template and the reading column must not change
@@ -461,7 +466,7 @@ const DESK_ROWS = `${DESK_CHAT} [data-vex-entry-id]`;
 
 async function deskRowTops(page: Page): Promise<number[]> {
   return page.evaluate(
-    (rows) => [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top)),
+    (rows) => [...document.querySelectorAll(rows)].map((row) => row.getBoundingClientRect().top),
     DESK_ROWS,
   );
 }
@@ -473,7 +478,7 @@ async function deskRowFrames(page: Page): Promise<number[][]> {
       const keyEl = document.querySelector<HTMLElement>(key);
       if (keyEl === null) throw new Error("her key is missing");
       const read = (): number[] =>
-        [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top));
+        [...document.querySelectorAll(rows)].map((row) => row.getBoundingClientRect().top);
       const frames: number[][] = [];
       keyEl.click();
       const start = performance.now();
@@ -512,8 +517,13 @@ test.describe("H3 card proof on the Lighter desk: the desk chat starts at her fo
       expect(await page.locator(DESK_CHAT).getAttribute("data-vex-view-inset")).toBe("0");
       const opening = await deskRowFrames(page);
       await expect(page.locator(SECTION)).toHaveAttribute("data-kimm-phase", "open");
+      // A row may settle on a different sub-pixel line once her section's
+      // inset lifts (the content's height is fractional); a jump is a whole
+      // pixel or more, and that fails.
       for (const [index, frame] of [...closing, ...opening].entries()) {
-        expect(frame, `frame ${String(index)}`).toEqual(rest);
+        expect(frame.length, `frame ${String(index)} rows`).toBe(rest.length);
+        const moved = Math.max(0, ...frame.map((top, row) => Math.abs(top - (rest[row] ?? Number.NaN))));
+        expect(moved, `frame ${String(index)}: the most any row moved, in px`).toBeLessThan(1);
       }
 
       // At the head, the conversation's first row stands below her foot.
@@ -1101,6 +1111,114 @@ test.describe("D2 card proof: a waiting money card never moves when Vex hides or
  * at the widths and heights a person runs, on the chat's swap card and on
  * the desk's Review order card. A short window must show the detour.
  */
+/**
+ * PHASE B, B2: HER CIRCLE KEY AND THE NEEDS-YOU BAND. With the swap card
+ * waiting, her circle in the header hides and shows her panel, and a
+ * decision arriving in another chat joins the inbox: on every painted frame
+ * the card's box stays the first render's, and no Needs-you band is drawn
+ * over a chat that holds a waiting card (it would push the chat down). Her
+ * circle reads Needs you, reversed, the whole time, and the press only shows
+ * or hides her.
+ */
+const BAND = '[data-vex-area="needs-you-band"]';
+
+interface PhaseBFrame {
+  readonly at: number;
+  readonly card: Box;
+  readonly band: boolean;
+}
+
+/** Run `act` ("press": the circle key; "arrive": a decision in another chat) and read every painted frame for `ms`. */
+async function phaseBFrames(page: Page, act: "press" | "arrive", ms: number): Promise<PhaseBFrame[]> {
+  return page.evaluate(
+    async ({ card, band, key, act, ms }) => {
+      const cardEl = document.querySelector(card);
+      const keyEl = document.querySelector<HTMLElement>(key);
+      if (cardEl === null || keyEl === null) throw new Error("the card or her circle key is missing");
+      const frames: PhaseBFrame[] = [];
+      const read = (at: number): PhaseBFrame => {
+        const r = cardEl.getBoundingClientRect();
+        return {
+          at,
+          card: { x: r.x, y: r.y, width: r.width, height: r.height },
+          band: document.querySelector(band) !== null,
+        };
+      };
+      frames.push(read(-1));
+      if (act === "press") keyEl.click();
+      else window.__vexH3Harness.arriveElsewhere();
+      const start = performance.now();
+      await new Promise<void>((resolve) => {
+        const tick = (): void => {
+          const at = performance.now() - start;
+          frames.push(read(at));
+          if (at > ms) {
+            resolve();
+            return;
+          }
+          requestAnimationFrame(tick);
+        };
+        requestAnimationFrame(tick);
+      });
+      return frames;
+    },
+    { card: CARD, band: BAND, key: HEAD_KEY, act, ms },
+  );
+}
+
+test.describe("Phase B card proof: her circle and the Needs-you band never move a waiting card", () => {
+  for (const size of SIZES) {
+    test(`the circle hides and shows her, and a decision arrives elsewhere, at ${sizeName(size)}`, async ({ page }) => {
+      await open(page, size, "open");
+      const card = await cardBox(page);
+      const key = page.locator(HEAD_KEY);
+      const circle = key.locator('[data-vex-area="kimm-circle"]');
+      await expect(circle).toHaveCount(1);
+      // Her panel holds her: the circle mirrors her once she is live, and
+      // shows her chip while she loads or where this browser's GPU refuses her.
+      await expect(circle).toHaveAttribute("data-kimm-live", /^(idle|live)$/);
+      await expect(key).toHaveAttribute("data-vex-needs", "");
+      const same = (frames: readonly PhaseBFrame[], name: string): void => {
+        expect(frames.length, name).toBeGreaterThanOrEqual(2);
+        for (const frame of frames) {
+          const at = `${name} ${frame.at.toFixed(1)}ms`;
+          expect(frame.card, at).toEqual(card);
+          expect(frame.band, at).toBe(false);
+        }
+      };
+      // Hidden by her circle: the band could now be drawn, but this chat
+      // holds the card, so it is not.
+      same(await phaseBFrames(page, "press", OPEN_MS + 120), "hide");
+      await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "false");
+      // No seat holds her: the circle draws no frame and shows her chip.
+      await expect(circle).toHaveAttribute("data-kimm-live", "idle");
+      // A decision arrives in another chat while she is hidden.
+      same(await phaseBFrames(page, "arrive", 600), "arrive");
+      await expect(page.locator('[data-vex-head-cell="needs"] .vex-head-needs__count')).toHaveText("2");
+      // A second read after the inbox settled, then shown again by her circle.
+      same(await phaseBFrames(page, "press", OPEN_MS + 120), "show");
+      await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "true");
+      await expect(key).toHaveAttribute("data-vex-needs", "");
+      expect(await page.evaluate(() => window.__vexH3Harness.unanswered())).toEqual([]);
+    });
+  }
+});
+
+test.describe("Phase B: her circle under reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("keeps her chip and draws no live frame, and the card stands", async ({ page }) => {
+    const size = SIZES[0];
+    await open(page, size, "open");
+    const card = await cardBox(page);
+    const circle = page.locator(`${HEAD_KEY} [data-vex-area="kimm-circle"]`);
+    await expect(circle).toHaveAttribute("data-kimm-live", "still");
+    await expect(circle.locator(".vex-kimm-circle__chip")).toHaveCSS("opacity", "1");
+    await expect(circle.locator(".vex-kimm-circle__mirror")).toHaveCSS("opacity", "0");
+    expect(await cardBox(page)).toEqual(card);
+  });
+});
+
 test.describe("H3 card proof: a toast never lies over a waiting card", () => {
   const TOAST_SIZES = [
     { width: 1280, height: 720 },

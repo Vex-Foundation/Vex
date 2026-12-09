@@ -13,8 +13,8 @@
  * have; a key scrolls its section to the top of the page.
  *
  * In H3 (docs/design/H3-DESKTOP.md sections 1.9 and 4.9; no plate for this
- * page) it follows the page frame: the header's title cell names the page, so
- * the page draws no head (the h1 stays for assistive tech); the contents are
+ * page) it follows the page frame: the page draws its visible title
+ * (`ShellScreen`'s head, VEX Cloud's page kit); the contents are
  * H3 rows under a caps group head, the section in view in ink with a 2px ink
  * rule at its left, never the blue (`memory.css`). The text is static, so the
  * frame draws no "Updated" stamp.
@@ -77,7 +77,7 @@ export function HowVexWorksScreen({
   }, []);
 
   return (
-    <ShellScreen title="How Vex works" origin={origin} onClose={onClose} width="wide" chapter={null}>
+    <ShellScreen title="How Vex works" origin={origin} onClose={onClose} width="wide">
       <div className="vex-article" data-vex-screen="how-vex-works">
         <article
           ref={articleRef}

@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
 import { announceOnWatchlist } from "../../../lib/api/alerts.js";
-import { WatchlistPage } from "../screens/WatchlistScreen.js";
+import { WATCHLIST_LEAD, WatchlistPage } from "../screens/WatchlistScreen.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 const NOW = "2026-10-24T12:00:00.000Z";
@@ -349,10 +349,9 @@ describe("WatchlistPage - H3 rows (H3-DESKTOP.md sections 2.2 and 4.9)", () => {
 });
 
 describe("WatchlistPage - Cloud's built watchlist as the plate (owner decision 2026-11-09)", () => {
-  it("leads with what an alert is and carries each list's count in its head", async () => {
+  it("carries each list's count in its head", async () => {
     renderPage();
     await screen.findByText("$3500.25");
-    expect(screen.getByText(/Follow tokens and get told when a price moves/)).toBeTruthy();
     const following = screen.getByRole("region", { name: "Followed tokens" });
     expect(within(following).getByTestId("watchlist-counts").textContent).toBe("1 of 30");
     const active = screen.getByRole("region", { name: "Active alerts" });
@@ -416,7 +415,7 @@ describe("WatchlistPage - the first read", () => {
 });
 
 describe("WatchlistScreen - the frame", () => {
-  it("draws no page head and stamps its row with the time the engine priced the list", async () => {
+  it("names itself, leads with what an alert is, and stamps its row with the time the engine priced the list", async () => {
     const { WatchlistScreen } = await import("../screens/WatchlistScreen.js");
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(
@@ -429,6 +428,8 @@ describe("WatchlistScreen - the frame", () => {
     const clock = `${String(local.getHours()).padStart(2, "0")}:${String(local.getMinutes()).padStart(2, "0")}`;
     expect(document.querySelector('[data-vex-area="page-updated"]')?.textContent).toBe(`Updated ${clock}`);
     expect(document.querySelector("[data-vex-chapter]")).toBeNull();
+    expect(screen.getByRole("heading", { level: 1, name: "Watchlist" }).className).toBe("vex-pg-title");
+    expect(screen.getByText(WATCHLIST_LEAD).className).toBe("vex-pg-lead");
   });
 });
 

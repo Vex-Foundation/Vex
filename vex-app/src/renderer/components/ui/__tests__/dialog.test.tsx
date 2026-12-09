@@ -416,10 +416,10 @@ describe("the H3 dialog", () => {
     const foot = OVERLAYS_CSS.slice(OVERLAYS_CSS.indexOf("/* THE FOOT OF CELL KEYS"), OVERLAYS_CSS.indexOf("/* ── Sheet over the centre column"));
     expect(foot).toMatch(/height: 64px;/);
     expect(foot).toMatch(/min-width: 150px;/);
-    // The danger confirm: the strong ink key in the 40% edge on the right, a
+    // The danger confirm: the strong ink key in the 58% edge on the right, a
     // frameless Cancel on the left; never red, never blue.
     expect(foot).toMatch(/:has\(> \[data-vex-button="ink"\]:last-child\):has\(> :nth-child\(2\)\) \{\s*justify-content: space-between;/);
-    expect(foot).toMatch(/> \[data-vex-button="ink"\]:last-child \{\s*border: 1px solid var\(--vex-alias-rule-control\);/);
+    expect(foot).toMatch(/> \[data-vex-button="ink"\]:last-child \{\s*border: 1px solid var\(--vex-alias-edge-hover\);/);
     const code = foot.replace(/\/\*[\s\S]*?\*\//g, "");
     expect(code).not.toMatch(/status-red|trade-down|danger|button-accent-hover/);
   });

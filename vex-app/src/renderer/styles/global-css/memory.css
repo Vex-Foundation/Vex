@@ -6,8 +6,7 @@
  * shadow, no blur, tokens only.
  *
  *   .vex-mem                   the register (the seven sections)
- *   .vex-mem-lead              the page's lead line (14 / 1.5, ink 2, max 760:
- *                              VEX Cloud's `.vx-pglead`)
+ *   (the page's lead is the page head's `.vex-pg-lead`, `book.css`)
  *   .vex-mem-card              the advisory-only guarantee: a 1px rule frame
  *   .vex-mem-more              "How memory works", a native disclosure
  *   .vex-mem-sec               one section of the register
@@ -69,14 +68,6 @@
   margin-inline: 0;
   font-family: var(--font-sans);
   color: var(--vex-alias-label-primary);
-}
-
-.vex-mem-lead {
-  max-width: 760px;
-  margin: 0 0 24px;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--vex-alias-label-secondary);
 }
 
 .vex-mem-card {

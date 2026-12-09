@@ -20,6 +20,9 @@
  *                          Exit Zen
  *   lighter-zen-ask        Zen's row with Ask Vex pressed: the desk chat
  *                          over the chart in her column's seat
+ *   lighter-pnl-card       the BTC long's PnL card, opened from its row's
+ *                          key; Save picture keeps the drawn PNG on
+ *                          `window.__vexH3Picture` instead of a save dialog
  *
  * The reads are `fixtures/lighter-desk.ts`; the streams are delivered after
  * mount as the product receives them. The desk's market is pointed before
@@ -27,7 +30,7 @@
  */
 
 import { useLighterAnalysisStore } from "../../../stores/lighterAnalysisStore.js";
-import type { HarnessBridge } from "../bridge.js";
+import { mergeAnswers, ok, type HarnessBridge } from "../bridge.js";
 import { DESK_CHAT, deliverDeskStreams, lighterDeskAnswers } from "../fixtures/lighter-desk.js";
 import type { HarnessState, HarnessUi } from "./types.js";
 
@@ -130,4 +133,37 @@ export const lighterZenAsk: HarnessState = {
   prepare: pointDesk,
   ready: '[data-vex-area="shell-frame"][data-lighter-zen-assistant="open"]',
   afterMount: enterZen("Show Zen controls", "Ask Vex"),
+};
+
+declare global {
+  interface Window {
+    /** The last PNG the PnL card's Save picture drew, in the harness only. */
+    __vexH3Picture?: Uint8Array;
+  }
+}
+
+/**
+ * The BTC long's PnL card, opened by its row's key as a person opens it.
+ * The harness has no save dialog: `pictures.save` keeps the bytes the card
+ * drew for a capture to read, and answers saved.
+ */
+export const lighterPnlCard: HarnessState = {
+  id: "lighter-pnl-card",
+  title: "Lighter desk: the BTC long's PnL card, opened from its row",
+  answers: () =>
+    mergeAnswers(lighterDeskAnswers("desk"), {
+      pictures: {
+        save: (input) => {
+          window.__vexH3Picture = input.bytes;
+          return ok({ outcome: "saved" });
+        },
+      },
+    }),
+  ui: deskUi(false),
+  prepare: pointDesk,
+  ready: '[data-vex-area="pnl-card"]',
+  afterMount: async (bridge) => {
+    await deliverDeskStreams(bridge);
+    await press("PnL card for the BTC long position");
+  },
 };

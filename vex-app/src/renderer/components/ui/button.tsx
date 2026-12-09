@@ -13,12 +13,12 @@
  *            blue fill, white word, a blue edge
  *   ink      the refusing or destructive choice (Decline, Reject, a danger
  *            confirm): Cloud's `strong`, the raised ground at full ink in the
- *            40% control edge. Never red, never blue: red is never a key
+ *            brighter 58% edge. Never red, never blue: red is never a key
  *            (D2-4)
  *   stop     the key that stops work (Stop agent, Stop mission): `strong`
  *            too, as Cloud draws Stop
  *   quiet    toolbars and card actions: Cloud's `outline`, the framed key
- *            (the cell ground in the 7% rule), ink 2 words
+ *            (the 5% key fill in the 35% control edge), ink 2 words
  *   ghost    the secondary affirmative: the framed key as well; blue is the
  *            primary's alone
  *   armed    a quiet key whose `data-armed="true"` swaps in the primary blue:
@@ -32,11 +32,16 @@
  * square glyph key.
  *
  * States: hover lifts the word to ink and raises a fill from the key's foot
- * (white 7%, the blue hover on the blue key) over `--vex-duration-key-fill`,
+ * (white 6%, the blue hover on the blue key) over `--vex-duration-key-fill`,
  * hovering pointers only; a press moves the key down 1px. A key that will not
- * act is HELD, never dimmed: the cell ground, a muted word, the 7% edge, no
- * fill (the safety gates keep native `disabled`). Focus is the 2px ink ring,
- * 2 clear of the key.
+ * act is HELD, never dimmed: no ground, a muted word, the 35% control edge
+ * (Cloud's held key still reads as a key), no fill (the safety gates keep
+ * native `disabled`). Focus is the 2px ink ring, 2 clear of the key.
+ *
+ * Edges (Cloud's SYSTEM.md part 1): a key at rest wears the control edge,
+ * white 35%, which holds 3:1 on every ground, so a key never reads as a
+ * divider; a strong key the 58% edge, since its raised ground alone is
+ * 1.02:1 on the card.
  *
  * Every class here is a Tailwind utility, so a call site's own utilities
  * (`h-11`, `w-full`, `px-3`) still win through `cn`'s merge, as before.
@@ -59,9 +64,9 @@ import { cn } from "../../lib/utils.js";
 const KEY_FILL =
   "before:pointer-events-none before:absolute before:inset-0 before:-z-10 before:origin-bottom before:scale-y-0 before:bg-[var(--vex-key-fill)] before:transition-transform before:duration-[var(--vex-duration-key-fill)] before:ease-[var(--vex-ease-out)] enabled:hover:before:scale-y-100 motion-reduce:before:transition-none";
 
-/** The held look, for every variant: the cell ground, a muted word, the 7% edge. */
+/** The held look, for every variant: no ground, a muted word, the 35% control edge. */
 const HELD =
-  "disabled:cursor-not-allowed disabled:border-rule disabled:bg-surface-3 disabled:text-ink-tertiary disabled:[--vex-key-fill:transparent]";
+  "disabled:cursor-not-allowed disabled:border-edge disabled:bg-transparent disabled:text-ink-tertiary disabled:[--vex-key-fill:transparent]";
 
 const buttonVariants = cva(
   cn(
@@ -74,16 +79,16 @@ const buttonVariants = cva(
       variant: {
         primary:
           "border-button-accent bg-button-accent text-ink-on-button-accent enabled:hover:text-ink-on-button-accent [--vex-key-fill:var(--vex-alias-button-accent-hover)]",
-        ghost: "border-rule bg-surface-3",
-        ink: "border-rule-control bg-interactive-solid text-ink-primary",
-        stop: "border-rule-control bg-interactive-solid text-ink-primary",
+        ghost: "border-edge bg-fill-key",
+        ink: "border-edge-hover bg-interactive-solid text-ink-primary",
+        stop: "border-edge-hover bg-interactive-solid text-ink-primary",
         quiet:
-          "border-rule bg-surface-3 data-[armed=true]:border-button-accent data-[armed=true]:bg-button-accent data-[armed=true]:text-ink-on-button-accent data-[armed=true]:[--vex-key-fill:var(--vex-alias-button-accent-hover)]",
+          "border-edge bg-fill-key data-[armed=true]:border-button-accent data-[armed=true]:bg-button-accent data-[armed=true]:text-ink-on-button-accent data-[armed=true]:[--vex-key-fill:var(--vex-alias-button-accent-hover)]",
         // `armed` is the quiet recipe under its own seam name: the unlock CTA
         // is asserted by `data-vex-button="armed"`. The arming signal is
         // `data-armed`, which swaps the blue in.
         armed:
-          "border-rule bg-surface-3 data-[armed=true]:border-button-accent data-[armed=true]:bg-button-accent data-[armed=true]:text-ink-on-button-accent data-[armed=true]:[--vex-key-fill:var(--vex-alias-button-accent-hover)]",
+          "border-edge bg-fill-key data-[armed=true]:border-button-accent data-[armed=true]:bg-button-accent data-[armed=true]:text-ink-on-button-accent data-[armed=true]:[--vex-key-fill:var(--vex-alias-button-accent-hover)]",
         bare: "",
       },
       size: {

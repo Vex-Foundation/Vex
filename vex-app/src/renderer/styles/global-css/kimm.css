@@ -28,6 +28,122 @@
   user-select: none;
 }
 
+/* ---- her circle (Phase B, B2; VEX Cloud's SYSTEM.md part 3, header.css
+ * and kimm.css) ----
+ * Her face, 46 across (`KimmCircle`): a 2px ring and a 3px gap round the
+ * field of letters, her chip at about 70% of the circle on its foot, its top
+ * and side edges faded into the field. The ring is SVG geometry and the seat
+ * a clipped circle, so the shape law (base.css) keeps radius 0 everywhere.
+ *
+ * Her circle's own values, read from Cloud's and written over the sheet's
+ * aliases (no colour is spelled here; the guard reads every sheet but
+ * tokens.css):
+ *   --vex-kimm-face          46px, Cloud's `--vx-face`; the component sets
+ *                            its own size over it
+ *   --vex-kimm-ring          the ring at rest, Cloud's `--vx-ring`: white 60%
+ *   --vex-kimm-ring-work     her working ring (G1, the owner's option b):
+ *                            ink 2, not Cloud's blue, so the blue stays the
+ *                            one key's; the word "Thinking" carries it
+ *   --vex-kimm-ring-arc      the still light arc on that ring: the ink
+ *   --vex-kimm-fill-chosen   her key's ground while her panel shows, Cloud's
+ *                            `--vx-fill-chosen`: white 10%
+ *   --vex-kimm-fill-hover    her key's ground under the pointer, Cloud's
+ *                            `--vx-fill-hover`: white 6% */
+:root {
+  --vex-kimm-face: 46px;
+  --vex-kimm-ring: color-mix(in srgb, var(--vex-alias-label-primary) 60%, transparent);
+  --vex-kimm-ring-work: var(--vex-alias-label-secondary);
+  --vex-kimm-ring-arc: var(--vex-alias-label-primary);
+  --vex-kimm-fill-chosen: color-mix(in srgb, var(--vex-alias-label-primary) 10%, transparent);
+  --vex-kimm-fill-hover: color-mix(in srgb, var(--vex-alias-label-primary) 6%, transparent);
+}
+.vex-kimm-circle {
+  position: relative;
+  display: block;
+  flex: none;
+  width: var(--vex-kimm-face);
+  height: var(--vex-kimm-face);
+}
+.vex-kimm-circle__rings {
+  position: absolute;
+  inset: 0;
+  display: block;
+  overflow: visible;
+}
+.vex-kimm-circle__ring {
+  stroke: var(--vex-kimm-ring);
+  transition: stroke var(--vex-duration-fast) var(--vex-ease-standard);
+}
+.vex-kimm-circle[data-kimm-ring="think"] .vex-kimm-circle__ring {
+  stroke: var(--vex-kimm-ring-work);
+}
+.vex-kimm-circle__arc {
+  stroke: var(--vex-kimm-ring-arc);
+}
+.vex-kimm-circle[data-kimm-ring="needs"] .vex-kimm-circle__ring {
+  stroke: var(--vex-alias-label-primary);
+}
+/* The seat: inside the ring and its gap (2 + 3), the field of letters set
+ * as Cloud sets it (from its left, 40% down, three times the seat's width),
+ * on the page's ground where the field's file is missing. */
+.vex-kimm-circle__seat {
+  position: absolute;
+  inset: 5px;
+  overflow: hidden;
+  clip-path: circle(50%);
+  background: var(--vex-kimm-circle-field, none) 0% 40% / 300% auto no-repeat, var(--vex-alias-bg-base);
+}
+.vex-kimm-circle__chip {
+  position: absolute;
+  bottom: 0;
+  left: 15%;
+  width: 70%;
+  height: 70%;
+  overflow: hidden;
+  mask-image:
+    linear-gradient(to right, transparent, var(--vex-alias-label-primary) 25%, var(--vex-alias-label-primary) 75%, transparent),
+    linear-gradient(transparent, var(--vex-alias-label-primary) 35%);
+  mask-composite: intersect;
+}
+.vex-kimm-circle__sheet {
+  position: absolute;
+  max-width: none;
+  user-select: none;
+}
+/* Her live frame (B4; Cloud's `.vx-kimm-mirror`): the circle's own canvas,
+ * drawn from the one model while she is live and seen. It fades in over her
+ * chip as the chip fades out, 900ms, opacity only
+ * (`--vex-duration-kimm-in`, MOTION-POLICY.md); anywhere she is not live
+ * there, her chip stands. Held stays dimmed on the live frame too (below). */
+.vex-kimm-circle__mirror {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--vex-duration-kimm-in) var(--vex-ease-standard);
+}
+.vex-kimm-circle__chip {
+  transition: opacity var(--vex-duration-kimm-in) var(--vex-ease-standard);
+}
+.vex-kimm-circle[data-kimm-live="live"] .vex-kimm-circle__mirror {
+  opacity: 1;
+}
+.vex-kimm-circle[data-kimm-live="live"] .vex-kimm-circle__seat > .vex-kimm-circle__chip {
+  opacity: 0;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-kimm-circle__ring,
+  .vex-kimm-circle__chip,
+  .vex-kimm-circle__mirror {
+    transition: none;
+  }
+}
+html[data-still] :is(.vex-kimm-circle__ring, .vex-kimm-circle__chip, .vex-kimm-circle__mirror) {
+  transition: none;
+}
+
 /* ---- held: the offer pose, dimmed (section 1.6) ----
  * Held has no art of its own: the seam draws it from offer's cell and file
  * (`KIMM_ART_MOOD`, kimm-assets.ts), and here it is dimmed to half its
@@ -35,7 +151,9 @@
  * measures 0.50 of the offer cell's) and as desktop holds a locked vault.
  * A still value, never animated: a change of mood is a change of picture. */
 .vex-kimm-key[data-kimm-mood="held"] .vex-kimm-key__sheet,
-.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure {
+.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure,
+.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip,
+.vex-kimm-circle[data-kimm-live="live"][data-kimm-mood="held"] .vex-kimm-circle__mirror {
   opacity: 0.5;
 }
 
@@ -383,6 +501,87 @@
   bottom: auto;
   width: 88%;
   height: auto;
+}
+
+/* HER LIVE FIGURE (owner decision 2026-11-15; VEX Cloud's `.vx-kimm-live`):
+ * the Live2D model's layer over her still, the panel's whole box (her canvas
+ * is framed in it by `kimmSeatFit`, as the still is framed above). It stays
+ * transparent until she is on screen (`data-kimm-live="live"`, set by
+ * `useKimmLive`), then fades in over `--vex-duration-kimm-in` (900ms, Cloud's
+ * `--vx-dur-kimm-in`) and her still leaves, as Cloud's does. Any other state
+ * (still, gated, failed, loading, another panel holding her) leaves the still
+ * exactly as before. Opacity only, inside the panel's fixed box, so nothing
+ * moves; reduced motion never seats her (the still stands) and states its own
+ * collapse below. The canvas takes no pointer, as the panel takes none. */
+.vex-kimm-panel__live {
+  position: absolute;
+  /* it bleeds 32 past the panel (`KIMM_LIVE_BLEED`, which her fit takes
+   * back), so the lock screen's depth never uncovers an edge */
+  inset: -32px;
+  opacity: 0;
+  transition: opacity var(--vex-duration-kimm-in) var(--vex-ease-standard);
+}
+.vex-kimm-panel[data-kimm-live="live"] .vex-kimm-panel__live {
+  opacity: 1;
+}
+/* Her still stands under the fade and leaves only once it has ended, so no
+ * frame shows the panel without her (Cloud hides it at once, which leaves
+ * her field alone while her live layer is still near transparent). */
+.vex-kimm-panel[data-kimm-live="live"] .vex-kimm-panel__figure {
+  visibility: hidden;
+  transition: visibility 0s linear var(--vex-duration-kimm-in);
+}
+.vex-kimm-live__host {
+  position: absolute;
+  inset: 0;
+}
+/* THE LOCK SCREEN'S DEPTH (owner decision 2026-11-15; kimm-parallax.ts,
+ * use-kimm-parallax.ts): while her live figure stands there in the lively
+ * mode, her field, the motes and her figure shift against the pointer by up
+ * to 6, 12 and 20 px at the shipped intensity (3, 6 and 10 a step of the
+ * tuning knob, `kimm-lock-tuning.ts`; the vertical 0.6 of it), eased in JS at
+ * most 30 times a second and written as `--vex-kimm-shift-*`. A transform
+ * only, inside the panel, which clips it; the field bleeds 12 past the panel
+ * and her layer 32, more than their shifts at the knob's ceiling for the
+ * figure, so no edge shows. Off, nothing reads the shifts. */
+.vex-kimm-panel > .vex-kimm__field {
+  inset: -12px;
+}
+.vex-kimm-panel[data-kimm-lively="on"] > .vex-kimm__field {
+  transform: translate(var(--vex-kimm-shift-field, 0px, 0px));
+}
+.vex-kimm-panel[data-kimm-lively="on"] > .vex-kimm-panel__motes {
+  transform: translate(var(--vex-kimm-shift-motes, 0px, 0px));
+}
+.vex-kimm-panel[data-kimm-lively="on"] > .vex-kimm-panel__live {
+  transform: translate(var(--vex-kimm-shift-figure, 0px, 0px));
+}
+/* THE LOCK SCREEN'S LIGHT MOTES (owner decision 2026-11-15; KimmMotes.tsx):
+ * a few soft points of light on one canvas over her field and under her
+ * figure, mounted only while her live figure stands on the lock screen. The
+ * canvas draws its own light; the box only places it and takes no pointer. */
+.vex-kimm-panel__motes {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.vex-kimm-live__host canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-kimm-panel__live,
+  .vex-kimm-panel__figure {
+    transition: none;
+  }
+}
+html[data-still] .vex-kimm-panel__live,
+html[data-still] .vex-kimm-panel__figure {
+  transition: none;
 }
 
 /* ---- the still frame (sections 3.1 and 3.5; S4-10) ----

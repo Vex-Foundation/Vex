@@ -259,12 +259,17 @@ afterEach(() => {
 });
 
 describe("NeedsYouScreen: the page", () => {
-  it("draws the page with its lead inside the Needs you sheet", () => {
+  it("draws the page under its visible title and lead inside the Needs you sheet", () => {
     listed(send());
     renderPage();
-    expect(screen.getByRole("region", { name: "Needs you" })).not.toBeNull();
+    const region = screen.getByRole("region", { name: "Needs you" });
     expect(pageEl().getAttribute("data-state")).toBe("ready");
-    expect(within(pageEl()).getByText(LEAD)).not.toBeNull();
+    expect(within(region).getByRole("heading", { level: 1, name: "Needs you" }).className).toBe(
+      "vex-pg-title",
+    );
+    const lead = within(region).getByText(LEAD);
+    expect(lead.className).toBe("vex-pg-lead");
+    expect(pageEl().contains(lead)).toBe(false);
   });
 
   it("stamps the H3 frame's row with the pending read's own fetch time, and none before it", () => {

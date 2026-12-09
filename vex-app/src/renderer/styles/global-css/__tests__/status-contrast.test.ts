@@ -342,6 +342,52 @@ describe("Cloud's white alphas read where they are laid", () => {
   }
 });
 
+/**
+ * Cloud's edge (SYSTEM.md part 1): a control's edge at rest holds 3:1 for
+ * graphics on every ground a control stands on, the darkest (the rail)
+ * included, so a key never reads as a divider. White at 35%, not the spec's
+ * 34%, which falls under the floor on the rail. The rule and the soft rule
+ * are structure, quieter than any edge.
+ */
+const EDGE_GROUNDS = [
+  ["the page", "--vex-alias-bg-page", "#020205"],
+  ["the rail", "--vex-alias-sidebar-fill", "#010101"],
+  ["the ground", "--vex-alias-bg-base", "#010203"],
+  ["the card", "--vex-alias-card", "#030405"],
+  ["a cell", "--vex-alias-bg-layer-3", "#040406"],
+] as const;
+
+describe("Cloud's edge holds 3:1 on every ground", () => {
+  for (const theme of THEMES) {
+    it(`${theme.name}: the edges and fills carry Cloud's values`, () => {
+      expect(whiteAlpha("--vex-alias-edge")).toBe(0.35);
+      expect(whiteAlpha("--vex-alias-edge-hover")).toBe(0.58);
+      expect(whiteAlpha("--vex-alias-ring")).toBe(0.6);
+      expect(whiteAlpha("--vex-alias-rule-soft")).toBe(0.09);
+      expect(whiteAlpha("--vex-alias-fill-key")).toBe(0.05);
+      expect(whiteAlpha("--vex-alias-fill-chosen")).toBe(0.1);
+      expect(whiteAlpha("--vex-alias-tag")).toBe(0.12);
+    });
+
+    for (const [name, ground, hex] of EDGE_GROUNDS) {
+      it(`${theme.name}: the edge at rest clears ${AA_GRAPHIC}:1 on ${name}`, () => {
+        const behind = resolveHex(theme.blocks, ground);
+        expect(behind).toBe(hex);
+        for (const edge of ["--vex-alias-edge", "--vex-alias-edge-hover"] as const) {
+          expect(
+            Number(contrast(over(whiteAlpha(edge), behind), behind).toFixed(2)),
+            `${edge} on ${ground}`,
+          ).toBeGreaterThanOrEqual(AA_GRAPHIC);
+        }
+      });
+    }
+
+    it(`${theme.name}: the soft rule is quieter than the edge`, () => {
+      expect(whiteAlpha("--vex-alias-rule-soft")).toBeLessThan(whiteAlpha("--vex-alias-edge"));
+    });
+  }
+});
+
 describe("every text tier reads on every surface it sits on", () => {
   for (const theme of THEMES) {
     for (const ink of TEXT_TIERS) {

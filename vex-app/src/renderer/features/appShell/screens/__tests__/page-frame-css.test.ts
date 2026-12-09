@@ -21,37 +21,61 @@ function rule(css: string, selector: string): string {
   return match[1] ?? "";
 }
 
-describe("the page frame: width and the reading line (C3-E-03)", () => {
-  it("stands its blocks at the left, 24 in, at most 1136 wide", () => {
-    const frame = rule(book, '.vex-ov[data-frame="h3"][data-width]');
-    expect(frame).toContain("--vex-ov-in: 24px;");
-    expect(frame).toContain("--vex-ov-max: calc(var(--vex-ov-in) + 1136px + var(--vex-ov-pad));");
-    expect(frame).not.toContain("--vex-ov-max: none");
+describe("the page frame: one centred column (VEX Cloud's page kit)", () => {
+  it("centres the body in the room, at most 1440 wide and at least 40 in", () => {
     const body = rule(book, '.vex-ov[data-frame="h3"][data-width] .vex-ov__body');
-    expect(body).toContain("margin-inline: 0;");
-    expect(body).toContain("padding-inline-start: var(--vex-ov-in);");
+    expect(body).toContain("width: auto;");
+    expect(body).toContain("max-width: 1440px;");
+    expect(body).toContain("margin-inline: max(40px, calc((100% - 1440px) / 2));");
+    expect(body).toContain("padding-inline: 0;");
+    // The old left-standing column and the reading-line inset are gone.
+    expect(book).not.toContain("1136px + var(--vex-ov-pad)");
+    expect(book).not.toContain("--vex-ov-in");
   });
 
-  it("with her column standing, starts the body and the tabs row on the reading line", () => {
+  it("starts the tabs row's cells on the page column's edge, zoom included", () => {
+    expect(rule(book, '.vex-ov[data-frame="h3"] > .vex-pg-bar')).toMatch(
+      /padding-inline: max\(\s*calc\(40px \* var\(--vex-zoom, 1\)\),\s*calc\(\(100% - 1440px \* var\(--vex-zoom, 1\)\) \/ 2\)\s*\);/,
+    );
+  });
+
+  it("measures the room clear of her panel, shown or hidden (the money rule's first leg)", () => {
+    const overlay = readFileSync(resolve(here, "../../../../styles/global-css/overlay.css"), "utf8");
     expect(
-      rule(
-        book,
-        '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-ov[data-frame="h3"][data-width]',
-      ),
-    ).toContain("--vex-ov-in: calc(var(--vex-read-x) / var(--vex-zoom, 1));");
-    expect(
-      rule(
-        book,
-        '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-ov[data-frame="h3"] > .vex-pg-bar',
-      ),
-    ).toContain("padding-left: var(--vex-read-x);");
+      rule(overlay, '.vex-shell-frame[data-vex-frame="h3"][data-vex-seat="column"] .vex-shell-centre .vex-ov'),
+    ).toContain("padding-right: var(--vex-panel-w);");
+  });
+});
+
+describe("the page's head (VEX Cloud's `.vx-pgtitle` and `.vx-pglead`)", () => {
+  it("sets the title 28 / 1.2, 500, -0.012em in ink, 40 under the top and 22 under a tabs row", () => {
+    const title = rule(book, ".vex-pg-title");
+    expect(title).toContain("margin: 40px 0 0;");
+    expect(title).toContain("font-size: 28px;");
+    expect(title).toContain("font-weight: 500;");
+    expect(title).toContain("line-height: 1.2;");
+    expect(title).toContain("letter-spacing: -0.012em;");
+    expect(title).toContain("color: var(--vex-alias-label-primary);");
+    expect(rule(book, '.vex-ov[data-frame="h3"]:has(> .vex-pg-bar) .vex-pg-title')).toContain(
+      "margin-top: 22px;",
+    );
+    expect(rule(book, '.vex-ov[data-frame="h3"][data-width][data-head="title"]')).toContain(
+      "--vex-ov-top: 0px;",
+    );
+  });
+  it("sets the lead 15 / 1.5 in ink 2, at most 760, 12 under the title, and the key 44 high", () => {
+    const lead = rule(book, ".vex-pg-lead");
+    expect(lead).toMatch(/max-width: 760px;[\s\S]*font-size: 15px;\s*line-height: 1.5;/);
+    expect(lead).toContain("color: var(--vex-alias-label-secondary);");
+    expect(rule(book, ".vex-pg-top")).toMatch(/align-items: flex-start;[\s\S]*margin-top: 12px;/);
+    expect(rule(book, ".vex-pg-act > :is(button, a)")).toMatch(/height: 44px;\s*padding: 0 22px;/);
   });
 });
 
 describe("the Board keeps the whole column (section 4.9)", () => {
-  it("lifts the cap and the reading line for the board's grid", () => {
-    expect(book).toMatch(
-      /\.vex-ov\[data-frame="h3"\]\[data-width\]:has\(> \.vex-ov__scroll > \.vex-ov__body > \.vex-bd\)[^{]*\{\s*--vex-ov-in: 24px;\s*--vex-ov-max: none;/,
+  it("lifts the cap and keeps 24 each side for the board's grid", () => {
+    expect(rule(book, '.vex-ov[data-frame="h3"][data-width] .vex-ov__body:has(> .vex-bd)')).toMatch(
+      /max-width: none;\s*margin-inline: 24px;/,
     );
   });
 });
@@ -63,9 +87,9 @@ describe("page leads (C3-E-05, VEX Cloud's `.vx-pglead`)", () => {
     expect(rule(book, ".vex-pf-lead")).toContain("max-width: 760px;");
     expect(rule(book, '.vex-ov[data-frame="h3"] .vex-scan-lead')).toContain("max-width: 760px;");
     expect(rule(book, ".vex-mk__lead")).toContain("max-width: 760px;");
-    expect(rule(memory, ".vex-mem-lead")).toMatch(
-      /max-width: 760px;[\s\S]*font-size: 14px;[\s\S]*line-height: 1.5;[\s\S]*label-secondary/,
-    );
+    // Memory's, Watchlist's, Needs you's and Agent Scan's leads are the page head's.
+    expect(rule(book, ".vex-pg-lead")).toContain("max-width: 760px;");
+    expect(memory).not.toContain(".vex-mem-lead {");
   });
 
   it("on Portfolio, the sentence in ink 2 and what the total includes muted", () => {
@@ -112,6 +136,21 @@ describe("Agent Scan's feed (C3-E-07, VEX Cloud's `.vx-rows`)", () => {
 describe("the tab cells (C3-E-10)", () => {
   it("pad each cell 22 each side, Cloud's tab cell", () => {
     expect(rule(book, ".vex-pg-tab")).toContain("padding: 0 22px;");
+  });
+  it("draw the chosen tab on the chosen fill with a 2px ink foot, never blue", () => {
+    const chosen = rule(book, '.vex-pg-tab[aria-pressed="true"]');
+    expect(chosen).toContain(
+      "background: var(--vex-alias-fill-chosen, var(--vex-alias-interactive-active));",
+    );
+    expect(chosen).toContain("box-shadow: inset 0 -2px 0 var(--vex-alias-label-primary);");
+    expect(chosen).toContain("color: var(--vex-alias-label-primary);");
+    expect(chosen).not.toMatch(/accent|blue/);
+  });
+  it("run the row's rule edge to edge and close its last key on the column's edge", () => {
+    expect(rule(book, ".vex-pg-bar")).toContain("border-bottom: 1px solid var(--vex-alias-rule);");
+    const key = rule(book, '.vex-ov[data-frame="h3"] > .vex-pg-bar .vex-pg-key');
+    expect(key).toContain("margin-right: 0;");
+    expect(key).toContain("border-right: 1px solid var(--vex-alias-rule);");
   });
 });
 

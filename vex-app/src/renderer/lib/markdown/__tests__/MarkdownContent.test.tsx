@@ -87,6 +87,19 @@ describe("MarkdownContent", () => {
     expect(container.querySelector("pre code")?.textContent).toContain("code()");
   });
 
+  it("gives a list and a quote the indents her bubble's run padding replaces, and a task item no bullet", () => {
+    // chat-transcript.css adds her bubble's 16 to these (pl-5 is 20, pl-3 is
+    // 12): a change here must move that sheet's sums too.
+    const { container } = renderMd("- a\n\n1. x\n\n> quote\n\n- [ ] task");
+    expect(container.querySelector("ul")?.className).toContain("pl-5");
+    expect(container.querySelector("ol")?.className).toContain("pl-5");
+    const quote = container.querySelector("blockquote")?.className ?? "";
+    expect(quote).toContain("border-l-2 border-accent-primary pl-3");
+    const task = container.querySelectorAll("ul")[1];
+    expect(task?.className).not.toContain("list-disc");
+    expect(task?.querySelector("li")?.className).toContain("list-none");
+  });
+
   it("renders an https link as a safe blank-target anchor", () => {
     const { container } = renderMd("[ok](https://a.example/b)");
     const anchor = container.querySelector("a");

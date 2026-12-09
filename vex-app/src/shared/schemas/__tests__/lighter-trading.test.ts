@@ -16,6 +16,7 @@ import {
   lighterTradingPublicMarketSubscriptionStartInputSchema,
   lighterTradingPublicStatsEventSchema,
   lighterTradingPublicTradesEventSchema,
+  lighterTradingAccountSchema,
   lighterTradingSnapshotSchema,
 } from "../lighter-trading.js";
 
@@ -47,6 +48,65 @@ describe("lighter trading shared contracts", () => {
 
   it.each([0, 1, 33, 101, "75", null])("rejects invalid close percentages %s", (closePercent) => {
     expect(lighterDeskActionSchema.safeParse({ kind: "close", marketId: 7, closePercent }).success).toBe(false);
+  });
+
+  it("takes a position's funding paid out as a signed decimal or null, and nothing else", () => {
+    const position = {
+      marketId: 1, symbol: "BTC", side: "long", size: "0.25", entryPrice: "64000",
+      value: "16000", unrealizedPnl: "12.5", liquidationPrice: "41000",
+      initialMarginFraction: 1000, marginMode: "isolated", allocatedMargin: "1600",
+      fundingPaidOut: "-0.42",
+      openedAt: null,
+    };
+    const account = (fundingPaidOut: unknown) => ({
+      environment: "core",
+      retrievedAt: 1,
+      status: "ready",
+      unavailableReason: null,
+      accountIndex: 42,
+      openOrdersAvailable: false,
+      openOrdersTruncated: false,
+      summary: { collateral: "100", availableBalance: "50", unrealizedPnl: "12.5" },
+      assets: [],
+      positions: [{ ...position, fundingPaidOut }],
+      marginTerms: [],
+      exchangeFees: null,
+      openOrders: [],
+    });
+    expect(lighterTradingAccountSchema.safeParse(account("-0.42")).success).toBe(true);
+    expect(lighterTradingAccountSchema.safeParse(account(null)).success).toBe(true);
+    expect(lighterTradingAccountSchema.safeParse(account(0.42)).success).toBe(false);
+    expect(lighterTradingAccountSchema.safeParse(account("0.4.2")).success).toBe(false);
+    const { fundingPaidOut: _omitted, ...withoutFunding } = position;
+    expect(lighterTradingAccountSchema.safeParse({ ...account(null), positions: [withoutFunding] }).success).toBe(false);
+  });
+
+  it("takes a position's opening time as an ISO instant or null, and nothing else", () => {
+    const position = {
+      marketId: 1, symbol: "BTC", side: "long", size: "0.25", entryPrice: "64000",
+      value: "16000", unrealizedPnl: "12.5", liquidationPrice: "41000",
+      initialMarginFraction: 1000, marginMode: "isolated", allocatedMargin: "1600",
+      fundingPaidOut: null,
+    };
+    const parses = (openedAt: unknown) => lighterTradingAccountSchema.safeParse({
+      environment: "core",
+      retrievedAt: 1,
+      status: "ready",
+      unavailableReason: null,
+      accountIndex: 42,
+      openOrdersAvailable: false,
+      openOrdersTruncated: false,
+      summary: null,
+      assets: [],
+      positions: [{ ...position, openedAt }],
+      marginTerms: [],
+      exchangeFees: null,
+      openOrders: [],
+    }).success;
+    expect(parses("2026-12-09T07:42:00.000Z")).toBe(true);
+    expect(parses(null)).toBe(true);
+    expect(parses("yesterday")).toBe(false);
+    expect(parses(1_765_266_120_000)).toBe(false);
   });
 
   it("accepts the bounded renderer-safe market list", () => {

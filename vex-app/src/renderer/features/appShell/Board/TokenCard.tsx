@@ -170,7 +170,7 @@ export function TokenCard({
         </div>
       </div>
 
-      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-line-2 pt-2 text-[11px]">
+      <dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-rule-soft pt-2 text-[11px]">
         <Stat
           label="Liquidity"
           value={formatBoardUsdCompact(row?.liquidityUsd ?? null)}
@@ -198,7 +198,7 @@ export function TokenCard({
       {card.caption !== null ? (
         <p
           data-vex-area="board-token-caption"
-          className="border-t border-line-2 pt-2 text-[11.5px] leading-snug text-ink-secondary"
+          className="border-t border-rule-soft pt-2 text-[11.5px] leading-snug text-ink-secondary"
         >
           {card.caption}
         </p>
@@ -229,7 +229,7 @@ function ChartTrigger({
   readonly control: TokenCardChartControl;
 }): JSX.Element {
   return (
-    <div className="mt-auto flex items-center justify-between gap-2 border-t border-line-2 pt-2">
+    <div className="mt-auto flex items-center justify-between gap-2 border-t border-rule-soft pt-2">
       <span
         data-vex-area="board-token-has-chart"
         aria-hidden
