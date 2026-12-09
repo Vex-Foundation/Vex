@@ -169,7 +169,7 @@ describe("the shape law", () => {
     }
   });
 
-  it("names exactly its exceptions: the chat bubbles (her answer in runs), and the avatar circle as SVG geometry", () => {
+  it("names exactly its exceptions: the chat bubbles (her answer in runs), and the profile's avatar circle as SVG geometry", () => {
     // docs/design/H3-DESKTOP.md section 2.4 (VEX Cloud's STYLE 5.5): only
     // the bubbles round, 18 with the speaker's corner sharp at 4. A radius
     // can beat the law only with `!important`; every such declaration in
@@ -200,15 +200,14 @@ describe("the shape law", () => {
     expect(declarationValue(room, "--vex-radius-bubble-you")).toBe("18px 4px 18px 18px");
     expect(declarationValue(room, "--vex-radius-bubble-corner")).toBe("18px");
     expect(declarationValue(room, "--vex-radius-bubble-corner-speaker")).toBe("4px");
-    // The avatar is a circle drawn as SVG, never a CSS radius: the law
-    // leaves it whole, so it needs no exception.
+    // The profile's avatar is a circle drawn as SVG, never a CSS radius:
+    // the law leaves it whole, so it needs no exception. (The chat's own
+    // avatar left with Phase B: the person's message is the bubble alone.)
     const sources = new Map(rendererSources());
-    for (const [file, disc] of [
-      [path.join("features", "appShell", "TranscriptMessage.tsx"), "vex-you__disc"],
-      [path.join("features", "appShell", "SidebarProfile.tsx"), "vex-prof__disc"],
-    ] as const) {
-      expect(sources.get(file), file).toMatch(new RegExp(`<circle className="${disc}"`));
-    }
+    const profile = path.join("features", "appShell", "SidebarProfile.tsx");
+    expect(sources.get(profile), profile).toMatch(/<circle className="vex-prof__disc"/);
+    const message = path.join("features", "appShell", "TranscriptMessage.tsx");
+    expect(sources.get(message), message).not.toMatch(/vex-you__disc/);
   });
 
   it("resets Tailwind's radius, shadow and blur scales, and zeroes the app's own names", () => {

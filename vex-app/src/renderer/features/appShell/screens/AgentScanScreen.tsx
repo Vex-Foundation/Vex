@@ -336,7 +336,7 @@ export function AgentScanScreen({
       title={SCREEN_TITLE}
       origin={origin}
       onClose={onClose}
-      chapter={null}
+      lead={screenSubtitle(scope)}
       width="wide"
       fill
       busy={query.isLoading}
@@ -347,7 +347,6 @@ export function AgentScanScreen({
       bar={<PageBar updatedAt={kept.at} reading={query.isFetching && !query.isLoading} />}
     >
       <div className="flex min-h-0 w-full flex-1 flex-col">
-        <p className="vex-scan-lead">{screenSubtitle(scope)}</p>
         <AgentScanFilterBar
           state={filterState}
           onChange={onFiltersChange}

@@ -65,8 +65,8 @@ export function VexCloudFundingScreen({
   readonly onClose: () => void;
 }): JSX.Element {
   // The H3 frame (docs/design/H3-DESKTOP.md sections 1.9 and 4.9; no plate for
-  // this page): the header's title cell names the page, so it draws no head,
-  // and the tabs row carries "Updated" at the fetch time of the account read
+  // this page): the page draws its visible title (`ShellScreen`), and the
+  // tabs row carries "Updated" at the fetch time of the account read
   // the balance line is drawn from (the same query, one cache entry). The
   // five funding tabs stay ARIA tabs inside the page: each owns a panel, which
   // the frame's toggle cells do not.
@@ -76,7 +76,6 @@ export function VexCloudFundingScreen({
       title={FUNDING_PAGE_TITLE}
       origin={origin}
       onClose={onClose}
-      chapter={null}
       bar={
         <PageBar
           updatedAt={accountQuery.dataUpdatedAt}

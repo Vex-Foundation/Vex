@@ -460,10 +460,12 @@ describe("SettingsScreen", () => {
       expect(container.querySelector("[data-vex-step-stub]")).toBeNull();
       expect(container.querySelector("[data-vex-settings-export]")).toBeNull();
       // The section's head (Cloud's built PageHeader as the plate): the name
-      // a hidden h2, then the lead row: its status word beside a swatch, the lead.
+      // its visible h2 in the title's type, then the lead row: its status word
+      // beside a swatch, the lead.
       const head = container.querySelector("[data-vex-settings-head]");
       expect(head?.querySelector("h2")?.textContent).toBe(name);
-      expect(head?.querySelector("h2")?.classList.contains("sr-only")).toBe(true);
+      expect(head?.querySelector("h2")?.classList.contains("sr-only")).toBe(false);
+      expect(head?.querySelector("h2")?.classList.contains("vex-set__title")).toBe(true);
       const status = head?.querySelector("p [data-vex-settings-head-status]");
       expect(status?.textContent).toBe(word);
       expect(status?.querySelector(".vex-swatch")).not.toBeNull();

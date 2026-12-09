@@ -77,4 +77,12 @@ describe("flowRhythm", () => {
     // Text first (12 under the message), steps last (the next message 6 under).
     expect(flow.map((r) => r.gap)).toEqual([0, 12, 6]);
   });
+
+  it("stands the row under an earlier answer 12 from its text: the hidden tail takes no room and counts none", () => {
+    // An earlier answer's keys are 0 high until hover (chat-transcript.css),
+    // so the gap under it is the text's own 12, never the tail's 32 on top.
+    const flow = flowRhythm([user(1), answer(2), user(3), answer(4)], facts());
+    expect(flow.map((r) => r.gap)).toEqual([0, 12, 12, 12]);
+    expect(flow.every((r) => r.gap <= FLOW_GAP.fold)).toBe(true);
+  });
 });

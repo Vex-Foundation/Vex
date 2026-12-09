@@ -36,6 +36,7 @@ import { studioBandFiles, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
 import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
+import { twoDayChat } from "./two-day-chat.js";
 import type { HarnessState } from "./types.js";
 
 const shell: HarnessState = {
@@ -56,6 +57,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   approvalKindsState,
   askUser,
   filled,
+  twoDayChat,
   missionReady,
   portfolio,
   activity,

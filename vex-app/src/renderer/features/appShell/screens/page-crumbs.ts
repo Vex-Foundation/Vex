@@ -1,9 +1,11 @@
 /**
- * What a page is called, and where it sits: the title bar's left cell names
- * the open page and, for a subpage, its crumb ("Portfolio / All assets",
- * "Portfolio / All assets / USD Coin history"), each parent a link up to it
- * (docs/design/R3-MINIMAL.md sections 3 and 9.2). The page itself draws no
- * crumb and no close row: its content starts right under the title bar.
+ * What a page is called, and where it sits. A page names itself in its own
+ * visible h1 (`ShellScreen`, VEX Cloud's page kit). The title bar's left cell
+ * names only a SUBPAGE, by its crumb ("Portfolio / All assets", "Portfolio /
+ * All assets / USD Coin history"), each parent a link up to it
+ * (docs/design/R3-MINIMAL.md sections 3 and 9.2): the parents are the way up
+ * besides Escape, so they stay where a top-level page's name has gone
+ * (`titleCellNamesPage`). The page itself draws no crumb and no close row.
  *
  * Pure: a route in, words and parent routes out. The title bar renders them
  * (`RunningHead.tsx`); going up a parent goes through the page trail
@@ -37,8 +39,15 @@ export const PORTFOLIO_CRUMB: PageCrumb = {
 export interface PageTitle {
   readonly name: string;
   readonly parents: readonly PageCrumb[];
-  /** A top-level page's muted word beside its name ("Read-only" on Memory). */
-  readonly sub?: string;
+}
+
+/**
+ * Whether the header's title cell names the page: only a subpage, whose
+ * crumb's parents are links up to them (the "only where safe" rule). A
+ * top-level page's own h1 says its name, so the cell does not repeat it.
+ */
+export function titleCellNamesPage(page: PageTitle): boolean {
+  return page.parents.length > 0;
 }
 
 /** The All-assets register's name for its scope (a narrowed one never reads as everything). */
@@ -92,8 +101,8 @@ export function titleBarPageOf(route: ShellRoute): PageTitle | null {
     case "none":
       return null;
     case "memory":
-      // a register of what Vex has learned that offers no edit (the d3x-memory render)
-      return { name: "Memory", parents: [], sub: "Read-only" };
+      // Its "Read-only" tag stands in the page's own head (`MemoryScreen`).
+      return { name: "Memory", parents: [] };
     case "sessions":
       return { name: "Sessions", parents: [] };
     case "howItWorks":

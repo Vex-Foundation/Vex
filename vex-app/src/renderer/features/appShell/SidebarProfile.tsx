@@ -13,11 +13,11 @@
  * "Account and settings" on the rail. The runtime's state is the key's
  * description ("Runtime: Connected"), so the name says what the key opens.
  *
- * The disc is the one the transcript gives the person's own messages
- * (`TranscriptMessage.tsx`, `YouAvatar`): a circle on the chosen rule with
- * the person glyph in ink, drawn as SVG, since every box is square (radius
- * 0). Its fill is Cloud's avatar ground (#151618, `--vex-alias-avatar`), as
- * the transcript's is.
+ * The disc is H3's person avatar (the transcript drew it beside the
+ * person's messages until their row became the bubble alone): a circle on
+ * the chosen rule with the person glyph in ink, drawn as SVG, since every
+ * box is square (radius 0). Its fill is Cloud's avatar ground (#151618,
+ * `--vex-alias-avatar`).
  *
  * Its portal Menu keeps every destination it had: Personalize, Memory,
  * Sessions, Agent Scan, How Vex works, Settings, Lock Vex, plus a read-only
@@ -152,8 +152,7 @@ function entryIcon(Icon: LineIconComponent): ReactNode {
 }
 
 /**
- * The person's avatar disc (section 1.4), the transcript's own drawing
- * (`TranscriptMessage.tsx`, `YouAvatar`): 36 across on the chosen rule, the
+ * The person's avatar disc (section 1.4): 36 across on the chosen rule, the
  * person glyph in ink. Decorative: the trigger's name says whose cell it is.
  */
 function AccountDisc(): JSX.Element {

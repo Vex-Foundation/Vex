@@ -75,10 +75,15 @@ function renderScreen() {
 }
 
 describe("MemoryScreen", () => {
-  it("heads the page with the serif title, the lead and the advisory card", () => {
+  it("heads the page with its visible title, its Read-only tag, the lead and the advisory card", () => {
     const { container } = renderScreen();
-    expect(screen.getByRole("heading", { level: 1, name: "Memory" })).not.toBeNull();
-    expect(container.querySelector(".vex-mem-lead")?.textContent).toBe(MEMORY_LEAD);
+    const heading = screen.getByRole("heading", { level: 1, name: "Memory" });
+    expect(heading.classList.contains("vex-pg-title")).toBe(true);
+    // The muted word stands beside the name, outside the h1.
+    const tag = container.querySelector("[data-vex-page-tag]");
+    expect(tag?.textContent).toBe("Read-only");
+    expect(heading.contains(tag)).toBe(false);
+    expect(container.querySelector(".vex-pg-lead")?.textContent).toBe(MEMORY_LEAD);
     expect(MEMORY_LEAD).toContain("read-only");
     const card = container.querySelector(".vex-mem-card");
     expect(card?.querySelector("h2")?.textContent).toBe(MEMORY_ADVISORY_TITLE);

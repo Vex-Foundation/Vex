@@ -139,12 +139,13 @@ describe("the turn's trace head", () => {
     for (const body of bodies(container)) expect(body.hasAttribute("hidden")).toBe(false);
   });
 
-  it("draws the 3x3 cells by state, and the cross for a failed turn", () => {
+  it("draws no glyph on its head but a failed turn's cross", () => {
     const done = render(draw(TURN, new Set([10, 11, 12]), false));
-    expect(done.container.querySelector('[data-vex-trace-cells][data-tone="done"]')?.children).toHaveLength(9);
+    expect(head(done.container).querySelector(".vex-step__fill")?.children).toHaveLength(0);
+    expect(head(done.container).textContent).toContain("Thought");
     done.unmount();
     const running = render(draw([user(10), call(11, "why")], new Set(), true));
-    expect(running.container.querySelector('[data-vex-trace-cells][data-tone="run"]')).not.toBeNull();
+    expect(head(running.container).querySelector(".vex-step__fill")?.children).toHaveLength(0);
     running.unmount();
     const failed = render(
       draw(
@@ -159,7 +160,36 @@ describe("the turn's trace head", () => {
     );
     expect(head(failed.container).textContent).toContain("Failed");
     expect(failed.container.querySelector("[data-vex-trace-cross]")).not.toBeNull();
-    expect(failed.container.querySelector("[data-vex-trace-cells]")).toBeNull();
+    // The step nodes stay: each step keeps its own state.
+    expect(failed.container.querySelector(".vex-trace-steps > li")).not.toBeNull();
+    const css = readFileSync(
+      join(process.cwd(), "src/renderer/styles/global-css/chat-transcript.css"),
+      "utf8",
+    );
+    expect(css).not.toContain(".vex-trace-cells");
+    expect(css).not.toContain("vex-cell-run");
+  });
+
+  it("says Thinking while the running turn's model reasons, and Working otherwise", () => {
+    const rows = [user(10), call(11, "why")];
+    const thinking = render(
+      <TranscriptRows
+        rows={rows}
+        sessionId={SESSION}
+        settledIds={new Set()}
+        pendingApprovals={new Map()}
+        workingAgentEntryKey={null}
+        live
+        liveThinking
+      />,
+    );
+    expect(head(thinking.container).getAttribute("data-tone")).toBe("run");
+    expect(head(thinking.container).textContent).toContain("Thinking");
+    expect(head(thinking.container).getAttribute("aria-label")).toMatch(/^Thinking/);
+    thinking.unmount();
+    const working = render(draw(rows, new Set(), true));
+    expect(head(working.container).textContent).toContain("Working");
+    expect(head(working.container).textContent).not.toContain("Thinking");
   });
 
   it("heads a turn that only called tools", () => {

@@ -79,7 +79,6 @@ export function MarketOverviewScreen({
       title="Overview"
       origin={origin}
       onClose={onClose}
-      chapter={null}
       busy={current.reading && current.result === undefined && current.refreshFailed === null}
       bar={
         <PageBar

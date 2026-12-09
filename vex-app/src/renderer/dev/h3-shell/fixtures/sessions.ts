@@ -40,11 +40,17 @@ function chat(
 
 export const SWAP_CHAT = chat(1, "Swap USDC to ETH on Base", 18 * MINUTE);
 
+/**
+ * The chat the `two-day-chat` state opens: begun yesterday and taken up
+ * again today, so its transcript spans two local days and draws day lines.
+ */
+export const FUNDING_CHAT = chat(4, "Lighter funding rates", DAY + 3 * HOUR);
+
 export const CHATS: readonly SessionListItem[] = fixture("sessions", [
   SWAP_CHAT,
   chat(2, "Weekly ETH buys", 2 * HOUR, { mode: "mission", missionStatus: "running" }),
   chat(3, "BTC 4h read", 5 * HOUR),
-  chat(4, "Lighter funding rates", DAY + 3 * HOUR),
+  FUNDING_CHAT,
   chat(5, "Bridge to Arbitrum", DAY + 7 * HOUR),
   chat(6, "Rebalance stablecoins", 4 * DAY),
   chat(7, "Solana watchlist", 9 * DAY),

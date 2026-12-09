@@ -567,23 +567,9 @@ describe("TranscriptMessage persisted reasoning", () => {
 // ── C2 typographic register: human captions are NOT mono ────────────────────
 
 describe("TranscriptMessage caption register (contract C2)", () => {
-  it("stamps the user caption with the sans small-caps class, never font-mono", () => {
-    const { container } = render(
-      createElement(TranscriptMessage, {
-        row: row({ variant: "user", content: "hi" }),
-      }),
-    );
-    const caption = container.querySelector(".vex-you__meta");
-    expect(caption).not.toBeNull();
-    expect(caption?.className).not.toContain("font-mono");
-    expect(caption?.textContent).toContain("You");
-  });
-
-  it("draws the person's message as H3's bubble beside the avatar cell", () => {
-    // docs/design/H3-DESKTOP.md section 1.7: the bubble, then the round avatar
-    // cell at its right, under the meta line (VEX Cloud's `UserMessage`). The
-    // row is named "You", so the meta line's drawn "You" is hidden from
-    // assistive technology.
+  it("draws the person's message as the bubble alone: no caption line, no avatar", () => {
+    // VEX Cloud's `UserMessage` after uiux-next: the bubble on the column's
+    // right edge. The row is named "You"; nothing visible says it again.
     const { container } = render(
       createElement(TranscriptMessage, {
         row: row({ variant: "user", content: "Swap 200 USDC to ETH on Base." }),
@@ -592,16 +578,12 @@ describe("TranscriptMessage caption register (contract C2)", () => {
     const message = container.querySelector('[data-vex-message-role="user"]');
     const bubble = message?.querySelector(".vex-you__body");
     expect(bubble?.textContent).toBe("Swap 200 USDC to ETH on Base.");
-    const avatar = message?.querySelector("[data-vex-you-avatar]");
-    expect(avatar).not.toBeNull();
-    expect(avatar?.getAttribute("aria-hidden")).toBe("true");
-    // The disc is SVG geometry, never a CSS radius (base.css's shape law).
-    expect(avatar?.querySelector("svg circle.vex-you__disc")).not.toBeNull();
-    // The avatar is the row's last cell: the bubble sits to its left.
-    expect(message?.lastElementChild).toBe(avatar);
+    expect(message?.querySelector("[data-vex-you-avatar]")).toBeNull();
+    expect(message?.querySelector("[data-vex-user-meta]")).toBeNull();
     expect(message?.getAttribute("aria-label")).toBe("You");
-    expect(message?.querySelector('.vex-you__who > [aria-hidden="true"]')?.textContent).toBe("You");
-    expect(message?.querySelector(".vex-you__who time")).not.toBeNull();
+    // No drawn "You": the only text outside the bubble is for assistive tech.
+    expect(message?.querySelector(".vex-you__who")).toBeNull();
+    expect(message?.querySelector(".font-mono")).toBeNull();
   });
 
   it("puts the assistant clock and actions in a TAIL row, in the same register", () => {
@@ -953,7 +935,7 @@ describe("TranscriptMessage turn actions (VEX Cloud's TurnActions)", () => {
 });
 
 describe("TranscriptMessage the person's message (VEX Cloud's UserMessage)", () => {
-  it("is an article named You: the meta line of keys and You · time over the bubble, the 34 avatar", () => {
+  it("is an article named You: the bubble with its clock as the tooltip, then its keys", () => {
     const { container } = render(
       createElement(TranscriptMessage, {
         row: { ...row({ variant: "user", content: "buy the dip" }), createdAt: "2026-05-26T10:00:00" },
@@ -963,26 +945,32 @@ describe("TranscriptMessage the person's message (VEX Cloud's UserMessage)", () 
     const article = screen.getByRole("article", { name: "You" });
     expect(article.className).toBe("vex-you");
     expect(article.hasAttribute("data-vex-latest")).toBe(true);
-    const meta = container.querySelector("[data-vex-user-meta]");
-    expect(meta?.nextElementSibling?.className).toBe("vex-you__stack");
-    expect(screen.getByRole("group", { name: "Message actions" }).contains(
-      screen.getByRole("button", { name: "Copy message" }),
-    )).toBe(true);
-    // "You" is drawn but not read twice; the clock is a <time>.
-    const who = meta?.querySelector(".vex-you__who");
-    expect(who?.textContent).toBe("You · 10:00");
-    expect(who?.querySelector("time")?.getAttribute("dateTime")).toBe("2026-05-26T10:00:00");
-    expect(container.querySelector(".vex-you__avatar svg")?.getAttribute("width")).toBe("34");
+    expect(article.firstElementChild?.className).toBe("vex-you__stack");
+    // The clock: the bubble's tooltip, and a <time> for assistive tech only.
+    expect(container.querySelector(".vex-you__body")?.getAttribute("title")).toBe("10:00");
+    const time = article.querySelector("time");
+    expect(time?.className).toBe("sr-only");
+    expect(time?.getAttribute("dateTime")).toBe("2026-05-26T10:00:00");
+    // The keys stand under the bubble, the row's last part.
+    const keys = screen.getByRole("group", { name: "Message actions" });
+    expect(keys.contains(screen.getByRole("button", { name: "Copy message" }))).toBe(true);
+    expect(article.lastElementChild).toBe(keys);
   });
 
-  it("raw-CSS contract: the grid of the column and the 34 avatar, the 28 meta line, the latest row's Copy shown", () => {
+  it("raw-CSS contract: the bubble alone at 74%, the keys taking no room until hover, the latest's too", () => {
     const css = readFileSync(
       join(process.cwd(), "src/renderer/styles/global-css/chat-transcript.css"),
       "utf8",
     );
-    expect(css).toMatch(/\.vex-you \{[^}]*grid-template-columns: minmax\(0, 1fr\) 34px;[^}]*column-gap: 12px;/);
-    expect(css).toMatch(/\.vex-you__meta \{[^}]*height: 28px;[^}]*font-size: 11px;[^}]*text-transform: uppercase;/);
-    expect(css).toContain(".vex-you[data-vex-latest] [data-vex-copy-message]");
+    expect(css).toMatch(/\.vex-you \{[^}]*flex-direction: column;[^}]*align-items: flex-end;/);
+    expect(css).toMatch(/\.vex-you__stack \{[^}]*max-width: 74%;/);
+    expect(css).toMatch(
+      /@media \(hover: hover\) \{\s*\.vex-you__keys \{[^}]*align-items: flex-start;\s*height: 0;\s*pointer-events: none;/,
+    );
+    // No avatar, no caption line, and no always-shown key on the latest row.
+    expect(css).not.toContain(".vex-you__avatar");
+    expect(css).not.toContain(".vex-you__meta");
+    expect(css).not.toContain(".vex-you[data-vex-latest] [data-vex-copy-message]");
   });
 });
 

@@ -69,7 +69,7 @@ export function BoardScreen({
   readonly onClose: () => void;
 }): JSX.Element {
   return (
-    <ShellScreen title="Board" origin={origin} onClose={onClose} chapter={null}>
+    <ShellScreen title="Board" origin={origin} onClose={onClose}>
       <BoardPage />
     </ShellScreen>
   );

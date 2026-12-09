@@ -312,6 +312,7 @@ export function SessionTranscript({
           workingAgentEntryKey={workingAgentEntryKey}
           forkActions={forkActions}
           live={preview !== null}
+          liveThinking={preview?.phase === "streaming" && preview.status === "thinking"}
         />
         {/* A17 — the settled turn's tail wears its usage stats. Mounted only
             between turns; a user-tail (message sent, reply not begun) or a

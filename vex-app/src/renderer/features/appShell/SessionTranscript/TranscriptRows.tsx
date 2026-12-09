@@ -47,7 +47,7 @@ import { cn } from "../../../lib/utils.js";
 import { TranscriptMessage } from "../TranscriptMessage.js";
 import { transcriptEntryKey as entryKey } from "../agentActivity.js";
 import type { TranscriptEntry } from "../transcriptRowModel.js";
-import { crossesLocalDay, dayLabel } from "./daySeparator.js";
+import { crossesLocalDay, dayLabel, spansLocalDays } from "./daySeparator.js";
 import { continuesStepRun, turnMarkKeys } from "./turnMarks.js";
 import { flowRhythm } from "./flowRhythm.js";
 import { turnTraces } from "./turnSteps.js";
@@ -57,9 +57,11 @@ import type { MessageForkActions } from "./useMessageForkActions.js";
 
 /**
  * G12 - the day line: "Today", "Yesterday" or the date, caps 11 muted and
- * centred between two fading hairlines (VEX Cloud's `.vx-tx-day`), between
- * rows from different LOCAL calendar days and above the very first loaded
- * row, so a resumed session names its day. Chrome, not content: aria-hidden.
+ * centred between two fading hairlines (VEX Cloud's `.vx-tx-day`). Only in a
+ * chat whose loaded rows span more than one LOCAL day (`spansLocalDays`, VEX
+ * Cloud's `dated`): then between rows from different days and above the
+ * very first loaded row, so a resumed session names its day. A chat held in
+ * one day draws none. Chrome, not content: aria-hidden.
  */
 function DaySeparator({
   iso,
@@ -86,6 +88,7 @@ export function TranscriptRows({
   workingAgentEntryKey,
   forkActions,
   live = false,
+  liveThinking = false,
 }: {
   readonly rows: readonly TranscriptEntry[];
   /** Owning session - stamps each row's per-message feedback context (G7). */
@@ -98,6 +101,11 @@ export function TranscriptRows({
   readonly forkActions?: MessageForkActions;
   /** A turn is in flight (the live frame shows at the tail). */
   readonly live?: boolean;
+  /**
+   * The turn in flight is in the model's reasoning (the live preview's
+   * `thinking` status): its trace head says "Thinking" rather than "Working".
+   */
+  readonly liveThinking?: boolean;
 }): JSX.Element {
   const markKeys = useMemo(() => turnMarkKeys(rows), [rows]);
   // Each whole turn's head, its steps and the message that opened it, and
@@ -155,12 +163,16 @@ export function TranscriptRows({
     return {
       shut,
       runningAnchorId: fold.runningAnchorId,
+      runningThinks: live && liveThinking,
       toggle: fold.toggle,
       reveal: fold.reveal,
     };
-  }, [fold, traces.heads]);
+  }, [fold, traces.heads, live, liveThinking]);
   // Where a day line stands, and which rows only continue the steps above.
+  // Day lines only in a chat that spans more than one day.
+  const dated = useMemo(() => spansLocalDays(rows), [rows]);
   const startsDayAt = (row: TranscriptEntry, index: number): boolean => {
+    if (!dated) return false;
     const prev = index > 0 ? rows[index - 1] : undefined;
     return prev === undefined || crossesLocalDay(prev.createdAt, row.createdAt);
   };
@@ -178,6 +190,7 @@ export function TranscriptRows({
           return anchorId !== undefined && foldView.shut.has(anchorId);
         },
         startsDay: (row, index) => {
+          if (!dated) return false;
           const prev = index > 0 ? rows[index - 1] : undefined;
           return prev === undefined || crossesLocalDay(prev.createdAt, row.createdAt);
         },
@@ -185,12 +198,12 @@ export function TranscriptRows({
           const prev = index > 0 ? rows[index - 1] : undefined;
           return (
             prev !== undefined &&
-            !crossesLocalDay(prev.createdAt, row.createdAt) &&
+            (!dated || !crossesLocalDay(prev.createdAt, row.createdAt)) &&
             continuesStepRun(row, prev)
           );
         },
       }),
-    [rows, traces, foldView],
+    [rows, traces, foldView, dated],
   );
   return (
     <TurnFoldContext.Provider value={foldView}>

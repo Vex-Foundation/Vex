@@ -331,7 +331,7 @@ afterEach(() => {
 });
 
 describe("PortfolioScreen - the chrome", () => {
-  it("opens as the titled Portfolio region with a hidden h1", async () => {
+  it("opens as the titled Portfolio region with its visible h1", async () => {
     renderPage();
     await settleGlobal();
 
@@ -339,9 +339,9 @@ describe("PortfolioScreen - the chrome", () => {
     expect(dialog.getAttribute("aria-modal")).toBeNull();
     expect(dialog.getAttribute("aria-busy")).toBeNull();
     const heading = screen.getByRole("heading", { level: 1, name: "Portfolio" });
-    // The page draws its own head (the total): the page's h1 stays for
-    // assistive tech only.
-    expect(heading.classList.contains("sr-only")).toBe(true);
+    // The page names itself (VEX Cloud's page kit): the h1 is the visible title.
+    expect(heading.classList.contains("sr-only")).toBe(false);
+    expect(heading.classList.contains("vex-pg-title")).toBe(true);
     // The title bar owns the close key and the crumb; the page draws neither.
     expect(screen.queryByRole("navigation", { name: "Breadcrumb" })).toBeNull();
   });
