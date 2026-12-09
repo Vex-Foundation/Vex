@@ -28,10 +28,10 @@
  * The read SUCCEEDED but there is nothing to show: each reason gets its own
  * sentence and next step ("Set up Lighter" when no account is onboarded).
  * A position's menu opens it on the desk, where its review, protection and
- * close live; this page signs nothing.
+ * close live, or opens its PnL card, which reads; this page signs nothing.
  */
 
-import type { JSX } from "react";
+import { useState, type JSX } from "react";
 import type {
   LighterTradingAccount,
   LighterTradingAccountUnavailableReason,
@@ -47,6 +47,11 @@ import {
 } from "../../lighterTrading/account-model.js";
 import { formatDecimalString, formatNumber } from "../../lighterTrading/format.js";
 import { wholeLeverageDisplay } from "../../lighterTrading/leverage-display.js";
+import {
+  PnlCardHost,
+  pnlCardTarget,
+  type PnlCardTarget,
+} from "../../lighterTrading/pnl-card/PnlCardHost.js";
 import { CardStateNote, PortfolioCard, SectionLink } from "./PortfolioCard.js";
 import { RowActions } from "./RowActions.js";
 import { NOT_AVAILABLE, clockFromMs } from "./portfolio-format.js";
@@ -184,6 +189,8 @@ function Missing(): JSX.Element {
 }
 
 function ReadyAccount({ account }: { readonly account: LighterTradingAccount }): JSX.Element {
+  // The PnL card open from a row's menu, if any: it reads, it never trades.
+  const [pnlCard, setPnlCard] = useState<PnlCardTarget | null>(null);
   const risk = accountRisk(account.summary);
   const unit = account.environment === "core" ? "USDC" : "USDG";
   const equity = money(risk.equity);
@@ -271,17 +278,25 @@ function ReadyAccount({ account }: { readonly account: LighterTradingAccount }):
                 <PositionRow
                   key={`${String(position.marketId)}:${position.side}`}
                   position={position}
+                  onPnlCard={() => setPnlCard(pnlCardTarget(position))}
                 />
               ))}
             </tbody>
           </table>
+          <PnlCardHost account={account} target={pnlCard} onClose={() => setPnlCard(null)} />
         </>
       )}
     </>
   );
 }
 
-function PositionRow({ position }: { readonly position: LighterPositionRow }): JSX.Element {
+function PositionRow({
+  position,
+  onPnlCard,
+}: {
+  readonly position: LighterPositionRow;
+  readonly onPnlCard: () => void;
+}): JSX.Element {
   const saveDesk = useLighterAnalysisStore((s) => s.saveDesk);
   const openLighter = useOpenLighter();
   // The snapshot's own metrics (no live mark on this page): the same
@@ -350,6 +365,8 @@ function PositionRow({ position }: { readonly position: LighterPositionRow }): J
                 openLighter();
               },
             },
+            // The position's PnL card: it reads, it never trades.
+            { id: "pnl-card", label: "PnL card", run: onPnlCard },
           ]}
         />
       </td>

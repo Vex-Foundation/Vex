@@ -18,6 +18,7 @@ import {
   lighterDesk,
   lighterDeskReview,
   lighterDeskTwoStep,
+  lighterPnlCard,
   lighterZen,
   lighterZenAsk,
   lighterZenFolded,
@@ -70,6 +71,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZen,
   lighterZenFolded,
   lighterZenAsk,
+  lighterPnlCard,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,
