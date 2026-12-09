@@ -14,6 +14,7 @@ const LONG: LighterPositionRow = {
   initialMarginFraction: 1_000,
   marginMode: "cross",
   allocatedMargin: "1600",
+  fundingPaidOut: null,
 };
 
 function order(overrides: Partial<LighterOpenOrderRow>): LighterOpenOrderRow {

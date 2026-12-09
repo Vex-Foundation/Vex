@@ -174,6 +174,9 @@ function projectPosition(
       positionInitialMarginFractionToProviderScale(raw.initial_margin_fraction)),
     marginMode: readOrNull(() => marginModeFromWire(raw.margin_mode)),
     allocatedMargin: cleanUnsigned(raw.allocated_margin),
+    // Optional on the wire: absent, unreadable or oversized becomes null,
+    // never a zero that would read as "no funding".
+    fundingPaidOut: cleanDecimal(raw.total_funding_paid_out),
   };
 }
 

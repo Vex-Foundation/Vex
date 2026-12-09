@@ -63,6 +63,7 @@ function position(overrides: Partial<LighterTradingPosition> = {}): LighterTradi
     initialMarginFraction: 1000,
     marginMode: "cross",
     allocatedMargin: null,
+    fundingPaidOut: null,
     ...overrides,
   };
 }
@@ -81,6 +82,7 @@ const SHORT_BTC = position({
   initialMarginFraction: 2000,
   marginMode: "isolated",
   allocatedMargin: "200",
+  fundingPaidOut: null,
 });
 /** A position whose read carried almost nothing. */
 const BARE_SOL = position({
@@ -94,6 +96,7 @@ const BARE_SOL = position({
   initialMarginFraction: null,
   marginMode: null,
   allocatedMargin: null,
+  fundingPaidOut: null,
 });
 
 function account(overrides: Partial<LighterTradingAccount> = {}): LighterTradingAccount {

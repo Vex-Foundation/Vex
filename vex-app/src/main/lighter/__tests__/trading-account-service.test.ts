@@ -114,6 +114,32 @@ describe("projectLighterTradingAccount", () => {
     expect(dto.summary?.collateral).toBe(null);
   });
 
+  it("carries Lighter's funding paid out per position, and null where Lighter sent none or an unreadable value", () => {
+    const dto = projectLighterTradingAccount({
+      environment: "core",
+      accountIndex: 42,
+      account: {
+        account_index: 42,
+        positions: [
+          position({ market_id: 1, total_funding_paid_out: "-1.204" }),
+          position({ market_id: 2, symbol: "ETH" }),
+          position({ market_id: 3, symbol: "SOL", total_funding_paid_out: "about 3" }),
+          position({ market_id: 4, symbol: "HYPE", total_funding_paid_out: "0" }),
+        ],
+      },
+      orders: [],
+      openOrdersAvailable: false,
+      symbolFor,
+      now: () => 1,
+    });
+
+    expect(lighterTradingAccountSchema.safeParse(dto).success).toBe(true);
+    expect(dto.positions.map((p) => p.fundingPaidOut)).toEqual(["-1.204", null, null, "0"]);
+    // Funding is its own figure: the position's uPnL is Lighter's, untouched.
+    expect(dto.positions[0]?.unrealizedPnl).toBe("250.5");
+    expect(dto.summary?.unrealizedPnl).toBe("1002");
+  });
+
   it("projects positions, orders, and a summed unrealized PnL into a schema-valid DTO", () => {
     const account: LighterAccount = {
       account_index: 42,

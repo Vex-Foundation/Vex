@@ -270,6 +270,7 @@ describe("TradingBottomPanel", () => {
         marketId: 1, symbol: "BTC", side: "long", size: "0.25", entryPrice: "64000",
         value: "16000", unrealizedPnl: "0", liquidationPrice: "41000",
         initialMarginFraction: 1000, marginMode: "cross", allocatedMargin: "1600",
+        fundingPaidOut: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -293,6 +294,7 @@ describe("TradingBottomPanel", () => {
         value: "23.219914", unrealizedPnl: "-0.009030",
         liquidationPrice: "1358.164250076146", initialMarginFraction: 5000,
         marginMode: "cross", allocatedMargin: "11.62",
+        fundingPaidOut: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -419,6 +421,7 @@ describe("TradingBottomPanel", () => {
         initialMarginFraction: 1000,
         marginMode: "cross",
         allocatedMargin: "1600",
+        fundingPaidOut: null,
       }],
       openOrders: [{
         orderId: "order-1",
@@ -592,6 +595,7 @@ describe("TradingBottomPanel", () => {
         initialMarginFraction: 1000,
         marginMode: "cross",
         allocatedMargin: "1600",
+        fundingPaidOut: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));

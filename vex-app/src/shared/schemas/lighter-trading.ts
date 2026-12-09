@@ -489,6 +489,14 @@ const lighterTradingPositionSchema = z
     initialMarginFraction: marginFractionSchema.nullable(),
     marginMode: z.enum(["cross", "isolated"]).nullable(),
     allocatedMargin: unsignedDecimalStringSchema.nullable(),
+    /**
+     * Lighter's `total_funding_paid_out` for the position, exactly as Lighter
+     * sends it; null when it sent none or an unreadable value. Its own figure:
+     * Lighter books funding into REALIZED PnL, so it is never part of
+     * `unrealizedPnl`, and the sign is Lighter's own (not yet confirmed as
+     * paid-positive or received-positive), so nothing adds it to a result.
+     */
+    fundingPaidOut: decimalStringSchema.nullable(),
   })
   .strict();
 
