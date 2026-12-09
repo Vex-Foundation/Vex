@@ -61,3 +61,38 @@ describe("a chosen row: the flat fill and the 2px ink bar", () => {
     expect(body).not.toContain("box-shadow");
   });
 });
+
+describe("a line inside a framed box: the 9% soft rule", () => {
+  const transcript = sheet("chat-transcript.css");
+  const book = sheet("book.css");
+
+  it.each([
+    [".vex-steps__members", "border-top: 1px solid var(--vex-alias-rule-soft);"],
+    [".vex-step__links", "border-top: 1px solid var(--vex-alias-rule-soft);"],
+    [".vex-step-well", "border-top: 1px solid var(--vex-alias-rule-soft);"],
+    [".vex-receipt__row", "border-top: 1px solid var(--vex-alias-rule-soft);"],
+    [".vex-reply .vex-md-table td", "border-bottom: 1px solid var(--vex-alias-rule-soft);"],
+  ])("the transcript's %s", (selector, line) => {
+    expect(rule(transcript, selector)).toContain(line);
+  });
+
+  it("a head's divider inside a box keeps the rule", () => {
+    expect(rule(transcript, ".vex-trace-head + [data-vex-trace-body] > .vex-trace-steps")).toContain(
+      "border-top: 1px solid var(--vex-alias-rule);",
+    );
+    expect(rule(transcript, ".vex-reply .vex-chat-prose th")).toContain(
+      "border-bottom: 1px solid var(--vex-alias-rule);",
+    );
+    expect(rule(book, ".vex-mk__row--head + .vex-mk__item")).toContain("border-top: 1px solid var(--vex-alias-rule);");
+  });
+
+  it("the framed page lists' rows", () => {
+    expect(rule(book, ".vex-pf-t--activity td")).toContain("border-bottom-color: var(--vex-alias-rule-soft);");
+    expect(rule(book, '.vex-ov[data-frame="h3"] .vex-scan-rows .vex-scan-row')).toContain(
+      "border-bottom-color: var(--vex-alias-rule-soft);",
+    );
+    expect(rule(book, ".vex-mk__item + .vex-mk__item,\n.vex-mk__alert + .vex-mk__alert")).toContain(
+      "border-top: 1px solid var(--vex-alias-rule-soft);",
+    );
+  });
+});

@@ -1106,6 +1106,8 @@
 .vex-pf-t--activity td {
   height: 52px;
   padding: 0 18px;
+  /* Rows inside the framed table: the 9% soft rule (SYSTEM.md part 1). */
+  border-bottom-color: var(--vex-alias-rule-soft);
 }
 .vex-pf-t--activity tbody tr:last-child > td {
   border-bottom: 0;
@@ -1310,6 +1312,8 @@
 .vex-ov[data-frame="h3"] .vex-scan-rows .vex-scan-row {
   min-height: 56px;
   padding: 10px 20px;
+  /* Rows inside the feed's rule frame: the 9% soft rule. */
+  border-bottom-color: var(--vex-alias-rule-soft);
 }
 .vex-ov[data-frame="h3"] .vex-scan-rows .vex-scan-day {
   padding-inline: 20px;
@@ -1417,10 +1421,13 @@
   border: 1px solid var(--vex-alias-rule);
   background: var(--vex-alias-card);
 }
-.vex-mk__item + .vex-mk__item,
-.vex-mk__row--head + .vex-mk__item,
-.vex-mk__alert + .vex-mk__alert {
+.vex-mk__row--head + .vex-mk__item {
   border-top: 1px solid var(--vex-alias-rule);
+}
+/* Rows inside a framed list: the 9% soft rule (SYSTEM.md part 1). */
+.vex-mk__item + .vex-mk__item,
+.vex-mk__alert + .vex-mk__alert {
+  border-top: 1px solid var(--vex-alias-rule-soft);
 }
 .vex-mk__row {
   display: grid;

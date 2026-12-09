@@ -415,7 +415,7 @@ html[data-still] .vex-latest {
 /* A table in an answer (VEX Cloud's `.md-table-scroll`): a cell on the card
  * ground in the 1px rule. Its head 36 high, caps 11 tracked, muted; its
  * cells at least 42 high, 14 / 1.45 in ink 2, 10 by 16 in, each row on the
- * rule but the last; the first column in ink, unwrapped. A right-aligned
+ * soft rule but the last (a line inside a framed box, 9%); the first column in ink, unwrapped. A right-aligned
  * column holds figures: the mono 12.5, tabular. */
 .vex-reply .vex-md-table {
   border: 1px solid var(--vex-alias-rule);
@@ -443,7 +443,7 @@ html[data-still] .vex-latest {
 .vex-reply .vex-md-table td {
   height: 42px;
   box-sizing: border-box;
-  border-bottom: 1px solid var(--vex-alias-rule);
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
   font-size: 14px;
   line-height: 1.45;
   color: var(--vex-alias-label-secondary);
@@ -855,18 +855,19 @@ html[data-still] .vex-step-node[data-step-node="running"] {
   color: var(--vex-alias-state-refusal);
 }
 
-/* The members of an opened fold, under it, on the fold's rule. */
+/* The members of an opened fold, under it, on the soft rule (a line inside
+ * the trace's frame). */
 .vex-steps__members {
   display: flex;
   flex-direction: column;
-  border-top: 1px solid var(--vex-alias-rule);
+  border-top: 1px solid var(--vex-alias-rule-soft);
 }
 
-/* A step's links under its row (explorer `tx` keys), on its rule, on the
- * venue mark's edge: 13 ink, underlined on hover. */
+/* A step's links under its row (explorer `tx` keys), on the soft rule, on
+ * the venue mark's edge: 13 ink, underlined on hover. */
 .vex-step__links {
   padding: 6px 16px 8px 40px;
-  border-top: 1px solid var(--vex-alias-rule);
+  border-top: 1px solid var(--vex-alias-rule-soft);
 }
 .vex-step-link {
   display: inline-flex;
@@ -899,7 +900,7 @@ html[data-still] .vex-step-node[data-step-node="running"] {
   flex-direction: column;
   gap: 6px;
   padding: 10px 16px 12px 40px;
-  border-top: 1px solid var(--vex-alias-rule);
+  border-top: 1px solid var(--vex-alias-rule-soft);
   background: var(--vex-alias-bg-layer-3);
   font-size: 12.5px;
 }
@@ -1087,7 +1088,7 @@ html[data-still] .vex-step-node[data-step-node="running"] {
   gap: 16px;
   min-height: 34px;
   padding: 0 16px;
-  border-top: 1px solid var(--vex-alias-rule);
+  border-top: 1px solid var(--vex-alias-rule-soft);
 }
 .vex-receipt__label {
   font-size: 12px;
