@@ -54,6 +54,15 @@ vi.mock("@vex-agent/db/repos/swap-prequotes.js", () => ({
   existsFreshFailByMatch: vi.fn().mockResolvedValue(false),
 }));
 
+// The quote reads an independent price reference from the public DexScreener
+// API. Left real, every test waited on that live host and failed when it was
+// slow; with no pools the reference is null and the provider USD figures decide
+// eligibility, which is the unpriceable case this file is about.
+vi.mock("@tools/dexscreener/price-read.js", () => ({
+  readTokenPools: vi.fn(async () => []),
+  readTokensPairs: vi.fn(async () => []),
+}));
+
 vi.mock("@vex-agent/tools/internal/wallet/resolve.js", () => ({
   resolveSelectedAddress: () => "0xWALLET",
 }));
