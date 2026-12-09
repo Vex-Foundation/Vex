@@ -558,6 +558,7 @@ describe("PositionBlock - the tiles are real figures only (H3 section 4.1, item 
           marginMode: "cross",
           allocatedMargin: null,
           fundingPaidOut: null,
+          openedAt: null,
         },
       ],
     });

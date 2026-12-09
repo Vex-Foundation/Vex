@@ -497,6 +497,13 @@ const lighterTradingPositionSchema = z
      * paid-positive or received-positive), so nothing adds it to a result.
      */
     fundingPaidOut: decimalStringSchema.nullable(),
+    /**
+     * When the position opened, where Desktop saw it open: its own fill
+     * ledger accounts for the whole position from the fill that opened it
+     * (`main/database/lighter-position-openings-db.ts`). Null otherwise,
+     * never a guess; Lighter's read carries no opening time.
+     */
+    openedAt: z.string().datetime().nullable(),
   })
   .strict();
 

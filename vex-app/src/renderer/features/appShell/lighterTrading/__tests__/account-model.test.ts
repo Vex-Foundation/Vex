@@ -25,6 +25,7 @@ const LONG: LighterPositionRow = {
   marginMode: "cross",
   allocatedMargin: "1600",
   fundingPaidOut: null,
+  openedAt: null,
 };
 
 function order(overrides: Partial<LighterOpenOrderRow>): LighterOpenOrderRow {
@@ -71,6 +72,7 @@ describe("positionMetrics", () => {
       marginMode: "cross",
       allocatedMargin: "0.000000",
       fundingPaidOut: null,
+      openedAt: null,
     }, 83_311.2);
     expect(metrics.margin).toBeCloseTo(111.66019 * 0.0667, 8);
     expect(metrics.roe).toBeCloseTo(-0.00737 / (111.66019 * 0.0667), 8);

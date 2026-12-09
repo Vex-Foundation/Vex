@@ -25,6 +25,7 @@ const POSITION: LighterPositionRow = {
   marginMode: "cross",
   allocatedMargin: "1600",
   fundingPaidOut: null,
+  openedAt: null,
 };
 
 const onCloseMarket = vi.fn();

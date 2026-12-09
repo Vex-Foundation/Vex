@@ -271,6 +271,7 @@ describe("TradingBottomPanel", () => {
         value: "16000", unrealizedPnl: "0", liquidationPrice: "41000",
         initialMarginFraction: 1000, marginMode: "cross", allocatedMargin: "1600",
         fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -295,6 +296,7 @@ describe("TradingBottomPanel", () => {
         liquidationPrice: "1358.164250076146", initialMarginFraction: 5000,
         marginMode: "cross", allocatedMargin: "11.62",
         fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -422,6 +424,7 @@ describe("TradingBottomPanel", () => {
         marginMode: "cross",
         allocatedMargin: "1600",
         fundingPaidOut: null,
+        openedAt: null,
       }],
       openOrders: [{
         orderId: "order-1",
@@ -596,6 +599,7 @@ describe("TradingBottomPanel", () => {
         marginMode: "cross",
         allocatedMargin: "1600",
         fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
