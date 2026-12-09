@@ -117,6 +117,31 @@ describe("FollowedWalletsSection", () => {
     await waitFor(() => expect(followedWallets.unfollow).toHaveBeenCalledWith({ walletId: WALLET_ID }));
   });
 
+  it("shows an Unfollow refusal under the row and keeps the row", async () => {
+    followedWallets.unfollow.mockResolvedValue({
+      ok: true,
+      data: { ok: false, reason: "not_found", message: "That wallet is not followed." },
+    });
+    renderSection();
+    const row = await screen.findByTestId("followed-wallet-row");
+    fireEvent.click(within(row).getByRole("button", { name: "Unfollow" }));
+    const line = await within(row).findByTestId("followed-wallet-error");
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent).toBe("That wallet is not followed.");
+    expect(within(row).getByRole("button", { name: "Unfollow" })).toHaveProperty("disabled", false);
+    expect(followedWallets.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-enables Unfollow and says so when the call rejects", async () => {
+    followedWallets.unfollow.mockRejectedValue(new Error("bridge gone"));
+    renderSection();
+    const key = await screen.findByRole("button", { name: "Unfollow" });
+    fireEvent.click(key);
+    expect(key).toHaveProperty("disabled", true);
+    expect((await screen.findByTestId("followed-wallet-error")).textContent).toBe("Couldn't unfollow Vitalik. Try again.");
+    expect(key).toHaveProperty("disabled", false);
+  });
+
   it("offers only the available chains and lists the others with their reasons", async () => {
     renderSection();
     const unavailable = await screen.findByTestId("follow-wallet-unavailable");
@@ -140,6 +165,44 @@ describe("FollowedWalletsSection", () => {
     renderSection();
     expect((await screen.findByTestId("followed-wallets-privacy")).textContent).toBe(FOLLOWED_WALLETS_PRIVACY);
     expect(FOLLOWED_WALLETS_PRIVACY).toContain("only with that chain's own explorer or RPC");
+  });
+
+  it("stands its first read as the word over cover rows", () => {
+    followedWallets.list.mockReturnValue(new Promise(() => undefined));
+    renderSection();
+    const status = screen.getByRole("status", { name: "Reading your followed wallets…" });
+    expect(status.querySelectorAll("[data-vex-cover-rows] > li")).toHaveLength(2);
+    expect(screen.queryByText("Loading…")).toBeNull();
+  });
+
+  it("says a failed read with its message and reads again on Retry", async () => {
+    followedWallets.list.mockResolvedValue({
+      ok: false,
+      error: {
+        code: "internal.unexpected",
+        domain: "followedWallets",
+        message: "The wallet store could not be reached.",
+        retryable: true,
+        userActionable: false,
+        redacted: true,
+        correlationId: "11111111-1111-4111-8111-111111111111",
+      },
+    });
+    renderSection();
+    const block = await screen.findByRole("alert");
+    expect(block.textContent).toContain("Couldn't load your followed wallets.");
+    expect(block.textContent).toContain("The wallet store could not be reached.");
+    followedWallets.list.mockResolvedValue({ ok: true, data: SNAPSHOT });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByTestId("followed-wallet-row")).toBeTruthy();
+    expect(followedWallets.list).toHaveBeenCalledTimes(2);
+  });
+
+  it("offers Retry when the read itself rejects", async () => {
+    followedWallets.list.mockRejectedValue(new Error("bridge gone"));
+    renderSection();
+    expect((await screen.findByRole("alert")).textContent).toContain("Couldn't load your followed wallets.");
+    expect(screen.getByRole("button", { name: "Retry" })).toBeTruthy();
   });
 
   it("renders nothing without the bridge", () => {

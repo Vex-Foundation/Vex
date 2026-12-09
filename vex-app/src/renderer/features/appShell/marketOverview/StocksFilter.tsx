@@ -9,7 +9,7 @@
  * "regular hours".
  */
 
-import type { JSX } from "react";
+import { useId, type JSX } from "react";
 
 const NEW_YORK = new Intl.DateTimeFormat("en-US", {
   timeZone: "America/New_York",
@@ -44,15 +44,28 @@ export function StocksFilter({
   readonly onChange: (on: boolean) => void;
   readonly nowMs: number;
 }): JSX.Element {
+  const switchId = useId();
+  // H3's switch (section 2.4): the state is the thumb's place and fill; the
+  // visible word "Stocks" is its name, and a press on the word flips it too.
   return (
-    <label className="vex-mk__filter" data-testid="overview-stocks-filter">
-      <input type="checkbox" checked={on} onChange={(event) => onChange(event.target.checked)} aria-label="Include stocks" />
-      <span className="vex-mk__sub">Stocks</span>
+    <div className="vex-mk__filter" data-testid="overview-stocks-filter">
+      <button
+        id={switchId}
+        type="button"
+        role="switch"
+        aria-checked={on}
+        onClick={() => onChange(!on)}
+        className="vex-switch"
+        data-testid="overview-stocks-switch"
+      />
+      <label htmlFor={switchId} className="vex-mk__sub">
+        Stocks
+      </label>
       {on ? (
         <span className="vex-mk__sub" data-testid="overview-us-market">
           {usMarketWords(nowMs)}
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }

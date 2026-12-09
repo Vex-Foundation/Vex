@@ -205,10 +205,22 @@ describe("MarketOverviewScreen", () => {
     expect(stamp?.getAttribute("dateTime")).toBe(new Date(NOW).toISOString());
   });
 
+  it("offers the venues in the kit menu, merged first", async () => {
+    await renderPage();
+    const trigger = screen.getByRole("combobox", { name: "Venue" });
+    expect(trigger.textContent).toBe("All venues, merged");
+    fireEvent.click(trigger);
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(options[0]).toBe("All venues, merged");
+    expect(options).toContain("Hyperliquid");
+    expect(document.querySelector("select")).toBeNull();
+  });
+
   it("reads one venue alone when the filter names it", async () => {
     await renderPage();
+    fireEvent.click(screen.getByRole("combobox", { name: "Venue" }));
     await act(async () => {
-      fireEvent.change(screen.getByTestId("overview-venue-filter"), { target: { value: "hyperliquid" } });
+      fireEvent.click(screen.getByRole("option", { name: "Hyperliquid" }));
       await Promise.resolve();
     });
     expect(calls.at(-1)).toEqual({ venue: "hyperliquid", includeStocks: false });
@@ -275,10 +287,14 @@ describe("MarketOverviewScreen", () => {
     await renderPage();
     expect(calls).toEqual([{ venue: "merged", includeStocks: false }]);
     expect(screen.queryByTestId("overview-us-market")).toBeNull();
+    const stocks = screen.getByRole("switch", { name: "Stocks" });
+    expect(stocks.getAttribute("aria-checked")).toBe("false");
+    expect(stocks.className).toContain("vex-switch");
     await act(async () => {
-      fireEvent.click(screen.getByLabelText("Include stocks"));
+      fireEvent.click(stocks);
       await Promise.resolve();
     });
+    expect(stocks.getAttribute("aria-checked")).toBe("true");
     expect(calls.at(-1)).toEqual({ venue: "merged", includeStocks: true });
     // NOW is Monday 09:24 in New York: six minutes before the open.
     expect(screen.getByTestId("overview-us-market").textContent).toContain("US market closed (regular hours)");
@@ -317,3 +333,71 @@ describe("MarketOverviewScreen", () => {
     useUiStore.getState().closeCreateSession();
   });
 });
+
+describe("MarketOverviewScreen - a failed refresh", () => {
+  const REFUSED: Result<MarketMoversOutput> = {
+    ok: false,
+    error: {
+      code: "internal.unexpected",
+      domain: "market",
+      message: "No venue answered.",
+      retryable: true,
+      userActionable: false,
+      redacted: true,
+      correlationId: "11111111-1111-4111-8111-111111111111",
+    },
+  };
+
+  function failNextMovers(times: number): void {
+    const market = (window as unknown as { vex: { market: Record<string, unknown> } }).vex.market;
+    const good = market.readOverviewMovers as (input: MarketMoversInput) => AbortableInvocation<MarketMoversOutput>;
+    let left = times;
+    market.readOverviewMovers = (input: MarketMoversInput): AbortableInvocation<MarketMoversOutput> => {
+      if (left <= 0) return good(input);
+      left -= 1;
+      calls.push(input);
+      return { promise: Promise.resolve(REFUSED), cancel: () => undefined };
+    };
+  }
+
+  it("keeps the movers on screen with one Retry line, and Retry reads again", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    await renderPage();
+    expect(within(screen.getByTestId("overview-gainers")).getByText("SOL")).toBeTruthy();
+    failNextMovers(1);
+    await act(async () => {
+      vi.advanceTimersByTime(60_000);
+      await Promise.resolve();
+    });
+    expect(screen.getByRole("alert").textContent).toBe("Couldn't refresh the market.");
+    expect(screen.getAllByRole("button", { name: "Retry" })).toHaveLength(1);
+    expect(within(screen.getByTestId("overview-gainers")).getByText("SOL")).toBeTruthy();
+    const stamp = document.querySelector("[data-vex-area='page-updated'] time");
+    expect(stamp?.getAttribute("dateTime")).toBe(new Date(NOW).toISOString());
+
+    const before = calls.length;
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(calls.length).toBe(before + 1);
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+
+  it("shows the failure in place of the rows only when nothing has loaded", async () => {
+    failNextMovers(1);
+    await renderPage();
+    expect(screen.queryByTestId("overview-gainers")).toBeNull();
+    const block = screen.getByRole("alert");
+    expect(block.textContent).toContain("Couldn't read the exchanges.");
+    expect(block.textContent).toContain("No venue answered.");
+    await act(async () => {
+      fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+      await Promise.resolve();
+      await Promise.resolve();
+    });
+    expect(within(screen.getByTestId("overview-gainers")).getByText("SOL")).toBeTruthy();
+  });
+});
+

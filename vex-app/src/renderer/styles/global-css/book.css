@@ -1520,6 +1520,24 @@
   padding: 16px;
   border-top: 1px solid var(--vex-alias-rule);
 }
+/* A key's failure: the error swatch beside the sentence, in ink, under the
+   row it belongs to (16 in, like the row's words) or under a form. */
+.vex-mk__err {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-primary);
+}
+.vex-mk__item > .vex-mk__err {
+  padding: 0 16px 12px;
+}
+.vex-mk__err-mark {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
 .vex-mk__alert {
   display: flex;
   min-height: 56px;
@@ -1535,6 +1553,25 @@
   min-width: 0;
   flex: 1;
   font-size: 15px;
+}
+/* A fired row's text: the sentence, then the time. Side by side where the
+   column is wide; in a narrow one the time wraps under the words, on one
+   line of its own. */
+.vex-mk__alert > .vex-mk__fired {
+  min-width: 0;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: baseline;
+  align-content: center;
+  column-gap: 12px;
+  row-gap: 2px;
+  padding-block: 8px;
+}
+.vex-mk__fired > .vex-mk__words {
+  flex: 1 1 16rem;
+}
+.vex-mk__time {
+  white-space: nowrap;
 }
 .vex-mk__link {
   margin-left: auto;
@@ -1573,6 +1610,16 @@
   align-items: center;
   gap: 8px;
 }
+/* The Lookup form: the Coin field takes the row, its key at the end. */
+.vex-mk__lookup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vex-mk__lookup > .vex-mk__filter {
+  min-width: 0;
+  flex: 1;
+}
 /* The heatmap: a tile's area follows its share of the volume shown
    (--vex-heat-share, 0 to 1) and its fill the size of its move
    (--vex-heat-strength, 0 to 1, full at a 10% move) in the trading colour. */
@@ -1594,6 +1641,10 @@
   padding: 8px;
   border: 1px solid var(--vex-alias-rule);
   background: var(--vex-alias-interactive-solid);
+}
+.vex-mk__tile:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
 }
 /* The fill carries the direction; the words stay ink. */
 .vex-mk .vex-mk__tile[data-trade] {

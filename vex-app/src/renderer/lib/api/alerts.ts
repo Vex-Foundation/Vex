@@ -97,11 +97,51 @@ export function openWatchlistPage(): void {
 }
 
 /**
+ * The Watchlist is the page on screen. Read at the moment a notice would be
+ * raised: there the page itself shows what fired, so no toast covers it.
+ */
+export function onWatchlistPage(): boolean {
+  return useUiStore.getState().shellRoute.kind === "watchlist";
+}
+
+type WatchlistListener = (text: string) => void;
+
+/** The mounted Watchlist announcers, oldest first: the newest speaks. */
+const watchlistListeners: WatchlistListener[] = [];
+
+/**
+ * Say a sentence politely on the Watchlist page, in place of the toast it
+ * would raise elsewhere (a fired alert, a followed wallet's activity). Module
+ * state, not store state: an announcement is a moment, never kept.
+ */
+export function announceOnWatchlist(text: string): void {
+  watchlistListeners[watchlistListeners.length - 1]?.(text);
+}
+
+/** The page's announcer listens while it is mounted; the disposer removes only it. */
+export function listenWatchlistAnnouncements(listener: WatchlistListener): () => void {
+  watchlistListeners.push(listener);
+  return () => {
+    const at = watchlistListeners.lastIndexOf(listener);
+    if (at !== -1) watchlistListeners.splice(at, 1);
+  };
+}
+
+/**
  * Raise the in-app notice for one fired alert. Closing it (by the user or by
  * its "Open watchlist" action) acknowledges the alert, so it is not shown
  * again on the next launch; a replacement or eviction does not.
+ *
+ * ON THE WATCHLIST no notice is raised: the page refreshes and its Fired row
+ * shows the alert, the alert is acknowledged as "Open watchlist" would, and
+ * the sentence is said politely. Elsewhere nothing changes.
  */
 export function notifyFiredAlert(alert: PriceAlertFiredEventDto): void {
+  if (onWatchlistPage()) {
+    void window.vex.alerts.acknowledgeFired({ alertIds: [alert.alertId], clear: false });
+    announceOnWatchlist(firedAlertSentence(alert));
+    return;
+  }
   const handle = notify({
     dedupKey: `price_alert:${alert.alertId}`,
     severity: "info",
