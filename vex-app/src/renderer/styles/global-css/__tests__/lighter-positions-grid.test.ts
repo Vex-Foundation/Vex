@@ -173,4 +173,27 @@ describe("the Lighter account tables share one column grid", () => {
     const group = all.find((r) => r.container === null && r.selectors.length === 1 && r.selectors[0] === ".lit-account-rows" && decl(r.body, "grid-row") !== null);
     expect(decl(group!.body, "grid-row")).toBe("2");
   });
+
+  it("TP / SL keeps a floor that holds one whole leg, \"SL 62,800.0\" (11 mono figures at 12px, about 78px)", () => {
+    const positions = all.filter((r) => r.container === null
+      && r.selectors.includes(".lit-account-table.lit-positions")
+      && decl(r.body, "grid-template-columns") !== null).at(-1)!;
+    const value = decl(positions.body, "grid-template-columns")!;
+    const tpSl = /minmax\((\d+)px, 1fr\) auto$/.exec(value);
+    expect(tpSl, value).not.toBeNull();
+    expect(Number(tpSl![1])).toBeGreaterThanOrEqual(85);
+  });
+
+  it("under a 900 dock the margin's \"of\" line goes, under 820 the PROTECT word, never a cut figure", () => {
+    const at = (width: number): Rule[] => all.filter((r) => r.container?.includes(`max-width: ${String(width)}px`));
+    expect(at(900).some((r) => r.selectors.includes(".lit-positions .lit-position-margin > small") && decl(r.body, "display") === "none")).toBe(true);
+    expect(at(820).some((r) => r.selectors.includes(".lit-positions .lit-row-key__word") && decl(r.body, "display") === "none")).toBe(true);
+  });
+
+  it("the summary strip sheds whole items: Margin's percentage, then Margin, then Equity", () => {
+    const at = (width: number): Rule[] => all.filter((r) => r.container?.includes(`max-width: ${String(width)}px`));
+    expect(at(1000).some((r) => r.selectors.includes(".lit-risk-strip > div:last-child dd > i") && decl(r.body, "display") === "none")).toBe(true);
+    expect(at(880).some((r) => r.selectors.includes(".lit-risk-strip > div:last-child") && decl(r.body, "display") === "none")).toBe(true);
+    expect(at(680).some((r) => r.selectors.includes(".lit-risk-strip > div:first-child") && decl(r.body, "display") === "none")).toBe(true);
+  });
 });

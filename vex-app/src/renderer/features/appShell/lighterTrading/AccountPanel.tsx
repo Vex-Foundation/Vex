@@ -504,7 +504,8 @@ function PositionsTab({ account, activeMarketId, activeMarkPrice, activePriceDec
                   position.marketId === activeMarketId ? activePriceDecimals ?? undefined : undefined,
                 )}
               </span>
-              <span className="lit-order-cell" role="cell">
+              {/* Under a 900 dock the "of" line goes; its figure stays in the title. */}
+              <span className="lit-order-cell lit-position-margin" role="cell" title={`Position value ${num(position.value)}`}>
                 <b>{formatPrice(metrics.margin)}</b>
                 <small>of {num(position.value)}</small>
               </span>

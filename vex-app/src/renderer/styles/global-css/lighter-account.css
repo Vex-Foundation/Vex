@@ -124,12 +124,16 @@
   background: var(--lit-ink);
 }
 
-/* Narrow dock: the status text yields first, then the strip's outer items. */
-/* Narrow dock: the strip's outer items yield, Margin first, then Equity. */
-@container (max-width: 640px) {
+/* Narrow dock: the strip's outer items yield whole, never cut: Margin's
+ * percentage first (the meter still says it to assistive tech), then Margin,
+ * then Equity. The H3 block below sets the tiers' cell padding. */
+@container (max-width: 1000px) {
+  .lit-risk-strip > div:last-child dd > i { display: none; }
+}
+@container (max-width: 880px) {
   .lit-risk-strip > div:last-child { display: none; }
 }
-@container (max-width: 480px) {
+@container (max-width: 680px) {
   .lit-risk-strip > div:first-child { display: none; }
 }
 
@@ -828,7 +832,8 @@
  *   - the TABLE: caps heads over 40 high rows; a position's market with its
  *     mark, side and leverage, its figures in mono, uPnL and ROE in gain or
  *     loss, TP / SL on one line, and the actions as cells: Ask Vex, PROTECT
- *     and the close key. Under a 760 dock it sheds Margin and TP / SL.
+ *     and the close key. Under a 900 dock the margin's "of" line goes, under
+ *     820 the PROTECT word, and under 760 it sheds Margin and TP / SL.
  * ------------------------------------------------------------------------- */
 
 .lit-bottom-panel {
@@ -939,6 +944,10 @@
 
 .lit-risk-strip dd { gap: 8px; }
 
+@container (max-width: 1000px) {
+  .lit-risk-strip > div { padding: 0 12px; }
+}
+
 /* The table: caps heads over 40 high rows. */
 .lit-account-columns {
   min-height: 30px;
@@ -1009,22 +1018,36 @@
 }
 
 /* The positions table fits the dock at every width (the plate's nine
- * columns); the other tables keep their scroll. */
+ * columns); the other tables keep their scroll. TP / SL keeps a floor that
+ * holds one whole leg, "SL 62,800.0" with a digit to spare (12 mono figures,
+ * 85px), so a stop never reads "SL 62,8...". */
 .lit-account-table.lit-positions {
   min-width: 0;
-  grid-template-columns: minmax(120px, 1.3fr) repeat(7, minmax(0, 1fr)) auto;
+  grid-template-columns: minmax(120px, 1.3fr) repeat(6, minmax(0, 1fr)) minmax(88px, 1fr) auto;
   column-gap: 8px;
 }
 
-/* Under a 760 dock: Margin and TP / SL go, and PROTECT keeps its shield. The
- * table declares its seven columns; the head and rows still span them. */
+/* Under a 900 dock (a 1440 window and down) the margin's "of" line goes; the
+ * position value stays in the cell's title. */
+@container (max-width: 900px) {
+  .lit-positions .lit-position-margin > small { display: none; }
+}
+
+/* Under an 820 dock (a 1280 window) the figures need PROTECT's room: it keeps
+ * its shield, its word still its name. */
+@container (max-width: 820px) {
+  .lit-positions .lit-row-key__word { display: none; }
+}
+
+/* Under a 760 dock: Margin and TP / SL go (PROTECT has kept only its shield
+ * since 820). The table declares its seven columns; the head and rows still
+ * span them. */
 @container (max-width: 760px) {
   .lit-account-table.lit-positions {
     min-width: 0;
     grid-template-columns: minmax(120px, 1.4fr) repeat(4, minmax(0, 1fr)) minmax(84px, 1fr) auto;
   }
   .lit-positions :is(.lit-account-columns, .lit-account-row) > :is(:nth-child(6), :nth-child(8)) { display: none; }
-  .lit-positions .lit-row-key__word { display: none; }
   /* The tabs and the row's end keep one row, as the plate draws it at a
    * 1000 window: REFRESH is a 40 icon cell, its word still its name, and
    * the tabs close up to 12 at their sides. */
