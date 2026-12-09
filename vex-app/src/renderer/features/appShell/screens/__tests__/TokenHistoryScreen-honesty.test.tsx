@@ -18,7 +18,7 @@
  *     unknown-provenance value keeps the hyphen even when a value string is
  *     present - never a blind base-unit format;
  *   - USD provenance (C35): an `"estimated"` figure renders with an explicit
- *     `~ ... est.` marker and a `"recorded"` one renders bare, and neither leg
+ *     "about $X" and a `"recorded"` one renders bare, and neither leg
  *     having a value omits the figure entirely rather than fabricating $0.00.
  *
  * `useTokenHistoryInfinite` is mocked - this suite owns display rules, not
@@ -207,7 +207,7 @@ describe("TokenHistoryScreen - agent_activity amount honesty (Codex final review
 });
 
 describe("TokenHistoryScreen - USD estimate provenance (Codex final review round 2 C35)", () => {
-  it("renders an agent_activity-sourced (estimated) valueUsd with an explicit ~... est. marker, never bare execution USD", () => {
+  it("renders an agent_activity-sourced (estimated) valueUsd as \"about $X\", never bare execution USD", () => {
     mockQuery([
       availablePage([
         swapEntry({
@@ -225,14 +225,16 @@ describe("TokenHistoryScreen - USD estimate provenance (Codex final review round
       ]),
     ]);
     mountScreen();
-    expect(screen.getByText(/~\$25\.10 est\./)).not.toBeNull();
+    expect(screen.getByText(/about \$25\.10/)).not.toBeNull();
+    expect(screen.queryByText(/~\$25\.10/)).toBeNull();
   });
 
-  it("keeps a recorded (legacy proj_activity) valueUsd bare, with no est. marker", () => {
+  it("keeps a recorded (legacy proj_activity) valueUsd bare, with no estimate word", () => {
     mockQuery([availablePage([swapEntry({ id: "a-1" })])]);
     mountScreen();
     expect(screen.getByText(/\$25\.10/)).not.toBeNull();
     expect(screen.queryByText(/est\./)).toBeNull();
+    expect(screen.queryByText(/about \$/)).toBeNull();
   });
 
   it("omits the USD figure entirely when neither leg has a value, regardless of provenance (never a fabricated $0.00)", () => {

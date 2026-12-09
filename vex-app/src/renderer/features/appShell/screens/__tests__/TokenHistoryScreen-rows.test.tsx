@@ -16,7 +16,7 @@
  *     refs → "TX 1", "TX 2" with "(i of n)" labels);
  *   - the USD primary figure carries `usdProvenance` (Codex final review
  *     round 2 finding 7 / contract C35): `"estimated"` renders with an
- *     explicit `~ ... est.` marker, `"recorded"` renders bare - never a
+ *     explicit "about $X", `"recorded"` renders bare - never a
  *     bare-execution-USD read on a quote-time estimate;
  *   - every row ends in a state word (the status chips are gone): a legacy
  *     capture reads "Recorded", a transfer its own status in sentence case;
@@ -310,18 +310,19 @@ describe("TokenHistoryScreen - entries", () => {
     expect(screen.queryByText("Status unknown")).toBeNull();
   });
 
-  it("marks an ESTIMATED bridge amount with ~ and an 'est.' tag (R14 - quoted amount never reads as executed)", () => {
+  it("says \"about\" on each leg of an ESTIMATED bridge amount (R14 - quoted amount never reads as executed)", () => {
     mockQuery([availablePage([bridgeEntry({ id: "b-est", status: "pending" })])]);
     mountScreen();
-    // Both legs (input + output) carry the ~ estimate prefix; a single trailing
-    // "est." marker labels the row's quoted amounts. The amount cell is the
-    // `truncate` span whose text is "<amount> <symbol-fallback>" (the fixture's
-    // token=null renders the "?" display fallback), so match by element.
+    // Both legs (input + output) read "about"; no "~" and no separate "est."
+    // tag. The amount cell is the `truncate` span whose text is "<amount>
+    // <symbol-fallback>" (the fixture's token=null renders the "?" display
+    // fallback), so match by element.
     const estCells = screen.getAllByText((_, el) =>
       el instanceof HTMLElement && el.classList.contains("truncate")
-      && /^~2\b/.test(el.textContent?.trim() ?? ""));
+      && /^about 2\b/.test(el.textContent?.trim() ?? ""));
     expect(estCells.length).toBe(2);
-    expect(screen.getByText("est.")).not.toBeNull();
+    expect(screen.queryByText("est.")).toBeNull();
+    expect(screen.queryByText(/~2/)).toBeNull();
   });
 
   it("renders an EXECUTED bridge amount bare - settled truth carries no estimate marker", () => {
@@ -340,6 +341,7 @@ describe("TokenHistoryScreen - entries", () => {
       && /^2\b/.test(el.textContent?.trim() ?? ""));
     expect(bareCells.length).toBe(2);
     expect(screen.queryByText(/~2/)).toBeNull();
+    expect(screen.queryByText(/about 2/)).toBeNull();
     expect(screen.queryByText("est.")).toBeNull();
   });
 
