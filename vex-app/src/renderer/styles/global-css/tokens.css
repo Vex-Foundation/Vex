@@ -314,6 +314,21 @@
   --vex-alias-border-l3: var(--vex-alias-rule-chosen);
   --vex-alias-border-l4: var(--vex-alias-rule-chosen);
   --vex-alias-border-input: var(--vex-alias-rule);
+  /* Cloud's edges and fills (SYSTEM.md parts 1 and 11, its styles.css):
+   * a divider uses the rule and a control uses the EDGE, white at 35%, which
+   * holds 3:1 on every ground (3.02:1 on the rail, the darkest; Cloud's code
+   * says 35% where SYSTEM.md says 34%). Under the pointer, open or chosen,
+   * the edge brightens to 58%. A line inside a box that already has an edge
+   * is the SOFT rule, 9%. The ring is Kimm's circle at rest (60%). The
+   * fills: a key at rest 5%, a chosen row 10% (flat, every place a chosen
+   * row shows), and a status tag's ground 12%. */
+  --vex-alias-rule-soft: rgba(255, 255, 255, 0.09);
+  --vex-alias-edge: rgba(255, 255, 255, 0.35);
+  --vex-alias-edge-hover: rgba(255, 255, 255, 0.58);
+  --vex-alias-ring: rgba(255, 255, 255, 0.6);
+  --vex-alias-fill-key: rgba(255, 255, 255, 0.05);
+  --vex-alias-fill-chosen: rgba(255, 255, 255, 0.1);
+  --vex-alias-tag: rgba(255, 255, 255, 0.12);
 
   /* Labels: the sheet's three inks, solid, never opacity-stacked: ink
    * 19.03:1, ink 2 11.14:1 and muted 5.69:1 on the ground. Caption is the
@@ -787,6 +802,13 @@
   --color-rule-chosen: var(--vex-alias-rule-chosen);
   --color-rule-ink: var(--vex-alias-rule-ink);
   --color-rule-photo: var(--vex-alias-rule-photo);
+  --color-rule-soft: var(--vex-alias-rule-soft);
+  --color-edge: var(--vex-alias-edge);
+  --color-edge-hover: var(--vex-alias-edge-hover);
+  --color-kimm-ring: var(--vex-alias-ring);
+  --color-fill-key: var(--vex-alias-fill-key);
+  --color-fill-chosen: var(--vex-alias-fill-chosen);
+  --color-tag: var(--vex-alias-tag);
   --color-sky-rule: var(--vex-alias-sky-rule);
   --color-counter: var(--vex-alias-counter);
   --color-title: var(--vex-alias-title);
