@@ -130,6 +130,7 @@ export function ShellScreen({
   chapter,
   lead,
   action,
+  tag,
   width = "reading",
   fill,
   bar,
@@ -163,6 +164,11 @@ export function ShellScreen({
   readonly lead?: ReactNode;
   /** The page's one key, at the end of the lead's row, top aligned, 44 high. */
   readonly action?: ReactNode;
+  /**
+   * A muted word beside the visible title, in a tag ("Read-only" on Memory).
+   * Outside the h1, so the page's name stays its name alone.
+   */
+  readonly tag?: string;
   /**
    * The column: `reading` (760, the default) or `wide` (1100 with its
    * padding, for the money ledgers).
@@ -346,9 +352,20 @@ export function ShellScreen({
             header
           ) : titled ? (
             <div className="vex-pg-head" data-vex-page-head>
-              <h1 className="vex-pg-title" tabIndex={-1}>
-                {title}
-              </h1>
+              {tag === undefined ? (
+                <h1 className="vex-pg-title" tabIndex={-1}>
+                  {title}
+                </h1>
+              ) : (
+                <div className="vex-pg-name">
+                  <h1 className="vex-pg-title" tabIndex={-1}>
+                    {title}
+                  </h1>
+                  <span className="vex-pg-tag" data-vex-page-tag>
+                    {tag}
+                  </span>
+                </div>
+              )}
               {hasTop ? (
                 <div className="vex-pg-top">
                   {lead !== undefined && lead !== null ? <p className="vex-pg-lead">{lead}</p> : null}

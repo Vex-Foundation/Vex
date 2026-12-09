@@ -1123,12 +1123,6 @@
   padding-bottom: 28px;
   font-family: var(--font-sans);
 }
-.vex-needs-page__lead {
-  margin: 18px 0 0;
-  font-size: 14px;
-  line-height: 1.5;
-  color: var(--vex-alias-label-secondary);
-}
 .vex-needs-page__group-head {
   display: flex;
   align-items: center;

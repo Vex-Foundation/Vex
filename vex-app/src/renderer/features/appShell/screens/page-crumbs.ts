@@ -92,8 +92,8 @@ export function titleBarPageOf(route: ShellRoute): PageTitle | null {
     case "none":
       return null;
     case "memory":
-      // a register of what Vex has learned that offers no edit (the d3x-memory render)
-      return { name: "Memory", parents: [], sub: "Read-only" };
+      // Its "Read-only" tag stands in the page's own head (`MemoryScreen`).
+      return { name: "Memory", parents: [] };
     case "sessions":
       return { name: "Sessions", parents: [] };
     case "howItWorks":

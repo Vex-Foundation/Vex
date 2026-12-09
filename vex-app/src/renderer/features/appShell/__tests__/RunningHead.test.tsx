@@ -188,11 +188,11 @@ describe("the left cell", () => {
     expect(titleBarPageOf(assets)?.parents.map((parent) => parent.label)).toEqual(["Portfolio"]);
   });
 
-  it("marks the Memory page read-only beside its name, as the render draws it", () => {
+  it("leaves Memory's Read-only word to the page's own head", () => {
     useUiStore.setState({ shellRoute: { kind: "memory", origin: null } });
     renderHead("agent", SESSION);
-    expect(title()).toBe("MemoryRead-only");
-    expect(screen.getByText("Read-only").className).toBe("vex-tb-title__sub");
+    expect(title()).toBe("Memory");
+    expect(screen.queryByText("Read-only")).toBeNull();
   });
 
   it("opens its right cluster with the slot a page's own keys land in (Portfolio's refresh)", () => {

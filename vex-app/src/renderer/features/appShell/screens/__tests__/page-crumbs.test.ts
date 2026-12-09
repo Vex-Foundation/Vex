@@ -43,11 +43,10 @@ function history(returnTo: ShellRouteReturnTo): ShellRoute {
 describe("titleBarPageOf", () => {
   it("is null with no page open, and a top-level page has no parents", () => {
     expect(titleBarPageOf({ kind: "none" })).toBeNull();
-    // Memory is a read-only register: its muted word says so beside its name
+    // Memory's "Read-only" tag stands in the page's own head, not the crumb.
     expect(titleBarPageOf({ kind: "memory", origin: null })).toEqual({
       name: "Memory",
       parents: [],
-      sub: "Read-only",
     });
     for (const [kind, name] of [
       ["sessions", "Sessions"],

@@ -95,6 +95,38 @@
 .vex-ov[data-frame="h3"]:has(> .vex-pg-bar) .vex-pg-title {
   margin-top: 22px;
 }
+/* A muted word beside the title ("Read-only" on Memory): a tag, 22 high,
+ * caps 11 / 600 at the label tracking, ink 2 on the tag ground inside the
+ * rule. It sits on the title's baseline row, never inside the h1. */
+.vex-pg-name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 40px;
+}
+.vex-pg-name > .vex-pg-title {
+  margin-top: 0;
+}
+.vex-ov[data-frame="h3"]:has(> .vex-pg-bar) .vex-pg-name {
+  margin-top: 22px;
+}
+.vex-pg-tag {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-tag, transparent);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-secondary);
+}
 .vex-pg-top {
   display: flex;
   align-items: flex-start;

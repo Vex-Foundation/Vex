@@ -6,8 +6,8 @@
  * stand.
  *
  * In H3 (docs/design/H3-DESKTOP.md sections 1.9 and 4.9; no Memory plate) the
- * page follows the page frame: the header's title cell names the page, so the
- * page draws no head of its own (the h1 stays for assistive tech), and its
+ * page follows the page frame: the page draws its visible title with the
+ * "Read-only" tag beside it and the lead under it (`ShellScreen`), and its
  * card, its disclosure and each register list are H3 cells (`memory.css`).
  * Memory has no single refresh time (each register section reads on its
  * own), so the frame draws no tabs row rather than a stamp it cannot back.
@@ -46,8 +46,7 @@ export function MemoryScreen({
   readonly onClose: () => void;
 }): JSX.Element {
   return (
-    <ShellScreen title="Memory" origin={origin} onClose={onClose} chapter={null}>
-      <p className="vex-mem-lead">{MEMORY_LEAD}</p>
+    <ShellScreen title="Memory" origin={origin} onClose={onClose} lead={MEMORY_LEAD} tag="Read-only">
       <div className="vex-mem-page">
         <div className="vex-mem-g">
           <aside className="vex-mem-side" aria-label="About memory">

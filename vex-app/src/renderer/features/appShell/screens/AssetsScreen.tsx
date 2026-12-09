@@ -85,7 +85,6 @@ export function AssetsScreen({
       title={assetsPageTitle(scope, projectName)}
       origin={origin}
       onClose={onClose}
-      chapter={null}
       width="wide"
     >
       {/* The ledger column: the register never spans the full 4K window. */}

@@ -88,9 +88,9 @@ describe("page leads (C3-E-05, VEX Cloud's `.vx-pglead`)", () => {
     expect(rule(book, ".vex-pf-lead")).toContain("max-width: 760px;");
     expect(rule(book, '.vex-ov[data-frame="h3"] .vex-scan-lead')).toContain("max-width: 760px;");
     expect(rule(book, ".vex-mk__lead")).toContain("max-width: 760px;");
-    expect(rule(memory, ".vex-mem-lead")).toMatch(
-      /max-width: 760px;[\s\S]*font-size: 14px;[\s\S]*line-height: 1.5;[\s\S]*label-secondary/,
-    );
+    // Memory's, Watchlist's, Needs you's and Agent Scan's leads are the page head's.
+    expect(rule(book, ".vex-pg-lead")).toContain("max-width: 760px;");
+    expect(memory).not.toContain(".vex-mem-lead {");
   });
 
   it("on Portfolio, the sentence in ink 2 and what the total includes muted", () => {
