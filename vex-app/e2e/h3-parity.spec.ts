@@ -35,6 +35,8 @@
  * OUTPUT, under VEX_H3_DIR:
  *   <width>x<height>/<state>.png                 every state
  *   <width>x<height>/swap-waiting--vex-closed.png the card with Vex hidden
+ *   <width>x<height>/two-day-chat--model-menu.png the chat with the model menu open
+ *   <width>x<height>/two-day-chat--account-menu.png the chat with the account menu open
  *   approval-card.json                           the card boxes
  *
  * Run: VEX_H3_SHOTS=1 VEX_H3_DIR=/abs/out pnpm --dir vex-app exec playwright test --project h3-parity
@@ -50,13 +52,19 @@ const OUT_DIR = process.env.VEX_H3_DIR ?? "";
 /** The window's platform for the whole set; the harness's own (mac) unless set. */
 const OS = ["mac", "win", "linux"].find((os) => os === process.env.VEX_H3_OS) ?? null;
 
-/** The sizes the H3 contract is checked at: the proof plates and the window floor. */
+/**
+ * The sizes the H3 contract is checked at: the proof plates and the window
+ * floor, and the page column's widths from Phase B (1024, where her panel's
+ * room first stands, and 2560, where a page's column reaches its 1440 cap).
+ */
 const SIZES = [
   { width: 1440, height: 900 },
   { width: 1280, height: 800 },
   { width: 1366, height: 768 },
   { width: 1920, height: 1080 },
   { width: 1000, height: 720 },
+  { width: 1024, height: 768 },
+  { width: 2560, height: 1440 },
 ] as const;
 
 /** Every state but the bare shell, in the harness's own order (`states/index.ts`). */
@@ -69,6 +77,9 @@ const STATES = [
   // The question card in the composer's seat (an answer, not an approval).
   "ask-user",
   "filled",
+  // A settled chat over two days: day lines, the bubble alone, an answer's
+  // list and quote. Also taken with the model menu and the account menu open.
+  "two-day-chat",
   // A mission chat with its contract drafted: the next-step bar
   // (H3-DESKTOP.md section 5.10).
   "mission-ready",
@@ -107,6 +118,12 @@ const STATES = [
 const HARNESS_ONLY = ["settings", "memory"] as const;
 
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
+
+/** The chat captured again with each rising menu open (what stands behind it steps back). */
+const MENUS = [
+  { name: "model-menu", trigger: '[data-vex-area="composer-model-chip"]', open: '[data-vex-area="composer-model-menu"]' },
+  { name: "account-menu", trigger: '[data-vex-area="sidebar-profile"] button.vex-prof', open: '[role="menu"]' },
+] as const;
 
 interface Box {
   readonly x: number;
@@ -179,6 +196,18 @@ test.describe("H3 parity captures", () => {
       test(`${state} at ${sizeName(size)}`, async ({ page }) => {
         await open(page, size, `state=${state}`);
         await capture(page, size, state);
+        if (state === "two-day-chat") {
+          for (const menu of MENUS) {
+            await open(page, size, `state=${state}`);
+            const trigger = page.locator(menu.trigger).first();
+            // A menu whose key the frame folds away at this size is not taken.
+            if (!(await trigger.isVisible())) continue;
+            await trigger.click();
+            await page.locator(menu.open).first().waitFor({ state: "visible" });
+            await capture(page, size, `${state}--${menu.name}`);
+          }
+          return;
+        }
         if (state !== "swap-waiting") return;
         const vexAsOpened = await cardBox(page);
         await open(page, size, `state=${state}&vex=closed`);
