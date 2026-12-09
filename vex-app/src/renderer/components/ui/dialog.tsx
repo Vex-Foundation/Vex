@@ -435,10 +435,10 @@ export const DialogContent = forwardRef<HTMLDialogElement, DialogContentProps>(
           // currentTarget check above is reliable). A sheet is placed by
           // its owner instead.
           DIALOG_BOX_CLASS[size],
-          // H3 chrome: the card ground, square, the chosen rule (24%), no
+          // H3 chrome: the card ground, square, the 35% control edge, no
           // shadow. The flat scrim behind it rides the .vex-dialog class in
           // ui-primitives/overlays.css (native ::backdrop).
-          "vex-dialog border border-rule-chosen bg-surface-card p-0 text-ink-primary",
+          "vex-dialog border border-edge bg-surface-card p-0 text-ink-primary",
           "open:flex open:flex-col",
           className,
         )}

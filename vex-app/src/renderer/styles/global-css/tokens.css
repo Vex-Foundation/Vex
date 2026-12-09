@@ -316,7 +316,9 @@
   --vex-alias-border-l2: var(--vex-alias-rule);
   --vex-alias-border-l3: var(--vex-alias-rule-chosen);
   --vex-alias-border-l4: var(--vex-alias-rule-chosen);
-  --vex-alias-border-input: var(--vex-alias-rule);
+  /* A field (input, select, check box) wears the 40% control rule
+   * (Cloud's --vx-rule-control): a control, never read as a divider. */
+  --vex-alias-border-input: var(--vex-alias-rule-control);
   /* Cloud's edges and fills (SYSTEM.md parts 1 and 11, its styles.css):
    * a divider uses the rule and a control uses the EDGE, white at 35%, which
    * holds 3:1 on every ground (3.02:1 on the rail, the darkest; Cloud's code

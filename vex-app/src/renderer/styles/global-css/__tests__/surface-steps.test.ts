@@ -99,6 +99,8 @@ describe("the H3 surface steps", () => {
     expect(value(room, "--vex-alias-rule-chosen")).toBe("rgba(255, 255, 255, 0.24)");
     expect(value(room, "--vex-alias-border-l3")).toBe("var(--vex-alias-rule-chosen)");
     expect(value(room, "--vex-alias-border-l4")).toBe("var(--vex-alias-rule-chosen)");
+    // A field wears the 40% control rule, never the divider.
+    expect(value(room, "--vex-alias-border-input")).toBe("var(--vex-alias-rule-control)");
     expect(block("@theme inline")).toContain("--color-rule-chosen: var(--vex-alias-rule-chosen);");
   });
 
