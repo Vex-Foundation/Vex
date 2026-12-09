@@ -224,7 +224,7 @@ export function ComposerModelMenu({
           data-vex-area="composer-model-menu"
           // The R3 menu card: the field, one 1px ink rule, no shadow. Floats
           // upward over the transcript and never pushes layout.
-          className="absolute bottom-full left-0 z-30 mb-1 flex w-[min(30rem,calc(100vw-2rem))] flex-col border border-rule-ink bg-surface-field text-ink-primary"
+          className="absolute bottom-full left-0 z-30 mb-1 flex w-[min(30rem,calc(100vw-2rem))] flex-col border border-edge-hover bg-surface-field text-ink-primary"
         >
           <input
             ref={searchRef}

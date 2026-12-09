@@ -22,7 +22,8 @@
  * The menu is the Menu primitive's card (ui-primitives/menu.css); opened
  * upward from the cell it becomes the profile panel: 316 wide, 12 in from the
  * window's edge, its foot on the cell's top rule, the card ground (a menu
- * over the column, section 2.1) inside the 35% control edge, padding 6 0, rows of a
+ * over the column, section 2.1) inside the 58% edge of a rising menu (all
+ * four sides, Cloud's account menu), padding 6 0, rows of a
  * 20px icon column, a 14 title over a 12.5 muted line and a 12 muted
  * shortcut at the right. No shadow, no scale. It only fades, over the 150ms
  * base duration; the keyframe names stay because SidebarProfile closes the
@@ -165,7 +166,7 @@ html[data-still] .vex-prof__chev {
   width: 316px;
   max-width: calc(100vw - 24px);
   padding: 6px 0;
-  border: 1px solid var(--vex-alias-edge);
+  border: 1px solid var(--vex-alias-edge-hover);
   background: var(--vex-alias-bg-overlay);
 }
 .vex-profile-menu--panel .vex-menu-item {
@@ -218,4 +219,13 @@ html[data-still] .vex-prof__chev {
   .vex-profile-menu[data-state="closing"] {
     animation: none;
   }
+}
+
+/* A RISING MENU (Cloud's left.css): while the account menu is open, what
+ * stands behind it in the chats column steps back to 35%, so nothing its
+ * frame cuts reads as content: New chat, search, the nav, the chats head
+ * and list. The account cell is its own cell in the frame's bottom row, so
+ * the frame is asked. At once, with no fade (desktop's no page motion). */
+.vex-shell-frame:has(.vex-prof[aria-expanded="true"]) .vex-ls :is(.vex-ls-nrow--new, .vex-ls-nrow--search, .vex-ls-search, .vex-ls-find, .vex-ls-nav, .vex-ls-tabs, .vex-ls-chats, .vex-ls-sessions) {
+  opacity: 0.35;
 }

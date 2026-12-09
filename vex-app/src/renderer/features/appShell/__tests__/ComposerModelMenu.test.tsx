@@ -7,6 +7,9 @@
  * the conversation, keyboard picking, and closed while a turn runs.
  */
 
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ModelOptionDto } from "@shared/schemas/models.js";
@@ -77,6 +80,23 @@ describe("ComposerModelMenu", () => {
     openMenu(container);
     expect(screen.getAllByRole("option")).toHaveLength(4);
     expect(container.querySelector('[data-vex-area="composer-model-menu"]')?.className).toContain("bottom-full");
+    // A rising menu: framed on all four sides in the 58% edge, never ink.
+    const menuClass = container.querySelector('[data-vex-area="composer-model-menu"]')?.className ?? "";
+    expect(menuClass).toContain("border border-edge-hover");
+    expect(menuClass).not.toContain("border-rule-ink");
+  });
+
+  it("while the menu is open the welcome, the transcript and the strip step back to 35%, the money card never", () => {
+    const css = readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "styles", "global-css", "composer.css"),
+      "utf8",
+    );
+    const at = css.indexOf('[data-vex-area="session-panel"]:has([data-vex-area="composer-model-chip"][aria-expanded="true"])');
+    expect(at).toBeGreaterThan(-1);
+    const rule = css.slice(at, css.indexOf("}", at));
+    expect(rule).toContain('.vex-welcome, [data-vex-area="chat-transcript"], [data-vex-area="composer-strip"]');
+    expect(rule).toContain("opacity: 0.35;");
+    expect(rule).not.toMatch(/approval|transition/);
   });
 
   it("lists the default first with its tag, then vendor groups, with exact prices and the window", () => {

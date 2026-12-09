@@ -537,3 +537,16 @@ html[data-still] .vex-starter-grid {
 .vex-composer-send[data-vex-send-quiet]:hover:not(:disabled, [aria-disabled="true"]) .vex-composer-key__glyph {
   color: var(--vex-alias-label-primary);
 }
+
+/* ============================================================ *
+ *  A RISING MENU                                                *
+ * ============================================================ */
+
+/* Cloud's scrim for the model menu (its picker.css): while the menu is open,
+ * what stands behind it steps back to 35%, so the menu reads as the one
+ * thing in front: the welcome, the transcript and the strip's chips. The
+ * approvals region and the money card stay whole. At once, with no fade
+ * (desktop's no page motion). */
+[data-vex-area="session-panel"]:has([data-vex-area="composer-model-chip"][aria-expanded="true"]) :is(.vex-welcome, [data-vex-area="chat-transcript"], [data-vex-area="composer-strip"]) {
+  opacity: 0.35;
+}
