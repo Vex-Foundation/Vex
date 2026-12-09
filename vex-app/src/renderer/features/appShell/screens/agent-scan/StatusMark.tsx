@@ -30,6 +30,14 @@
  * set in caps by the sheet (section 2.3). Styles: `.vex-status-mark` in
  * `styles/global-css/book.css`, the square's drawings in
  * `ui-primitives/marks.css`.
+ *
+ * ON A PAGE TABLE (`tag`; Agent Scan's outcomes, Portfolio's activity rows)
+ * the word stands in an edged tag instead (Cloud's `.vx-sq-word`, SYSTEM.md
+ * part 7): the 12% tag ground, the rule edge, the word in ink (a failure's
+ * in the refusal ink), and no square: in a table the word carries the
+ * state. The transcript, the trace and the state row keep their squares,
+ * where the blink and the cross carry it (PD-03). `data-status` stays on
+ * the mark either way.
  */
 
 import type { JSX } from "react";
@@ -73,13 +81,23 @@ export function StatusMark({
   status,
   word,
   title,
+  tag = false,
 }: {
   readonly status: StatusFamily;
   /** The state in words; required, a square never stands alone. */
   readonly word: string;
   /** The full statement behind the word, when the row has one. */
   readonly title?: string;
+  /** A page table's row: the word in an edged tag, with no square. */
+  readonly tag?: boolean;
 }): JSX.Element {
+  if (tag) {
+    return (
+      <span className="vex-status-mark vex-status-tag" data-status={status} title={title}>
+        <span className="vex-status-mark__w">{word}</span>
+      </span>
+    );
+  }
   return (
     <span className="vex-status-mark" data-status={status} title={title}>
       <StateSquare state={STATUS_FAMILY_SQUARE[status]} size={6} className="vex-status-mark__sq" />
