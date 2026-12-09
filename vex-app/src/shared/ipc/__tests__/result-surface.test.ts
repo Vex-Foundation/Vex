@@ -172,6 +172,8 @@ describe("result barrel surface", () => {
       // The user's own wallpaper: a preference with a byte store behind it,
       // held apart from `images` because nothing downstream signs over it.
       "shellBackdrop",
+      // Save a picture: a routing label only, no new error code.
+      "pictures",
       // P3: a routing/ownership label only. `poolsLaunch` mints no error code
       // of its own — its refusals map onto codes that already exist, so the
       // VEX_ERROR_CODES pin above is deliberately unchanged.

@@ -126,6 +126,7 @@ export const VEX_DOMAINS = [
   "studio",
   "images",
   "shellBackdrop",
+  "pictures",
   "poolsLaunch",
   "vexCloud",
   "sessions",

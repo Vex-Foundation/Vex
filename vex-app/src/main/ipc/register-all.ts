@@ -83,6 +83,7 @@ import { registerSessionPlanHandlers } from "./sessions/plan.js";
 import { registerSecretsHandlers } from "./secrets.js";
 import { registerSettingsHandlers } from "./settings.js";
 import { registerShellBackdropHandlers } from "./shell-backdrop.js";
+import { registerPicturesHandlers } from "./pictures.js";
 import { registerSupportHandler } from "./support.js";
 import { registerSystemHandlers } from "./system.js";
 import { registerFunnelHandler, registerTelemetryHandler } from "./telemetry.js";
@@ -306,6 +307,9 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   // app-protocol URL the bytes are served from. Pointer of record:
   // `preferences.json` (`shell.backdrop`).
   teardowns.push(...registerShellBackdropHandlers());
+  // Save a picture the renderer drew (the PnL card): main decodes the bytes,
+  // owns the save dialog and writes only the path the user picked there.
+  teardowns.push(...registerPicturesHandlers());
   teardowns.push(registerTelemetryHandler());
   teardowns.push(registerFunnelHandler());
   teardowns.push(registerSupportHandler());

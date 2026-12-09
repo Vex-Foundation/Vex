@@ -113,6 +113,10 @@ describe("CH / EV channel constants", () => {
     expect(CH.sessions.exportMarkdown).toBe("vex:sessions:exportMarkdown");
   });
 
+  it("names the one picture channel, which takes bytes and a name and never a path", () => {
+    expect(CH.pictures).toEqual({ save: "vex:pictures:save" });
+  });
+
   it("ships the Vex Studio surface with its canonical names (B0, B1.6)", () => {
     expect(CH.studio.hostStatus).toBe("vex:studio:hostStatus");
     expect(EV.studio.hostStatus).toBe("vex:event:studio:hostStatus");
