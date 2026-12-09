@@ -31,6 +31,7 @@ vi.mock("../../TranscriptMessage.js", () => ({
 function row(
   id: number,
   variant: TranscriptEntry["variant"],
+  createdAt = "2026-08-05T10:00:00.000Z",
 ): TranscriptEntry {
   return {
     id,
@@ -38,7 +39,7 @@ function row(
     role: variant === "user" ? "user" : "assistant",
     kind: "text",
     content: `row-${id}`,
-    createdAt: "2026-08-05T10:00:00.000Z",
+    createdAt,
     toolCallId: null,
     toolName: null,
     toolCalls: null,
@@ -163,24 +164,67 @@ describe("TranscriptRows - the animation must not sit on the anchored element", 
   });
 
   it("keeps the flow rhythm on the row element, where layout belongs", () => {
-    // VEX Cloud's 6 / 12 / 16 (`flowRhythm.ts`): the row carries its gap. The
-    // first row under the day line stands 6 under it; Vex's answer 12 under
-    // the person's message; their next message 12 under her answer.
+    // VEX Cloud's 6 / 12 / 16 (`flowRhythm.ts`): the row carries its gap. In
+    // a one-day chat the first row stands at the top with no day line; Vex's
+    // answer 12 under the person's message; their next message 12 under her
+    // answer.
     const { container } = renderRows(
       [row(1, "user"), row(2, "assistant"), row(3, "user")],
       new Set(),
     );
-    expect(entry(container, 1).getAttribute("data-vex-gap")).toBe("6");
+    expect(entry(container, 1).getAttribute("data-vex-gap")).toBe("0");
     expect(entry(container, 2).getAttribute("data-vex-gap")).toBe("12");
     expect(entry(container, 3).getAttribute("data-vex-gap")).toBe("12");
     expect(entry(container, 1).className).not.toContain("mt-1");
-    expect(container.querySelector("[data-vex-day-separator]")?.getAttribute("data-vex-gap")).toBe("0");
+    expect(container.querySelector("[data-vex-day-separator]")).toBeNull();
+  });
+
+  it("stands the first row 6 under its day line in a chat that spans two days", () => {
+    const { container } = renderRows(
+      [row(1, "user", "2026-08-04T10:00:00"), row(2, "assistant", "2026-08-05T10:00:00")],
+      new Set(),
+    );
+    const lines = container.querySelectorAll("[data-vex-day-separator]");
+    expect(lines[0]?.getAttribute("data-vex-gap")).toBe("0");
+    expect(entry(container, 1).getAttribute("data-vex-gap")).toBe("6");
   });
 });
 
 describe("TranscriptRows - the day line", () => {
+  it("draws none in a chat held in one day, however many rows", () => {
+    const { container } = renderRows(
+      [
+        row(1, "user", "2026-08-05T09:00:00"),
+        row(2, "assistant", "2026-08-05T09:01:00"),
+        row(3, "user", "2026-08-05T22:30:00"),
+      ],
+      new Set([1, 2, 3]),
+    );
+    expect(container.querySelector("[data-vex-day-separator]")).toBeNull();
+  });
+
+  it("in a chat that spans two days, draws one over the first row and one at the change", () => {
+    const { container } = renderRows(
+      [
+        row(1, "user", "2026-08-04T21:00:00"),
+        row(2, "assistant", "2026-08-04T21:01:00"),
+        row(3, "user", "2026-08-05T08:00:00"),
+        row(4, "assistant", "2026-08-05T08:01:00"),
+      ],
+      new Set([1, 2, 3, 4]),
+    );
+    const lines = container.querySelectorAll("[data-vex-day-separator]");
+    expect(lines).toHaveLength(2);
+    // Each stands right above the row that opens its day.
+    expect(lines[0]?.nextElementSibling).toBe(entry(container, 1));
+    expect(lines[1]?.nextElementSibling).toBe(entry(container, 3));
+  });
+
   it("names the day in its own span between the two hairlines, caps 11 muted", () => {
-    const { container } = renderRows([row(1, "user")], new Set([1]));
+    const { container } = renderRows(
+      [row(1, "user", "2026-08-04T10:00:00"), row(2, "user", "2026-08-05T10:00:00")],
+      new Set([1, 2]),
+    );
     const line = container.querySelector("[data-vex-day-separator]");
     expect(line?.getAttribute("aria-hidden")).toBe("true");
     expect(line?.className).toBe("vex-day");

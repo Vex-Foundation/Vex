@@ -21,6 +21,23 @@ export function crossesLocalDay(prevIso: string, nextIso: string): boolean {
   return startOfLocalDay(prev) !== startOfLocalDay(next);
 }
 
+/**
+ * True when the loaded conversation spans more than one LOCAL day: its first
+ * dated row (earlier pages included, as they are prepended) and its last
+ * fall on different days (VEX Cloud's `LiveThread` `dated`). A chat held in
+ * one day draws no day line at all. Unparseable stamps are skipped.
+ */
+export function spansLocalDays(rows: readonly { readonly createdAt: string }[]): boolean {
+  let first: string | undefined;
+  let last: string | undefined;
+  for (const row of rows) {
+    if (Number.isNaN(new Date(row.createdAt).getTime())) continue;
+    first ??= row.createdAt;
+    last = row.createdAt;
+  }
+  return first !== undefined && last !== undefined && crossesLocalDay(first, last);
+}
+
 const DAY_MS = 86_400_000;
 
 /**
