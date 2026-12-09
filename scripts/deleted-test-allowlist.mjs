@@ -31,9 +31,11 @@
  * collapse choreography and the rail glass tier) were consumed when PR #212
  * merged. The 28 R3 Minimal entries were consumed when PR #215 merged, and
  * the 20 Docker removal entries when PR #217 merged.
+ * The 22 desktop H3 revamp entries (K2's portrait engine and its tests, the R3
+ * header and sidebar controls, the greeting pools, the pixel prints and the
+ * night paper) were consumed when PR #232 merged (`1e07a9b2b`).
  */
-export const DELETED_TEST_ALLOWLIST = [
-];
+export const DELETED_TEST_ALLOWLIST = [];
 
 export const DELETED_TEST_ALLOWLIST_PATHS = new Set(
   DELETED_TEST_ALLOWLIST.map((entry) => entry.path),
