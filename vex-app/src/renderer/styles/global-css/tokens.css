@@ -289,15 +289,15 @@
   --vex-radius-bubble-corner: 18px;
   --vex-radius-bubble-corner-speaker: 4px;
   --vex-alias-composer: var(--vex-alias-field);
-  /* The chosen row and the row under the pointer (Cloud's
-   * --vx-chosen-row-rail): its fill fades from #1A1B1C at the row's left
-   * edge to transparent at its right, over whatever column it crosses. One
-   * of H3's two gradients (the other is Kimm's ground). */
-  --vex-alias-row-selected: linear-gradient(
-    90deg,
-    var(--color-h3-row),
-    transparent
-  );
+  /* The chosen row (Cloud's --vx-chosen-row-rail, now a flat
+   * --vx-fill-chosen, SYSTEM.md part 1): white at 10% over whatever column
+   * it crosses, so every chosen row, tab and menu row shows its state. A
+   * chosen place in a list adds a 2px ink bar on its left edge
+   * (`--vex-alias-chosen-bar`); a hovered row takes the 6% hover fill.
+   * Drawn as an image layer so it stacks over a ground (the account row's
+   * `--prof-sel`), as Cloud's rail does. */
+  --vex-alias-row-selected: linear-gradient(var(--vex-alias-fill-chosen), var(--vex-alias-fill-chosen));
+  --vex-alias-chosen-bar: inset 2px 0 0 var(--color-h3-ink);
 
   /* Rules: ALWAYS alpha so they compose over any surface, in the sheet's
    * white-rule idiom: `--rule`, white at 14% (Cloud's --vx-rule, raised from
@@ -406,11 +406,11 @@
   --vex-alias-title: var(--color-h3-ink);
   --vex-alias-focus: var(--color-white);
 
-  /* Interactive fills. A hover is white at 4% over the cell (the open Vex
-   * key's fold cell reads that much above the ground); a pressed or selected
+  /* Interactive fills. A hover is white at 6% over the cell (Cloud's
+   * --vx-fill-hover, a hovered row or cell); a pressed or selected
    * cell takes the open ground (the selected tab); a solid pressed segment
    * takes raised (a key cell). */
-  --vex-alias-interactive-hover: rgba(255, 255, 255, 0.04);
+  --vex-alias-interactive-hover: rgba(255, 255, 255, 0.06);
   --vex-alias-interactive-active: var(--color-h3-cell-open);
   --vex-alias-interactive-solid: var(--color-h3-raised);
   --vex-alias-interactive-danger: rgba(255, 255, 255, 0.06);

@@ -110,7 +110,7 @@
 }
 
 .vex-menu-item[data-selected] {
-  background: var(--vex-alias-interactive-active);
+  background: var(--vex-alias-fill-chosen);
 }
 
 .vex-menu-item:disabled {

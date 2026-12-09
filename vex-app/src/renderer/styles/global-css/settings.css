@@ -37,7 +37,8 @@
 }
 
 .vex-set {
-  /* H3's selected nav row: the one fill that fades (section 2.1). */
+  /* The chosen nav row: the flat 10% fill with the 2px ink bar (Cloud's
+   * settings.css); a hovered row the 6% hover fill. */
   --set-sel: var(--vex-alias-row-selected);
   display: grid;
   flex: 1 1 auto;
@@ -85,7 +86,7 @@
   color: var(--vex-alias-label-secondary);
 }
 .vex-set__item:hover {
-  background: var(--set-sel);
+  background: var(--vex-alias-interactive-hover);
   color: var(--vex-alias-label-primary);
 }
 .vex-set__item:hover .vex-set__icon {
@@ -121,6 +122,17 @@
   background: var(--set-sel);
   font-weight: 400;
   color: var(--vex-alias-accent-primary);
+}
+/* The 2px ink bar on the chosen row's left edge, drawn as a mark (this
+ * sheet draws no shadow). */
+.vex-set__item[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 2px;
+  background: var(--vex-alias-label-primary);
 }
 .vex-set__item[aria-current="page"] .vex-set__icon {
   color: var(--vex-alias-accent-primary);
