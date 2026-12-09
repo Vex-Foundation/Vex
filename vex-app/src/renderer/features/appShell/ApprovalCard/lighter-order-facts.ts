@@ -84,6 +84,23 @@ function orderRow(args: Args): string | null {
 }
 
 /**
+ * A plain decimal string with its whole part grouped by thousands
+ * ("64000.0" reads "64,000.0"); anything else (a signed exponent, words, an
+ * empty value) comes back unchanged. The decimals are never touched, so the
+ * row shows every digit the signed field holds; the folded signed fields keep
+ * the exact strings.
+ */
+export function groupDigits(value: string): string;
+export function groupDigits(value: string | null): string | null;
+export function groupDigits(value: string | null): string | null {
+  if (value === null) return null;
+  const match = /^(-?)(\d+)(\.\d+)?$/.exec(value);
+  if (match === null) return value;
+  const [, sign = "", whole = "", decimals = ""] = match;
+  return `${sign}${whole.replace(/\B(?=(\d{3})+(?!\d))/g, ",")}${decimals}`;
+}
+
+/**
  * The notional is a product of two signed integers, so it carries every
  * decimal of both; the row rounds it to cents and the exact string stays in
  * the folded signed fields.
@@ -91,7 +108,7 @@ function orderRow(args: Args): string | null {
 function roundedQuote(value: string | null): string | null {
   if (value === null) return null;
   const amount = Number(value);
-  return Number.isFinite(amount) ? `≈ ${amount.toFixed(2)}` : value;
+  return Number.isFinite(amount) ? `≈ ${groupDigits(amount.toFixed(2))}` : value;
 }
 
 function createRows(args: Args): LighterOrderFact[] {
@@ -101,8 +118,8 @@ function createRows(args: Args): LighterOrderFact[] {
   push(rows, "Action", joinParts([side === null ? null : capitalize(side), text(args.baseAmountDisplay), symbol], " "));
   push(rows, "Market", marketRow(symbol, args.marketType, args.environment));
   push(rows, "Order", orderRow(args));
-  push(rows, "Trigger", text(args.triggerPriceDisplay));
-  const price = text(args.priceDisplay);
+  push(rows, "Trigger", groupDigits(text(args.triggerPriceDisplay)));
+  const price = groupDigits(text(args.priceDisplay));
   push(rows, "Price", args.orderType === "market" && price !== null ? `Worst ${price}` : price);
   push(rows, "Notional", roundedQuote(text(args.notionalDisplay)));
   // An IOC order's timestamp is a stored reference, not a signed expiry; the
@@ -112,8 +129,8 @@ function createRows(args: Args): LighterOrderFact[] {
 }
 
 function legRow(trigger: unknown, bound: unknown): string | null {
-  const t = text(trigger);
-  const b = text(bound);
+  const t = groupDigits(text(trigger));
+  const b = groupDigits(text(bound));
   return joinParts([t === null ? null : `${t} trigger`, b === null ? null : `${b} bound`], " · ");
 }
 
