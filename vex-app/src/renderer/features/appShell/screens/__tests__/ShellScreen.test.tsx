@@ -69,7 +69,7 @@ function stubMatchMedia(matches: boolean): void {
 }
 
 describe("ShellScreen", () => {
-  it("opens as a titled region, not a modal dialog, with the serif head as its h1, and no crumb or close row", () => {
+  it("opens as a titled region, not a modal dialog, with its visible title as its h1, and no crumb or close row", () => {
     render(
       <ShellScreen title="Memory" origin={ORIGIN} onClose={vi.fn()}>
         <p>screen content</p>
@@ -360,6 +360,59 @@ describe("ShellScreen - the page chrome", () => {
       </ShellScreen>,
     );
     expect(screen.getByRole("region", { name: "Agent Scan" }).getAttribute("data-width")).toBe("wide");
+  });
+
+  it("draws its visible title, then the lead with the page's one key at the row's end", () => {
+    render(
+      <ShellScreen
+        title="Watchlist"
+        origin={null}
+        onClose={vi.fn()}
+        lead="Follow tokens and get told when a price moves."
+        action={<button type="button">Add token</button>}
+      >
+        <p>rows</p>
+      </ShellScreen>,
+    );
+    const region = screen.getByRole("region", { name: "Watchlist" });
+    expect(region.getAttribute("data-head")).toBe("title");
+    const heading = screen.getByRole("heading", { level: 1, name: "Watchlist" });
+    expect(heading.classList.contains("vex-pg-title")).toBe(true);
+    expect(heading.classList.contains("sr-only")).toBe(false);
+    expect(document.querySelector("[data-vex-chapter]")).toBeNull();
+    // Focus on open still lands on the h1.
+    expect(document.activeElement).toBe(heading);
+    const lead = screen.getByText("Follow tokens and get told when a price moves.");
+    expect(lead.tagName).toBe("P");
+    expect(lead.classList.contains("vex-pg-lead")).toBe(true);
+    // The key ends the lead's row, after the lead in reading order.
+    const row = lead.parentElement;
+    expect(row?.classList.contains("vex-pg-top")).toBe(true);
+    const key = screen.getByRole("button", { name: "Add token" });
+    expect(key.closest(".vex-pg-act")?.parentElement).toBe(row);
+    expect(row?.lastElementChild?.contains(key)).toBe(true);
+  });
+
+  it("draws no lead row for a page with neither a lead nor a key", () => {
+    render(
+      <ShellScreen title="Sessions" origin={null} onClose={vi.fn()}>
+        <p>register</p>
+      </ShellScreen>,
+    );
+    expect(screen.getByRole("heading", { level: 1, name: "Sessions" }).classList.contains("vex-pg-title")).toBe(true);
+    expect(document.querySelector(".vex-pg-top")).toBeNull();
+  });
+
+  it("keeps the serif head for a page that still asks for it", () => {
+    render(
+      <ShellScreen title="Memory" origin={null} onClose={vi.fn()} chapter="Memory" lead="ignored">
+        <p>notes</p>
+      </ShellScreen>,
+    );
+    const heading = screen.getByRole("heading", { level: 1, name: "Memory" });
+    expect(heading.getAttribute("data-vex-chapter")).not.toBeNull();
+    expect(screen.getByRole("region", { name: "Memory" }).getAttribute("data-head")).toBeNull();
+    expect(document.querySelector(".vex-pg-title")).toBeNull();
   });
 
   it("keeps an h1 for a page that draws no serif head", () => {

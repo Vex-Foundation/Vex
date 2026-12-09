@@ -48,6 +48,31 @@ describe("the page frame: width and the reading line (C3-E-03)", () => {
   });
 });
 
+describe("the page's head (VEX Cloud's `.vx-pgtitle` and `.vx-pglead`)", () => {
+  it("sets the title 28 / 1.2, 500, -0.012em in ink, 40 under the top and 22 under a tabs row", () => {
+    const title = rule(book, ".vex-pg-title");
+    expect(title).toContain("margin: 40px 0 0;");
+    expect(title).toContain("font-size: 28px;");
+    expect(title).toContain("font-weight: 500;");
+    expect(title).toContain("line-height: 1.2;");
+    expect(title).toContain("letter-spacing: -0.012em;");
+    expect(title).toContain("color: var(--vex-alias-label-primary);");
+    expect(rule(book, '.vex-ov[data-frame="h3"]:has(> .vex-pg-bar) .vex-pg-title')).toContain(
+      "margin-top: 22px;",
+    );
+    expect(rule(book, '.vex-ov[data-frame="h3"][data-width][data-head="title"]')).toContain(
+      "--vex-ov-top: 0px;",
+    );
+  });
+  it("sets the lead 15 / 1.5 in ink 2, at most 760, 12 under the title, and the key 44 high", () => {
+    const lead = rule(book, ".vex-pg-lead");
+    expect(lead).toMatch(/max-width: 760px;[\s\S]*font-size: 15px;\s*line-height: 1.5;/);
+    expect(lead).toContain("color: var(--vex-alias-label-secondary);");
+    expect(rule(book, ".vex-pg-top")).toMatch(/align-items: flex-start;[\s\S]*margin-top: 12px;/);
+    expect(rule(book, ".vex-pg-act > :is(button, a)")).toMatch(/height: 44px;\s*padding: 0 22px;/);
+  });
+});
+
 describe("the Board keeps the whole column (section 4.9)", () => {
   it("lifts the cap and the reading line for the board's grid", () => {
     expect(book).toMatch(

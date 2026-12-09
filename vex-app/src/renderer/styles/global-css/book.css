@@ -65,6 +65,66 @@
 .vex-ov[data-frame="h3"] h1[tabindex="-1"]:focus {
   outline: none;
 }
+/* THE PAGE'S HEAD (VEX Cloud's page kit, `page.css` `.vx-pgtitle`,
+ * `.vx-pgtop`, `.vx-pglead`, `.vx-pgtb`): the page's visible h1 at 28 / 1.2,
+ * 500, -0.012em in ink, 40 under the page's top or 22 under its tabs row,
+ * then 12 over the row of its lead (15 / 1.5, ink 2, at most 760) and its
+ * one key, top aligned at the row's end, 44 high. 24 under the head, the
+ * page's first block. The head zooms with the body (it stands in the
+ * scroller). The scroller's own top inset gives way to the title's. */
+.vex-ov[data-frame="h3"][data-width][data-head="title"] {
+  --vex-ov-top: 0px;
+}
+.vex-pg-head {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  min-width: 0;
+  margin-bottom: 24px;
+}
+.vex-pg-title {
+  margin: 40px 0 0;
+  font-family: var(--font-sans);
+  font-size: 28px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.012em;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-primary);
+}
+.vex-ov[data-frame="h3"]:has(> .vex-pg-bar) .vex-pg-title {
+  margin-top: 22px;
+}
+.vex-pg-top {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+  margin-top: 12px;
+}
+.vex-pg-lead {
+  flex: 1;
+  min-width: 0;
+  max-width: 760px;
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 15px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-pg-act {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-left: auto;
+}
+.vex-pg-act > :is(button, a) {
+  height: 44px;
+  padding: 0 22px;
+}
 /* The row stands above the scroller: the sheet's one grid row becomes two. */
 .vex-ov[data-frame="h3"]:has(> .vex-pg-bar) {
   grid-template-rows: auto minmax(0, 1fr);

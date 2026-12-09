@@ -9,9 +9,13 @@
  * itself draws no crumb and no close row, so its content starts right under
  * the title bar, as the design draws it.
  *
- *   - The title: the serif page head (`chapter`, Memory and the like), a
- *     custom head (`header`, the token history's mark and name), or, when a
- *     page draws neither, a visually hidden h1 so every page still has one.
+ *   - The title: by default the page's visible head (VEX Cloud's page kit,
+ *     `page.css` `.vx-pgtitle` and `.vx-pglead`): the h1 at 28 in ink, then
+ *     its row of the lead (`lead`, 15, ink 2, at most 760) and the page's
+ *     one key at its end (`action`). The serif page head (`chapter`) stays
+ *     for a page that asks for it, a custom head (`header`, the token
+ *     history's mark and name) replaces both, and `chapter={null}` keeps a
+ *     visually hidden h1 so every page still has one.
  *   - A page is a labelled region of the shell, never a modal dialog
  *     (docs/design/H3-DESKTOP.md section 1.9; VEX Cloud's `PageBody`): the
  *     side columns stay live beside it, so nothing about it is modal. It is
@@ -124,6 +128,8 @@ export function ShellScreen({
   onClose,
   header,
   chapter,
+  lead,
+  action,
   width = "reading",
   fill,
   bar,
@@ -145,11 +151,18 @@ export function ShellScreen({
    */
   readonly header?: ReactNode;
   /**
-   * The serif page head over the body, the page's h1. Defaults to `title`
-   * and is absent when a custom `header` is given; `null` draws none (the h1
-   * then stays, for assistive tech only).
+   * The serif page head over the body, the page's h1, for a page that asks
+   * for it. Absent (the default), the page draws its visible title head
+   * instead; `null` draws none (the h1 then stays, for assistive tech only).
    */
   readonly chapter?: string | null;
+  /**
+   * The page's lead under its visible title (15, ink 2, at most 760): only
+   * drawn with the default head (no `header`, no `chapter`).
+   */
+  readonly lead?: ReactNode;
+  /** The page's one key, at the end of the lead's row, top aligned, 44 high. */
+  readonly action?: ReactNode;
   /**
    * The column: `reading` (760, the default) or `wide` (1100 with its
    * padding, for the money ledgers).
@@ -262,7 +275,9 @@ export function ShellScreen({
     (heading ?? root).focus({ preventScroll: true });
   }, []);
 
-  const chapterText = chapter === undefined ? (header === undefined ? title : null) : chapter;
+  // The default head: the visible title, with its lead and key.
+  const titled = header === undefined && chapter === undefined;
+  const hasTop = (lead !== undefined && lead !== null) || (action !== undefined && action !== null);
 
   return (
     <motion.section
@@ -273,6 +288,7 @@ export function ShellScreen({
       data-vex-area="shell-screen"
       data-width={width}
       data-frame="h3"
+      data-head={titled ? "title" : undefined}
       // Morph contract pinned by ShellScreen.test.tsx: which start/end frame
       // the FLIP uses ("trigger" | "center" | "reduced" for the instant path).
       data-vex-morph={reduced ? "reduced" : origin !== null ? "trigger" : "center"}
@@ -328,9 +344,23 @@ export function ShellScreen({
         <div className="vex-ov__body">
           {header !== undefined ? (
             header
-          ) : chapterText !== null ? (
+          ) : titled ? (
+            <div className="vex-pg-head" data-vex-page-head>
+              <h1 className="vex-pg-title" tabIndex={-1}>
+                {title}
+              </h1>
+              {hasTop ? (
+                <div className="vex-pg-top">
+                  {lead !== undefined && lead !== null ? <p className="vex-pg-lead">{lead}</p> : null}
+                  {action !== undefined && action !== null ? (
+                    <div className="vex-pg-act">{action}</div>
+                  ) : null}
+                </div>
+              ) : null}
+            </div>
+          ) : chapter !== null ? (
             <h1 className="vex-ov__chapter" data-vex-chapter tabIndex={-1}>
-              {chapterText}
+              {chapter}
             </h1>
           ) : (
             <h1 className="sr-only" tabIndex={-1}>
