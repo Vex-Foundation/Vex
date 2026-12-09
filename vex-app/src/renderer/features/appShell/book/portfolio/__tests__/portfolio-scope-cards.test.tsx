@@ -479,17 +479,17 @@ describe("BalancesCard scope input", () => {
 });
 
 describe("WalletsCard", () => {
-  it("renders one identity row per inventory wallet, each family's first marked Primary", async () => {
+  it("renders one identity row per inventory wallet, Primary only where a family holds two", async () => {
     listAvailableMock.mockResolvedValue(inventory([EVM_WALLET], [SOL_WALLET]));
     readMock.mockResolvedValue(ok(portfolio()));
     renderWith(<WalletsCard scope={{ kind: "global" }} />);
 
     await screen.findByText("Main");
-    // Both family firsts wear the muted word (the labeled EVM row and the
-    // unlabeled Solana row, which falls back to the terse family caption).
-    expect(screen.getAllByText(/Primary/)).toHaveLength(2);
-    expect(cellsOf(rowContaining("Main"))[0]).toBe("Main · Primary");
-    expect(cellsOf(rowContaining("SOL"))[0]).toBe("SOL · Primary");
+    // One wallet per family: there is nothing to tell apart, so neither the
+    // EVM row nor the Solana row says Primary.
+    expect(screen.queryAllByText(/Primary/)).toHaveLength(0);
+    expect(cellsOf(rowContaining("Main"))[0]).toBe("Main");
+    expect(cellsOf(rowContaining("SOL"))[0]).toBe("SOL");
     expect(
       [...document.querySelectorAll("thead th")].map((th) => th.textContent),
     ).toEqual(["Wallet", "Address", "Value", "Actions"]);
@@ -742,7 +742,8 @@ describe("the page scope model", () => {
     expect(options[1]?.detail).toBe("Primary");
     expect(options[1]?.title).toBe(EVM_WALLET.address);
     expect(options[2]?.detail).toBe("0x2222…2222");
-    expect(options[3]?.detail).toBe("Primary");
+    // The sole Solana wallet has no other to be told apart from.
+    expect(options[3]?.detail).toBeNull();
     // Each chip's scope is the read it stands for.
     expect(options[0]?.scope).toEqual({ kind: "global" });
     expect(options[1]?.scope).toEqual({ kind: "wallet", wallet: EVM_WALLET });
@@ -766,6 +767,8 @@ describe("the page scope model", () => {
       "wallet:evm-1",
       "wallet:sol-1",
     ]);
+    // An EVM and a Solana wallet: one per family, so neither says Primary.
+    expect(two.map((option) => option.detail)).not.toContain("Primary");
   });
 
   it("offers a context chip only for the context the shell holds", () => {
