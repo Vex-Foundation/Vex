@@ -273,11 +273,11 @@ describe("the nav", () => {
  */
 function stubWindowHeight(initial: number): { readonly resize: (height: number) => void; readonly restore: () => void } {
   let height = initial;
-  const queries: { readonly max: number; readonly listeners: Set<() => void> }[] = [];
+  const queries: { readonly max: number; readonly listeners: Set<EventListenerOrEventListenerObject> }[] = [];
   const original = window.matchMedia;
   window.matchMedia = (query: string): MediaQueryList => {
     const max = Number(/max-height:\s*(\d+)px/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY);
-    const entry = { max, listeners: new Set<() => void>() };
+    const entry = { max, listeners: new Set<EventListenerOrEventListenerObject>() };
     queries.push(entry);
     const list: MediaQueryList = {
       get matches() {
@@ -287,11 +287,11 @@ function stubWindowHeight(initial: number): { readonly resize: (height: number) 
       onchange: null,
       addListener: () => undefined,
       removeListener: () => undefined,
-      addEventListener: (_type: string, listener: () => void) => {
-        entry.listeners.add(listener);
+      addEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
+        if (listener !== null) entry.listeners.add(listener);
       },
-      removeEventListener: (_type: string, listener: () => void) => {
-        entry.listeners.delete(listener);
+      removeEventListener: (_type: string, listener: EventListenerOrEventListenerObject | null) => {
+        if (listener !== null) entry.listeners.delete(listener);
       },
       dispatchEvent: () => false,
     };
@@ -301,7 +301,13 @@ function stubWindowHeight(initial: number): { readonly resize: (height: number) 
     resize: (next) => {
       height = next;
       act(() => {
-        for (const entry of queries) for (const listener of entry.listeners) listener();
+        for (const entry of queries) {
+          for (const listener of entry.listeners) {
+            const change = new Event("change");
+            if (typeof listener === "function") listener(change);
+            else listener.handleEvent(change);
+          }
+        }
       });
     },
     restore: () => {
