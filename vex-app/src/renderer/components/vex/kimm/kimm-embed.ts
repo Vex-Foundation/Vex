@@ -15,6 +15,9 @@
  * the production CSP keeps `script-src 'self'` alone. Desktop adds the lock screen's lively mode (`lively`, `KIMM_LIVELY`:
  * the rig's livelier idle and a 30 fps cap), eases her gaze home when the pointer leaves the window, and pauses her
  * model's own update with the render ticker.
+ *
+ * PHASE B, B4 (Cloud's D26, D39): `mirror()` draws each frame she renders into a circle's 2D canvas, framed for that
+ * circle, so her header circle shows her alive while one model renders.
  */
 import { fitKimm, KM, type KimmFitOptions } from "./kimm-fit.js";
 import type { KimmEvent, KimmLiveMood } from "./kimm-live-moods.js";
@@ -40,6 +43,9 @@ interface PixiRenderer {
   readonly resolution: number;
   readonly gl?: WebGLRenderingContext;
   resize(width: number, height: number): void;
+  /** PIXI 6's renderer is an event emitter; `postrender` follows every frame it draws. */
+  on?(event: "postrender", fn: () => void): void;
+  off?(event: "postrender", fn: () => void): void;
 }
 interface PixiApp {
   readonly ticker: PixiTicker;
@@ -132,6 +138,12 @@ export interface KimmEmbed {
   readonly awake: boolean;
   /** Desktop's lively mode on or off: the rig's (`KIMM_LIVELY`) and the ticker cap (30 fps on, none off). */
   lively(on: boolean): void;
+  /**
+   * Draws her, framed by `fit` for the target's own box, into a 2D canvas after every frame she renders (and once at
+   * once), until the returned function is called. A target with no box (not displayed) is skipped. While any mirror
+   * stands she renders even when her own box is out of view (the circle mirrors only while it is in view).
+   */
+  mirror(target: HTMLCanvasElement, fit: () => KimmFitOptions): () => void;
   /** Desktop's lock screen: a reaction to a typed signal (`KIMM_REACT`); `at` is a point, never an element. */
   react(signal: KimmReaction, at?: { readonly x: number; readonly y: number }): void;
   /** The pointer rests over her panel (a smile at rest, and a head tilt when lively). */
@@ -186,6 +198,8 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
   let zoom = 1;
   let sleepNow = 0;
   let blinkNow = 1;
+  /* PHASE B: her circles' mirrors */
+  const mirrors = new Map<HTMLCanvasElement, () => KimmFitOptions>();
   const place = () => {
     if (!model) return;
     model.scale.set(fitS * zoom);
@@ -275,7 +289,7 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
      ticker, so a hidden window or a sleeping figure spends nothing on her. */
   const sync = () => {
     if (!app || o.manual) return;
-    const run = !asleep && visible && !document.hidden;
+    const run = !asleep && (visible || mirrors.size > 0) && !document.hidden;
     if (run && !app.ticker.started) {
       if (model) model.autoUpdate = true;
       app.ticker.start();
@@ -290,6 +304,31 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
     const fps = lively ? KIMM_LIVELY.fps : 0;
     if (app) app.ticker.maxFPS = fps;
     if (shared) shared.maxFPS = fps;
+  };
+  /* PHASE B (Cloud's `drawMirrors`): each mirror frames her as its own fit would in its own box. A model point p
+     stands at x + s * p in this canvas and at m.x + m.s * p in the mirror, so the mirror's box maps back to one
+     rectangle of this frame. */
+  const drawMirrors = () => {
+    if (!model || !app || !canvas) return;
+    const r = app.renderer.resolution;
+    const s = fitS * zoom;
+    for (const [target, fitOf] of mirrors) {
+      const w = target.clientWidth;
+      const h = target.clientHeight;
+      if (!w || !h) continue;
+      const pw = Math.round(w * r);
+      const ph = Math.round(h * r);
+      if (target.width !== pw || target.height !== ph) {
+        target.width = pw;
+        target.height = ph;
+      }
+      const ctx = target.getContext("2d");
+      if (!ctx) continue;
+      const m = fitKimm(w, h, fitOf());
+      const k = s / m.s;
+      ctx.clearRect(0, 0, pw, ph);
+      ctx.drawImage(canvas, (model.x - k * m.x) * r, (y0 - k * m.y) * r, k * w * r, k * h * r, 0, 0, pw, ph);
+    }
   };
   const onAway = (event: Event) => {
     if (event.type === "blur" || (event as PointerEvent).relatedTarget === null) rig.pointerAway();
@@ -389,6 +428,7 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
       window.addEventListener("pointerout", onAway, { passive: true });
       window.addEventListener("blur", onAway);
       cap();
+      app.renderer.on?.("postrender", drawMirrors);
       canvas.addEventListener("pointerenter", onEnter);
       canvas.addEventListener("pointerleave", onLeave);
       if (o.poke !== false) canvas.addEventListener("click", onPoke);
@@ -413,7 +453,9 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
     document.removeEventListener("visibilitychange", sync);
     if (lively && shared) shared.maxFPS = 0;
     shared = null;
+    mirrors.clear();
     if (app) {
+      app.renderer.off?.("postrender", drawMirrors);
       const gl = app.renderer.gl;
       /* the model's textures (three 4096 squares, about 160 MB of GPU memory) go with the stage */
       app.destroy(false, { children: true, texture: true, baseTexture: true });
@@ -460,6 +502,19 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
       if (ready) rig.react(signal, at);
     },
     hover: (on) => rig.hover(on),
+    mirror: (target, fitOf) => {
+      mirrors.set(target, fitOf);
+      /* drawn once at once, so a circle shows her frame before the next tick: a stopped ticker renders a frame (its
+         postrender draws the mirrors while the drawing buffer still holds it) */
+      if (app && !app.ticker.started) app.render();
+      else drawMirrors();
+      sync();
+      return () => {
+        if (mirrors.get(target) !== fitOf) return;
+        mirrors.delete(target);
+        sync();
+      };
+    },
     lively: (on) => {
       if (on === lively) return;
       lively = on;

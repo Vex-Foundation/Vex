@@ -22,7 +22,7 @@
 import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from "react";
 import { useStillFrame } from "../../../lib/motion/use-still-frame.js";
 import type { KimmMood } from "./kimm-assets.js";
-import { kimmSeatFit, type KimmSeat } from "./kimm-fit.js";
+import { circleBandOf, circleFitOptions, kimmSeatFit, type KimmFitOptions, type KimmSeat } from "./kimm-fit.js";
 import { kimmGateReasons, readKimmDevice } from "./kimm-gates.js";
 import type { KimmLiveStatus } from "./kimm-live.js";
 import { KimmLiveStageContext, sharedKimmLiveStage, type KimmLiveSeat } from "./kimm-live-stage.js";
@@ -65,7 +65,7 @@ export function kimmLockFieldPoint(panel: DOMRect, windowWidth: number, windowHe
 const SEAT_FITS = { lock: kimmSeatFit("lock"), card: kimmSeatFit("card") } as const;
 
 /** Whether the device gate lets her stand live, read once in an effect (never during render). */
-function useDevicePasses(): boolean {
+export function useDevicePasses(): boolean {
   const [passes, setPasses] = useState(false);
   useEffect(() => {
     try {
@@ -167,4 +167,43 @@ export function useKimmLive(layerRef: RefObject<HTMLDivElement | null>, options:
     seatRef.current?.react(signal, at);
   }, []);
   return useMemo(() => ({ view, react }), [view, react]);
+}
+
+/**
+ * HER CIRCLE'S MIRROR (Phase B, B4; VEX Cloud's `kimm-face.tsx` `CircleSeat`, PLAN D26, D48). A circle never loads
+ * her: it draws the frame the one model renders (`KimmLiveStage.mirror`) into its own canvas, framed hair to chin for
+ * its mood (`circleFitOptions`), and its chip stands until she is live there.
+ *
+ * `still` where the circle may not mirror (`enabled` off), under reduced motion or Save-Data (`useStillFrame`, read
+ * live) and on a device the gate refuses; `live` while her model is live and a seat holds it (her panel or the lock
+ * screen); `idle` otherwise (loading, refused by the GPU, failed, or no seat), where her chip stands.
+ */
+export type KimmMirrorView = "still" | "idle" | "live";
+
+export function useKimmMirror(
+  canvasRef: RefObject<HTMLCanvasElement | null>,
+  options: { readonly mood: KimmMood; readonly enabled: boolean },
+): KimmMirrorView {
+  const provided = useContext(KimmLiveStageContext);
+  const stage = useMemo(() => provided ?? sharedKimmLiveStage(), [provided]);
+  const still = useStillFrame();
+  const devicePasses = useDevicePasses();
+  const allowed = options.enabled && !still && devicePasses;
+  const moodRef = useRef(options.mood);
+  useEffect(() => {
+    moodRef.current = options.mood;
+  }, [options.mood]);
+  const live = useSyncExternalStore(stage.subscribe, () => stage.status === "live", () => false);
+  const seated = useSyncExternalStore(stage.subscribe, () => stage.seated, () => false);
+  const drawing = allowed && live && seated;
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!drawing || canvas === null) return undefined;
+    const fit = (): KimmFitOptions => circleFitOptions(circleBandOf(moodRef.current));
+    return stage.mirror(canvas, fit);
+  }, [drawing, stage, canvasRef]);
+
+  if (!allowed) return "still";
+  return drawing ? "live" : "idle";
 }

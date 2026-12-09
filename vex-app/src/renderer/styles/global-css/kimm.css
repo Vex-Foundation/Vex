@@ -110,12 +110,37 @@
   max-width: none;
   user-select: none;
 }
+/* Her live frame (B4; Cloud's `.vx-kimm-mirror`): the circle's own canvas,
+ * drawn from the one model while she is live and seen. It fades in over her
+ * chip as the chip fades out, 900ms, opacity only
+ * (`--vex-duration-kimm-in`, MOTION-POLICY.md); anywhere she is not live
+ * there, her chip stands. Held stays dimmed on the live frame too (below). */
+.vex-kimm-circle__mirror {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  transition: opacity var(--vex-duration-kimm-in) var(--vex-ease-standard);
+}
+.vex-kimm-circle__chip {
+  transition: opacity var(--vex-duration-kimm-in) var(--vex-ease-standard);
+}
+.vex-kimm-circle[data-kimm-live="live"] .vex-kimm-circle__mirror {
+  opacity: 1;
+}
+.vex-kimm-circle[data-kimm-live="live"] .vex-kimm-circle__seat > .vex-kimm-circle__chip {
+  opacity: 0;
+}
 @media (prefers-reduced-motion: reduce) {
-  .vex-kimm-circle__ring {
+  .vex-kimm-circle__ring,
+  .vex-kimm-circle__chip,
+  .vex-kimm-circle__mirror {
     transition: none;
   }
 }
-html[data-still] .vex-kimm-circle__ring {
+html[data-still] :is(.vex-kimm-circle__ring, .vex-kimm-circle__chip, .vex-kimm-circle__mirror) {
   transition: none;
 }
 
@@ -127,7 +152,8 @@ html[data-still] .vex-kimm-circle__ring {
  * A still value, never animated: a change of mood is a change of picture. */
 .vex-kimm-key[data-kimm-mood="held"] .vex-kimm-key__sheet,
 .vex-kimm[data-kimm-mood="held"] .vex-kimm__figure,
-.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip {
+.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip,
+.vex-kimm-circle[data-kimm-live="live"][data-kimm-mood="held"] .vex-kimm-circle__mirror {
   opacity: 0.5;
 }
 

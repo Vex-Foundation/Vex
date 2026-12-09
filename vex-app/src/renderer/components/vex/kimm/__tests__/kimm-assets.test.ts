@@ -97,6 +97,8 @@ describe("held is offer, dimmed", () => {
       '.vex-kimm[data-kimm-mood="held"] .vex-kimm__figure',
       // Her circle's chip (Phase B, B2).
       '.vex-kimm-circle[data-kimm-mood="held"] .vex-kimm-circle__chip',
+      // Her circle's live frame (Phase B, B4).
+      '.vex-kimm-circle[data-kimm-live="live"][data-kimm-mood="held"] .vex-kimm-circle__mirror',
     ]);
   });
 });

@@ -23,6 +23,8 @@ export interface FakeEmbed {
   readonly reactions: Array<{ readonly signal: string; readonly at: unknown }>;
   /** The last `hover()` value. */
   hovered: boolean;
+  /** The canvases her circles mirror her into now (Phase B), each with the fit it asked for. */
+  readonly mirrors: Map<HTMLCanvasElement, () => KimmFitOptions>;
   /** Settle `ready`: true (she is on screen) or false (a file or a library failed). */
   settle(ok: boolean): void;
 }
@@ -68,6 +70,7 @@ export function fakeEmbedKit(): FakeEmbedKit {
               lively: options.lively === true,
               reactions: [],
               hovered: false,
+              mirrors: new Map(),
               settle: (ok) => settle(ok),
             };
             kit.mounts.push(fake);
@@ -107,6 +110,15 @@ export function fakeEmbedKit(): FakeEmbedKit {
               },
               hover: (on) => {
                 fake.hovered = on;
+              },
+              mirror: (target, fit) => {
+                fake.calls.push("mirror");
+                fake.mirrors.set(target, fit);
+                return () => {
+                  if (fake.mirrors.get(target) !== fit) return;
+                  fake.calls.push("unmirror");
+                  fake.mirrors.delete(target);
+                };
               },
               destroy: () => {
                 fake.calls.push("destroy");

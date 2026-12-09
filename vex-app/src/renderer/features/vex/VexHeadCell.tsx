@@ -31,6 +31,9 @@
  * the two announcers the Vex key held (her state word, her shown or hidden
  * press), so they speak wherever she is.
  *
+ * HER LIVE FRAME (Phase B, B4): her circle mirrors her live figure while
+ * it is live (`KimmCircle`), her chip standing wherever it is not.
+ *
  * NEEDS YOU. While the console counts one or more decisions anywhere, her
  * ring turns ink and her word reads "Needs you", reversed on the ink plate,
  * so it cannot be missed in the header. The count stays in the NEEDS YOU
@@ -122,7 +125,7 @@ export function VexHeadCell({
             pressVexToggle(open, onToggle);
           }}
         >
-          <KimmCircle mood={mood} needs={needs} />
+          <KimmCircle mood={mood} needs={needs} live />
           <span className="vex-head-vex__mood" aria-hidden="true">
             <span className="vex-head-vex__word">{needs ? VEX_HEAD_NEEDS_WORD : vexShortWordOf(presence.state, presence.word)}</span>
           </span>

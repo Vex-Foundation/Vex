@@ -212,3 +212,38 @@ export function kimmSeatFit(seat: KimmSeat, bleed: number = KIMM_LIVE_BLEED): Ki
     widthFill: (width, height) => (solve(width, height).s * KM.wide) / Math.max(1, width),
   };
 }
+
+/**
+ * HER CIRCLE'S FRAME (Phase B, B4; VEX Cloud's `kimm-fit.ts`, `circleBandOf` and `circleFitOptions`, PLAN D26): the
+ * band of her body a circle shows, in model units from the model's top. Hair top to chin with a little air; the hand
+ * moods widen it, so the hand that tells them apart comes into the circle (hi: the V sign; offer and held: the hand
+ * held out).
+ */
+export interface KimmBand {
+  readonly top: number;
+  readonly bottom: number;
+}
+
+/** Hair top to chin with a little air (Cloud's `KIMM_CIRCLE_BAND`). */
+export const KIMM_CIRCLE_BAND: KimmBand = { top: 220, bottom: 1580 };
+
+const CIRCLE_MOOD_BANDS: Readonly<Partial<Record<string, KimmBand>>> = {
+  hi: { top: 200, bottom: 2100 },
+  offer: { top: 180, bottom: 2700 },
+  held: { top: 180, bottom: 2700 },
+};
+
+/** The band her circle shows for a mood (her still's mood names, `KimmMood`). */
+export function circleBandOf(mood: string): KimmBand {
+  return CIRCLE_MOOD_BANDS[mood] ?? KIMM_CIRCLE_BAND;
+}
+
+/** Her circle's fit: the band fills the box's height (its width never limits her). */
+export function circleFitOptions(band: KimmBand): KimmFitOptions {
+  const height = band.bottom - band.top;
+  return {
+    headroom: (_width, boxHeight) => ((KM.head - band.top) * boxHeight) / height,
+    span: band.bottom - KM.head,
+    widthFill: 100,
+  };
+}

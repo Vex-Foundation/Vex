@@ -13,6 +13,16 @@
  *       span.vex-kimm-circle__chip      her chip at about 70% of the circle,
  *                                       on its foot, its top and side edges
  *                                       faded into the field (kimm.css)
+ *       canvas.vex-kimm-circle__mirror  her live frame (Phase B, B4), drawn
+ *                                       from the one model while it is live
+ *                                       and seen, framed hair to chin; it
+ *                                       fades in over her chip in 900ms
+ *                                       (`--vex-duration-kimm-in`, opacity)
+ *
+ * HER LIVE FRAME (B4; Cloud's D26, D39, D48): `live` lets the circle mirror
+ * her model (`useKimmMirror`). Her chip stands
+ * until she is live there, and for good where she cannot load (a refused
+ * gate, a lost GPU, reduced motion, Save-Data) or cannot be seen.
  *
  * THE SHAPE LAW. Desktop draws radius 0 on every element (base.css), so the
  * ring is SVG geometry, as the avatar circle is, and the seat is clipped to
@@ -28,10 +38,11 @@
  * field stands alone.
  */
 
-import type { CSSProperties, JSX } from "react";
+import { useRef, type CSSProperties, type JSX } from "react";
 import { cn } from "../../../lib/utils.js";
 import { isKimmArtReady, type KimmMood } from "./kimm-assets.js";
 import { useKimmArt } from "./kimm-art-context.js";
+import { useKimmMirror } from "./use-kimm-live.js";
 
 /** Her circle in the header (Cloud's `--vx-face`). */
 export const KIMM_FACE_PX = 46;
@@ -61,6 +72,8 @@ export interface KimmCircleProps {
   readonly mood: KimmMood;
   /** A decision waits somewhere: the ring turns ink. */
   readonly needs?: boolean;
+  /** The circle may mirror her live figure (B4); her chip alone by default. */
+  readonly live?: boolean;
   /** The circle's edge in CSS px; the header's 46 by default. */
   readonly size?: number;
   readonly className?: string;
@@ -74,8 +87,10 @@ function ringGeometry(size: number): { readonly c: number; readonly r: number; r
   return { c, r, round, arc: (round * KIMM_ARC_DEGREES) / 360 };
 }
 
-export function KimmCircle({ mood, needs = false, size = KIMM_FACE_PX, className }: KimmCircleProps): JSX.Element {
+export function KimmCircle({ mood, needs = false, live = false, size = KIMM_FACE_PX, className }: KimmCircleProps): JSX.Element {
   const art = useKimmArt();
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const view = useKimmMirror(canvasRef, { mood, enabled: live });
   const portrait = art.portraits[mood];
   const field = art.field.still;
   const ring = kimmCircleRingOf(mood, needs);
@@ -117,6 +132,7 @@ export function KimmCircle({ mood, needs = false, size = KIMM_FACE_PX, className
     <span
       aria-hidden="true"
       data-vex-area="kimm-circle"
+      data-kimm-live={view}
       data-kimm-mood={mood}
       data-kimm-ring={ring}
       data-kimm-art={isKimmArtReady(portrait) ? "ready" : "missing"}
@@ -144,7 +160,10 @@ export function KimmCircle({ mood, needs = false, size = KIMM_FACE_PX, className
           />
         ) : null}
       </svg>
-      <span className="vex-kimm-circle__seat">{face}</span>
+      <span className="vex-kimm-circle__seat">
+        {face}
+        {live ? <canvas ref={canvasRef} className="vex-kimm-circle__mirror" /> : null}
+      </span>
     </span>
   );
 }
