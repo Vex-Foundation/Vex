@@ -241,6 +241,13 @@ html[data-os="mac"] .vex-shell-head__rail > .vex-shell-head__logo {
 .vex-head-vex__word {
   min-width: 0;
   overflow: hidden;
+/* Needs you: the ring is ink (kimm.css) and the word is reversed, padding
+ * 5 8 on the ink plate, so it cannot be missed in the header. */
+.vex-head-vex__key[data-vex-needs] .vex-head-vex__word {
+  padding: 5px 8px;
+  background: var(--vex-alias-label-primary);
+  color: var(--vex-alias-label-on-primary);
+}
   text-overflow: ellipsis;
 }
 .vex-head-vex__key[data-vex-key-open="true"] {

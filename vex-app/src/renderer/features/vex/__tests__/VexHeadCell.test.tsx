@@ -14,6 +14,9 @@
  *    the chord, her state word as its description;
  *  - every press said once, politely, "Vex shown." or "Vex hidden." (EC-24),
  *    and the announcer of her state word beside the key;
+ *  - while a decision waits anywhere, her ring turns ink and her word reads
+ *    "Needs you" on the ink plate, with no count (the NEEDS YOU cell keeps
+ *    it), and a press still only shows or hides her;
  *  - under 1024, while her band rests, a press acts on nothing and says why.
  */
 
@@ -31,7 +34,7 @@ vi.mock("../useVexPresence.js", () => ({
   },
 }));
 
-const { VexHeadCell } = await import("../VexHeadCell.js");
+const { VexHeadCell, VEX_HEAD_NEEDS_WORD } = await import("../VexHeadCell.js");
 const { VEX_SECTION_ID } = await import("../vex-section-a11y.js");
 const { setVexClosing } = await import("../vex-hide.js");
 
@@ -154,6 +157,41 @@ describe("the VEX cell", () => {
     render(<VexHeadCell open onToggle={() => undefined} />);
     expect(key().querySelector("[role='status']")).toBeNull();
     expect(document.querySelector("[data-vex-area='vex-head-cell'] [role='status']")).not.toBeNull();
+  });
+
+  it("reads Needs you, reversed, with an ink ring while a decision waits, and never decides", () => {
+    const waiting = (count: number | null) => ({
+      status: count === null ? ("unknown" as const) : ("ready" as const),
+      unknownCopy: null,
+      count,
+      items: [],
+      retry: () => undefined,
+      retrying: false,
+    });
+    arrange({ state: "thinking", word: "Thinking", needsYou: waiting(2) });
+    const onToggle = vi.fn();
+    const view = render(<VexHeadCell open onToggle={onToggle} />);
+    expect(VEX_HEAD_NEEDS_WORD).toBe("Needs you");
+    expect(key().hasAttribute("data-vex-needs")).toBe(true);
+    expect(key().querySelector(".vex-head-vex__word")?.textContent).toBe("Needs you");
+    expect(key().querySelector("[data-vex-area='kimm-circle']")?.getAttribute("data-kimm-ring")).toBe("needs");
+    // No count beside it: the NEEDS YOU cell carries the count.
+    expect(key().textContent).toBe("Needs you");
+    // A press shows or hides her, and that is all.
+    act(() => {
+      fireEvent.click(key());
+    });
+    expect(onToggle).toHaveBeenCalledTimes(1);
+    expect(key().getAttribute("aria-label")).toBe("Hide Vex");
+    // Nothing waits, or nobody could check: her own word and ring.
+    arrange({ state: "thinking", word: "Thinking", needsYou: waiting(0) });
+    view.rerender(<VexHeadCell open onToggle={onToggle} />);
+    expect(key().hasAttribute("data-vex-needs")).toBe(false);
+    expect(key().querySelector(".vex-head-vex__word")?.textContent).toBe("Thinking");
+    expect(key().querySelector("[data-vex-area='kimm-circle']")?.getAttribute("data-kimm-ring")).toBe("think");
+    arrange({ state: "ready", word: "Ready", needsYou: waiting(null) });
+    view.rerender(<VexHeadCell open onToggle={onToggle} />);
+    expect(key().hasAttribute("data-vex-needs")).toBe(false);
   });
 
   it("under 1024, while her band rests, acts on nothing and says why", () => {

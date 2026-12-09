@@ -31,6 +31,12 @@
  * the two announcers the Vex key held (her state word, her shown or hidden
  * press), so they speak wherever she is.
  *
+ * NEEDS YOU. While the console counts one or more decisions anywhere, her
+ * ring turns ink and her word reads "Needs you", reversed on the ink plate,
+ * so it cannot be missed in the header. The count stays in the NEEDS YOU
+ * cell (it moves here only with B5). A press still only shows or hides her
+ * panel: it never decides anything.
+ *
  * UNDER 1024 (section 1.10) the key opens and closes her band. While the
  * band rests (`held`: a turn, a waiting card, the composer in use) the key
  * says why instead of acting: the reason joins its description and its
@@ -49,6 +55,9 @@ import { announceVexHeld, VEX_SECTION_ID } from "./vex-section-a11y.js";
 import { vexShortWordOf } from "./vex-state.js";
 import { VexStateAnnouncer } from "./VexStateAnnouncer.js";
 import { vexToggleAriaShortcut, vexToggleName, vexToggleTooltipLabel } from "./vex-toggle-shortcut.js";
+
+/** Her word while a decision waits, in sentence case: the sheet sets the caps. */
+export const VEX_HEAD_NEEDS_WORD = "Needs you";
 
 export interface VexHeadCellProps {
   /** She shows, as the frame solved it. */
@@ -77,6 +86,11 @@ export function VexHeadCell({
   // key already reads Show Vex.
   const shown = open && !closing;
   const name = vexToggleName(shown);
+  // A decision waits anywhere (the console's own count, the one the NEEDS
+  // YOU cell shows): her ring turns ink and her word is "Needs you" on the
+  // ink plate. No count here while that cell stands: two counts in one
+  // header would disagree in timing. A count nobody verified is not a wait.
+  const needs = (presence.needsYou.count ?? 0) > 0;
   const stateId = useId();
   const reasonId = useId();
   return (
@@ -85,6 +99,7 @@ export function VexHeadCell({
       data-vex-area="vex-head-cell"
       data-vex-shown={shown ? "true" : "false"}
       data-vex-state={presence.state}
+      data-vex-needs={needs ? "" : undefined}
     >
       <Tooltip label={held ?? vexToggleTooltipLabel(shown, platform)} side="bottom">
         <button
@@ -93,6 +108,7 @@ export function VexHeadCell({
           data-vex-area="vex-key"
           data-vex-key-open={shown ? "true" : "false"}
           aria-label={name}
+          data-vex-needs={needs ? "" : undefined}
           aria-controls={controls}
           aria-describedby={held === null ? stateId : `${stateId} ${reasonId}`}
           aria-keyshortcuts={vexToggleAriaShortcut(platform)}
@@ -106,9 +122,9 @@ export function VexHeadCell({
             pressVexToggle(open, onToggle);
           }}
         >
-          <KimmCircle mood={mood} />
+          <KimmCircle mood={mood} needs={needs} />
           <span className="vex-head-vex__mood" aria-hidden="true">
-            <span className="vex-head-vex__word">{vexShortWordOf(presence.state, presence.word)}</span>
+            <span className="vex-head-vex__word">{needs ? VEX_HEAD_NEEDS_WORD : vexShortWordOf(presence.state, presence.word)}</span>
           </span>
         </button>
       </Tooltip>
