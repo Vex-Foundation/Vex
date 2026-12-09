@@ -33,6 +33,7 @@ import { useEffect, useRef } from "react";
 import type { ApprovalPendingGlobalDto } from "@shared/schemas/approvals.js";
 import type { RuntimeMode } from "../../../stores/uiStore.js";
 import { showToast } from "../../../lib/toast.js";
+import { approvalToolTitle } from "../ApprovalCard/approval-sentence.js";
 import { crossModeApprovalToast } from "./approvals-copy.js";
 import { BoundedSeenIds, selectFreshApprovals } from "./fresh-approvals.js";
 
@@ -113,7 +114,9 @@ export function useCrossModeApprovalToast(
     showToast(
       crossModeApprovalToast({
         originatedInStudio: approvalOriginMode(oldest) === "studio",
-        tool: oldest.preview?.toolName ?? oldest.toolName ?? "(unknown tool)",
+        // The card's own title for the tool ("pools.fun · Launch"), never
+        // the raw name ("launch_execute").
+        tool: approvalToolTitle(oldest),
         projectId: oldest.projectId,
         projectName: oldest.projectName,
         // The rest of THIS observation's cross-mode batch. They are marked
