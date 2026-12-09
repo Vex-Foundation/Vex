@@ -410,7 +410,8 @@ describe("ApprovalCard", () => {
       } } }),true);
     expect(screen.getByText("Perpetual fee")).toBeTruthy();expect(screen.getByText("Spot fee")).toBeTruthy();
     expect(screen.getByText("Authorization valid until")).toBeTruthy();
-    expect(screen.getByText("2030-01-01T00:15:00.000Z")).toBeTruthy();
+    // The decision deadline reads in local time; the exact instant rides on the element.
+    expect(document.querySelector('[data-testid="approval-expiry"] time[datetime="2030-01-01T00:15:00.000Z"]')).not.toBeNull();
     expect(screen.queryByText("ab".repeat(40))).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button",{ name:/^reject$/i }));
     fireEvent.click(screen.getByRole("button",{ name:revoke?"Revoke trading fees":"Approve trading fees" }));
