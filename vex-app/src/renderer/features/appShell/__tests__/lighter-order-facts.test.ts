@@ -67,9 +67,9 @@ describe("lighterOrderFacts", () => {
       Action: "Close 0.5 BTC long",
       Market: "BTC · Robinhood Chain",
       Order: "Sell Market IOC · Reduce-only",
-      "Worst price": "75240",
+      "Worst price": "75,240",
       "Max slippage": "100 bps",
-      Entry: "76000",
+      Entry: "76,000",
     });
   });
 
@@ -81,7 +81,7 @@ describe("lighterOrderFacts", () => {
     expect(rows).toEqual({
       Action: "Cancel order 12345",
       Market: "Market 1 · Robinhood Chain",
-      Order: "Buy Limit GTC at 75000",
+      Order: "Buy Limit GTC at 75,000",
       Open: "0.3 remaining · 0.2 filled",
     });
   });
@@ -96,8 +96,8 @@ describe("lighterOrderFacts", () => {
       Action: "Modify order 777",
       Market: "Market 0 · Lighter Core",
       Order: "Sell Limit GTC",
-      From: "0.5 at 80000",
-      To: "0.4 at 81000",
+      From: "0.5 at 80,000",
+      To: "0.4 at 81,000",
       Filled: "0.1 already filled",
     });
   });
