@@ -449,7 +449,8 @@ describe("approvalSentence", () => {
 
   it("reads a Lighter market create, a limit create and a limit with no price", () => {
     expect(approvalSentence(approvalFrom(LIGHTER_MARKET))).toBe("Buy 0.0002 BTC at market.");
-    expect(approvalSentence(approvalFrom(LIGHTER_LIMIT))).toBe("Buy 0.0002 BTC at 77199.7.");
+    // The price groups its digits as the Price row does; no decimal changes.
+    expect(approvalSentence(approvalFrom(LIGHTER_LIMIT))).toBe("Buy 0.0002 BTC at 77,199.7.");
     const noPrice = previewOf(
       "order.create",
       { ...without(LIGHTER_MARKET_ARGS, "priceDisplay"), orderType: "limit", timeInForce: "good-till-time" },

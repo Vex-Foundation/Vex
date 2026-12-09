@@ -22,9 +22,9 @@
  *    on the characters. A float round-trip of a base-unit integer is exactly
  *    the defect rule 90 forbids on a money path.
  *  - SETTLED IS NOT ESTIMATED. `usdAmount` is the venue's own settled USD
- *    notional for the match, so it prints as a plain `$12.99` and NEVER wears
- *    the `~ ... est.` marker the activity arm's quote-time figures wear. A fee
- *    ESTIMATE does wear it, together with the basis and the tick it used.
+ *    notional for the match, so it prints as a plain `$12.99` and NEVER says
+ *    "about", the word the activity arm's quote-time figures wear. A fee
+ *    ESTIMATE does say it, together with the basis and the tick it used.
  *  - UNKNOWN IS NOT ZERO. A null account half is "position facts unknown", a
  *    null leverage is "unknown", an unproven charged fee is absent - never 0,
  *    never a current value passed off as a historical one.
@@ -47,6 +47,7 @@ import type {
 } from "@shared/schemas/agent-scan-lighter-entry.js";
 import { LIGHTER_ENVIRONMENT_NAMES } from "@shared/lighter-environment-labels.js";
 import { wholeLeverageDisplay } from "../../lighterTrading/leverage-display.js";
+import { USD_ESTIMATE_WORD } from "./agent-scan-display.js";
 
 /**
  * The entry's own field types. The contract module exports schemas for these
@@ -173,12 +174,12 @@ export function lighterUsdSettledText(usd: string): string {
 }
 
 /**
- * A USD ESTIMATE, with the feed's existing `~ ... est.` marker and with every
- * decimal place the estimate carries - a sub-cent fee estimate rounded to
- * `$0.00` would state that nothing was charged.
+ * A USD ESTIMATE, said "about $X" as the feed's other estimates are, with
+ * every decimal place the estimate carries - a sub-cent fee estimate rounded
+ * to `$0.00` would state that nothing was charged.
  */
 export function lighterUsdEstimateText(usd: string): string {
-  return `~$${lighterDecimalText(usd)} est.`;
+  return `${USD_ESTIMATE_WORD} $${lighterDecimalText(usd)}`;
 }
 
 /** `PERP` or `SPOT` - the kind segment of the Lighter row's badge. */
@@ -345,8 +346,8 @@ function feeTickSourceText(tickSource: string): string {
 
 /**
  * The Vex integrator fee with its PROVENANCE intact: the provider's exact
- * charged amount when it is proven, otherwise this fill's own estimate WITH
- * the `~ ... est.` marker, the basis it was computed on and the tick it used.
+ * charged amount when it is proven, otherwise this fill's own estimate said
+ * "about", with the basis it was computed on and the tick it used.
  * The two are never added and an unproven charge is never printed as `0`.
  *
  * `null` when the ledger holds neither - the drawer then says nothing about a
@@ -360,14 +361,14 @@ export function lighterIntegratorFeeText(
   if (fee.charged !== null) return lighterChargedAmountText(fee.charged);
   const estimate = fee.estimate;
   if (estimate === null) return null;
-  // An estimate that cannot be scaled keeps its marker and states its raw
-  // units: the marker is the provenance, and dropping the line would read as
+  // An estimate that cannot be scaled keeps its "about" and states its raw
+  // units: the word is the provenance, and dropping the line would read as
   // "no fee".
   const amount =
     lighterRawAmountText(estimate.raw, estimate.decimals)
     ?? `${estimate.raw} raw units at ${estimate.decimals} decimals`;
   const head =
-    `~ ${amount} ${estimate.symbol} est., ${feeBasisText(estimate.basis)}`
+    `${USD_ESTIMATE_WORD} ${amount} ${estimate.symbol}, ${feeBasisText(estimate.basis)}`
     + `, ${feeTickSourceText(estimate.tickSource)}`;
   return estimate.usd === null
     ? head

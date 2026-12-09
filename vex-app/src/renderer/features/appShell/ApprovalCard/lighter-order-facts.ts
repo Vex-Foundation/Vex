@@ -154,10 +154,10 @@ function closeRows(args: Args): LighterOrderFact[] {
   push(rows, "Market", marketRow(symbol, null, args.environment));
   const closingSide = text(args.closingSide);
   push(rows, "Order", joinParts([closingSide === null ? null : capitalize(closingSide), orderRow(args)], " "));
-  push(rows, "Worst price", text(args.worstAcceptablePrice));
+  push(rows, "Worst price", groupDigits(text(args.worstAcceptablePrice)));
   const slippage = typeof args.maxSlippageBps === "number" && args.maxSlippageBps >= 0 ? `${args.maxSlippageBps} bps` : null;
   push(rows, "Max slippage", slippage);
-  push(rows, "Entry", text(args.averageEntryPrice));
+  push(rows, "Entry", groupDigits(text(args.averageEntryPrice)));
   return rows;
 }
 
@@ -168,7 +168,7 @@ function cancelRows(args: Args): LighterOrderFact[] {
   const marketIndex = text(args.marketIndex);
   push(rows, "Market", marketRow(marketIndex === null ? null : `Market ${marketIndex}`, null, args.environment));
   const side = text(args.side);
-  const price = text(args.price);
+  const price = groupDigits(text(args.price));
   push(rows, "Order", joinParts([joinParts([side === null ? null : capitalize(side), orderRow(args)], " "), price === null ? null : `at ${price}`], " "));
   const remaining = text(args.remainingBaseAmount);
   const filled = text(args.filledBaseAmount);
@@ -185,10 +185,10 @@ function modifyRows(args: Args): LighterOrderFact[] {
   const side = text(args.side);
   push(rows, "Order", joinParts([side === null ? null : capitalize(side), orderRow(args)], " "));
   const fromAmount = text(args.initialBaseAmount);
-  const fromPrice = text(args.price);
+  const fromPrice = groupDigits(text(args.price));
   push(rows, "From", joinParts([fromAmount, fromPrice === null ? null : `at ${fromPrice}`], " "));
   const toAmount = text(args.requestedBaseAmount);
-  const toPrice = text(args.requestedPrice);
+  const toPrice = groupDigits(text(args.requestedPrice));
   push(rows, "To", joinParts([toAmount, toPrice === null ? null : `at ${toPrice}`], " "));
   const filled = text(args.filledBaseAmount);
   push(rows, "Filled", filled === null ? null : `${filled} already filled`);
