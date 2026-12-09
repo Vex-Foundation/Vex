@@ -461,7 +461,7 @@ const DESK_ROWS = `${DESK_CHAT} [data-vex-entry-id]`;
 
 async function deskRowTops(page: Page): Promise<number[]> {
   return page.evaluate(
-    (rows) => [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top)),
+    (rows) => [...document.querySelectorAll(rows)].map((row) => row.getBoundingClientRect().top),
     DESK_ROWS,
   );
 }
@@ -473,7 +473,7 @@ async function deskRowFrames(page: Page): Promise<number[][]> {
       const keyEl = document.querySelector<HTMLElement>(key);
       if (keyEl === null) throw new Error("her key is missing");
       const read = (): number[] =>
-        [...document.querySelectorAll(rows)].map((row) => Math.round(row.getBoundingClientRect().top));
+        [...document.querySelectorAll(rows)].map((row) => row.getBoundingClientRect().top);
       const frames: number[][] = [];
       keyEl.click();
       const start = performance.now();
@@ -512,8 +512,13 @@ test.describe("H3 card proof on the Lighter desk: the desk chat starts at her fo
       expect(await page.locator(DESK_CHAT).getAttribute("data-vex-view-inset")).toBe("0");
       const opening = await deskRowFrames(page);
       await expect(page.locator(SECTION)).toHaveAttribute("data-kimm-phase", "open");
+      // A row may settle on a different sub-pixel line once her section's
+      // inset lifts (the content's height is fractional); a jump is a whole
+      // pixel or more, and that fails.
       for (const [index, frame] of [...closing, ...opening].entries()) {
-        expect(frame, `frame ${String(index)}`).toEqual(rest);
+        expect(frame.length, `frame ${String(index)} rows`).toBe(rest.length);
+        const moved = Math.max(0, ...frame.map((top, row) => Math.abs(top - (rest[row] ?? Number.NaN))));
+        expect(moved, `frame ${String(index)}: the most any row moved, in px`).toBeLessThan(1);
       }
 
       // At the head, the conversation's first row stands below her foot.
