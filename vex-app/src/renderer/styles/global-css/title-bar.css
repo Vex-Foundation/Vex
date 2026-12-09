@@ -180,11 +180,18 @@ html[data-os="mac"] .vex-shell-head__rail > .vex-shell-head__logo {
   color: var(--vex-alias-label-tertiary);
 }
 
-/* THE VEX CELL over Vex's column at the right edge (VexHeadCell): VEX in caps
- * 24 in from the column's rule, and at its right end the 44 square key with
- * the panel glyph, 16 in from the cell's edge (the caption reserve, on
- * Windows and Linux, after it). The cell's rule on its left runs on down as
- * her column's own. The desk keeps H3's Vex key and its rule (above). */
+/* THE VEX CELL over Vex's panel at the right edge (VexHeadCell; Phase B,
+ * B2; VEX Cloud's header.css `.vx-vk`): the whole cell is one key, her face
+ * in its 46 circle (kimm.css) and one state word in caps 13, padding 0 28 0
+ * 20 and 14 between them. Open, the chosen fill and an ink ring; under the
+ * pointer, the hover fill and an ink ring. The cell's rule on its left runs
+ * on down as her panel's edge. The desk keeps H3's Vex key and its rule
+ * (above).
+ *
+ * Its width is the panel's 280 less the Windows and Linux caption reserve,
+ * 142 there: under a 170 cell the word drops to 12 and the padding to 12
+ * and 10 (a container query on the cell, so it follows the cell and not a
+ * guess at the platform). */
 .vex-shell-frame[data-vex-frame="h3"] > .vex-shell-head > [data-vex-head-cell="vex-key"] {
   border-right: 0;
   border-left: 1px solid var(--vex-alias-rule-quiet);
@@ -193,37 +200,62 @@ html[data-os="mac"] .vex-shell-head__rail > .vex-shell-head__logo {
   display: flex;
   flex: 1 1 auto;
   min-width: 0;
-  align-items: center;
-  gap: 16px;
-  padding: 0 16px 0 24px;
+  align-items: stretch;
 }
-.vex-head-vex__word {
+/* Over her panel's column and a page's strip the cell's track is the
+ * panel's 280, so the cell is a size container there. Under 1024 (her band)
+ * its track is sized by what it holds, so it must not be one, or it would
+ * measure 0 and its key would hang past the window's edge. */
+.vex-shell-frame[data-vex-frame="h3"]:is([data-vex-seat="column"], [data-vex-seat="strip"])
+  > .vex-shell-head
+  > [data-vex-head-cell="vex-key"] {
+  container-type: inline-size;
+}
+.vex-head-vex__key {
+  display: flex;
   flex: 1 1 auto;
   min-width: 0;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 0 28px 0 20px;
+  border: 0;
+  background: none;
   color: var(--vex-alias-label-primary);
-  font-size: 12px;
-  font-weight: 600;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color var(--vex-duration-fast) var(--vex-ease-standard);
+}
+.vex-head-vex__mood {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
   line-height: 1;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
+  white-space: nowrap;
 }
-.vex-head-vex__key {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  width: 44px;
-  height: 44px;
-  padding: 0;
-  border: 1px solid var(--vex-alias-rule-quiet);
-  background: none;
-  color: var(--vex-alias-label-secondary);
-  transition: background-color var(--vex-duration-fast) var(--vex-ease-standard),
-    color var(--vex-duration-fast) var(--vex-ease-standard);
+.vex-head-vex__word {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
-.vex-head-vex__key:hover {
-  background: var(--vex-alias-interactive-hover);
-  color: var(--vex-alias-label-primary);
+.vex-head-vex__key[data-vex-key-open="true"] {
+  background-color: var(--vex-kimm-fill-chosen);
+}
+.vex-head-vex__key[data-vex-key-open="true"] .vex-kimm-circle__ring {
+  stroke: var(--vex-alias-label-primary);
+}
+@media (hover: hover) {
+  .vex-head-vex__key:not([aria-disabled="true"]):hover {
+    background-color: var(--vex-kimm-fill-hover);
+  }
+  .vex-head-vex__key:not([aria-disabled="true"]):hover .vex-kimm-circle__ring {
+    stroke: var(--vex-alias-label-primary);
+  }
 }
 .vex-head-vex__key:focus-visible {
   outline: 2px solid var(--vex-alias-focus);
@@ -231,7 +263,14 @@ html[data-os="mac"] .vex-shell-head__rail > .vex-shell-head__logo {
 }
 .vex-head-vex__key[aria-disabled="true"] {
   cursor: not-allowed;
-  color: var(--vex-alias-label-tertiary);
+}
+@container (max-width: 169px) {
+  .vex-head-vex__key {
+    padding: 0 12px 0 10px;
+  }
+  .vex-head-vex__mood {
+    font-size: 12px;
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .vex-head-needs,

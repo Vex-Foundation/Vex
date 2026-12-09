@@ -24,10 +24,11 @@
  *                                      reserve, `--overlay-w` wide, at the
  *                                      window's top right
  *     [data-vex-head-cell="vex-key"]   over Vex's column at the right edge:
- *                                      VEX and its 44 hide or show key
- *                                      (`VexHeadCell`), which replaced H3's
- *                                      Vex key; it shares the column with the
- *                                      caption reserve
+ *                                      her circle key, her face and one
+ *                                      state word, which hides or shows her
+ *                                      panel (`VexHeadCell`, Phase B's B2);
+ *                                      it shares the column with the caption
+ *                                      reserve
  *
  * Every cell that is not a control is a window drag region (`.vex-drag`);
  * each control inside opts out on its own (window-chrome.css).
