@@ -31,8 +31,9 @@
  * the two announcers the Vex key held (her state word, her shown or hidden
  * press), so they speak wherever she is.
  *
- * HER LIVE FRAME (Phase B, B4): her circle mirrors her live figure while
- * it is live (`KimmCircle`), her chip standing wherever it is not.
+ * HER LIVE FRAME (Phase B, B4): in an unlocked window's shell her circle
+ * mirrors her live figure while it is live and seen (`KimmCircle`), her
+ * chip standing wherever it is not.
  *
  * NEEDS YOU. While the console counts one or more decisions anywhere, her
  * ring turns ink and her word reads "Needs you", reversed on the ink plate,
@@ -48,6 +49,7 @@
 
 import { useId, type JSX } from "react";
 import { KimmCircle } from "../../components/vex/kimm/KimmCircle.js";
+import { useUiStore } from "../../stores/uiStore.js";
 import { Tooltip } from "../../components/ui/tooltip.js";
 import { studioPlatform, type StudioPlatform } from "../appShell/studio/keybindings-labels.js";
 import { useKimmShellMood } from "./useKimmShellMood.js";
@@ -84,6 +86,9 @@ export function VexHeadCell({
 }: VexHeadCellProps): JSX.Element {
   const presence = useVexPresence();
   const mood = useKimmShellMood(presence.state);
+  // Her circle mirrors her live figure only in the shell of an unlocked
+  // window (Phase B, B4); while the lock screen stands it keeps her chip.
+  const unlocked = useUiStore((s) => s.currentView === "appShell");
   const closing = useVexClosing();
   // The words change at the press (section 3.3): while a close is asked the
   // key already reads Show Vex.
@@ -125,7 +130,7 @@ export function VexHeadCell({
             pressVexToggle(open, onToggle);
           }}
         >
-          <KimmCircle mood={mood} needs={needs} live />
+          <KimmCircle mood={mood} needs={needs} live={unlocked} />
           <span className="vex-head-vex__mood" aria-hidden="true">
             <span className="vex-head-vex__word">{needs ? VEX_HEAD_NEEDS_WORD : vexShortWordOf(presence.state, presence.word)}</span>
           </span>

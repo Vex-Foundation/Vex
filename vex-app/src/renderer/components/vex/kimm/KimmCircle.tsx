@@ -20,7 +20,7 @@
  *                                       (`--vex-duration-kimm-in`, opacity)
  *
  * HER LIVE FRAME (B4; Cloud's D26, D39, D48): `live` lets the circle mirror
- * her model (`useKimmMirror`). Her chip stands
+ * her model (`useKimmMirror`, gated by `kimmMirrorView`). Her chip stands
  * until she is live there, and for good where she cannot load (a refused
  * gate, a lost GPU, reduced motion, Save-Data) or cannot be seen.
  *
@@ -89,8 +89,9 @@ function ringGeometry(size: number): { readonly c: number; readonly r: number; r
 
 export function KimmCircle({ mood, needs = false, live = false, size = KIMM_FACE_PX, className }: KimmCircleProps): JSX.Element {
   const art = useKimmArt();
+  const rootRef = useRef<HTMLSpanElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const view = useKimmMirror(canvasRef, { mood, enabled: live });
+  const view = useKimmMirror(canvasRef, rootRef, { mood, enabled: live });
   const portrait = art.portraits[mood];
   const field = art.field.still;
   const ring = kimmCircleRingOf(mood, needs);
@@ -130,6 +131,7 @@ export function KimmCircle({ mood, needs = false, live = false, size = KIMM_FACE
   }
   return (
     <span
+      ref={rootRef}
       aria-hidden="true"
       data-vex-area="kimm-circle"
       data-kimm-live={view}

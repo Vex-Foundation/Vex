@@ -17,7 +17,8 @@
  * model's own update with the render ticker.
  *
  * PHASE B, B4 (Cloud's D26, D39): `mirror()` draws each frame she renders into a circle's 2D canvas, framed for that
- * circle, so her header circle shows her alive while one model renders.
+ * circle, so her header circle shows her alive while one model renders; and `rest()` runs her idle life at 30 fps
+ * (`KIMM_IDLE_FPS`) where she would otherwise sleep while a circle mirrors her.
  */
 import { fitKimm, KM, type KimmFitOptions } from "./kimm-fit.js";
 import type { KimmEvent, KimmLiveMood } from "./kimm-live-moods.js";
@@ -144,12 +145,17 @@ export interface KimmEmbed {
    * stands she renders even when her own box is out of view (the circle mirrors only while it is in view).
    */
   mirror(target: HTMLCanvasElement, fit: () => KimmFitOptions): () => void;
+  /** Runs the ticker at her idle rate (`KIMM_IDLE_FPS`) while `on`, at the screen's rate otherwise (lively keeps its cap). */
+  rest(on: boolean): void;
   /** Desktop's lock screen: a reaction to a typed signal (`KIMM_REACT`); `at` is a point, never an element. */
   react(signal: KimmReaction, at?: { readonly x: number; readonly y: number }): void;
   /** The pointer rests over her panel (a smile at rest, and a head tilt when lively). */
   hover(on: boolean): void;
   destroy(): void;
 }
+
+/** Her idle life at this rate (Cloud's `KIMM_IDLE_FPS`, D39): slow motion reads smooth at half the screen's rate. */
+export const KIMM_IDLE_FPS = 30;
 
 const scripts = new Map<string, Promise<void>>();
 
@@ -198,8 +204,9 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
   let zoom = 1;
   let sleepNow = 0;
   let blinkNow = 1;
-  /* PHASE B: her circles' mirrors */
+  /* PHASE B: her circles' mirrors, and her idle rate while one stands */
   const mirrors = new Map<HTMLCanvasElement, () => KimmFitOptions>();
+  let resting = false;
   const place = () => {
     if (!model) return;
     model.scale.set(fitS * zoom);
@@ -301,7 +308,7 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
   };
   /* DESKTOP: the lively mode's cap, on her render ticker and on the shared ticker her model updates on */
   const cap = () => {
-    const fps = lively ? KIMM_LIVELY.fps : 0;
+    const fps = lively ? KIMM_LIVELY.fps : resting ? KIMM_IDLE_FPS : 0;
     if (app) app.ticker.maxFPS = fps;
     if (shared) shared.maxFPS = fps;
   };
@@ -514,6 +521,11 @@ export function mountKimm(el: HTMLElement, o: KimmEmbedOptions): KimmEmbed {
         mirrors.delete(target);
         sync();
       };
+    },
+    rest: (on) => {
+      if (on === resting) return;
+      resting = on;
+      cap();
     },
     lively: (on) => {
       if (on === lively) return;

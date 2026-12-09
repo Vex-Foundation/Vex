@@ -182,4 +182,53 @@ describe("her circle, live", () => {
     expect(circle(view.container).querySelector("canvas")).toBeNull();
     expect(embedOf(kit).mirrors.size).toBe(0);
   });
+
+  it("stops in a hidden window, and draws again when it is shown", async () => {
+    const { kit, wrap } = setup();
+    const view = render(wrap(scene("rest", true)));
+    await idle();
+    const embed = embedOf(kit);
+    const hidden = vi.spyOn(document, "hidden", "get").mockReturnValue(true);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(circle(view.container).getAttribute("data-kimm-live")).toBe("idle");
+    expect(embed.mirrors.size).toBe(0);
+    hidden.mockReturnValue(false);
+    act(() => {
+      document.dispatchEvent(new Event("visibilitychange"));
+    });
+    expect(circle(view.container).getAttribute("data-kimm-live")).toBe("live");
+    expect(embed.mirrors.size).toBe(1);
+  });
+
+  it("stops off screen: a circle out of view takes no frame", async () => {
+    let report: (seen: boolean) => void = () => undefined;
+    class StubObserver {
+      constructor(callback: (entries: Array<{ readonly isIntersecting: boolean }>) => void) {
+        report = (seen) => callback([{ isIntersecting: seen }]);
+      }
+      observe(): void {}
+      disconnect(): void {}
+    }
+    vi.stubGlobal("IntersectionObserver", StubObserver);
+    try {
+      const { kit, wrap } = setup();
+      const view = render(wrap(scene("rest", true)));
+      await idle();
+      const embed = embedOf(kit);
+      expect(embed.mirrors.size).toBe(1);
+      act(() => {
+        report(false);
+      });
+      expect(circle(view.container).getAttribute("data-kimm-live")).toBe("idle");
+      expect(embed.mirrors.size).toBe(0);
+      act(() => {
+        report(true);
+      });
+      expect(embed.mirrors.size).toBe(1);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 });

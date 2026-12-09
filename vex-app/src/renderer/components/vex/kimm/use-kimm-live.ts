@@ -23,7 +23,7 @@ import { useCallback, useContext, useEffect, useMemo, useRef, useState, useSyncE
 import { useStillFrame } from "../../../lib/motion/use-still-frame.js";
 import type { KimmMood } from "./kimm-assets.js";
 import { circleBandOf, circleFitOptions, kimmSeatFit, type KimmFitOptions, type KimmSeat } from "./kimm-fit.js";
-import { kimmGateReasons, readKimmDevice } from "./kimm-gates.js";
+import { kimmGateReasons, kimmMirrorView, readKimmDevice, type KimmMirrorView } from "./kimm-gates.js";
 import type { KimmLiveStatus } from "./kimm-live.js";
 import { KimmLiveStageContext, sharedKimmLiveStage, type KimmLiveSeat } from "./kimm-live-stage.js";
 import type { KimmReaction } from "./kimm-rig.js";
@@ -170,18 +170,21 @@ export function useKimmLive(layerRef: RefObject<HTMLDivElement | null>, options:
 }
 
 /**
- * HER CIRCLE'S MIRROR (Phase B, B4; VEX Cloud's `kimm-face.tsx` `CircleSeat`, PLAN D26, D48). A circle never loads
- * her: it draws the frame the one model renders (`KimmLiveStage.mirror`) into its own canvas, framed hair to chin for
- * its mood (`circleFitOptions`), and its chip stands until she is live there.
+ * HER CIRCLE'S MIRROR (Phase B, B4; VEX Cloud's `kimm-face.tsx` `CircleSeat`, PLAN D26, D39, D48). A circle never
+ * loads her: it draws the frame the one model renders (`KimmLiveStage.mirror`) into its own canvas, framed hair to
+ * chin for its mood (`circleFitOptions`), and its chip stands until she is live there.
  *
- * `still` where the circle may not mirror (`enabled` off), under reduced motion or Save-Data (`useStillFrame`, read
- * live) and on a device the gate refuses; `live` while her model is live and a seat holds it (her panel or the lock
- * screen); `idle` otherwise (loading, refused by the GPU, failed, or no seat), where her chip stands.
+ * What the circle shows is `kimmMirrorView` (`kimm-gates.ts`) of the facts read here: the key's `enabled`, reduced
+ * motion and Save-Data (`useStillFrame`, read live), the device gate, her model live and seated, the circle in view
+ * (an `IntersectionObserver`) and the window shown. The mirror is taken only while the view is `live` and given up the
+ * moment it is not; the model's own ticker sleeps in a hidden window, and keeps her idle life at 30 fps while a circle
+ * mirrors her (`kimm-live.ts`).
  */
-export type KimmMirrorView = "still" | "idle" | "live";
+export type { KimmMirrorView };
 
 export function useKimmMirror(
   canvasRef: RefObject<HTMLCanvasElement | null>,
+  layerRef: RefObject<HTMLElement | null>,
   options: { readonly mood: KimmMood; readonly enabled: boolean },
 ): KimmMirrorView {
   const provided = useContext(KimmLiveStageContext);
@@ -193,10 +196,39 @@ export function useKimmMirror(
   useEffect(() => {
     moodRef.current = options.mood;
   }, [options.mood]);
+  const [inView, setInView] = useState(true);
+  const [shownWindow, setShownWindow] = useState(() => typeof document === "undefined" || !document.hidden);
+
+  useEffect(() => {
+    const layer = layerRef.current;
+    if (!allowed || layer === null || typeof IntersectionObserver !== "function") return undefined;
+    const io = new IntersectionObserver(([entry]) => setInView(entry?.isIntersecting ?? true));
+    io.observe(layer);
+    return () => io.disconnect();
+  }, [allowed, layerRef]);
+
+  useEffect(() => {
+    if (!allowed) return undefined;
+    const onVisible = (): void => setShownWindow(!document.hidden);
+    onVisible();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, [allowed]);
+
   const live = useSyncExternalStore(stage.subscribe, () => stage.status === "live", () => false);
   const seated = useSyncExternalStore(stage.subscribe, () => stage.seated, () => false);
-  const drawing = allowed && live && seated;
+  const view = kimmMirrorView({
+    enabled: options.enabled,
+    still,
+    devicePasses,
+    live,
+    seated,
+    inView,
+    windowShown: shownWindow,
+  });
+  const drawing = view === "live";
 
+  // Only a circle that is seen draws: the mirror is taken while it may draw and given up the moment it may not.
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!drawing || canvas === null) return undefined;
@@ -204,6 +236,5 @@ export function useKimmMirror(
     return stage.mirror(canvas, fit);
   }, [drawing, stage, canvasRef]);
 
-  if (!allowed) return "still";
-  return drawing ? "live" : "idle";
+  return view;
 }

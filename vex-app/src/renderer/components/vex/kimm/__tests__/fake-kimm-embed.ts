@@ -25,6 +25,8 @@ export interface FakeEmbed {
   hovered: boolean;
   /** The canvases her circles mirror her into now (Phase B), each with the fit it asked for. */
   readonly mirrors: Map<HTMLCanvasElement, () => KimmFitOptions>;
+  /** The last `rest()` value: her idle life at 30 fps. */
+  resting: boolean;
   /** Settle `ready`: true (she is on screen) or false (a file or a library failed). */
   settle(ok: boolean): void;
 }
@@ -71,6 +73,7 @@ export function fakeEmbedKit(): FakeEmbedKit {
               reactions: [],
               hovered: false,
               mirrors: new Map(),
+              resting: false,
               settle: (ok) => settle(ok),
             };
             kit.mounts.push(fake);
@@ -119,6 +122,9 @@ export function fakeEmbedKit(): FakeEmbedKit {
                   fake.calls.push("unmirror");
                   fake.mirrors.delete(target);
                 };
+              },
+              rest: (on) => {
+                fake.resting = on;
               },
               destroy: () => {
                 fake.calls.push("destroy");
