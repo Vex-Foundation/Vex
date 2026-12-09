@@ -3,10 +3,9 @@
  * chat (docs/design/H3-DESKTOP.md section 1.7) where H3 has restyled a part,
  * and as the R3 conversation (docs/design/R3-MINIMAL.md section 6) elsewhere.
  *
- * Switches on the pure `TranscriptEntry.variant`. USER rows are H3's bubble
- * at the right of the column beside the person's round avatar cell, under a
- * meta line of their keys and "You · 12:40" (VEX Cloud's `UserMessage`);
- * VEX's turn runs on the
+ * Switches on the pure `TranscriptEntry.variant`. USER rows are the bubble
+ * alone at the right of the column, its keys revealed under it on hover
+ * (VEX Cloud's `UserMessage`); VEX's turn runs on the
  * column's own left edge with no token beside it (her presence is the Vex key
  * in the header), her answer in the sans at 16 / 1.6, her clock and message
  * keys in a tail row BELOW the body. Tool calls read as step rows; several
@@ -79,7 +78,8 @@ function formatClock(iso: string): string | null {
 
 /**
  * The clock readout for one entry - HH:MM, or nothing for an unparseable
- * timestamp. It trails "You" in the user caption and leads Vex's tail row.
+ * timestamp. It leads Vex's tail row; the person's bubble carries it as its
+ * tooltip.
  */
 function TapeClock({
   createdAt,
@@ -92,15 +92,17 @@ function TapeClock({
   return clock === null ? null : <span className={className}>{clock}</span>;
 }
 
-/** " · 12:40" after "You" on the meta line: the separator drawn, the clock a `<time>`. */
+/**
+ * The person's clock, for assistive technology only: the bubble shows it as
+ * its tooltip, and the article named "You" reads it as a `<time>`.
+ */
 function UserClock({ createdAt }: { readonly createdAt: string }): JSX.Element | null {
   const clock = formatClock(createdAt);
   if (clock === null) return null;
   return (
-    <>
-      <span aria-hidden="true"> · </span>
-      <time dateTime={createdAt}>{clock}</time>
-    </>
+    <time className="sr-only" dateTime={createdAt}>
+      {clock}
+    </time>
   );
 }
 
@@ -132,33 +134,6 @@ function turnSeams(turnHead: boolean, working: boolean): TurnSeams {
     ...(turnHead ? { "data-vex-turn-head": "" as const } : {}),
     "data-vex-agent-state": working ? "working" : "settled",
   };
-}
-
-/**
- * The person's avatar cell beside their bubble (docs/design/H3-DESKTOP.md
- * section 1.7): a 34px disc (VEX Cloud's `Avatar size={34}`) on a 1px chosen
- * rule with the person glyph in ink,
- * as H3 draws it at the right of the message and in the account cell.
- *
- * Drawn as ONE SVG, as `VxToken` draws its disc, so the disc is a circle while
- * every box keeps radius 0 (base.css's shape law). Desktop has no profile
- * picture, so the glyph is the only honest face: the same person for every
- * message, never initials or a stand-in portrait. The disc's fill is Cloud's
- * avatar ground (--vx-avatar, #151618, `--vex-alias-avatar`). Decorative:
- * the caption's sr-only "You" names the speaker.
- */
-function YouAvatar(): JSX.Element {
-  return (
-    <span aria-hidden data-vex-you-avatar="" className="vex-you__avatar">
-      <svg width={34} height={34} viewBox="0 0 36 36" focusable="false">
-        <circle className="vex-you__disc" cx="18" cy="18" r="17.5" strokeWidth="1" />
-        <g className="vex-you__glyph">
-          <circle cx="18" cy="14.5" r="3.5" />
-          <path d="M11 25c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z" />
-        </g>
-      </svg>
-    </span>
-  );
 }
 
 /**
@@ -289,8 +264,9 @@ export const TranscriptMessage = memo(function TranscriptMessage({
    */
   readonly turnMark?: boolean;
   /**
-   * The newest message of its speaker (`TranscriptRows`): its keys always
-   * show, as VEX Cloud keeps the latest turn's actions in view.
+   * The newest message of its speaker (`TranscriptRows`): Vex's newest
+   * answer keeps its keys in view, as VEX Cloud keeps the latest turn's
+   * actions; the person's keys reveal on hover or focus, the latest too.
    */
   readonly latest?: boolean;
   /**
@@ -371,38 +347,14 @@ export const TranscriptMessage = memo(function TranscriptMessage({
           className="vex-you"
         >
           {/* THE PERSON'S MESSAGE (VEX Cloud's `UserMessage`, H3's `.t-you`):
-              the meta line over the bubble, the round avatar beside it. The
-              meta line is 28 high on the bubble's right edge: the message
-              keys (the latest row's Copy always shown, the rest on hover or
-              focus), then "You · 12:40" in caps 11 muted, the clock a
-              <time>. The article is named "You", so the visible word is not
-              read twice. The words are sans 16 in ink on the bubble's fill,
-              plain text and never markdown. */}
-          <div data-vex-user-meta="" className="vex-you__meta tabular-nums">
-            <div role="group" aria-label="Message actions" className="vex-you__keys">
-              {feedbackContext !== undefined ? (
-                <FeedbackMessageAction context={feedbackContext} />
-              ) : null}
-              {onEditInNewBranch !== undefined ? (
-                <BranchMessageAction
-                  label="Edit in a new branch"
-                  onBranch={() => onEditInNewBranch(row.id, written)}
-                />
-              ) : null}
-              {onEditMessage !== undefined ? (
-                <EditMessageAction
-                  onEdit={() => onEditMessage(row.id, written)}
-                />
-              ) : null}
-              <CopyMessageAction text={written} />
-            </div>
-            <span className="vex-you__who">
-              <span aria-hidden="true">You</span>
-              <UserClock createdAt={row.createdAt} />
-            </span>
-          </div>
+              the bubble alone on the column's right edge, no avatar and no
+              "You · 12:40" line. The article is named "You"; the clock is the
+              bubble's tooltip and a hidden <time>. The words are sans 16 in
+              ink on the bubble's fill, plain text and never markdown. */}
           <div className="vex-you__stack">
-            <p className="vex-you__body">{written}</p>
+            <p className="vex-you__body" title={formatClock(row.createdAt) ?? undefined}>
+              {written}
+            </p>
             {/* A33 - an operator instruction says WHEN it reaches the model,
                 in words. The words come from the engine's own typed
                 disposition (M6), never from the row kind: the kind means only
@@ -422,7 +374,25 @@ export const TranscriptMessage = memo(function TranscriptMessage({
               </span>
             ) : null}
           </div>
-          <YouAvatar />
+          <UserClock createdAt={row.createdAt} />
+          {/* The message keys under the bubble, on its right edge: at rest
+              they take no room and show on hover or focus, the latest
+              message's too (chat-transcript.css). */}
+          <div role="group" aria-label="Message actions" className="vex-you__keys">
+            {feedbackContext !== undefined ? (
+              <FeedbackMessageAction context={feedbackContext} />
+            ) : null}
+            {onEditInNewBranch !== undefined ? (
+              <BranchMessageAction
+                label="Edit in a new branch"
+                onBranch={() => onEditInNewBranch(row.id, written)}
+              />
+            ) : null}
+            {onEditMessage !== undefined ? (
+              <EditMessageAction onEdit={() => onEditMessage(row.id, written)} />
+            ) : null}
+            <CopyMessageAction text={written} />
+          </div>
         </article>
       );
     }
