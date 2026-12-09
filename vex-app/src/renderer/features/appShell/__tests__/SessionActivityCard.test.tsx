@@ -402,20 +402,23 @@ describe("SessionActivityCard - the rows", () => {
     expect(container.textContent).not.toContain("999999");
   });
 
-  it("marks an estimated basis with `~` on the legs and `est.` on the row", () => {
+  it("says \"about\" on each leg of an estimated basis, with no `~` or `est.`", () => {
     mockFeed([entry({ id: "a-1", amountBasis: "estimated", ...decoyLegs() })]);
     const { container } = renderCard(SESSION_SCOPE);
-    // The USD cells are null here, so the only `est.` is the row's own marker.
-    expect(cell(firstRow(container), 1).textContent).toBe("~100 USDC → ~0.03 ETH est.");
+    const text = cell(firstRow(container), 1).textContent ?? "";
+    expect(text).toBe("about 100 USDC → about 0.03 ETH");
+    expect(text).not.toContain("~");
+    expect(text).not.toContain("est.");
   });
 
-  it("a settled basis carries neither `~` nor `est.` on the legs", () => {
+  it("a settled basis carries no estimate word on the legs", () => {
     mockFeed([entry({ id: "a-1", amountBasis: "executed", ...decoyLegs() })]);
     const { container } = renderCard(SESSION_SCOPE);
     const text = cell(firstRow(container), 1).textContent ?? "";
     expect(text).toBe("100 USDC → 0.03 ETH");
     expect(text).not.toContain("~");
     expect(text).not.toContain("est.");
+    expect(text).not.toContain("about");
   });
 
   it("prints the primary USD figure as an estimate: the output's, else the input's, else nothing", () => {
@@ -504,13 +507,14 @@ describe("SessionActivityCard - Lighter fill rows", () => {
     const row = firstRow(container);
     expect(cell(row, 0).textContent).toBe("PERP·OPEN");
     expect(cell(row, 1).textContent).toBe("Buy 0.0050 ETH");
-    // The venue's own SETTLED usd, plain (no `~`, no `est.`), plus the
+    // The venue's own SETTLED usd, plain (no estimate word), plus the
     // leverage before the fill; the full value rides as the cell's title.
     expect(cell(row, 2).textContent).toBe("$12.99 10x");
     expect(cell(row, 2).getAttribute("title")).toBe("12.990450");
     expect(cell(row, 3).textContent).toBe(clockOf(createdAt));
     expect(row.textContent).not.toContain("est.");
     expect(row.textContent).not.toContain("~");
+    expect(row.textContent).not.toContain("about");
   });
 
   it("a fill line carries NO explorer link - there is no settlement transaction", () => {

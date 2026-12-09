@@ -349,13 +349,6 @@
   flex: none;
   color: var(--vex-alias-label-tertiary);
 }
-.vex-scan-est {
-  flex: none;
-  font-family: var(--font-sans);
-  font-size: 13px;
-  letter-spacing: normal;
-  color: var(--vex-alias-label-tertiary);
-}
 .vex-scan-meta {
   display: flex;
   min-width: 0;
