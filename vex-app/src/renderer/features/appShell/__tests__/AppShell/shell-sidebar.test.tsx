@@ -1033,7 +1033,7 @@ describe("AppShell", () => {
     // The chat's composer comes before her console's keys in focus order.
     const aside = view.container.querySelector<HTMLElement>("[data-vex-area='vex-sidebar']");
     if (aside === null) throw new Error("no Vex column");
-    const consoleKey = within(aside).getByRole("button", { name: "Open activity" });
+    const consoleKey = within(aside).getByRole("button", { name: "Open Agent Scan" });
     const seat = view.container.querySelector("[data-vex-composer-seat]");
     if (seat === null) throw new Error("the composer seat is missing");
     expect(seat.compareDocumentPosition(consoleKey) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
@@ -1306,7 +1306,7 @@ describe("AppShell", () => {
     expect(frame?.style.getPropertyValue("--vex-panel-w")).toBe("0px");
     expect(aside()?.getAttribute("data-vex-seat")).toBe("strip");
     expect(strip()?.textContent).toContain("Needs you");
-    expect(strip()?.textContent).toContain("Open activity");
+    expect(strip()?.textContent).toContain("Open Agent Scan");
     // Shown on the page, her panel stands, keeping its room, and the strip goes.
     act(() => useUiStore.getState().setVexOpen(true));
     expect(frame?.getAttribute("data-vex-seat")).toBe("column");

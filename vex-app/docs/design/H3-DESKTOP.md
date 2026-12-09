@@ -951,7 +951,7 @@ Top to bottom (`VexColumn.tsx`, vex-sidebar.css):
 2. **The state row**, 44 under a rule: her state square (`VEX_STATE_SQUARE`) and word in caps 13, the live timer at the right end in mono, muted, while a turn runs.
 3. **THIS CHAT** (this mission, this project), caps 11 muted, over one line from real parts (`thisChatLineOf`): the narration desktop already writes (`narration.ts`); with none, "{n} decision(s) wait(s) for you." while decisions wait elsewhere, or "Nothing waiting in your chats." once the Needs you read says nothing waits; nothing while that read has not answered. At least 68 high. In Studio with a project open, This project's block takes its place.
 4. **Needs you and the missions row**: the console's top block as before (section 1.5), Review rows that never decide.
-5. A page's own block (the Board's Ask Vex), then **OPEN ACTIVITY**, 44 high.
+5. A page's own block (the Board's Ask Vex), then **OPEN AGENT SCAN** (H3's OPEN ACTIVITY, under desktop's page name, section 4.6), 44 high.
 6. **Her bars**, the panel's foot strip, 48 high, no words (`TaglineCell` with `words` false, section 6.5), then the panel's foot rule. Under the panel, the chat's ground.
 
 Gone from the shell's panel: Kimm's section over the console, its wipe, strip, scan head, drop, corner key, guard and first-close hint, the console's rest (AI permission, recent activity). The chat's AI permission stands in the composer box's row (section 6.5). Retired with their tests, since nothing reads them after D2: the console's AI permission and recent activity blocks (`VexConsolePermission`, `VexConsoleActivity`, `vex-console-activity.ts`), the console's rest rules (`.vex-vs__rest`, and kimm.css's strip room and guard rules over it, so the guard's `data-kimm-guard` attribute has no reader in the sheet now), and the R3 token chip and avatar-off token (`VexTokenChip`, `VexStatus`), which nothing mounted any more. Her section itself (`KimmSection`, `VexPortraitPlate`, `KimmHint`) stays for the desk, her band and the stages.
@@ -1051,7 +1051,7 @@ Every word the H3 app screens show, and the word desktop shows in its place. "Sa
 | FILLED | Confirmed | desktop knows a transaction confirmed, not an order filled (`agent-scan-outcome.ts`) |
 | RUNNING | Submitted, awaiting confirmation | desktop's pending word |
 | DID NOT EXECUTE | Failed or Refunded, with the failed cross; Status unknown with the concerned hatch (section 2.2) | "did not execute" for a rejected approval needs the approval history, which activity does not join yet; nobody knows an unknown outcome, so it is never drawn as a failure |
-| OPEN ACTIVITY | same; it opens Agent Scan | |
+| OPEN ACTIVITY | OPEN AGENT SCAN; it opens Agent Scan | the key says the page it opens, as desktop's links keep its name (section 4.6) |
 | the first-close hint: "Show Vex" and keycaps | same | |
 
 ### A.4 The welcome
@@ -1137,7 +1137,7 @@ An error, a concern, sleep and the rest keep the rest line. The band's foot row 
 | ALLOCATION, "62% in use", by venue | left out | no allocation |
 | OPEN POSITIONS, "Marked at the live price. Stopping a strategy closes its positions at market." | OPEN POSITIONS for Lighter perps, without the strategy line | positions are real only for Lighter |
 | MARKET, QUANTITY, ENTRY, COST, PRICE, OPEN PNL, STOP-LOSS, TARGET; CLOSE, STOP | Lighter's columns: Position, Size, Entry, Mark, Liq. price, Margin, uPnL | desktop's real position fields |
-| the page strip: NEEDS YOU, the decision, the missions cell, the strategies cell, OPEN ACTIVITY | the same without the strategies cell | |
+| the page strip: NEEDS YOU, the decision, the missions cell, the strategies cell, OPEN ACTIVITY | the same without the strategies cell, and OPEN AGENT SCAN for OPEN ACTIVITY | |
 
 ### A.9 Keys
 | Key | H3 | Desktop |

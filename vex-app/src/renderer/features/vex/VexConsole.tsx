@@ -416,6 +416,8 @@ export function VexConsoleTop({
 /**
  * Open activity: Agent Scan (H3's Activity page is desktop's Agent Scan), the
  * global feed, or one Studio project's through the page's own project scope.
+ * The key says the page it opens, "Open Agent Scan", as section 4.6 of
+ * H3-DESKTOP.md keeps the page's name in its links.
  */
 export function openActivity(projectId: string | null = null): void {
   useUiStore
@@ -444,7 +446,7 @@ export function OpenActivityKey({
         openActivity(projectId);
       }}
     >
-      <span className="vex-console__open-word">Open activity</span>
+      <span className="vex-console__open-word">Open Agent Scan</span>
       <span aria-hidden className="vex-console__arrow">
         →
       </span>
