@@ -248,6 +248,26 @@ function toolLabel(namespace: string | null, toolName: string): string {
 }
 
 /**
+ * An approval's expiry in the reader's local date and time, seconds kept and
+ * the zone named ("3 Sept 2026, 19:41:00 GMT+1"), so the line is unambiguous
+ * without reading UTC. A value that is not a date comes back as it was.
+ * Display only: the exact instant stays on the `<time>` element.
+ */
+export function approvalExpiryLocal(iso: string, locale?: string): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  return at.toLocaleString(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
+/**
  * THE LIVE EXPIRY (Cloud's `TakeoverTimer`, H3-DESKTOP.md Appendix A.7): the
  * strip counts down to the approval's own bound `expiresAt`, "Expires in 14
  * min", then "Expires in m:ss" for the last two minutes, in ink for the last
@@ -582,16 +602,23 @@ export function ApprovalDetails({
               </dd>
             </div>
           ) : null}
-          {/* The instant this approval stops being decidable, WHOLE and in
-              UTC exactly as the durable row states it: never a renderer
-              countdown, which would be a second source of truth for the one
-              deadline the engine's sweep and the broker's timer own. */}
+          {/* The instant this approval stops being decidable, in the
+              reader's local date and time with its zone named; the exact
+              instant, as the durable row states it, stays on the element
+              (`dateTime`) and in its hover title. Never a renderer countdown
+              here, which would be a second source of truth for the one
+              deadline the engine's sweep and the broker's timer own. Display
+              only. */}
           {summary.expiresAt !== null ? (
             <div data-testid="approval-expiry" className="contents">
               <dt>
                 {criticalArgs?.toolId === "lighter.fees.approve" ? "Decision deadline" : APPROVAL_EXPIRY_FIELD_LABEL}
               </dt>
-              <dd className="vex-appr__num vex-num">{summary.expiresAt}</dd>
+              <dd className="vex-appr__num vex-num">
+                <time dateTime={summary.expiresAt} title={summary.expiresAt}>
+                  {approvalExpiryLocal(summary.expiresAt)}
+                </time>
+              </dd>
             </div>
           ) : null}
         </dl>

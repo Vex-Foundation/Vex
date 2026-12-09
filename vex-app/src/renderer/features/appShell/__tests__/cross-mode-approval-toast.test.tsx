@@ -108,7 +108,7 @@ describe("a Studio-raised approval seen from agent mode", () => {
     setRows([STUDIO_ROW]);
     renderBadge();
     expect(shown).toEqual([
-      "Approval waiting in Acme Trading: wallet:send",
+      "Approval waiting in Acme Trading: Wallet send",
     ]);
   });
 
@@ -173,8 +173,8 @@ describe("a Studio-raised approval seen from agent mode", () => {
       </QueryClientProvider>,
     );
     expect(shown).toEqual([
-      "Approval waiting in Acme Trading: wallet:send",
-      "Approval waiting in Acme Trading: wallet:swap",
+      "Approval waiting in Acme Trading: Wallet send",
+      "Approval waiting in Acme Trading: Wallet swap",
     ]);
   });
 });
@@ -206,7 +206,7 @@ describe("a BATCH observed in one tick", () => {
     ]);
     renderBadge();
     expect(shown).toEqual([
-      "Approval waiting in Acme Trading: wallet:send, and 2 more awaiting",
+      "Approval waiting in Acme Trading: Wallet send, and 2 more awaiting",
     ]);
   });
 
@@ -220,13 +220,45 @@ describe("a BATCH observed in one tick", () => {
       makeRow({ id: "agent-2", origin: "agent", createdAt: "2026-05-28T10:02:00.000Z" }),
     ]);
     renderBadge();
-    expect(shown).toEqual(["Approval waiting in Acme Trading: wallet:send"]);
+    expect(shown).toEqual(["Approval waiting in Acme Trading: Wallet send"]);
   });
 
   it("a single cross-mode row carries no count", () => {
     setRows([STUDIO_ROW]);
     renderBadge();
-    expect(shown).toEqual(["Approval waiting in Acme Trading: wallet:send"]);
+    expect(shown).toEqual(["Approval waiting in Acme Trading: Wallet send"]);
+  });
+});
+
+describe("the toast speaks in words, never ids", () => {
+  it("names the tool by the card's own title, not its raw name", () => {
+    setRows([
+      makeRow({
+        id: "studio-launch",
+        projectId: PROJECT,
+        projectName: "Acme Trading",
+        origin: "studio_mcp",
+        toolName: "launch_execute",
+        preview: { toolName: "launch_execute", namespace: "pools", criticalArgs: { toolId: "pools.launch_execute" } },
+      }),
+    ]);
+    renderBadge();
+    expect(shown).toEqual(["Approval waiting in Acme Trading: pools.fun · Launch"]);
+    expect(shown[0]).not.toContain("launch_execute");
+  });
+
+  it("names a Studio project the read carries no name for as a Studio project, never its id", () => {
+    setRows([makeRow({ id: "studio-anon", projectId: PROJECT, projectName: "  ", origin: "studio_mcp" })]);
+    renderBadge();
+    expect(shown).toEqual(["Approval waiting in a Studio project: Wallet send"]);
+    expect(shown[0]).not.toContain(PROJECT);
+  });
+
+  it("reads a joined-up transaction tool as words", () => {
+    setRows([makeRow({ id: "studio-tx", projectId: PROJECT, projectName: null, origin: "studio_mcp", toolName: "WalletEvmTransactionConfirm" })]);
+    renderBadge();
+    expect(shown[0]).toMatch(/^Approval waiting in a Studio project: /);
+    expect(shown[0]).not.toContain("WalletEvmTransactionConfirm");
   });
 });
 
@@ -249,7 +281,7 @@ describe("same-mode approvals stay silent", () => {
     setRows([makeRow({ origin: "agent" })]);
     renderBadge();
     expect(shown).toEqual([
-      "Approval waiting in the agent shell: wallet:send",
+      "Approval waiting in the agent shell: Wallet send",
     ]);
   });
 });

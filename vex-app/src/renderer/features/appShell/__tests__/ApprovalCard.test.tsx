@@ -410,7 +410,8 @@ describe("ApprovalCard", () => {
       } } }),true);
     expect(screen.getByText("Perpetual fee")).toBeTruthy();expect(screen.getByText("Spot fee")).toBeTruthy();
     expect(screen.getByText("Authorization valid until")).toBeTruthy();
-    expect(screen.getByText("2030-01-01T00:15:00.000Z")).toBeTruthy();
+    // The decision deadline reads in local time; the exact instant rides on the element.
+    expect(document.querySelector('[data-testid="approval-expiry"] time[datetime="2030-01-01T00:15:00.000Z"]')).not.toBeNull();
     expect(screen.queryByText("ab".repeat(40))).toBeNull();
     expect(document.activeElement).toBe(screen.getByRole("button",{ name:/^reject$/i }));
     fireEvent.click(screen.getByRole("button",{ name:revoke?"Revoke trading fees":"Approve trading fees" }));
@@ -939,8 +940,10 @@ describe("ApprovalCard, the R3 card", () => {
     expect(text).toContain("1 USDC");
     expect(text).toContain("0.0025 USDC");
     expect(text).toContain("slippage limit 0.5%");
-    // The bridge lane binds no expected output, no minimum and no network fee.
-    expect(money?.querySelectorAll("[data-vex-money-missing]")).toHaveLength(3);
+    // The bridge lane binds no expected output and no minimum; no Network fee
+    // row is drawn while no lane binds one.
+    expect(money?.querySelectorAll("[data-vex-money-missing]")).toHaveLength(2);
+    expect(text).not.toContain("Network fee");
     expect(text).toContain("Not available");
     // Total debit only when every part is known: the network fee is not.
     expect(text).not.toContain("Total debit");
@@ -1256,7 +1259,7 @@ describe("ApprovalCard, the H3 head", () => {
       false,
     );
     // Outside the four families the eyebrow is the tool's own title.
-    expect(document.querySelector(".vex-appr__eyebrow")?.textContent).toBe("Wallet evm transaction confirm");
+    expect(document.querySelector(".vex-appr__eyebrow")?.textContent).toBe("EVM transaction · confirm");
     expect(screen.queryByTestId("approval-consequence")).toBeNull();
     // The card still says what it does: the risk sentence stays.
     expect(screen.getByText("High risk:")).toBeTruthy();
@@ -1406,16 +1409,17 @@ describe("ApprovalCard, the H3 table (H3-DESKTOP.md sections 1.7 and 4.1)", () =
     });
   }
 
-  it("keeps the same data: send, receive, minimum, and the fees on Cloud's two rows (DG5-06)", () => {
+  it("keeps the same data: send, receive, minimum and Fees, with no Network fee row until a lane binds one", () => {
     renderCard(SWAP, false);
     const rows = moneyRows();
-    expect(rows.map((row) => row.label)).toEqual(["You send", "You receive", "Minimum receipt", "Fees", "Network fee"]);
+    expect(rows.map((row) => row.label)).toEqual(["You send", "You receive", "Minimum receipt", "Fees"]);
     // A note is its own line under the value (Cloud's row note), so its inline "·" is not drawn.
     expect(rows[0]?.value).toBe("200 USDC on Base");
     expect(rows[1]?.value).toBe("0.05714 ETH quoted");
     expect(rows[2]?.value).toBe("0.05686 ETH slippage limit 0.5%");
     expect(rows[3]?.value).toBe("Vex fee 0.5 USDC (0.25%)");
-    expect(rows[4]?.value).toBe("Not available");
+    expect(rows).toHaveLength(4);
+    expect(document.body.textContent).not.toMatch(/network fee/i);
     // The network fee is never quoted, so the total stays hidden.
     expect(document.body.textContent).not.toMatch(/total debit/i);
     // H3 rows desktop has no data for are not drawn (section 4.1).
@@ -1449,6 +1453,23 @@ describe("ApprovalCard, the H3 table (H3-DESKTOP.md sections 1.7 and 4.1)", () =
     const rows = moneyRows();
     const figures = rows.flatMap((row) => Array.from(row.dd.querySelectorAll(".vex-num")).map((n) => n.textContent));
     expect(figures).toEqual(["200 USDC", "0.05714 ETH", "0.05686 ETH", "0.5 USDC"]);
+    // A swap that binds its quote and its Vex fee has nothing missing.
+    expect(rows.flatMap((row) => Array.from(row.dd.querySelectorAll("[data-vex-money-missing]")))).toHaveLength(0);
+  });
+
+  it("keeps a plain transfer's one Fees row, reading 'Not available' as a word, never a figure", () => {
+    renderCard(
+      makeSummary({
+        toolName: "WalletSendConfirm",
+        preview: {
+          toolName: "WalletSendConfirm",
+          criticalArgs: { chain: "base", to: "0x9a3c5f1e2d4b6a8c0e1f3a5b7c9d0e2f4a6b8c0d", amount: "25", token: "USDC" },
+        },
+      }),
+      false,
+    );
+    const rows = moneyRows();
+    expect(rows.map((row) => row.label)).toEqual(["You send", "To", "Fees"]);
     const missing = rows.flatMap((row) => Array.from(row.dd.querySelectorAll("[data-vex-money-missing]")));
     expect(missing).toHaveLength(1);
     expect(missing[0]?.classList.contains("vex-num")).toBe(false);
@@ -1823,7 +1844,7 @@ describe("ApprovalCard, every kind in the same frame", () => {
         toolName: "WalletEvmTransactionConfirm",
         preview: { toolName: "WalletEvmTransactionConfirm", criticalArgs: { chain: "base", recipient: ADDRESS } },
       }),
-      eyebrow: "Wallet evm transaction confirm",
+      eyebrow: "EVM transaction · confirm",
       approve: "Approve",
       consequence: null,
       realFunds: true,

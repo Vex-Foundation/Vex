@@ -271,6 +271,11 @@ export function ApprovalsRegion({
             // there; every other card keeps its own footer, with the same keys
             // and the same gate.
             decisionDock={summary.id === dockedId ? dock : null}
+            // ONE KEY ROW AT THE BOTTOM EDGE: while a dock holds a card's
+            // row, every other waiting card's keys sit at the end of that
+            // card instead of sticking to the stack's foot, so two Approve
+            // rows never stand one over the other. Layout only.
+            stickyFoot={dock === null || summary.id === dockedId}
             // The reply to a decision made here, kept for the closed card
             // that will stand in this one's place. Read only; the decision
             // itself is the card's.

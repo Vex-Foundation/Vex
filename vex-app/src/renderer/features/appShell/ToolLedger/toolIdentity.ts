@@ -106,6 +106,14 @@ const EXACT_TITLES: Readonly<Record<string, string>> = {
   wallet_send_prepare: "Transfer · prepare",
   wallet_send_confirm: "Transfer · confirm",
   wallet_track_token: "Track token",
+  // The signed-transaction and wrap tools arrive joined-up
+  // ("WalletEvmTransactionConfirm"); keyed lower-cased, as the lookup reads them.
+  walletevmtransactionprepare: "EVM transaction · prepare",
+  walletevmtransactionconfirm: "EVM transaction · confirm",
+  walletsolanatransactionprepare: "Solana transaction · prepare",
+  walletsolanatransactionconfirm: "Solana transaction · confirm",
+  walletwrapprepare: "Wrap · prepare",
+  walletwrapconfirm: "Wrap · confirm",
   web_research: "Web research",
   discover_tools: "Tool discovery",
   describe_tools: "Tool manifests",

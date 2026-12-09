@@ -13,7 +13,7 @@
  *    (`unitProvenance === "human"`); anything else is the em dash, never a
  *    blind base-unit format;
  *  - a USD figure carries its `usdProvenance` tag (contract C35) -
- *    `"estimated"` renders `~$X est.`, never bare execution-time USD;
+ *    `"estimated"` renders `about $X`, never bare execution-time USD;
  *  - explorer URLs are BUILT from `{chainId, ref}` through the shared
  *    allow-list; chain id 0 is the DB layer's "could not resolve" sentinel
  *    and yields no link, never a half-built URL.
@@ -34,6 +34,7 @@ import {
   formatUsd,
 } from "../../../../lib/format.js";
 import { amountDisplay } from "../../../../lib/token-leg-display.js";
+import { USD_ESTIMATE_WORD } from "../agent-scan/agent-scan-display.js";
 import type { ScanOutcome } from "../agent-scan/ScanRowParts.js";
 
 /**
@@ -57,17 +58,18 @@ export function quantityText(field: AmountField): string {
 /**
  * USD figure → compact display, honoring its provenance tag (contract C35):
  * an `"estimated"` figure (`agent_activity`'s quote-time `usd_in/out_est`)
- * renders `~$X est.` - it must never read as bare execution-time USD, since
- * it was priced BEFORE dispatch and never re-derived from the settled fill.
- * `"recorded"` (the legacy `proj_activity` capture) renders plain.
- * `value: null`/unparseable → em dash (never $0.00).
+ * renders `about $X`, as Agent Scan's own rows say an estimate (DG5-40) - it
+ * must never read as bare execution-time USD, since it was priced BEFORE
+ * dispatch and never re-derived from the settled fill. `"recorded"` (the
+ * legacy `proj_activity` capture) renders plain. `value: null`/unparseable →
+ * "-" (never $0.00).
  */
 export function usdText(field: UsdField): string {
   if (field.value === null) return "-";
   const parsed = Number.parseFloat(field.value);
   if (!Number.isFinite(parsed)) return "-";
   const formatted = formatUsd(parsed);
-  return field.usdProvenance === "estimated" ? `~${formatted} est.` : formatted;
+  return field.usdProvenance === "estimated" ? `${USD_ESTIMATE_WORD} ${formatted}` : formatted;
 }
 
 /** Prefer the output leg's USD figure; fall back to the input leg when the output has no value. */
