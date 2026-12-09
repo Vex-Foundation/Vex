@@ -137,6 +137,21 @@ describe("the tab cells (C3-E-10)", () => {
   it("pad each cell 22 each side, Cloud's tab cell", () => {
     expect(rule(book, ".vex-pg-tab")).toContain("padding: 0 22px;");
   });
+  it("draw the chosen tab on the chosen fill with a 2px ink foot, never blue", () => {
+    const chosen = rule(book, '.vex-pg-tab[aria-pressed="true"]');
+    expect(chosen).toContain(
+      "background: var(--vex-alias-fill-chosen, var(--vex-alias-interactive-active));",
+    );
+    expect(chosen).toContain("box-shadow: inset 0 -2px 0 var(--vex-alias-label-primary);");
+    expect(chosen).toContain("color: var(--vex-alias-label-primary);");
+    expect(chosen).not.toMatch(/accent|blue/);
+  });
+  it("run the row's rule edge to edge and close its last key on the column's edge", () => {
+    expect(rule(book, ".vex-pg-bar")).toContain("border-bottom: 1px solid var(--vex-alias-rule);");
+    const key = rule(book, '.vex-ov[data-frame="h3"] > .vex-pg-bar .vex-pg-key');
+    expect(key).toContain("margin-right: 0;");
+    expect(key).toContain("border-right: 1px solid var(--vex-alias-rule);");
+  });
 });
 
 describe("the figure strip (C3-E-11, VEX Cloud's `.vx-fstrip`)", () => {

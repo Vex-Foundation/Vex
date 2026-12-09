@@ -57,6 +57,12 @@
     calc((100% - 1440px * var(--vex-zoom, 1)) / 2)
   );
 }
+/* The row's last key cell ends on the column's edge too, closed by the rule
+ * on both sides like a tab cell, rather than running out to the room's. */
+.vex-ov[data-frame="h3"] > .vex-pg-bar .vex-pg-key {
+  margin-right: 0;
+  border-right: 1px solid var(--vex-alias-rule);
+}
 /* The Board is desktop's own page (section 4.9, awaiting its plate): its
  * grid of cards keeps the whole column and its 24 inset. */
 .vex-ov[data-frame="h3"][data-width] .vex-ov__body:has(> .vex-bd) {
@@ -175,7 +181,8 @@
 }
 /* The tab cells: each bounded by the rule on both sides (two neighbours
  * share one), a key's caps 13 tracked 0.08em (VEX Cloud's `.pg-tabs a`),
- * ink 2 at rest, ink on the open ground when selected. */
+ * ink 2 at rest; the chosen one in ink on the chosen fill with a 2px ink
+ * foot (VEX Cloud's `rows.css` `.vx-tabs`). */
 .vex-pg-tabs {
   display: flex;
   min-width: 0;
@@ -211,7 +218,10 @@
   color: var(--vex-alias-label-primary);
 }
 .vex-pg-tab[aria-pressed="true"] {
-  background: var(--vex-alias-interactive-active);
+  /* The 10% chosen fill (`--vex-alias-fill-chosen`, Cloud's `--vx-fill-chosen`);
+   * the open ground stands in until that alias is defined. */
+  background: var(--vex-alias-fill-chosen, var(--vex-alias-interactive-active));
+  box-shadow: inset 0 -2px 0 var(--vex-alias-label-primary);
   color: var(--vex-alias-label-primary);
 }
 .vex-pg-tab:focus-visible {
