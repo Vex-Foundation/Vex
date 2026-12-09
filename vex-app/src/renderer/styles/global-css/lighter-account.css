@@ -224,16 +224,44 @@
   padding-inline: var(--lit-dock-inset);
 }
 
-.lit-account-table { min-width: 960px; }
+/* ONE COLUMN GRID PER TABLE. Each table declares its columns once, on itself;
+ * the head, the row group and every row span them as subgrids. A row that
+ * set its own tracks sized an `auto` actions column to its own keys while the
+ * head sized it to the word "Actions", so the `fr` columns before it landed
+ * at different widths and the figures drifted off their headers.
+ *
+ * The head stays stuck while the rows scroll, and a grid item sticks only
+ * inside its own grid area: so the head spans both of the table's rows, sits
+ * at the top of them at its fixed height, and the row group takes the second
+ * row, which starts under it. */
+.lit-account-table {
+  --lit-head-h: 30px;
+  display: grid;
+  min-width: 960px;
+  grid-template-rows: var(--lit-head-h) auto;
+  column-gap: 10px;
+}
 
-/* Positions: Market, Size, Entry, Mark, Liq. price, Margin, uPnL (ROE), TP / SL, actions */
 .lit-account-columns,
+.lit-account-rows,
 .lit-account-row {
   display: grid;
-  grid-template-columns: minmax(140px, 1.3fr) repeat(7, minmax(72px, 1fr)) minmax(184px, auto);
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
+}
+
+.lit-account-columns { grid-row: 1 / -1; align-self: start; height: var(--lit-head-h); }
+.lit-account-rows { grid-row: 2; }
+
+.lit-account-columns,
+.lit-account-row {
   align-items: center;
-  gap: 10px;
   font-size: 12.5px;
+}
+
+/* Positions: Market, Size, Entry, Mark, Liq. price, Margin, uPnL (ROE), TP / SL, actions */
+.lit-account-table.lit-positions {
+  grid-template-columns: minmax(140px, 1.3fr) repeat(7, minmax(72px, 1fr)) minmax(184px, auto);
 }
 
 /* Figures: JetBrains Mono, tabular, at -0.01em. Everything else in a row is a
@@ -308,14 +336,12 @@
 }
 
 /* Open orders: Market, Side, Order, Price, Remaining, Status, actions */
-.lit-open-orders .lit-account-columns,
-.lit-open-orders .lit-account-row {
+.lit-account-table.lit-open-orders {
   grid-template-columns: minmax(120px, 1.3fr) minmax(0, 0.6fr) repeat(4, minmax(0, 1fr)) minmax(80px, auto);
 }
 
 /* Fills: Time, Market, Side, Price, Size, Value, Realized PnL */
-.lit-fills .lit-account-columns,
-.lit-fills .lit-account-row {
+.lit-account-table.lit-fills {
   grid-template-columns: minmax(140px, 0.9fr) minmax(120px, 1.3fr) minmax(0, 0.6fr) repeat(4, minmax(0, 1fr));
 }
 
@@ -984,18 +1010,17 @@
 
 /* The positions table fits the dock at every width (the plate's nine
  * columns); the other tables keep their scroll. */
-.lit-account-table.lit-positions { min-width: 0; }
-.lit-positions .lit-account-columns,
-.lit-positions .lit-account-row {
+.lit-account-table.lit-positions {
+  min-width: 0;
   grid-template-columns: minmax(120px, 1.3fr) repeat(7, minmax(0, 1fr)) auto;
-  gap: 8px;
+  column-gap: 8px;
 }
 
-/* Under a 760 dock: Margin and TP / SL go, and PROTECT keeps its shield. */
+/* Under a 760 dock: Margin and TP / SL go, and PROTECT keeps its shield. The
+ * table declares its seven columns; the head and rows still span them. */
 @container (max-width: 760px) {
-  .lit-account-table.lit-positions { min-width: 0; }
-  .lit-positions .lit-account-columns,
-  .lit-positions .lit-account-row {
+  .lit-account-table.lit-positions {
+    min-width: 0;
     grid-template-columns: minmax(120px, 1.4fr) repeat(4, minmax(0, 1fr)) minmax(84px, 1fr) auto;
   }
   .lit-positions :is(.lit-account-columns, .lit-account-row) > :is(:nth-child(6), :nth-child(8)) { display: none; }
