@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import { announceOnWatchlist } from "../../../lib/api/alerts.js";
 import { WatchlistPage } from "../screens/WatchlistScreen.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
@@ -373,6 +374,17 @@ describe("WatchlistPage - Cloud's built watchlist as the plate (owner decision 2
     alerts.getWatchlist.mockResolvedValue({ ok: true, data: SNAPSHOT });
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
     await waitFor(() => expect(screen.queryByRole("alert")).toBeNull());
+  });
+});
+
+describe("WatchlistPage - what fires while it is open", () => {
+  it("says the sentence politely in place of a toast", async () => {
+    renderPage();
+    await screen.findByText("$3500.25");
+    act(() => announceOnWatchlist("WETH on Base rose 5%, at $3680."));
+    const said = screen.getByTestId("watchlist-announcer");
+    expect(said.getAttribute("aria-live")).toBe("polite");
+    expect(said.textContent).toBe("WETH on Base rose 5%, at $3680.");
   });
 });
 

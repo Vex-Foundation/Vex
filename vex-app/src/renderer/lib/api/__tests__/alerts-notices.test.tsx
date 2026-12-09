@@ -9,7 +9,8 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import type { JSX } from "react";
 import type { PriceAlertDto, PriceAlertFiredEventDto } from "@shared/schemas/alerts.js";
 import { notifications } from "../../notifications/index.js";
-import { usePriceAlertNotices } from "../alerts.js";
+import { useUiStore } from "../../../stores/uiStore.js";
+import { listenWatchlistAnnouncements, usePriceAlertNotices } from "../alerts.js";
 
 const WETH = "0x4200000000000000000000000000000000000006";
 const NOW = "2026-10-24T12:00:00.000Z";
@@ -92,7 +93,26 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  useUiStore.getState().setShellRoute({ kind: "none" });
 });
+
+const PUSHED_EVENT: PriceAlertFiredEventDto = {
+  type: "engine.alerts.price_alert_fired",
+  alertId: PUSHED,
+  assetKey: `base:${WETH}`,
+  assetKind: "token",
+  chain: "base",
+  label: "WETH",
+  quoteAsset: null,
+  bundleSize: null,
+  condition: "rises_pct",
+  value: "5",
+  direction: "above",
+  triggerPrice: "3675",
+  triggeredPrice: "3680",
+  triggeredAt: NOW,
+  note: null,
+};
 
 describe("usePriceAlertNotices", () => {
   it("replays only the unacknowledged fired alerts on mount", async () => {
@@ -151,5 +171,34 @@ describe("usePriceAlertNotices", () => {
     });
     const notice = priceNotices().find((n) => n.message.startsWith("BTC perp on Lighter RHC"));
     expect(notice?.message).toBe("BTC perp on Lighter RHC went above 100000 USDG, at 100012.5 USDG.");
+  });
+});
+
+describe("usePriceAlertNotices - on the Watchlist", () => {
+  it("raises no toast: it acknowledges the alert and says the sentence politely", async () => {
+    const said: string[] = [];
+    const stop = listenWatchlistAnnouncements((text) => said.push(text));
+    mount();
+    await waitFor(() => expect(priceNotices()).toHaveLength(1));
+    useUiStore.getState().setShellRoute({ kind: "watchlist", origin: null });
+    alerts.acknowledgeFired.mockClear();
+    pushed?.(PUSHED_EVENT);
+    expect(priceNotices().some((n) => n.message.startsWith("WETH on Base rose 5%"))).toBe(false);
+    expect(alerts.acknowledgeFired).toHaveBeenCalledWith({ alertIds: [PUSHED], clear: false });
+    expect(said).toEqual(["WETH on Base rose 5%, at $3680."]);
+    stop();
+  });
+
+  it("still raises the toast with Open watchlist anywhere else", async () => {
+    const said: string[] = [];
+    const stop = listenWatchlistAnnouncements((text) => said.push(text));
+    useUiStore.getState().setShellRoute({ kind: "none" });
+    mount();
+    await waitFor(() => expect(pushed).not.toBeNull());
+    pushed?.(PUSHED_EVENT);
+    const notice = priceNotices().find((n) => n.message.startsWith("WETH on Base rose 5%"));
+    expect(notice?.actions.map((a) => a.label)).toEqual(["Open watchlist"]);
+    expect(said).toEqual([]);
+    stop();
   });
 });

@@ -46,13 +46,13 @@
  * does in chat.
  */
 
-import { useState, type JSX, type ReactNode } from "react";
+import { useEffect, useState, type JSX, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { PriceAlertDto, WatchlistItemDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
 import { firedAlertSentence, lighterEnvironmentLabel } from "@shared/alerts-copy.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
-import { invalidateWatchlist, useWatchlist } from "../../../lib/api/alerts.js";
+import { invalidateWatchlist, listenWatchlistAnnouncements, useWatchlist } from "../../../lib/api/alerts.js";
 import { FilteredRows } from "../watchlist/FilteredRows.js";
 import { FollowedWalletsSection } from "../watchlist/FollowedWalletsSection.js";
 import { RowErrorLine } from "../watchlist/RowErrorLine.js";
@@ -126,6 +126,31 @@ export function WatchlistScreen({
 }
 
 export function WatchlistPage(): JSX.Element {
+  return (
+    <>
+      <WatchlistAnnouncer />
+      <WatchlistPageBody />
+    </>
+  );
+}
+
+/**
+ * Says politely what would have been a toast anywhere else: on this page a
+ * fired alert or a followed wallet's activity raises no notice over the rows
+ * (`notifyFiredAlert`, `notifyWalletActivity`); the rows refresh and this
+ * line speaks the sentence once.
+ */
+function WatchlistAnnouncer(): JSX.Element {
+  const [said, setSaid] = useState("");
+  useEffect(() => listenWatchlistAnnouncements(setSaid), []);
+  return (
+    <p className="sr-only" role="status" aria-live="polite" data-testid="watchlist-announcer">
+      {said}
+    </p>
+  );
+}
+
+function WatchlistPageBody(): JSX.Element {
   const query = useWatchlist();
   const result = query.data;
   const kept = useKeptRead(
