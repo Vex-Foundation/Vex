@@ -1642,6 +1642,10 @@
   border: 1px solid var(--vex-alias-rule);
   background: var(--vex-alias-interactive-solid);
 }
+.vex-mk__tile:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
 /* The fill carries the direction; the words stay ink. */
 .vex-mk .vex-mk__tile[data-trade] {
   color: var(--vex-alias-label-primary);
