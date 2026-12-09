@@ -21,6 +21,17 @@ vi.mock("@vex-agent/tools/protocols/runtime.js", () => ({
   discoverProtocolCapabilities: vi.fn(async () => ({ tools: [] })),
 }));
 
+// `bridge_quote` routes by Khalani's chain registry before it forwards the
+// call. Answer the registry here, serving both sides of `VALID_BRIDGE`
+// (Base and Arbitrum) as the live one does, so no case reaches the Khalani API.
+vi.mock("@tools/khalani/chains.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@tools/khalani/chains.js")>()),
+  getCachedKhalaniChains: vi.fn(async () => [
+    { id: 8453, name: "Base", type: "eip155", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } },
+    { id: 42161, name: "Arbitrum One", type: "eip155", nativeCurrency: { name: "Ether", symbol: "ETH", decimals: 18 } },
+  ]),
+}));
+
 const aliases = await import("@vex-agent/tools/internal/action-aliases.js");
 const { handleWalletBalances } = await import("@vex-agent/tools/internal/wallet/read.js");
 const { handleWalletTrackToken } = await import("@vex-agent/tools/internal/wallet/track.js");
