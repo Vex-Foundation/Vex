@@ -388,6 +388,23 @@ html[data-still] .vex-latest {
   padding: 12px 16px 0;
   background: var(--vex-alias-bubble-vex);
 }
+/* Lists and quotes stay inside her bubble (Cloud's #64). The run's 16px
+ * inset above beats the markdown's own `pl-5` and `pl-3` (the global sheets
+ * are unlayered), which put a list's markers and a quote's rule on the
+ * bubble's edge. A top-level list indents 16 + 20 (desktop's list indent);
+ * a quote indents 16 + 2 + 12 and draws its 2px ink rule 16 in, as a
+ * background over the bubble's fill, spanning its text only. A task list
+ * draws no bullet already. */
+.vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :is(ul, ol):not(:has(> li.list-none)) {
+  padding-left: calc(16px + 20px);
+}
+.vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > blockquote {
+  padding-left: calc(16px + 2px + 12px);
+  border-left: 0;
+  background:
+    linear-gradient(var(--vex-alias-accent-primary), var(--vex-alias-accent-primary)) -14px 0 / 2px 100% no-repeat content-box border-box,
+    var(--vex-alias-bubble-vex);
+}
 .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :last-child,
 .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :has(+ :is(.vex-code-block, .vex-md-table)) {
   padding-bottom: 12px;
