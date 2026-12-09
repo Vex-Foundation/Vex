@@ -117,6 +117,31 @@ describe("FollowedWalletsSection", () => {
     await waitFor(() => expect(followedWallets.unfollow).toHaveBeenCalledWith({ walletId: WALLET_ID }));
   });
 
+  it("shows an Unfollow refusal under the row and keeps the row", async () => {
+    followedWallets.unfollow.mockResolvedValue({
+      ok: true,
+      data: { ok: false, reason: "not_found", message: "That wallet is not followed." },
+    });
+    renderSection();
+    const row = await screen.findByTestId("followed-wallet-row");
+    fireEvent.click(within(row).getByRole("button", { name: "Unfollow" }));
+    const line = await within(row).findByTestId("followed-wallet-error");
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent).toBe("That wallet is not followed.");
+    expect(within(row).getByRole("button", { name: "Unfollow" })).toHaveProperty("disabled", false);
+    expect(followedWallets.list).toHaveBeenCalledTimes(1);
+  });
+
+  it("re-enables Unfollow and says so when the call rejects", async () => {
+    followedWallets.unfollow.mockRejectedValue(new Error("bridge gone"));
+    renderSection();
+    const key = await screen.findByRole("button", { name: "Unfollow" });
+    fireEvent.click(key);
+    expect(key).toHaveProperty("disabled", true);
+    expect((await screen.findByTestId("followed-wallet-error")).textContent).toBe("Couldn't unfollow Vitalik. Try again.");
+    expect(key).toHaveProperty("disabled", false);
+  });
+
   it("offers only the available chains and lists the others with their reasons", async () => {
     renderSection();
     const unavailable = await screen.findByTestId("follow-wallet-unavailable");

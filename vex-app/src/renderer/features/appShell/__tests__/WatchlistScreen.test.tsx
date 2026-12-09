@@ -227,6 +227,77 @@ describe("WatchlistPage", () => {
   });
 });
 
+describe("WatchlistPage - a row key that fails says so", () => {
+  const IPC_ERROR = {
+    ok: false,
+    error: {
+      code: "internal.unexpected",
+      domain: "alerts",
+      message: "The alerts store could not be reached.",
+      retryable: true,
+      userActionable: false,
+      redacted: true,
+      correlationId: "11111111-1111-4111-8111-111111111111",
+    },
+  };
+
+  it("Remove shows the engine's refusal under the row, keeps the row and frees the key", async () => {
+    alerts.editWatchlist.mockResolvedValue({
+      ok: true,
+      data: { ok: false, reason: "not_found", message: "WETH on Base is not on your watchlist." },
+    });
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    const remove = within(row).getByRole("button", { name: "Remove" });
+    fireEvent.click(remove);
+    const line = await within(row).findByTestId("watchlist-row-error");
+    expect(line.getAttribute("role")).toBe("alert");
+    expect(line.textContent).toBe("WETH on Base is not on your watchlist.");
+    expect(line.querySelector("[data-s='error']")).not.toBeNull();
+    expect(remove).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-row")).toBe(row);
+    expect(alerts.getWatchlist).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancel that rejects re-enables the key and says it could not cancel", async () => {
+    alerts.cancelPriceAlert.mockRejectedValue(new Error("bridge gone"));
+    renderPage();
+    const row = await screen.findByTestId("watchlist-active-row");
+    const cancel = within(row).getByRole("button", { name: "Cancel" });
+    fireEvent.click(cancel);
+    expect(cancel).toHaveProperty("disabled", true);
+    expect((await screen.findByTestId("watchlist-active-error")).textContent).toBe(
+      "Couldn't cancel the WETH alert. Try again.",
+    );
+    expect(cancel).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-active-row")).toBeTruthy();
+  });
+
+  it("Clear and Clear all show an IPC failure by its message and keep the fired row", async () => {
+    alerts.acknowledgeFired.mockResolvedValue(IPC_ERROR);
+    renderPage();
+    const row = await screen.findByTestId("watchlist-fired-row");
+    fireEvent.click(within(row).getByRole("button", { name: "Clear" }));
+    expect((await screen.findByTestId("watchlist-fired-row-error")).textContent).toBe(
+      "The alerts store could not be reached.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Clear all" }));
+    expect((await screen.findByTestId("watchlist-fired-error")).textContent).toBe(
+      "The alerts store could not be reached.",
+    );
+    expect(screen.getByRole("button", { name: "Clear all" })).toHaveProperty("disabled", false);
+    expect(screen.getByTestId("watchlist-fired-row")).toBeTruthy();
+  });
+
+  it("a Remove that goes through refreshes the list", async () => {
+    alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "remove", assetKey: `base:${WETH}` } });
+    renderPage();
+    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    await waitFor(() => expect(alerts.getWatchlist).toHaveBeenCalledTimes(2));
+    expect(screen.queryByTestId("watchlist-row-error")).toBeNull();
+  });
+});
+
 describe("WatchlistPage - H3 rows (H3-DESKTOP.md sections 2.2 and 4.9)", () => {
   it("colours the 24 hour change as a trading value, by its sign, and nothing else in the row", async () => {
     renderPage();

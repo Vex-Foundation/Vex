@@ -1520,6 +1520,24 @@
   padding: 16px;
   border-top: 1px solid var(--vex-alias-rule);
 }
+/* A key's failure: the error swatch beside the sentence, in ink, under the
+   row it belongs to (16 in, like the row's words) or under a form. */
+.vex-mk__err {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-primary);
+}
+.vex-mk__item > .vex-mk__err {
+  padding: 0 16px 12px;
+}
+.vex-mk__err-mark {
+  flex-shrink: 0;
+  margin-top: 4px;
+}
 .vex-mk__alert {
   display: flex;
   min-height: 56px;

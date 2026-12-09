@@ -55,7 +55,9 @@ import { EmptyBlock } from "../../../components/ui/empty-block.js";
 import { invalidateWatchlist, useWatchlist } from "../../../lib/api/alerts.js";
 import { FilteredRows } from "../watchlist/FilteredRows.js";
 import { FollowedWalletsSection } from "../watchlist/FollowedWalletsSection.js";
+import { RowErrorLine } from "../watchlist/RowErrorLine.js";
 import { SetAlertForm } from "../watchlist/SetAlertForm.js";
+import { useRowAction } from "../watchlist/useRowAction.js";
 import { WatchlistAddRow } from "../watchlist/WatchlistAddRow.js";
 import {
   alertChainName,
@@ -263,14 +265,10 @@ function TokenRow({
   readonly onToggleAlert: () => void;
 }): JSX.Element {
   const queryClient = useQueryClient();
-  const [removing, setRemoving] = useState(false);
-  const remove = (): void => {
-    setRemoving(true);
-    void window.vex.alerts.editWatchlist({ action: "remove", assetKey: item.assetKey }).then(() => {
-      setRemoving(false);
-      void invalidateWatchlist(queryClient);
-    });
-  };
+  const remove = useRowAction(() => window.vex.alerts.editWatchlist({ action: "remove", assetKey: item.assetKey }), {
+    thrown: `Couldn't remove ${item.label}. Try again.`,
+    onDone: () => invalidateWatchlist(queryClient),
+  });
   return (
     <div className="vex-mk__item" data-testid="watchlist-row" data-asset-key={item.assetKey}>
       <div className="vex-mk__row">
@@ -303,11 +301,18 @@ function TokenRow({
           <button type="button" className="vex-mk__key" onClick={onToggleAlert} aria-expanded={alertOpen}>
             Set alert
           </button>
-          <button type="button" className="vex-mk__key" onClick={remove} disabled={removing}>
+          <button
+            type="button"
+            className="vex-mk__key"
+            onClick={remove.start}
+            disabled={remove.busy}
+            aria-busy={remove.busy}
+          >
             Remove
           </button>
         </span>
       </div>
+      <RowErrorLine words={remove.error} testId="watchlist-row-error" />
       {alertOpen ? (
         <div className="vex-mk__form">
           <SetAlertForm item={item} onDone={onToggleAlert} />
@@ -324,10 +329,6 @@ function ActiveAlerts({
   readonly alerts: ReadonlyArray<PriceAlertDto>;
   readonly max: number;
 }): JSX.Element {
-  const queryClient = useQueryClient();
-  const cancel = (id: string): void => {
-    void window.vex.alerts.cancelPriceAlert({ alertId: id }).then(() => void invalidateWatchlist(queryClient));
-  };
   return (
     <section aria-label="Active alerts" className="vex-mk__sec" data-testid="watchlist-active">
       <SectionHead title="Active alerts" level={3}>
@@ -347,17 +348,7 @@ function ActiveAlerts({
           {(shown) => (
             <div className="vex-mk__table">
               {shown.map((alert) => (
-                <div key={alert.id} className="vex-mk__alert" data-testid="watchlist-active-row">
-                  <StatusMark status="waiting" word="Waiting" />
-                  <span className="vex-mk__words">
-                    {alertRowWords(alert)}
-                    {alert.note === null ? null : <span className="vex-mk__muted">{` · ${alert.note}`}</span>}
-                  </span>
-                  <span className="vex-mk__muted">{alert.origin === "chat" ? "Set from chat" : "Set here"}</span>
-                  <button type="button" className="vex-mk__key" onClick={() => cancel(alert.id)}>
-                    Cancel
-                  </button>
-                </div>
+                <ActiveAlertRow key={alert.id} alert={alert} />
               ))}
             </div>
           )}
@@ -374,38 +365,96 @@ function firedWords(alert: PriceAlertDto): string {
     : firedAlertSentence({ ...alert, triggeredPrice: alert.triggeredPrice });
 }
 
+function ActiveAlertRow({ alert }: { readonly alert: PriceAlertDto }): JSX.Element {
+  const queryClient = useQueryClient();
+  const cancel = useRowAction(() => window.vex.alerts.cancelPriceAlert({ alertId: alert.id }), {
+    thrown: `Couldn't cancel the ${alert.label} alert. Try again.`,
+    onDone: () => invalidateWatchlist(queryClient),
+  });
+  return (
+    <div className="vex-mk__item">
+      <div className="vex-mk__alert" data-testid="watchlist-active-row">
+        <StatusMark status="waiting" word="Waiting" />
+        <span className="vex-mk__words">
+          {alertRowWords(alert)}
+          {alert.note === null ? null : <span className="vex-mk__muted">{` · ${alert.note}`}</span>}
+        </span>
+        <span className="vex-mk__muted">{alert.origin === "chat" ? "Set from chat" : "Set here"}</span>
+        <button
+          type="button"
+          className="vex-mk__key"
+          onClick={cancel.start}
+          disabled={cancel.busy}
+          aria-busy={cancel.busy}
+        >
+          Cancel
+        </button>
+      </div>
+      <RowErrorLine words={cancel.error} testId="watchlist-active-error" />
+    </div>
+  );
+}
+
 function FiredAlerts({ alerts }: { readonly alerts: ReadonlyArray<PriceAlertDto> }): JSX.Element | null {
   const queryClient = useQueryClient();
+  const clearAll = useRowAction(
+    () => window.vex.alerts.acknowledgeFired({ alertIds: alerts.map((alert) => alert.id), clear: true }),
+    { thrown: "Couldn't clear the fired alerts. Try again.", onDone: () => invalidateWatchlist(queryClient) },
+  );
   if (alerts.length === 0) return null;
-  const clear = (ids: string[]): void => {
-    void window.vex.alerts.acknowledgeFired({ alertIds: ids, clear: true }).then(() => void invalidateWatchlist(queryClient));
-  };
   return (
     <section aria-label="Fired alerts" className="vex-mk__sec" data-testid="watchlist-fired">
       <SectionHead title="Fired" level={3}>
-        <button type="button" className="vex-mk__link" onClick={() => clear(alerts.map((alert) => alert.id))}>
+        <button
+          type="button"
+          className="vex-mk__link"
+          onClick={clearAll.start}
+          disabled={clearAll.busy}
+          aria-busy={clearAll.busy}
+        >
           Clear all
         </button>
       </SectionHead>
+      <RowErrorLine words={clearAll.error} testId="watchlist-fired-error" />
       <FilteredRows rows={alerts} label="fired alerts" textOf={firedWords} testId="watchlist-fired">
         {(shown) => (
           <div className="vex-mk__table">
             {shown.map((alert) => (
-              <div key={alert.id} className="vex-mk__alert" data-testid="watchlist-fired-row">
-                <StatusMark status="filled" word="Fired" />
-                <span className="vex-mk__words">{firedWords(alert)}</span>
-                <span className="vex-num vex-mk__muted">
-                  {alert.triggeredAt === null ? "" : firedTimeText(alert.triggeredAt)}
-                  {alert.triggeredPrice === null ? "" : ` · ${alertPriceWords(alert.triggeredPrice, alert)}`}
-                </span>
-                <button type="button" className="vex-mk__key" onClick={() => clear([alert.id])}>
-                  Clear
-                </button>
-              </div>
+              <FiredAlertRow key={alert.id} alert={alert} />
             ))}
           </div>
         )}
       </FilteredRows>
     </section>
+  );
+}
+
+function FiredAlertRow({ alert }: { readonly alert: PriceAlertDto }): JSX.Element {
+  const queryClient = useQueryClient();
+  const clear = useRowAction(() => window.vex.alerts.acknowledgeFired({ alertIds: [alert.id], clear: true }), {
+    thrown: `Couldn't clear the ${alert.label} alert. Try again.`,
+    onDone: () => invalidateWatchlist(queryClient),
+  });
+  return (
+    <div className="vex-mk__item">
+      <div className="vex-mk__alert" data-testid="watchlist-fired-row">
+        <StatusMark status="filled" word="Fired" />
+        <span className="vex-mk__words">{firedWords(alert)}</span>
+        <span className="vex-num vex-mk__muted">
+          {alert.triggeredAt === null ? "" : firedTimeText(alert.triggeredAt)}
+          {alert.triggeredPrice === null ? "" : ` · ${alertPriceWords(alert.triggeredPrice, alert)}`}
+        </span>
+        <button
+          type="button"
+          className="vex-mk__key"
+          onClick={clear.start}
+          disabled={clear.busy}
+          aria-busy={clear.busy}
+        >
+          Clear
+        </button>
+      </div>
+      <RowErrorLine words={clear.error} testId="watchlist-fired-row-error" />
+    </div>
   );
 }
