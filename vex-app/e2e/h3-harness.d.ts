@@ -19,6 +19,11 @@ declare global {
       /** Every bridge member the shell called that the state did not answer. */
       readonly unanswered: () => readonly string[];
       /**
+       * A decision raised in another chat joins the app-wide inbox (the
+       * swap-waiting state's); returns how many listeners heard the push.
+       */
+      readonly arriveElsewhere: () => number;
+      /**
        * Raise a notification through the window's own model (the toast).
        * The input is the renderer's `NotificationInput`; returns its id.
        */

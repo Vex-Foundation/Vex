@@ -65,6 +65,9 @@ const STATES = [
   "thinking",
   "thought",
   "swap-waiting",
+  // Phase B's Needs-you band: the swap card waits in its own chat while the
+  // welcome is on screen and her panel hidden.
+  "needs-elsewhere",
   "approval-kinds",
   // The question card in the composer's seat (an answer, not an approval).
   "ask-user",

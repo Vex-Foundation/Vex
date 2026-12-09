@@ -27,6 +27,7 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
+import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
 import { settings } from "./settings.js";
@@ -50,6 +51,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   thinking,
   thought,
   swapWaiting,
+  needsElsewhere,
   approvalKindsState,
   askUser,
   filled,
