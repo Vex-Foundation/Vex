@@ -222,7 +222,7 @@ describe("VexSidebar, the page strip (H3-DESKTOP.md section 1.9)", () => {
     expect(line?.querySelector("[data-vex-area='vex-strip-missions']")?.textContent).toBe(
       "1 mission running on Mainnet",
     );
-    expect(within(line ?? sidebar()).getByRole("button", { name: "Open activity" })).not.toBeNull();
+    expect(within(line ?? sidebar()).getByRole("button", { name: "Open Agent Scan" })).not.toBeNull();
     // Nothing of her column stands: no Needs you section, no plate.
     expect(area("vex-needs-you")).toBeNull();
     expect(document.querySelector("[data-vex-k2]")).toBeNull();
@@ -277,7 +277,7 @@ describe("VexSidebar, open (D2's column)", () => {
     expect(top?.querySelector("[data-vex-area='vex-needs-you']")?.textContent).toContain("Nothing needs you.");
     expect(top?.querySelector("[data-vex-area='vex-missions']")?.textContent).toBe("1 mission running on Mainnet");
     const foot = area("vex-column-foot");
-    expect(within(foot ?? sidebar()).getByRole("button", { name: "Open activity" })).not.toBeNull();
+    expect(within(foot ?? sidebar()).getByRole("button", { name: "Open Agent Scan" })).not.toBeNull();
 
     // Her bars are the panel's foot strip, a display with no words.
     const bars = area("vex-column-bars");
@@ -387,7 +387,7 @@ describe("VexSidebar, hidden in a chat (D2, section 6.4)", () => {
         <VexSidebar open onHide={() => {}} />
       </>,
     );
-    const inside = within(sidebar()).getByRole("button", { name: "Open activity" });
+    const inside = within(sidebar()).getByRole("button", { name: "Open Agent Scan" });
     inside.focus();
     act(() => {
       requestVexHide(() => {});
@@ -615,7 +615,7 @@ describe("VexSidebar in Studio: This project", () => {
   it("opens the project's activity from Open activity", () => {
     render(<VexSidebar open onHide={() => {}} />);
     expect(area("vex-open-activity")?.getAttribute("data-vex-activity-scope")).toBe("project");
-    fireEvent.click(screen.getByRole("button", { name: "Open activity" }));
+    fireEvent.click(screen.getByRole("button", { name: "Open Agent Scan" }));
     const route = useUiStore.getState().shellRoute;
     expect(route.kind).toBe("agentScan");
     if (route.kind !== "agentScan") throw new Error("unreachable");

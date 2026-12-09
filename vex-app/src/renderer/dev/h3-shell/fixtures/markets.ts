@@ -10,7 +10,7 @@
  */
 
 import type { Result } from "@shared/ipc/result.js";
-import type { PriceAlertDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import type { AcknowledgeFiredInput, PriceAlertDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
 import type { MarketHeatmapOutput, MarketMoversOutput } from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
 import type { HeatmapCellView, MoverRow } from "@vex-lib/market-overview/result-schema.js";
@@ -109,8 +109,18 @@ const WATCHLIST: WatchlistSnapshotDto = fixture("watchlist", {
   pricedAt: isoAt(-20_000),
 });
 
+/**
+ * The Watchlist acknowledges the fired alert itself while it is open (it
+ * raises no toast there, section 5.1), so the harness answers that write too.
+ */
 export function marketsAnswers(): BridgeAnswers {
-  return { alerts: { getWatchlist: () => ok(WATCHLIST) } };
+  return {
+    alerts: {
+      getWatchlist: () => ok(WATCHLIST),
+      acknowledgeFired: (input: AcknowledgeFiredInput) =>
+        ok({ ok: true as const, acknowledged: input.alertIds.length, cleared: input.clear ? input.alertIds.length : 0 }),
+    },
+  };
 }
 
 /**
