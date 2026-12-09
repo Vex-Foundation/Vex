@@ -768,6 +768,59 @@ Owner decision, 2026-11-09: "full split, keep the local screen simple". The unlo
 - **The handoffs.** The gate's reveal over the unlock lifts her stage away with it, as it does over the shell (`ChronosGate.tsx`), so the wake crossfades into the lock screen; the stage store keeps the launch for the headline and settles the spent crossfade (`stageVexSettle`). After a successful unlock the handoff is today's: the curtain (`CurtainExit`) flips the view beneath, and the lock screen fades out over the shell; no stage stands to lift away. Unlocking back into the wizard brings the wizard's stage back with it.
 - **Unchanged**: the unlock logic, the password's handling (an uncontrolled field, never in React state, never logged or stored), the minimum length, the throttle and its countdown, the wrong-password handling, the vault reset flow and its confirmation, autofocus, the accessible names of the field and keys, and the IPC.
 
+### 4.14 The Watchlist with Lighter markets
+Desktop's Watchlist (H3's MARKETS, section 4.6; Cloud's built `WatchlistPage` as its look, section 4.9), in the page frame (section 1.9): the tabs row carries "Updated {time}", the time the engine priced the list, and the page draws no head of its own (`WatchlistScreen.tsx`).
+
+- **Followed things.** A DEX token (a chain, then a ticker from DexScreener's list for that chain, or a pasted address) or a Lighter market (an environment, Core (USDC) or RHC (USDG), then an active market from the desk's own market list, `LighterMarketField`). The follow form's first choice is "DEX token" or "Lighter market" (`WatchlistAddRow`). The engine resolves either against its closed set, and a refusal comes back by name and is shown as it is.
+- **A Lighter row** reads as what it is: its sub line names the venue, the environment, the product and the price it shows ("Lighter · RHC · Perp, mark price"; spot shows the last trade), the bundled unit where there is one ("per 1,000 PEPE"), and its prices are in its quote asset (USDC, USDG), never with `$`. The footnote says what a Lighter outage means for alerts.
+- **List filters.** A list past ten rows (Following, Active alerts, Fired) grows a filter field above its rows (`FilteredRows`); ten rows or fewer show none. The filter only hides rows, never reorders them, and a filter that matches nothing says so.
+- **Keys.** A followed row ends in Set alert and Remove; an active alert in Cancel; a fired alert in Clear. Each says when it fails, on the row, and never leaves a key held (`useRowAction`, `RowErrorLine`). The Fired row states the price it fired at once, with its time under the words.
+- **States.** The first read is cover rows. A failed refresh keeps the rows with "Couldn't refresh your watchlist." and Retry.
+- **Toasts.** On the Watchlist a fired alert or a followed wallet's new activity raises no toast (section 5.1).
+
+### 4.15 Market overview
+Desktop's own page, under the Watchlist in the nav (section 4.6): the market across exchanges, read keyless from this machine (`MarketOverviewScreen.tsx`). Its figures are the answers of the same handlers the agent's `market.*` tools run, over the cache they share, so the page and the chat never disagree.
+
+- **Tabs**: Movers, Heatmap and Lookup, in the page frame's tabs row with "Updated {time}", the time the venues were read (for a lookup, when its read settled). Movers lists the 24 hour gainers and losers side by side; Heatmap is the most traded markets as tiles sized by their share of the volume shown and coloured by their change, with the breadth over them; Lookup takes a coin ("A ticker, a name or a token address") and says where it trades.
+- **Keys** at the tabs row's right, on Movers and Heatmap: Stocks, the kit switch (off by default: stock and other real-world contracts are left out until it is on), and Venue, the kit menu ("All venues, merged", then each venue alone). Each mover row ends in Ask Vex.
+- **The poll.** The view on screen is read again a minute after its last read settled, never on a fixed interval; only the tab on screen polls, a hidden window starts no read, and closing the page stops it (`useOverviewPoll`).
+- **States.** The first read is "Reading the exchanges…" over cover rows. A venue that did not answer gets its own line ("{venue} ... so it is not in this list."); the list never pretends to cover it. A refresh that fails keeps the last figures with one line, "Couldn't refresh the market.", and Retry ("Retrying…" while it runs). A first read that fails is the error block, "Couldn't read the exchanges.", with Retry. The footnote says what is listed and how often it is read.
+- **Harness**: `?state=market-overview` and `?state=market-overview-refresh-failed` (the window returns after a minute and the next read fails).
+
+### 4.16 Followed wallets
+The Watchlist's "Followed wallets" section, after its alerts (`FollowedWalletsSection.tsx`). Following only reads public activity: nothing here signs, sends or approves.
+
+- **Rows**: one per followed address, its name or short address, its chain, its read status ("Checked", "Waiting for the first check" (DRAFT, PD-27), "Could not check it last time" (DRAFT, PD-27)), its last activity linked to the chain's explorer, and Unfollow, which says when it fails. The head carries the count ("{n} of {limit}").
+- **The form**: a chain (the kit menu), the address ("0x address", "Solana address"), an optional label, and Follow wallet ("Following…" while it runs). At the limit the form gives way to "You follow the most wallets Vex allows. Unfollow one to follow another."
+- **The privacy line**, under the section: each address is checked about every 5 minutes, only with that chain's own explorer or RPC.
+- **States.** The first read is "Reading your followed wallets…" over cover rows; a failed read is "Couldn't load your followed wallets." with Retry.
+- **New activity** is one sentence ("{wallet} on {chain}: {n} new transactions, {direction}."), as a toast with Open watchlist on every page but the Watchlist (section 5.1).
+
+### 4.17 The question card
+When the agent asks the person something mid-turn, the question card takes the composer's seat over the field (`ask-user/AskUserCard.tsx`, mounted by `SessionComposer`). It is an answer, never an approval: no Approve key, no REAL FUNDS stamp, and nothing on it authorises an action; an action the answer leads to raises its own card in a Restricted chat.
+
+- **Anatomy**: "Vex is asking" (12 caps, muted), then each question (one to four): its header (12, muted) over the question (14), "Pick any that apply." for a multi-pick, the options as framed keys (the label over its description; a pressed option takes the hover fill and the ink frame), and Other, the kit field ("Type your own answer"). The keys at the foot are the kit's: Skip, the `ghost` key, and Submit, the `primary` key, both `sm`; Submit is held until every question has an answer. Under them: "Your answer goes back to Vex as a reply. It is not an approval." (DRAFT, PD-27).
+- **Words are plain text.** Headers, questions, labels and descriptions are the model's, so each renders as a text node, never markdown or a link.
+- **Behaviour**: the answer is rebuilt from the person's clicks and typing, never from the request; a double press sends once; main checks the answer against the stored question. A refusal is the error line, led by the error swatch: "This question was already answered, skipped or expired.", "This question is no longer waiting.", "These answers no longer fit the question. Check them and send again.", or "Vex could not send this right now. Try again."
+- **The field stays below** it with "Or type a reply instead. This skips the question." (DRAFT, PD-27): a typed reply answers instead and dismisses the question.
+- **Harness**: `?state=ask-user` (one single-pick question in the swap chat).
+
+### 4.18 Profile
+Settings' Profile section (`SettingsScreen/ProfileSection.tsx`): the stored profile the "Personalize Vex" dialog also edits, saved as a patch, so a save here never clears what the dialog set.
+
+- **Name**: what Vex calls the person, one line, no links, up to its limit; empty means no name. Save is held until the name changes and while it is refused; "Saved. Vex will call you {name}.", "Cleared. Vex will not use a name.", or "Could not save. Try again.".
+- **Time zone**: the zone Vex states local times in, or this device's. The current line says "This device's time zone ({zone})." or "{zone}. Vex states local times in this zone.", and when the two differ, which zone the app's own dates follow. "Search a city or zone" is a combobox over a listbox: the zones are the options themselves, the active one named by the field's `aria-activedescendant` and ringed; Arrow keys move, Enter chooses, Escape closes the list; "No zone matches." when nothing does. "Use this device's time zone" goes back to the device's.
+- **States.** Until the profile arrives the current line says "Loading your time zone…" (DRAFT, PD-27); a profile that cannot be read says "Could not read your profile." with Retry, and the zone line says it could not be read.
+
+### 4.19 Your own provider
+The provider step's "your own provider" branch (`wizard/steps/provider/OpenAICompatibleProviderForm.tsx`, mounted by `ProviderStep`): any OpenAI-compatible endpoint, by preset (OpenAI, DeepSeek, Groq, Mistral, xAI, Ollama, LM Studio) or by a Custom address.
+
+- **The form**: Provider (the kit menu), the Endpoint address (Custom only: https for any host, plain http only for localhost), the API key (an uncontrolled field, cleared before the save is awaited, never in React state; "Stored" when one is), Model, and the Context window where the model's window is not known. The one action is "Use {provider}"; main checks everything with one real tool-carrying call before anything is written.
+- **Models**: Load models, "Loading models…" while the list is read, then Reload models. The picker (`ModelPicker`) is a combobox over the endpoint's tool-capable models; a model whose tool support is unknown says so ("Tool support unknown: ..."). Prices come from a dated table, and an unpriced model's cost is shown as unknown, never as $0.
+- **A failed list read is said once**, under the model field, open or closed, with Retry: main's own reason, then "Manual entry still works." (DRAFT, PD-27). The open picker says nothing more about it, and a model id can still be typed.
+
+The words marked DRAFT (PD-27) in sections 4.15 to 4.19, with the nav fold's "Show every page" and "Show {page} alone" (section 4.6) and Market overview's "Couldn't refresh the market." (section 4.15), are desktop's own and wait for Cloud's copy pass; they are strings, cheap to change.
+
 ---
 
 ## 5. The kit
