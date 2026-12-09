@@ -559,6 +559,13 @@
   background: var(--vex-alias-card);
   border-top: 1px solid var(--vex-alias-rule);
 }
+/* A waiting card that is not the docked one, in a chat whose dock holds a
+ * row: its keys stay at the end of the card and never ride the stack's foot,
+ * so only the docked row sits at the bottom edge. Relative, not static, so
+ * the clip cue still lies over this footer and never over the card's top. */
+.vex-appr__foot[data-vex-foot-sticky="off"] {
+  position: relative;
+}
 
 /* THE CLIP CUE (Cloud's `.vx-tk-more`, `ApprovalCard/clip-cue.tsx`): while
  * rows of the card are out of view, "{n} more lines below" lies right over

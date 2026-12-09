@@ -100,6 +100,14 @@ export interface ApprovalDecisionActionsProps {
    * first row while rows of the card are out of view; nothing otherwise.
    */
   readonly cue?: ReactNode;
+  /**
+   * Whether the footer in the card sticks to the foot of its scrolling view
+   * (the default). A chat's stack of waiting cards passes `false` for every
+   * card but the docked one, so only the docked row rides the bottom edge and
+   * each other card's keys sit at the end of that card. Layout only: the keys,
+   * their handlers and their states are the same either way.
+   */
+  readonly stickyFoot?: boolean;
 }
 
 // THE KEYS' BASE (section 8.2): 40 high, padding 0 18, 14 / 500 sans, square.
@@ -257,6 +265,7 @@ export function ApprovalDecisionActions({
   dock = null,
   failure,
   cue = null,
+  stickyFoot = true,
 }: ApprovalDecisionActionsProps): JSX.Element {
   // The Reject key keeps its own ref (the card's first-mount focus) and names
   // itself the initial focus: one ref does both, see `useInitialFocusRef`.
@@ -318,6 +327,9 @@ export function ApprovalDecisionActions({
         // Outside the dock the keys are Cloud's cells on the card's rule
         // (approval.css, "The key row outside the dock").
         data-vex-keys={dock === null ? "cells" : undefined}
+        // Not the docked card's, in a stack with a dock: the keys stay at the
+        // end of this card, never over another card's rows or the docked row.
+        data-vex-foot-sticky={stickyFoot ? undefined : "off"}
         role={dock !== null ? "group" : undefined}
         aria-labelledby={dock?.labelledBy}
         className={`vex-appr__foot${wrapReasonOnNarrow && dock === null ? " @max-[640px]:flex-wrap" : ""}`}

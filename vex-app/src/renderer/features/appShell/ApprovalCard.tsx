@@ -182,6 +182,13 @@ export interface ApprovalCardProps {
    * it inside the card, as on every other surface.
    */
   readonly decisionDock?: HTMLElement | null;
+  /**
+   * Whether the card's own footer sticks to the foot of its scrolling view
+   * (default `true`). The chat's stack passes `false` for each waiting card
+   * that is not the docked one while a dock exists, so one key row only rides
+   * the bottom edge. Layout only; the footer's keys and handlers are the same.
+   */
+  readonly stickyFoot?: boolean;
 }
 
 /**
@@ -202,6 +209,7 @@ export function ApprovalCard({
   layout = "card",
   onReview,
   decisionDock = null,
+  stickyFoot = true,
 }: ApprovalCardProps): JSX.Element {
   const queryClient = useQueryClient();
   const approve = useApprove();
@@ -424,6 +432,7 @@ export function ApprovalCard({
       rejectReasonInput={summary.origin !== "desk"}
       failure={inlineError}
       cue={<ClipCue below={rowsOutOfView} />}
+      stickyFoot={stickyFoot}
       dock={docked ? { labelledBy: titleId, gateLine: approvalGateLine(isHighRisk, CONFIRM_RESET_MS) } : null}
     />
   );

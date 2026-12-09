@@ -30,11 +30,12 @@ type MutateOptions = {
   onError?: (error: Error) => void;
 };
 let rejectMutate = vi.fn<(input: unknown, options?: MutateOptions) => void>();
+let approveMutate = vi.fn<(input: unknown, options?: MutateOptions) => void>();
 const refetch = vi.fn();
 
 vi.mock("../../../lib/api/approvals.js", () => ({
   usePendingApprovals: () => pendingState,
-  useApprove: () => ({ mutate: vi.fn(), isPending: false }),
+  useApprove: () => ({ mutate: approveMutate, isPending: false }),
   useReject: () => ({ mutate: rejectMutate, isPending: false }),
   useApproval: (id: string | null) =>
     id !== null && records.has(id)
@@ -97,6 +98,7 @@ beforeEach(() => {
   pendingState = { data: undefined };
   records = new Map();
   rejectMutate = vi.fn();
+  approveMutate = vi.fn();
   refetch.mockClear();
   resetApprovalDecisionSignalForTests();
 });
@@ -235,6 +237,65 @@ describe("ApprovalsRegion", () => {
     expect(dock.querySelectorAll("[data-vex-area='approval-foot']")).toHaveLength(1);
     expect(dock.contains(document.activeElement)).toBe(true);
     dock.remove();
+  });
+
+  it("keeps one key row at the bottom edge: the docked card's; every other card's keys sit at its own end", () => {
+    pendingState = {
+      data: {
+        ok: true,
+        data: [
+          makeSummary({ id: "appr-newer", createdAt: "2026-05-28T10:05:00.000Z", riskLevel: "info", actionKind: "read" }),
+          makeSummary({ id: "appr-older", createdAt: "2026-05-28T10:00:00.000Z", riskLevel: "info", actionKind: "read" }),
+        ],
+      },
+    };
+    const dock = document.createElement("div");
+    document.body.appendChild(dock);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <ApprovalDockProvider value={dock}>
+          <ApprovalsRegion sessionId={SESSION} />
+        </ApprovalDockProvider>
+      </QueryClientProvider>,
+    );
+    const feet = Array.from(document.querySelectorAll<HTMLElement>("[data-vex-area='approval-foot']"));
+    expect(feet).toHaveLength(2);
+    // One docked footer, and it is the only one that may stick.
+    const docked = feet.filter((foot) => foot.hasAttribute("data-docked"));
+    expect(docked).toHaveLength(1);
+    expect(docked[0]?.hasAttribute("data-vex-foot-sticky")).toBe(false);
+    // The other card's footer is static at the end of its own card.
+    const newer = document.querySelector<HTMLElement>("[data-approval-id='appr-newer']");
+    const own = newer?.querySelector<HTMLElement>("[data-vex-area='approval-foot']");
+    expect(own?.getAttribute("data-vex-foot-sticky")).toBe("off");
+    expect(own?.hasAttribute("data-docked")).toBe(false);
+
+    // Each Approve still decides its own card.
+    const key = (root: HTMLElement | null | undefined): HTMLElement =>
+      root?.querySelector<HTMLElement>("[data-vex-key='approve']") ?? document.body;
+    fireEvent.click(key(own));
+    expect(approveMutate).toHaveBeenCalledTimes(1);
+    expect(approveMutate).toHaveBeenLastCalledWith({ id: "appr-newer" }, expect.any(Object));
+    fireEvent.click(key(dock));
+    expect(approveMutate).toHaveBeenCalledTimes(2);
+    expect(approveMutate).toHaveBeenLastCalledWith({ id: "appr-older" }, expect.any(Object));
+    dock.remove();
+  });
+
+  it("leaves every card's footer sticky where there is no dock", () => {
+    pendingState = {
+      data: {
+        ok: true,
+        data: [
+          makeSummary({ id: "appr-a", createdAt: "2026-05-28T10:00:00.000Z" }),
+          makeSummary({ id: "appr-b", createdAt: "2026-05-28T10:05:00.000Z" }),
+        ],
+      },
+    };
+    renderRegion();
+    const feet = Array.from(document.querySelectorAll<HTMLElement>("[data-vex-area='approval-foot']"));
+    expect(feet).toHaveLength(2);
+    for (const foot of feet) expect(foot.hasAttribute("data-vex-foot-sticky")).toBe(false);
   });
 
   it("docks nothing where the panel offers no dock", () => {
@@ -519,6 +580,11 @@ describe("the closed card's sheet (Cloud's RefusalCard band)", () => {
     expect(key).toContain("text-transform: uppercase");
     expect(key).toContain("border-left: 1px solid var(--vex-alias-rule)");
     expect(key).not.toMatch(/accent/);
+  });
+
+  it("lets a footer that is not the docked card's sit in its card, the clip cue still anchored to it", () => {
+    expect(body(".vex-appr__foot")).toContain("position: sticky");
+    expect(body('.vex-appr__foot[data-vex-foot-sticky="off"]')).toContain("position: relative");
   });
 
   it("sets the strip title 12 caps in ink and the answer row's title 11 caps muted", () => {
