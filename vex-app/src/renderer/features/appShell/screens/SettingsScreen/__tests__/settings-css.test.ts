@@ -59,7 +59,7 @@ describe("settings.css", () => {
     expect(group).toMatch(/padding: 12px 24px 6px;\s*font-size: 11px;[\s\S]*text-transform: uppercase/);
     expect(rule(settings, ".vex-set__icon")).toContain("color: var(--vex-alias-label-tertiary)");
     const hover = rule(settings, ".vex-set__item:hover");
-    expect(hover).toContain("background: var(--set-sel)");
+    expect(hover).toContain("background: var(--vex-alias-interactive-hover)");
     expect(hover).toContain("color: var(--vex-alias-label-primary)");
     // A block's head is Cloud's 12 caps (600), 12 above its content.
     expect(rule(settings, ".vex-set__sh-title")).toMatch(

@@ -3,8 +3,8 @@
 
 /* ── Menu ──────────────────────────────────────────────────────────────────
  * Dropdown card: VEX Cloud's one menu material (docs/design/H3-DESKTOP.md
- * section 5.5; DG-2 D2-5): the card ground in the 24% lifted rule, never an
- * ink border and no shadow, 4px top and bottom pad, square, NO entry
+ * section 5.5; DG-2 D2-5): the card ground in the 35% control edge (Cloud's
+ * --vx-menu-stroke, SYSTEM.md part 1), never an ink border and no shadow, 4px top and bottom pad, square, NO entry
  * animation. Items 32 high at 13.5; a selected row takes the selection wash
  * and keeps its trailing check; a shortcut sits at the right in 12 muted. */
 .vex-menu-root {
@@ -18,7 +18,7 @@
   padding: 4px 0;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--vex-alias-rule-chosen);
+  border: 1px solid var(--vex-alias-edge);
   background: var(--vex-alias-card);
   font-family: var(--font-sans);
   letter-spacing: normal;
@@ -110,7 +110,7 @@
 }
 
 .vex-menu-item[data-selected] {
-  background: var(--vex-alias-interactive-active);
+  background: var(--vex-alias-fill-chosen);
 }
 
 .vex-menu-item:disabled {

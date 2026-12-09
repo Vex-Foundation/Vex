@@ -86,19 +86,23 @@ describe("the H3 surface steps", () => {
     expect(value(room, "--vex-alias-bubble-vex")).toBe("rgba(255, 255, 255, 0.06)");
   });
 
-  it("fades the chosen row from Cloud's #1A1B1C to transparent", () => {
+  it("fills the chosen row flat at 10% with a 2px ink bar, and a hover at 6% (Cloud's SYSTEM.md part 1)", () => {
     expect(value(room, "--vex-alias-row-selected")).toBe(
-      "linear-gradient( 90deg, var(--color-h3-row), transparent )",
+      "linear-gradient(var(--vex-alias-fill-chosen), var(--vex-alias-fill-chosen))",
     );
+    expect(value(room, "--vex-alias-chosen-bar")).toBe("inset 2px 0 0 var(--color-h3-ink)");
+    expect(value(room, "--vex-alias-interactive-hover")).toBe("rgba(255, 255, 255, 0.06)");
     expect(hex("--color-h3-row")).toBe("#1a1b1c");
   });
 
-  it("draws every rule in white at an alpha: the sheet's 7% rule and its 24% chosen rule", () => {
-    expect(value(room, "--vex-alias-rule")).toBe("rgba(255, 255, 255, 0.07)");
-    expect(value(room, "--vex-alias-rule-quiet")).toBe("rgba(255, 255, 255, 0.07)");
+  it("draws every rule in white at an alpha: Cloud's 14% rule and its 24% chosen rule", () => {
+    expect(value(room, "--vex-alias-rule")).toBe("rgba(255, 255, 255, 0.14)");
+    expect(value(room, "--vex-alias-rule-quiet")).toBe("var(--vex-alias-rule)");
     expect(value(room, "--vex-alias-rule-chosen")).toBe("rgba(255, 255, 255, 0.24)");
     expect(value(room, "--vex-alias-border-l3")).toBe("var(--vex-alias-rule-chosen)");
     expect(value(room, "--vex-alias-border-l4")).toBe("var(--vex-alias-rule-chosen)");
+    // A field wears the 40% control rule, never the divider.
+    expect(value(room, "--vex-alias-border-input")).toBe("var(--vex-alias-rule-control)");
     expect(block("@theme inline")).toContain("--color-rule-chosen: var(--vex-alias-rule-chosen);");
   });
 

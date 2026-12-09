@@ -226,6 +226,34 @@ describe("the shape law", () => {
   });
 });
 
+describe("her answer's lists and quotes stay inside her bubble (chat-transcript.css)", () => {
+  const css = stripComments(read("chat-transcript.css"));
+  const block = (selector: string): string => {
+    const at = css.indexOf(`${selector} {`);
+    expect(at, `${selector} has a rule`).toBeGreaterThan(-1);
+    return css.slice(at, css.indexOf("}", at)).replace(/\s+/g, " ");
+  };
+  const run = ".vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose >";
+
+  it("indents a top-level list by the run's 16 and the list's 20, so its markers sit inside", () => {
+    expect(block(`${run} :is(ul, ol):not(:has(> li.list-none))`)).toContain("padding-left: calc(16px + 20px);");
+  });
+
+  it("indents a quote by 16 + 2 + 12 and draws its 2px ink rule 16 in, as a background over the fill", () => {
+    const quote = block(`${run} blockquote`);
+    expect(quote).toContain("padding-left: calc(16px + 2px + 12px);");
+    expect(quote).toContain("border-left: 0;");
+    expect(quote).toContain(
+      "linear-gradient(var(--vex-alias-accent-primary), var(--vex-alias-accent-primary)) -14px 0 / 2px 100% no-repeat content-box border-box, var(--vex-alias-bubble-vex);",
+    );
+  });
+
+  it("comes after the run's padding, so it wins at equal weight", () => {
+    expect(css.indexOf(`${run} blockquote {`)).toBeGreaterThan(css.indexOf(`${run} * {`));
+    expect(css.indexOf(`${run} :is(ul, ol):not(:has(> li.list-none)) {`)).toBeGreaterThan(css.indexOf(`${run} * {`));
+  });
+});
+
 describe("1px rules only (docs/design/H3-DESKTOP.md section 2.4)", () => {
   it("draws no frame, rule or outline at 1.5px in any sheet", () => {
     // VEX Cloud's SK STYLE 2.3: lines and fills are 1px only. R3's heavier

@@ -339,7 +339,7 @@ describe("the alias tier", () => {
     expect(room.get("--vex-alias-label-dimmed")).toBe("rgba(255, 255, 255, 0.24)");
     expect(room.get("--vex-alias-avatar")).toBe("var(--color-h3-tooltip)");
     expect(room.get("--vex-alias-row-selected")).toBe(
-      "linear-gradient( 90deg, var(--color-h3-row), transparent )",
+      "linear-gradient(var(--vex-alias-fill-chosen), var(--vex-alias-fill-chosen))",
     );
     const base = stripComments(read("base.css"));
     expect(base).toMatch(/#root \{[^}]*background-color: var\(--vex-alias-bg-page\);/);

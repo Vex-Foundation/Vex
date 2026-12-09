@@ -349,6 +349,14 @@ describe("SidebarProfile foot", () => {
       return css.slice(at, css.indexOf("}", at));
     };
     const cell = block(".vex-prof");
+    // A rising menu: the panel in the 58% edge on all four sides, and what
+    // stands behind it in the column steps back to 35% while it is open.
+    expect(block(".vex-profile-menu--panel.vex-menu")).toMatch(/border: 1px solid var\(--vex-alias-edge-hover\);/);
+    expect(
+      block(
+        '.vex-shell-frame:has(.vex-prof[aria-expanded="true"]) .vex-ls :is(.vex-ls-nrow--new, .vex-ls-nrow--search, .vex-ls-search, .vex-ls-find, .vex-ls-nav, .vex-ls-tabs, .vex-ls-chats, .vex-ls-sessions)',
+      ),
+    ).toMatch(/opacity: 0\.35;/);
     expect(cell).toMatch(/grid-template-columns: 34px minmax\(0, 1fr\) 16px;/);
     expect(cell).toMatch(/column-gap: 12px;/);
     // Open: the chosen row's wash over the rail's ground.

@@ -17,6 +17,12 @@
  *    chat, "Stop mission" in a mission), because a stop names its target;
  *  - stopping: the same box, disabled, on the cell fill with muted words
  *    (section 2.4's held key), until the stop is acknowledged.
+ * ONE BLUE AT A TIME (Cloud's one-blue rule, its composer.css): while a card
+ * waits for the person (`awaitingApproval`, the composer's approval state),
+ * SEND with text steps down to the framed key, the 35% control edge on the
+ * 5% key fill with an ink word, so the approve key is the only blue. It
+ * still sends, and when it is held or enabled is unchanged (EC-04); STOP is
+ * unchanged.
  * The word is written in sentence case and set in caps by the sheet, so a
  * screen reader reads words; the accessible name is the full one. Focus is
  * the 2px ink ring inside the cell (section 2.4). SEND names its key
@@ -109,6 +115,12 @@ export interface ComposerSendControlProps {
   readonly onStop: () => void;
   readonly submitDisabled: boolean;
   /**
+   * A card waits for the person in this chat (the composer's approval
+   * state). A look only: SEND steps down to the framed key so the approve
+   * key is the one blue; what SEND does and when it is held are unchanged.
+   */
+  readonly awaitingApproval?: boolean;
+  /**
    * KEEP FOCUS. A pointer press on a button steals focus from the draft, so
    * the next keystroke goes nowhere and the caret is lost. The owner
    * (`SessionComposer`) suppresses the default at MOUSEDOWN and refocuses the
@@ -124,6 +136,7 @@ export function ComposerSendControl({
   stopRequested,
   onStop,
   submitDisabled,
+  awaitingApproval = false,
   onKeepFocus,
 }: ComposerSendControlProps): JSX.Element {
   if (stopAvailable) {
@@ -155,14 +168,17 @@ export function ComposerSendControl({
       </button>
     );
   }
-  return <SendKey held={submitDisabled} onKeepFocus={onKeepFocus} />;
+  return <SendKey held={submitDisabled} quiet={awaitingApproval} onKeepFocus={onKeepFocus} />;
 }
 
 function SendKey({
   held,
+  quiet,
   onKeepFocus,
 }: {
   readonly held: boolean;
+  /** A card waits: the framed key, not the blue (a look only). */
+  readonly quiet: boolean;
   readonly onKeepFocus?: (event: ReactMouseEvent<HTMLButtonElement>) => void;
 }): JSX.Element {
   const reasonId = useId();
@@ -181,6 +197,7 @@ function SendKey({
         onMouseDown={onKeepFocus}
         aria-label="Send message"
         data-vex-send-cell="send"
+        data-vex-send-quiet={quiet ? "" : undefined}
         className={cn("vex-composer-send", KEY_BASE)}
       >
         <SendGlyph />

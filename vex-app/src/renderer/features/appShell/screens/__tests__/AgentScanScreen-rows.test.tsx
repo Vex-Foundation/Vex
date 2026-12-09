@@ -626,7 +626,7 @@ describe("AgentScanScreen - the word each row ends in", () => {
     return mark === null ? null : mark.getAttribute("data-status");
   }
 
-  it("ends each row in H3's status mark: a word beside a square with its own drawing", () => {
+  it("ends each row in H3's status mark: the word in an edged tag, its family on the mark", () => {
     mockQuery([
       availablePage([
         entry({ id: "1" }),
@@ -637,8 +637,12 @@ describe("AgentScanScreen - the word each row ends in", () => {
     mountScreen();
     expect(markFamily("Confirmed")).toBe("filled");
     expect(markFamily("Submitted, awaiting confirmation")).toBe("running");
-    // Nobody knows the outcome: the concerned hatch, never the failed cross.
+    // Nobody knows the outcome: concerned, never failed.
     expect(markFamily("Status unknown")).toBe("concerned");
+    // A page table's word stands in a tag, with no square beside it.
+    const mark = screen.getByText("Confirmed").closest(".vex-status-mark");
+    expect(mark?.classList.contains("vex-status-tag")).toBe(true);
+    expect(mark?.querySelector(".vex-status-mark__sq")).toBeNull();
   });
 
   it("a pending row with a hash is Submitted, awaiting confirmation; without one it keeps Pending", () => {

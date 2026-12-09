@@ -24,10 +24,9 @@
  * the tag's words are `ActivityBadge`'s, repainted plain for the page), the
  * legs `IN -> OUT` (15, ink), the figure, the chain and time (with the
  * main-resolved explorer link when there is one), and every row ENDS IN A
- * WORD: caps beside H3's status square, each status its own drawing
- * (`StatusMark`: solid green for Confirmed, the blinking hud for "Submitted,
- * awaiting confirmation" and Pending, the refusal cross for Failed, the
- * concerned hatch for Status unknown), desktop's words where H3 says FILLED,
+ * WORD: caps in an edged tag (`StatusMark` with `tag`, Cloud's page status
+ * word: Confirmed, "Submitted, awaiting confirmation", Pending, Failed in
+ * the refusal ink, Status unknown), desktop's words where H3 says FILLED,
  * RUNNING and DID NOT EXECUTE. The rows sit in one framed cell. The outcome word
  * follows the plan's money-outcome rules: a pending row with a transaction on
  * chain is submitted and awaiting confirmation; a pending row whose tracking
@@ -285,16 +284,15 @@ function ActivityRow({ entry }: { readonly entry: AgentScanEntry }): JSX.Element
 }
 
 /**
- * The row's closing cell: the outcome word in caps beside H3's status square
- * (solid green confirmed, the blinking hud submitted or pending, the cross
- * failed, the concerned hatch unknown; `StatusMark`). The word is
+ * The row's closing cell: the outcome word in caps in an edged tag
+ * (`StatusMark` with `tag`; its family stays on `data-status`). The word is
  * `activityOutcome`'s, unchanged.
  */
 function OutcomeCell({ entry }: { readonly entry: AgentScanEntry }): JSX.Element {
   const outcome = activityOutcome(entry);
   return (
     <td className="vex-pf-r vex-pf-outcome">
-      <StatusMark status={outcomeStatus(outcome.state, outcome.word)} word={outcome.word} />
+      <StatusMark status={outcomeStatus(outcome.state, outcome.word)} word={outcome.word} tag />
     </td>
   );
 }

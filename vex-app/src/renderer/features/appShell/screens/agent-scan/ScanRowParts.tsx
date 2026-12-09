@@ -2,10 +2,9 @@
  * The parts every ledger row shares (docs/design/R3-MINIMAL.md section 9.2):
  * Agent Scan's two arms and the token history draw one grid, 112 | 1fr | 120
  * | 250, and end in the same place: the state word and, under it, the
- * consequence in muted type. The word is H3's status mark
- * (docs/design/H3-DESKTOP.md section 2.2, `StatusMark`): caps beside a
- * square with its own drawing per status, so the colour never stands alone
- * (solid, blink, cross, hatch, target, frame). The grid's R3 rules
+ * consequence in muted type. The word is H3's status mark in its page
+ * table form (docs/design/H3-DESKTOP.md section 2.2, `StatusMark` with
+ * `tag`): caps in an edged tag, the word carrying the state. The grid's R3 rules
  * live in `styles/global-css/overlay.css` (`.vex-scan-*`); H3's rows are
  * laid over them in `book.css`, under the page frame.
  *
@@ -39,7 +38,7 @@ export interface ScanOutcome {
 export function ScanState({ outcome }: { readonly outcome: ScanOutcome }): JSX.Element {
   return (
     <span className="vex-scan-state" data-vex-scan-state={outcome.word}>
-      <StatusMark status={outcomeStatus(outcome.state, outcome.word)} word={outcome.word} />
+      <StatusMark status={outcomeStatus(outcome.state, outcome.word)} word={outcome.word} tag />
       {outcome.notes.length > 0 ? (
         <span className="vex-scan-sub">
           {outcome.notes.map((note, index) => (

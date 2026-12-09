@@ -294,7 +294,7 @@ describe("the toast's seat", () => {
 
   it("raw-CSS contract: Cloud's plate, rule, key cells and motion", () => {
     expect(OVERLAYS_CSS).toMatch(
-      /\.vex-notification-toast \{[^}]*min-height: 44px;[^}]*border: 1px solid var\(--vex-alias-rule-chosen\);[^}]*background: var\(--vex-alias-toast-bg\);[^}]*color: var\(--vex-alias-label-on-plate\);[^}]*animation: vex-notification-toast-in 620ms var\(--vex-ease-push\);/,
+      /\.vex-notification-toast \{[^}]*min-height: 44px;[^}]*border: 1px solid var\(--vex-alias-edge\);[^}]*background: var\(--vex-alias-toast-bg\);[^}]*color: var\(--vex-alias-label-on-plate\);[^}]*animation: vex-notification-toast-in 620ms var\(--vex-ease-push\);/,
     );
     expect(OVERLAYS_CSS).toMatch(
       /\.vex-notification-toast\[data-severity="error"\] \{[^}]*var\(--vex-alias-refusal-tint\)[^}]*var\(--vex-alias-card\);/,
