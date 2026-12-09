@@ -27,7 +27,9 @@
  *      against the hidden render (`?vex=closed`): not one may differ.
  *   5. PHASE B. Her circle key hides and shows her, and a decision arrives
  *      in another chat: the card stands and no Needs-you band is drawn over
- *      the chat that holds it.
+ *      the chat that holds it. Her circle mirrors her live figure only
+ *      while her panel holds her (with it hidden the circle shows her chip),
+ *      and under reduced motion it keeps her chip.
  *
  * On every frame of every path the card's box must equal the shown render's,
  * and the grid's column template and the reading column must not change
@@ -1165,7 +1167,11 @@ test.describe("Phase B card proof: her circle and the Needs-you band never move 
       await open(page, size, "open");
       const card = await cardBox(page);
       const key = page.locator(HEAD_KEY);
-      await expect(key.locator('[data-vex-area="kimm-circle"]')).toHaveCount(1);
+      const circle = key.locator('[data-vex-area="kimm-circle"]');
+      await expect(circle).toHaveCount(1);
+      // Her panel holds her: the circle mirrors her once she is live, and
+      // shows her chip while she loads or where this browser's GPU refuses her.
+      await expect(circle).toHaveAttribute("data-kimm-live", /^(idle|live)$/);
       await expect(key).toHaveAttribute("data-vex-needs", "");
       const same = (frames: readonly PhaseBFrame[], name: string): void => {
         expect(frames.length, name).toBeGreaterThanOrEqual(2);
@@ -1179,6 +1185,8 @@ test.describe("Phase B card proof: her circle and the Needs-you band never move 
       // holds the card, so it is not.
       same(await phaseBFrames(page, "press", OPEN_MS + 120), "hide");
       await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "false");
+      // No seat holds her: the circle draws no frame and shows her chip.
+      await expect(circle).toHaveAttribute("data-kimm-live", "idle");
       // A decision arrives in another chat while she is hidden.
       same(await phaseBFrames(page, "arrive", 600), "arrive");
       await expect(page.locator('[data-vex-head-cell="needs"] .vex-head-needs__count')).toHaveText("2");
@@ -1189,6 +1197,21 @@ test.describe("Phase B card proof: her circle and the Needs-you band never move 
       expect(await page.evaluate(() => window.__vexH3Harness.unanswered())).toEqual([]);
     });
   }
+});
+
+test.describe("Phase B: her circle under reduced motion", () => {
+  test.use({ contextOptions: { reducedMotion: "reduce" } });
+
+  test("keeps her chip and draws no live frame, and the card stands", async ({ page }) => {
+    const size = SIZES[0];
+    await open(page, size, "open");
+    const card = await cardBox(page);
+    const circle = page.locator(`${HEAD_KEY} [data-vex-area="kimm-circle"]`);
+    await expect(circle).toHaveAttribute("data-kimm-live", "still");
+    await expect(circle.locator(".vex-kimm-circle__chip")).toHaveCSS("opacity", "1");
+    await expect(circle.locator(".vex-kimm-circle__mirror")).toHaveCSS("opacity", "0");
+    expect(await cardBox(page)).toEqual(card);
+  });
 });
 
 test.describe("H3 card proof: a toast never lies over a waiting card", () => {
