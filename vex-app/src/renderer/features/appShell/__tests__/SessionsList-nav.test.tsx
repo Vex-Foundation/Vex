@@ -267,6 +267,114 @@ describe("the nav", () => {
   });
 });
 
+/**
+ * A window whose height `matchMedia` answers from `height`, telling the
+ * listeners of a query when a resize crosses it, as the browser does.
+ */
+function stubWindowHeight(initial: number): { readonly resize: (height: number) => void; readonly restore: () => void } {
+  let height = initial;
+  const queries: { readonly max: number; readonly listeners: Set<() => void> }[] = [];
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => {
+    const max = Number(/max-height:\s*(\d+)px/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY);
+    const entry = { max, listeners: new Set<() => void>() };
+    queries.push(entry);
+    return {
+      get matches() {
+        return height <= entry.max;
+      },
+      media: query,
+      addEventListener: (_type: string, listener: () => void) => entry.listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => entry.listeners.delete(listener),
+    } as unknown as MediaQueryList;
+  }) as typeof window.matchMedia;
+  return {
+    resize: (next) => {
+      height = next;
+      act(() => {
+        for (const entry of queries) for (const listener of entry.listeners) listener();
+      });
+    },
+    restore: () => {
+      window.matchMedia = original;
+    },
+  };
+}
+
+describe("the nav on a short window (H3-DESKTOP.md section 4.6)", () => {
+  const rowNames = (): (string | null)[] =>
+    within(nav())
+      .getAllByRole("button")
+      .filter((button) => !button.hasAttribute("data-vex-nav-fold"))
+      .map((button) => button.textContent);
+
+  it("stands whole, with no fold key, on a tall window", () => {
+    const height = stubWindowHeight(900);
+    try {
+      renderSidebar();
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds to the current page's row with an unfold key under 820 high", () => {
+    const height = stubWindowHeight(768);
+    try {
+      useUiStore.setState({ shellRoute: { kind: "watchlist", origin: null } });
+      renderSidebar();
+      expect(rowNames()).toEqual(["Watchlist"]);
+      expect(nav().getAttribute("data-folded")).toBe("true");
+      const key = screen.getByRole("button", { name: "Show every page" });
+      expect(key.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("keeps a person's unfold until the window grows past 820, then folds on the next short window", () => {
+    const height = stubWindowHeight(720);
+    try {
+      renderSidebar();
+      expect(rowNames()).toEqual(["Chat"]);
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      expect(rowNames()).toHaveLength(10);
+      expect(screen.getByRole("button", { name: "Show Chat alone" }).getAttribute("aria-expanded")).toBe("true");
+
+      // Still short: the unfold holds.
+      height.resize(760);
+      expect(rowNames()).toHaveLength(10);
+
+      // Tall: no fold at all.
+      height.resize(900);
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+
+      // Short again: folded by default once more.
+      height.resize(720);
+      expect(rowNames()).toEqual(["Chat"]);
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds with the key again, and the rail keeps every key", () => {
+    const height = stubWindowHeight(720);
+    try {
+      const { rerender } = renderSidebar();
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show Chat alone" }));
+      expect(rowNames()).toEqual(["Chat"]);
+      rerender(true);
+      expect(within(nav()).getAllByRole("button")).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
+  });
+});
+
 describe("the selected nav row follows the real destination", () => {
   const MISSION_ID = "10000000-0000-4000-8000-000000000002";
   const AGENT_ID = "10000000-0000-4000-8000-000000000001";
