@@ -93,9 +93,9 @@ describe("the H3 surface steps", () => {
     expect(hex("--color-h3-row")).toBe("#1a1b1c");
   });
 
-  it("draws every rule in white at an alpha: the sheet's 7% rule and its 24% chosen rule", () => {
-    expect(value(room, "--vex-alias-rule")).toBe("rgba(255, 255, 255, 0.07)");
-    expect(value(room, "--vex-alias-rule-quiet")).toBe("rgba(255, 255, 255, 0.07)");
+  it("draws every rule in white at an alpha: Cloud's 14% rule and its 24% chosen rule", () => {
+    expect(value(room, "--vex-alias-rule")).toBe("rgba(255, 255, 255, 0.14)");
+    expect(value(room, "--vex-alias-rule-quiet")).toBe("var(--vex-alias-rule)");
     expect(value(room, "--vex-alias-rule-chosen")).toBe("rgba(255, 255, 255, 0.24)");
     expect(value(room, "--vex-alias-border-l3")).toBe("var(--vex-alias-rule-chosen)");
     expect(value(room, "--vex-alias-border-l4")).toBe("var(--vex-alias-rule-chosen)");

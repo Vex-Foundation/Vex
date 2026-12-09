@@ -300,13 +300,16 @@
   );
 
   /* Rules: ALWAYS alpha so they compose over any surface, in the sheet's
-   * white-rule idiom: `--rule`, white at 7%, divides every cell, row and
-   * region (two cells side by side draw two, which is the darker line the
-   * captures show round the suggestion grid); `--rule-chosen`, white at 24%,
+   * white-rule idiom: `--rule`, white at 14% (Cloud's --vx-rule, raised from
+   * H3's 7% so structure is seen), divides every cell, row and region, and
+   * the quiet rule is the same line (Cloud's --vx-rule-quiet is an alias).
+   * Two cells side by side share one rule: a neighbour overlaps by 1px, so
+   * no doubled line reads at 28%. Nothing new uses white 7%;
+   * `--rule-chosen`, white at 24%,
    * marks a total (above TOTAL DEBIT) and draws keycaps. `rule-ink` is the
    * ink frame (the REAL FUNDS stamp's fill, the risk callout). */
-  --vex-alias-rule: rgba(255, 255, 255, 0.07);
-  --vex-alias-rule-quiet: rgba(255, 255, 255, 0.07);
+  --vex-alias-rule: rgba(255, 255, 255, 0.14);
+  --vex-alias-rule-quiet: var(--vex-alias-rule);
   --vex-alias-rule-chosen: rgba(255, 255, 255, 0.24);
   --vex-alias-rule-ink: var(--color-h3-ink);
   --vex-alias-border-l1: var(--vex-alias-rule-quiet);
