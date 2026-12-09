@@ -17,7 +17,9 @@
  *   - the Enter-key choice round-trips through the composer submission
  *     policy's public API,
  *   - the notifications row round-trips through the typed uiStore slot,
- *   - Show Vex's help names the chord that opens and closes her,
+ *   - Show Vex's help describes the panel (H3-DESKTOP.md sections 6.3 and
+ *     6.4), not the retired strip, and names the chord that opens and
+ *     closes her,
  *   - the wallet activity switch reads main's setting and writes only its own
  *     key, so the price alert switch is never reset.
  */
@@ -176,13 +178,13 @@ describe("SettingsPreferences", () => {
     expect(row.querySelector(".vex-pref__word .vex-swatch")?.getAttribute("data-s")).toBe("awaiting");
   });
 
-  it("Show Vex's help names the chord that opens and closes her", () => {
+  it("Show Vex's help describes her panel and names the chord that opens and closes her", () => {
     renderGroup(<SettingsPreferences />);
     const chord = vexToggleShortcutLabel(studioPlatform);
     const row = document.querySelector("[data-vex-settings-vex-open-chat]");
     if (!(row instanceof HTMLElement)) throw new Error("Show Vex row missing");
     expect(row.querySelector(".vex-pref__help")?.textContent).toBe(
-      `Kimm's section in Vex's column, in chats, on approvals and in Studio. Off, she folds to her strip; Show Vex in its corner, the Vex key at the top, or ${chord}, opens her again. Her state word still shows what she is doing. Pages keep a choice of their own, closed until you show her there, and in a window under 1024 wide she starts closed on every visit.`,
+      `Vex's panel at the chat's top right, in chats, on approvals and in Studio. Off, the panel closes and the chat shows where she stood, with nothing in it moving; the Vex key in the header or ${chord} brings her back, and her state word stays on that key. Pages and the Lighter desk keep a choice of their own, and in a window under 1024 wide she starts closed on every visit.`,
     );
   });
 
