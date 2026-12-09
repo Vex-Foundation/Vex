@@ -40,6 +40,9 @@ const HEATMAP: MarketHeatmapOutput = {
   window: "24 hour figures as each venue defines them.",
 };
 
+const [BTC_CELL, HYPE_CELL] = HEATMAP.cells;
+if (BTC_CELL === undefined || HYPE_CELL === undefined) throw new Error("the heatmap fixture has two cells");
+
 afterEach(() => {
   cleanup();
 });
@@ -55,7 +58,7 @@ describe("HeatmapTab tiles", () => {
     }
     const words = tiles[1]?.querySelector("[data-testid='overview-heat-tile-words']");
     expect(words?.className).toBe("sr-only");
-    expect(words?.textContent).toBe(heatTileSentence(HEATMAP.cells[1]!));
+    expect(words?.textContent).toBe(heatTileSentence(HYPE_CELL));
     expect(words?.textContent).toContain("HYPE: ");
     expect(words?.textContent).toContain("-6.27%");
     expect(words?.textContent).toContain("20.0% of the volume shown");
@@ -70,11 +73,11 @@ describe("HeatmapTab tiles", () => {
     const [btc, hype] = screen.getAllByTestId("overview-heat-tile");
     if (btc === undefined || hype === undefined) throw new Error("no tiles");
     fireEvent.focus(btc);
-    expect(screen.getByRole("tooltip").textContent).toBe(heatTileSentence(HEATMAP.cells[0]!));
+    expect(screen.getByRole("tooltip").textContent).toBe(heatTileSentence(BTC_CELL));
     fireEvent.blur(btc);
     expect(screen.queryByRole("tooltip")).toBeNull();
     fireEvent.mouseEnter(hype);
-    expect(screen.getByRole("tooltip").textContent).toBe(heatTileSentence(HEATMAP.cells[1]!));
+    expect(screen.getByRole("tooltip").textContent).toBe(heatTileSentence(HYPE_CELL));
     fireEvent.mouseLeave(hype);
     expect(screen.queryByRole("tooltip")).toBeNull();
   });

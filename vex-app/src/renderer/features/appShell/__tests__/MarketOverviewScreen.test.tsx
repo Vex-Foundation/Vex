@@ -17,6 +17,7 @@ import type {
   MarketMoversOutput,
 } from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
+import type { MarketBridge } from "@shared/types/bridge/shell/market.js";
 import { useUiStore } from "../../../stores/uiStore.js";
 import { MarketOverviewScreen } from "../screens/MarketOverviewScreen.js";
 
@@ -354,9 +355,14 @@ describe("MarketOverviewScreen - a failed refresh", () => {
     },
   };
 
+  /** The fake market's movers read, writable so the test can swap it. */
+  interface MoversRead {
+    readOverviewMovers: MarketBridge["readOverviewMovers"];
+  }
+
   function failNextMovers(times: number): void {
-    const market = (window as unknown as { vex: { market: Record<string, unknown> } }).vex.market;
-    const good = market.readOverviewMovers as (input: MarketMoversInput) => AbortableInvocation<MarketMoversOutput>;
+    const market: MoversRead = window.vex.market;
+    const good = market.readOverviewMovers;
     let left = times;
     market.readOverviewMovers = (input: MarketMoversInput): AbortableInvocation<MarketMoversOutput> => {
       if (left <= 0) return good(input);

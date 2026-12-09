@@ -83,6 +83,12 @@ function rules(source: string): Rule[] {
 
 const all = rules(css);
 
+/** The value, or a thrown error naming what was missing (a typed stand-in for `!`). */
+function must<T>(value: T | null | undefined, what: string): T {
+  if (value === null || value === undefined) throw new Error(`missing: ${what}`);
+  return value;
+}
+
 function decl(body: string, property: string): string | null {
   const match = new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`).exec(body);
   return match === null ? null : (match[1] as string).trim().replace(/\s+/g, " ");
@@ -118,9 +124,10 @@ describe("the Lighter account tables share one column grid", () => {
     for (const part of PARTS) {
       const rule = all.find((r) => r.container === null && r.selectors.includes(part) && decl(r.body, "grid-template-columns") !== null);
       expect(rule, `${part} declares its columns`).toBeDefined();
-      expect(decl(rule!.body, "grid-template-columns")).toBe("subgrid");
-      expect(decl(rule!.body, "grid-column")).toBe("1 / -1");
-      expect(decl(rule!.body, "display")).toBe("grid");
+      const { body } = must(rule, `${part} declares its columns`);
+      expect(decl(body, "grid-template-columns")).toBe("subgrid");
+      expect(decl(body, "grid-column")).toBe("1 / -1");
+      expect(decl(body, "display")).toBe("grid");
     }
   });
 
@@ -134,22 +141,23 @@ describe("the Lighter account tables share one column grid", () => {
 
   it("each table declares its columns on itself", () => {
     const table = all.find((r) => r.container === null && r.selectors.includes(".lit-account-table") && decl(r.body, "display") !== null);
-    expect(decl(table!.body, "display")).toBe("grid");
+    expect(decl(must(table, ".lit-account-table display rule").body, "display")).toBe("grid");
     for (const [name, tracks] of [[".lit-positions", 9], [".lit-open-orders", 7], [".lit-fills", 7]] as const) {
       const declared = all.filter((r) => r.container === null
         && r.selectors.includes(`.lit-account-table${name}`)
         && decl(r.body, "grid-template-columns") !== null);
       expect(declared.length, `${name} declares columns`).toBeGreaterThan(0);
       // The last declaration wins in the cascade: it is the one the desk draws.
-      expect(trackCount(decl(declared.at(-1)!.body, "grid-template-columns")!), name).toBe(tracks);
+      const last = must(declared.at(-1), `${name} last column declaration`);
+      expect(trackCount(must(decl(last.body, "grid-template-columns"), `${name} columns`)), name).toBe(tracks);
     }
   });
 
   it("the H3 positions table keeps nine columns, the content-sized actions column last", () => {
-    const positions = all.filter((r) => r.container === null
+    const positions = must(all.filter((r) => r.container === null
       && r.selectors.includes(".lit-account-table.lit-positions")
-      && decl(r.body, "grid-template-columns") !== null).at(-1)!;
-    const value = decl(positions.body, "grid-template-columns")!;
+      && decl(r.body, "grid-template-columns") !== null).at(-1), "the positions column declaration");
+    const value = must(decl(positions.body, "grid-template-columns"), "the positions columns");
     expect(value.endsWith(" auto")).toBe(true);
     expect(decl(positions.body, "column-gap")).toBe("8px");
   });
@@ -158,30 +166,32 @@ describe("the Lighter account tables share one column grid", () => {
     const tier = all.filter((r) => r.container?.includes("max-width: 760px"));
     const table = tier.find((r) => r.selectors.includes(".lit-account-table.lit-positions") && decl(r.body, "grid-template-columns") !== null);
     expect(table).toBeDefined();
-    expect(trackCount(decl(table!.body, "grid-template-columns")!)).toBe(7);
+    const tierTable = must(table, "the 760 tier positions columns rule");
+    expect(trackCount(must(decl(tierTable.body, "grid-template-columns"), "the 760 tier columns"))).toBe(7);
     const shed = tier.find((r) => decl(r.body, "display") === "none" && r.selectors.some((s) => s.includes(":nth-child(6)") && s.includes(":nth-child(8)")));
     expect(shed?.selectors.join(" ")).toContain(":is(.lit-account-columns, .lit-account-row)");
   });
 
   it("the head spans both table rows so it stays stuck while the rows scroll", () => {
     const table = all.find((r) => r.container === null && r.selectors.includes(".lit-account-table") && decl(r.body, "grid-template-rows") !== null);
-    expect(decl(table!.body, "grid-template-rows")).toBe("var(--lit-head-h) auto");
+    expect(decl(must(table, ".lit-account-table rows rule").body, "grid-template-rows")).toBe("var(--lit-head-h) auto");
     const head = all.find((r) => r.container === null && r.selectors.length === 1 && r.selectors[0] === ".lit-account-columns" && decl(r.body, "grid-row") !== null);
-    expect(decl(head!.body, "grid-row")).toBe("1 / -1");
-    expect(decl(head!.body, "align-self")).toBe("start");
-    expect(decl(head!.body, "height")).toBe("var(--lit-head-h)");
+    const headBody = must(head, ".lit-account-columns grid-row rule").body;
+    expect(decl(headBody, "grid-row")).toBe("1 / -1");
+    expect(decl(headBody, "align-self")).toBe("start");
+    expect(decl(headBody, "height")).toBe("var(--lit-head-h)");
     const group = all.find((r) => r.container === null && r.selectors.length === 1 && r.selectors[0] === ".lit-account-rows" && decl(r.body, "grid-row") !== null);
-    expect(decl(group!.body, "grid-row")).toBe("2");
+    expect(decl(must(group, ".lit-account-rows grid-row rule").body, "grid-row")).toBe("2");
   });
 
   it("TP / SL keeps a floor that holds one whole leg, \"SL 62,800.0\" (11 mono figures at 12px, about 78px)", () => {
-    const positions = all.filter((r) => r.container === null
+    const positions = must(all.filter((r) => r.container === null
       && r.selectors.includes(".lit-account-table.lit-positions")
-      && decl(r.body, "grid-template-columns") !== null).at(-1)!;
-    const value = decl(positions.body, "grid-template-columns")!;
+      && decl(r.body, "grid-template-columns") !== null).at(-1), "the positions column declaration");
+    const value = must(decl(positions.body, "grid-template-columns"), "the positions columns");
     const tpSl = /minmax\((\d+)px, 1fr\) auto$/.exec(value);
     expect(tpSl, value).not.toBeNull();
-    expect(Number(tpSl![1])).toBeGreaterThanOrEqual(85);
+    expect(Number(must(tpSl, "the TP / SL minmax floor")[1])).toBeGreaterThanOrEqual(85);
   });
 
   it("under a 900 dock the margin's \"of\" line goes, under 820 the PROTECT word, never a cut figure", () => {

@@ -275,19 +275,28 @@ function stubWindowHeight(initial: number): { readonly resize: (height: number) 
   let height = initial;
   const queries: { readonly max: number; readonly listeners: Set<() => void> }[] = [];
   const original = window.matchMedia;
-  window.matchMedia = ((query: string) => {
+  window.matchMedia = (query: string): MediaQueryList => {
     const max = Number(/max-height:\s*(\d+)px/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY);
     const entry = { max, listeners: new Set<() => void>() };
     queries.push(entry);
-    return {
+    const list: MediaQueryList = {
       get matches() {
         return height <= entry.max;
       },
       media: query,
-      addEventListener: (_type: string, listener: () => void) => entry.listeners.add(listener),
-      removeEventListener: (_type: string, listener: () => void) => entry.listeners.delete(listener),
-    } as unknown as MediaQueryList;
-  }) as typeof window.matchMedia;
+      onchange: null,
+      addListener: () => undefined,
+      removeListener: () => undefined,
+      addEventListener: (_type: string, listener: () => void) => {
+        entry.listeners.add(listener);
+      },
+      removeEventListener: (_type: string, listener: () => void) => {
+        entry.listeners.delete(listener);
+      },
+      dispatchEvent: () => false,
+    };
+    return list;
+  };
   return {
     resize: (next) => {
       height = next;
