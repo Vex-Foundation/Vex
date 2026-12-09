@@ -513,3 +513,27 @@ html[data-still] .vex-starter-grid {
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+/* ============================================================ *
+ *  ONE BLUE AT A TIME                                           *
+ * ============================================================ */
+
+/* Cloud's one-blue rule (its composer.css, 515d330d5): while a card waits
+ * for the person (the composer's approval state, `data-vex-send-quiet`),
+ * SEND with text steps down to the framed key so the approve key is the only
+ * blue: the 5% key fill, the 35% control edge on its left (the cell's other
+ * sides are the row's rule and the box's frame), an ink word, and the 6%
+ * hover rising from its foot. It still sends. A held SEND keeps its held look
+ * (EC-04), and STOP is unchanged. The attribute's weight outranks
+ * console.css's blue, whatever the import order. */
+.vex-composer-send[data-vex-send-quiet]:not(:disabled, [aria-disabled="true"]) {
+  background-color: var(--vex-alias-fill-key);
+  box-shadow: inset 1px 0 0 var(--vex-alias-edge);
+  color: var(--vex-alias-label-primary);
+}
+.vex-composer-send[data-vex-send-quiet]::before {
+  background: var(--vex-alias-interactive-hover);
+}
+.vex-composer-send[data-vex-send-quiet]:hover:not(:disabled, [aria-disabled="true"]) .vex-composer-key__glyph {
+  color: var(--vex-alias-label-primary);
+}

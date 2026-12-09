@@ -383,6 +383,31 @@ describe("composer capsule - a pending approval in an agent chat", () => {
     expect(form?.contains(screen.getByText("Waiting for approval"))).toBe(true);
   });
 
+  it("steps Send down to the framed key while the approval waits, so the approve key is the one blue", () => {
+    const { container } = render(
+      <SessionComposer activeSession={agentRow()} activeSessionId={SESSION} pendingApproval />,
+    );
+    typeDraft("hello");
+    const send = container.querySelector('[data-vex-send-cell="send"]');
+    expect(send?.hasAttribute("data-vex-send-quiet")).toBe(true);
+    // It still sends: a submit key, never held while the draft has text.
+    expect(send?.getAttribute("type")).toBe("submit");
+    expect(send?.getAttribute("aria-disabled")).toBeNull();
+    const css = readFileSync(join(process.cwd(), "src/renderer/styles/global-css/composer.css"), "utf8");
+    expect(css).toMatch(
+      /\.vex-composer-send\[data-vex-send-quiet\]:not\(:disabled, \[aria-disabled="true"\]\) \{\s*background-color: var\(--vex-alias-fill-key\);\s*box-shadow: inset 1px 0 0 var\(--vex-alias-edge\);\s*color: var\(--vex-alias-label-primary\);\s*\}/,
+    );
+    expect(css).toMatch(/\.vex-composer-send\[data-vex-send-quiet\]::before \{\s*background: var\(--vex-alias-interactive-hover\);\s*\}/);
+  });
+
+  it("without a waiting approval Send keeps its blue", () => {
+    const { container } = render(
+      <SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />,
+    );
+    typeDraft("hello");
+    expect(container.querySelector('[data-vex-send-cell="send"]')?.hasAttribute("data-vex-send-quiet")).toBe(false);
+  });
+
   it("rests on one phrase and never rotates an example order while the approval waits", () => {
     vi.useFakeTimers();
     try {
