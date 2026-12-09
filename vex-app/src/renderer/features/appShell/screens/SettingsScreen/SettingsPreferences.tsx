@@ -145,7 +145,7 @@ function ShowVexRow(): JSX.Element {
   return (
     <SwitchRow
       title="Show Vex"
-      help={`Kimm's section in Vex's column, in chats, on approvals and in Studio. Off, she folds to her strip; Show Vex in its corner, the Vex key at the top, or ${vexToggleShortcutLabel(studioPlatform)}, opens her again. Her state word still shows what she is doing. Pages keep a choice of their own, closed until you show her there, and in a window under 1024 wide she starts closed on every visit.`}
+      help={`Vex's panel at the chat's top right, in chats, on approvals and in Studio. Off, the panel closes and the chat shows where she stood, with nothing in it moving; the Vex key in the header or ${vexToggleShortcutLabel(studioPlatform)} brings her back, and her state word stays on that key. Pages and the Lighter desk keep a choice of their own, and in a window under 1024 wide she starts closed on every visit.`}
       enabled={enabled}
       onToggle={() => useUiStore.setState({ vexOpenChat: !enabled })}
       seam="data-vex-settings-vex-open-chat"

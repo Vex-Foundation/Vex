@@ -46,6 +46,8 @@
 import type { JSX, ReactNode } from "react";
 import {
   LineBoard,
+  LineChevronDown,
+  LineChevronUp,
   LineH3Activity,
   LineH3Chat,
   LineH3Markets,
@@ -75,8 +77,9 @@ const NAV_ROWS: readonly {
   { destination: "missions", label: "Missions", Icon: LineH3Missions },
   // H3's Markets row, under desktop's name, with H3's glyph.
   { destination: "watchlist", label: "Watchlist", Icon: LineH3Markets },
-  // Desktop's own Market overview (feature 6), directly under the Watchlist.
-  { destination: "marketOverview", label: "Overview", Icon: LineH3Overview },
+  // Desktop's own Market overview (feature 6), directly under the Watchlist,
+  // named as its page title and crumb name it.
+  { destination: "marketOverview", label: "Market overview", Icon: LineH3Overview },
   { destination: "portfolio", label: "Portfolio", Icon: LineH3Portfolio },
   // H3's Activity row, under desktop's name: Agent Scan's full feed.
   { destination: "agentScan", label: "Agent Scan", Icon: LineH3Activity },
@@ -139,7 +142,50 @@ function originOf(target: HTMLButtonElement): {
   return { x: r.x, y: r.y, width: r.width, height: r.height };
 }
 
-/** The nav folded to one row, with the key that unfolds it (Studio's column). */
+/** A nav row's word, for a key that names it ("Show Chat alone"). */
+export function navRowLabel(destination: NavDestination): string {
+  return NAV_ROWS.find((row) => row.destination === destination)?.label ?? destination;
+}
+
+/** The fold key's word while folded: every row comes back. */
+export const NAV_UNFOLD_LABEL = "Show every page";
+
+/** The fold key's word while unfolded: back to the current row alone. */
+export function navFoldLabel(destination: NavDestination): string {
+  return `Show ${navRowLabel(destination)} alone`;
+}
+
+/**
+ * The chevron key beside the kept row, as Studio's column draws it
+ * (`StudioSidebar.tsx`): down while folded, up while unfolded.
+ */
+export function NavFoldKey({
+  folded,
+  destination,
+  onToggle,
+}: {
+  readonly folded: boolean;
+  readonly destination: NavDestination;
+  readonly onToggle: () => void;
+}): JSX.Element {
+  const label = folded ? NAV_UNFOLD_LABEL : navFoldLabel(destination);
+  return (
+    <Tooltip label={label}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={!folded}
+        onClick={onToggle}
+        className="vex-ls-nav__fold"
+        data-vex-nav-fold=""
+      >
+        {folded ? <LineChevronDown size={16} /> : <LineChevronUp size={16} />}
+      </button>
+    </Tooltip>
+  );
+}
+
+/** The nav folded to one row, with the key that unfolds it (Studio's column, and the chats column on a short window). */
 export interface SidebarNavFold {
   /** Only `destination`'s row stands. */
   readonly folded: boolean;

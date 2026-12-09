@@ -123,7 +123,7 @@ beforeEach(() => {
 });
 
 describe("the nav", () => {
-  it("lists Chat, Missions, Watchlist, Overview, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
+  it("lists Chat, Missions, Watchlist, Market overview, Portfolio, Agent Scan, Lighter, Studio, Board and Settings, in order", () => {
     // docs/design/H3-DESKTOP.md section 4.6: H3's order, with desktop's own
     // page names where H3 says Markets and Activity (the owner's decision).
     // The words stay in sentence case in the source; the row's label style
@@ -133,7 +133,7 @@ describe("the nav", () => {
       "Chat",
       "Missions",
       "Watchlist",
-      "Overview",
+      "Market overview",
       "Portfolio",
       "Agent Scan",
       "Lighter",
@@ -162,7 +162,7 @@ describe("the nav", () => {
       ["Chat", "h3-chat"],
       ["Missions", "h3-missions"],
       ["Watchlist", "h3-markets"],
-      ["Overview", "h3-overview"],
+      ["Market overview", "h3-overview"],
       ["Portfolio", "h3-portfolio"],
       ["Agent Scan", "h3-activity"],
       ["Lighter", "lighter"],
@@ -183,9 +183,9 @@ describe("the nav", () => {
     expect(navRow("Watchlist").getAttribute("aria-current")).toBe("page");
 
     // Market overview sits directly under it, and selects its own row.
-    fireEvent.click(navRow("Overview"));
+    fireEvent.click(navRow("Market overview"));
     expect(useUiStore.getState().shellRoute.kind).toBe("marketOverview");
-    expect(navRow("Overview").getAttribute("aria-current")).toBe("page");
+    expect(navRow("Market overview").getAttribute("aria-current")).toBe("page");
     expect(navRow("Watchlist").hasAttribute("aria-current")).toBe(false);
 
     fireEvent.click(navRow("Agent Scan"));
@@ -264,6 +264,114 @@ describe("the nav", () => {
     fireEvent.click(navRow("Chat"));
     expect(useUiStore.getState().sessionModeFilter).toBe("all");
     expect(screen.getByRole("button", { name: "New chat" })).not.toBeNull();
+  });
+});
+
+/**
+ * A window whose height `matchMedia` answers from `height`, telling the
+ * listeners of a query when a resize crosses it, as the browser does.
+ */
+function stubWindowHeight(initial: number): { readonly resize: (height: number) => void; readonly restore: () => void } {
+  let height = initial;
+  const queries: { readonly max: number; readonly listeners: Set<() => void> }[] = [];
+  const original = window.matchMedia;
+  window.matchMedia = ((query: string) => {
+    const max = Number(/max-height:\s*(\d+)px/.exec(query)?.[1] ?? Number.POSITIVE_INFINITY);
+    const entry = { max, listeners: new Set<() => void>() };
+    queries.push(entry);
+    return {
+      get matches() {
+        return height <= entry.max;
+      },
+      media: query,
+      addEventListener: (_type: string, listener: () => void) => entry.listeners.add(listener),
+      removeEventListener: (_type: string, listener: () => void) => entry.listeners.delete(listener),
+    } as unknown as MediaQueryList;
+  }) as typeof window.matchMedia;
+  return {
+    resize: (next) => {
+      height = next;
+      act(() => {
+        for (const entry of queries) for (const listener of entry.listeners) listener();
+      });
+    },
+    restore: () => {
+      window.matchMedia = original;
+    },
+  };
+}
+
+describe("the nav on a short window (H3-DESKTOP.md section 4.6)", () => {
+  const rowNames = (): (string | null)[] =>
+    within(nav())
+      .getAllByRole("button")
+      .filter((button) => !button.hasAttribute("data-vex-nav-fold"))
+      .map((button) => button.textContent);
+
+  it("stands whole, with no fold key, on a tall window", () => {
+    const height = stubWindowHeight(900);
+    try {
+      renderSidebar();
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds to the current page's row with an unfold key under 820 high", () => {
+    const height = stubWindowHeight(768);
+    try {
+      useUiStore.setState({ shellRoute: { kind: "watchlist", origin: null } });
+      renderSidebar();
+      expect(rowNames()).toEqual(["Watchlist"]);
+      expect(nav().getAttribute("data-folded")).toBe("true");
+      const key = screen.getByRole("button", { name: "Show every page" });
+      expect(key.getAttribute("aria-expanded")).toBe("false");
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("keeps a person's unfold until the window grows past 820, then folds on the next short window", () => {
+    const height = stubWindowHeight(720);
+    try {
+      renderSidebar();
+      expect(rowNames()).toEqual(["Chat"]);
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      expect(rowNames()).toHaveLength(10);
+      expect(screen.getByRole("button", { name: "Show Chat alone" }).getAttribute("aria-expanded")).toBe("true");
+
+      // Still short: the unfold holds.
+      height.resize(760);
+      expect(rowNames()).toHaveLength(10);
+
+      // Tall: no fold at all.
+      height.resize(900);
+      expect(rowNames()).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+
+      // Short again: folded by default once more.
+      height.resize(720);
+      expect(rowNames()).toEqual(["Chat"]);
+    } finally {
+      height.restore();
+    }
+  });
+
+  it("folds with the key again, and the rail keeps every key", () => {
+    const height = stubWindowHeight(720);
+    try {
+      const { rerender } = renderSidebar();
+      fireEvent.click(screen.getByRole("button", { name: "Show every page" }));
+      fireEvent.click(screen.getByRole("button", { name: "Show Chat alone" }));
+      expect(rowNames()).toEqual(["Chat"]);
+      rerender(true);
+      expect(within(nav()).getAllByRole("button")).toHaveLength(10);
+      expect(document.querySelector("[data-vex-nav-fold]")).toBeNull();
+    } finally {
+      height.restore();
+    }
   });
 });
 

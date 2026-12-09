@@ -11,6 +11,7 @@
 import { baseAnswers } from "../fixtures/base.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
+import { askUser } from "./ask-user.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
 import {
@@ -21,6 +22,8 @@ import {
   lighterZenAsk,
   lighterZenFolded,
 } from "./lighter-desk.js";
+import { marketOverview } from "./market-overview.js";
+import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js";
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
@@ -48,11 +51,14 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   thought,
   swapWaiting,
   approvalKindsState,
+  askUser,
   filled,
   missionReady,
   portfolio,
   activity,
   markets,
+  marketOverview,
+  marketOverviewRefreshFailed,
   howVexWorks,
   studioProject,
   studioSplit,

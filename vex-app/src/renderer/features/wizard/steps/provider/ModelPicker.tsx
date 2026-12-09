@@ -7,6 +7,12 @@
  * edge). A row carries the name, the mono id under it and the mono meta at the
  * right; the highlighted row takes the selection wash with a blue name. The
  * listbox roles, ids and keyboard are unchanged.
+ *
+ * A failed list read is said once. Without `failedMessage` the open panel
+ * says the catalogue is unavailable, as before. With it (the user's own
+ * endpoint, whose read can fail for many reasons) the picker says that
+ * message under the field, open or closed, with its Retry key, and the panel
+ * says nothing more about it.
  */
 
 import {
@@ -41,6 +47,8 @@ export interface ModelPickerProps {
   readonly models: ReadonlyArray<ProviderModelOption>;
   readonly loading: boolean;
   readonly failed: boolean;
+  /** Why the list read failed, said once under the field while `failed`. */
+  readonly failedMessage?: string | null;
   readonly disabled?: boolean;
   readonly onChange: (modelId: string) => void;
   readonly onRetry: () => void;
@@ -56,6 +64,7 @@ export function ModelPicker({
   models,
   loading,
   failed,
+  failedMessage = null,
   disabled = false,
   onChange,
   onRetry,
@@ -152,6 +161,9 @@ export function ModelPicker({
 
   const showPanel = open && !disabled;
   const active = filtered[activeIndex];
+  const failureLine = failed && failedMessage !== null;
+  const failureSentence =
+    failedMessage === null || /[.!?]$/.test(failedMessage.trim()) ? failedMessage : `${failedMessage.trim()}.`;
   return (
     <div ref={rootRef} className="relative">
       <div className="relative">
@@ -207,6 +219,18 @@ export function ModelPicker({
         </p>
       ) : null}
 
+      {failureLine ? (
+        <div className="mt-1.5 flex items-center justify-between gap-3" data-vex-provider-list-error="">
+          <p role="alert" className="text-[12.5px] text-ink-primary">
+            {failureSentence} Manual entry still works.
+          </p>
+          <button type="button" onClick={onRetry} className="vex-wz-link shrink-0">
+            <IconRefresh size={12} />
+            Retry
+          </button>
+        </div>
+      ) : null}
+
       {showPanel ? (
         <div
           id={listboxId}
@@ -218,7 +242,7 @@ export function ModelPicker({
             <p className="px-3 py-2.5 text-[12.5px] text-ink-tertiary">
               Loading tool-capable models from {sourceName}…
             </p>
-          ) : failed ? (
+          ) : failed && !failureLine ? (
             <div className="flex items-center justify-between gap-3 px-3 py-2.5">
               <p className="text-[12.5px] text-ink-secondary">
                 Catalogue unavailable. Manual entry still works.

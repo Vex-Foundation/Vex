@@ -36,7 +36,7 @@ const H3_NAMES: Readonly<Record<string, string>> = {
   "h3-chat": "rail-ask",
   "h3-missions": "cube",
   "h3-markets": "rail-chart",
-  "h3-overview": "cells",
+  "h3-overview": "globe",
   "h3-portfolio": "vault",
   "h3-activity": "list",
   "h3-settings": "gear",

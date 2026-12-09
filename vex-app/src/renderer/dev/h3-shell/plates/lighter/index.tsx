@@ -65,7 +65,7 @@ function ReviewPlate(): JSX.Element {
         <VexColumn
           open={false}
           needsYou={{
-            sentence: "Buy 0.0200 BTC at 64000.0.",
+            sentence: "Buy 0.0200 BTC at 64,000.0.",
             meta: (
               <>
                 Lighter Core, real funds · expires <span className="vex-num">14:39 UTC</span>

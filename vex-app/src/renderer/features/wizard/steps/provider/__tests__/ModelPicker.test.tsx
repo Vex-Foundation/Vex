@@ -26,11 +26,13 @@ const MODELS: ReadonlyArray<ProviderModelOption> = [
 function Harness({
   loading = false,
   failed = false,
+  failedMessage,
   onRetry = vi.fn(),
   onSubmit = vi.fn(),
 }: {
   readonly loading?: boolean;
   readonly failed?: boolean;
+  readonly failedMessage?: string;
   readonly onRetry?: () => void;
   readonly onSubmit?: () => void;
 }): JSX.Element {
@@ -44,6 +46,7 @@ function Harness({
         models={MODELS}
         loading={loading}
         failed={failed}
+        failedMessage={failedMessage}
         onChange={setValue}
         onRetry={onRetry}
       />
@@ -98,6 +101,17 @@ describe("ModelPicker", () => {
     fireEvent.change(input, { target: { value: "openrouter/auto" } });
     expect(onRetry).toHaveBeenCalledTimes(1);
     expect(input.value).toBe("openrouter/auto");
+  });
+
+  it("says a given failure once under the field, open or closed, and not again in the panel", () => {
+    const onRetry = vi.fn();
+    render(<Harness failed failedMessage="The endpoint did not answer" onRetry={onRetry} />);
+    expect(screen.getByRole("alert").textContent).toBe("The endpoint did not answer. Manual entry still works.");
+    fireEvent.focus(screen.getByLabelText("Model id"));
+    expect(screen.queryByText(/Catalogue unavailable/)).toBeNull();
+    expect(screen.getAllByText(/The endpoint did not answer/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: /Retry/i }));
+    expect(onRetry).toHaveBeenCalledTimes(1);
   });
 
   it("keeps the loading field editable", () => {

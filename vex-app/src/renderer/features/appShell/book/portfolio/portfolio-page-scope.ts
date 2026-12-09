@@ -72,9 +72,10 @@ export function walletName(wallet: AvailableWalletDto): string {
 }
 
 /**
- * The muted word after a wallet's name: "Primary" for each family's first
- * wallet (unless its own label already says so), the short address for an
- * unlabeled one that is not, so two unlabeled EVM wallets never read alike.
+ * The muted word after a wallet's name: "Primary" for the first wallet of a
+ * family that holds two or more (unless its own label already says so), the
+ * short address for an unlabeled one that is not, so two unlabeled EVM
+ * wallets never read alike.
  */
 export function walletDetail(entry: PortfolioWallet): string | null {
   if (entry.showPrimaryBadge) return "Primary";

@@ -1,7 +1,8 @@
 /**
  * The question card: labels render as plain text; there is no Approve button
  * and no REAL FUNDS stamp; Submit is active only once every question has an
- * answer; a double click sends once; Skip declines; a refusal is shown.
+ * answer; a double click sends once; Skip declines; a refusal is shown, led
+ * by the error swatch; the keys and the Other field are the kit's.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -180,5 +181,24 @@ describe("AskUserCard", () => {
 
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toContain("already answered");
+  });
+
+  it("uses the kit's keys and field, and leads its error line with the error swatch", async () => {
+    askUser.answer.mockResolvedValueOnce({ ok: true, data: { outcome: "not_found" } } as never);
+    mount();
+    const skip = screen.getByRole("button", { name: "Skip" });
+    const submit = screen.getByRole("button", { name: "Submit" });
+    expect(skip.getAttribute("data-vex-button")).toBe("ghost");
+    expect(skip.getAttribute("data-vex-button-size")).toBe("sm");
+    expect(submit.getAttribute("data-vex-button")).toBe("primary");
+    expect(submit.getAttribute("data-vex-button-size")).toBe("sm");
+    // The kit field: its own ground and edge, not a hand-drawn outline.
+    expect(screen.getByLabelText("Other").className).toContain("bg-surface-field");
+
+    fireEvent.click(screen.getByRole("button", { name: /Base/ }));
+    fireEvent.click(submit);
+    const alert = await screen.findByRole("alert");
+    expect(alert.firstElementChild?.getAttribute("data-s")).toBe("error");
+    expect(alert.textContent).toBe("This question is no longer waiting.");
   });
 });
