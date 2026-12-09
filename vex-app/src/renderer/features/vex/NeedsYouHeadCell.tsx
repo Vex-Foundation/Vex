@@ -2,7 +2,9 @@
  * NEEDS YOU IN THE HEADER (docs/design/H3-DESKTOP.md section 6.2; the
  * owner's D2 plates, 2026-11-09): a cell of the header row over the chat,
  * after the chat's title and before the network statement. NEEDS YOU in
- * caps and its count, muted at zero (VEX Cloud's `b[data-zero]`).
+ * caps and its count. At zero it says the words alone, no figure (Phase B,
+ * B2; VEX Cloud's SYSTEM.md part 5: "no zero counter anywhere"); its name
+ * still says nothing waits.
  *
  * The whole cell is one key, and a press OPENS THE NEEDS YOU PAGE: it never
  * approves, rejects or decides anything, and it never opens a card's keys by
@@ -26,6 +28,9 @@ import { needsYouCountText } from "./VexConsole.js";
 /** The cell's word, in sentence case: the sheet sets the caps. */
 export const NEEDS_YOU_HEAD_WORD = "Needs you";
 
+/** Its name at zero: the figure is gone from the eye, not from the ear. */
+export const NEEDS_YOU_HEAD_NONE = "Needs you: nothing waits";
+
 /** What the key does, said after its words. */
 export const NEEDS_YOU_HEAD_HINT = "Opens the Needs you page.";
 
@@ -39,6 +44,7 @@ export function NeedsYouHeadCell(): JSX.Element {
   const count = needsYouCountText(needsYou);
   const hintId = useId();
   const zero = count === "0";
+  const label = count === null ? NEEDS_YOU_HEAD_WORD : zero ? NEEDS_YOU_HEAD_NONE : `${NEEDS_YOU_HEAD_WORD}: ${count}`;
   return (
     <div data-vex-head-cell="needs" className="vex-shell-head__needs">
       <button
@@ -46,15 +52,15 @@ export function NeedsYouHeadCell(): JSX.Element {
         className="vex-head-needs"
         data-vex-area="needs-you-head"
         data-state={needsYou.status}
-        aria-label={count === null ? NEEDS_YOU_HEAD_WORD : `${NEEDS_YOU_HEAD_WORD}: ${count}`}
+        aria-label={label}
         aria-describedby={hintId}
         onClick={openNeedsYouPage}
       >
         <span className="vex-head-needs__word" aria-hidden="true">
           {NEEDS_YOU_HEAD_WORD}
         </span>
-        {count === null ? null : (
-          <span className="vex-head-needs__count vex-num" data-zero={zero ? "" : undefined} aria-hidden="true">
+        {count === null || zero ? null : (
+          <span className="vex-head-needs__count vex-num" aria-hidden="true">
             {count}
           </span>
         )}

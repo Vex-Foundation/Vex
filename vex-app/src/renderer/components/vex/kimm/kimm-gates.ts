@@ -112,3 +112,34 @@ export function probeGpu(doc: KimmGpuDocument = document): {
     maxTextureSize: typeof size === "number" ? size : undefined,
   };
 }
+
+/**
+ * HER CIRCLE'S MIRROR GATE (Phase B, B4; VEX Cloud's D39 and D48). A circle draws her live frame only while she can be
+ * seen there; anywhere else her chip stands and the mirror takes no frame:
+ *   - `enabled`: the key that mounts the circle lets it mirror (the header's VEX cell, in the shell of an unlocked
+ *     window: a locked window shows the lock screen, never the shell);
+ *   - `still`: reduced motion or Save-Data keep her chip, as they keep her panel's still;
+ *   - `devicePasses`: the device gate above;
+ *   - `live` and `seated`: her model is live and a seat holds it (her panel shown, or the lock screen); with her panel
+ *     hidden there is no seat, so nothing to mirror;
+ *   - `inView`: the circle is on screen (one off screen costs no frame);
+ *   - `windowShown`: the window is not hidden or minimised.
+ * `still` where a gate refuses her before any model, `idle` while she may be mirrored but is not live, seated, seen or
+ * shown, `live` while the mirror draws. Pure.
+ */
+export interface KimmMirrorFacts {
+  readonly enabled: boolean;
+  readonly still: boolean;
+  readonly devicePasses: boolean;
+  readonly live: boolean;
+  readonly seated: boolean;
+  readonly inView: boolean;
+  readonly windowShown: boolean;
+}
+
+export type KimmMirrorView = "still" | "idle" | "live";
+
+export function kimmMirrorView(facts: KimmMirrorFacts): KimmMirrorView {
+  if (!facts.enabled || facts.still || !facts.devicePasses) return "still";
+  return facts.live && facts.seated && facts.inView && facts.windowShown ? "live" : "idle";
+}

@@ -118,6 +118,7 @@ import { ShellScreens } from "./screens/ShellScreens.js";
 import { LighterCenter } from "./lighterTrading/LighterCenter.js";
 import { LighterSidebar } from "./lighterTrading/LighterSidebar.js";
 import { AgentLighterSetupHost } from "./lighterTrading/AgentLighterSetupHost.js";
+import { NeedsYouBand } from "../vex/NeedsYouBand.js";
 import { VexSidebar } from "../vex/VexSidebar.js";
 import { useVexToggleShortcut } from "../vex/useVexToggleShortcut.js";
 import { BAND_HOLD_REASONS, BandHoldProbe } from "../vex/band-hold.js";
@@ -580,6 +581,15 @@ function ShellFrame({
     ...(zen ? { "--lit-zen-seat": `${deskVexWidth(viewport, lighterChatShare)}px` } : {}),
   };
 
+  // THE NEEDS-YOU BAND (Phase B, B2; NeedsYouBand.tsx): from 1024 up in the
+  // agent shell, while her panel, whose console lists every decision, is
+  // hidden, and never on the Needs you page itself. The band then draws only
+  // what waits outside the chat on screen, and nothing at all while that chat
+  // holds a waiting decision, so it never moves a docked card. Under 1024 the
+  // console line keeps the job; the desk and Studio keep their own.
+  const needsBandShown =
+    runtimeMode === "agent" && !band && tier !== "band" && !vexEffectiveOpen && shellRouteKind !== "needsYou";
+
   // The header's cells over the columns (docs/design/H3-DESKTOP.md sections
   // 1.3 and 6.2), on its own grid: the chats cells over the chats track, the
   // VEX cell over Vex's panel at the right, 280 even where a page's strip
@@ -693,6 +703,10 @@ function ShellFrame({
         reconnecting={!networkOnline}
         label="Offline: waiting for the network to come back"
       />
+
+      {/* The Needs-you band (Phase B, B2): a row under the offline row,
+        * only while a decision waits off screen. */}
+      <NeedsYouBand shown={needsBandShown} activeSessionId={activeSessionId} />
 
       {/* The centre's own error boundary (R3-MINIMAL.md section 12): a
         * surface or page that throws is replaced by the recovery card

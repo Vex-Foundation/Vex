@@ -18,6 +18,10 @@
  *   - A FAILURE STAYS A FAILURE. A load that fails, or a GPU the probe refuses, leaves every panel on its still for the
  *     renderer's life (`kimm-live.ts`, the page memory).
  *
+ *   - HER CIRCLES (Phase B, B4). A circle never takes a seat: it mirrors her (`mirror`), drawing the frame the holder's
+ *     model renders into its own canvas while she is live and seated, so the header shows her alive with one model.
+ *     With no seat (her panel hidden, the lock screen gone) there is nothing to mirror, and the circle keeps her chip.
+ *
  * No React here beyond the context that hands a stage to the panels (tests hand one with stand-in loaders); the hook
  * is `use-kimm-live.ts`.
  */
@@ -28,6 +32,12 @@ import type { KimmFitOptions } from "./kimm-fit.js";
 import { createKimmLive, type KimmLive, type KimmLiveOptions, type KimmLiveStatus } from "./kimm-live.js";
 import { KIMM_LIVE_CUE } from "./kimm-live-moods.js";
 import type { KimmReaction } from "./kimm-rig.js";
+
+/** A circle's mirror: its fit, and how to stop the draw the live instance runs for it. */
+interface MirrorEntry {
+  readonly fit: () => KimmFitOptions;
+  off: () => void;
+}
 
 /** She lets her model go this long after the last seat is given up (Cloud's `PHONE_DISPOSE_MS`). */
 export const KIMM_RELEASE_MS = 30_000;
@@ -56,6 +66,10 @@ export interface KimmLiveStage {
   seat(layer: HTMLElement, fit: KimmFitOptions, mood: KimmMood, lively?: boolean): KimmLiveSeat;
   /** Whether the seat in `layer` holds her canvas. */
   holds(layer: HTMLElement | null): boolean;
+  /** A seat holds her canvas (her panel or the lock screen stands): a circle may mirror her. */
+  readonly seated: boolean;
+  /** A circle mirrors her into `target` while she is live (Phase B); call the returned function to stop. */
+  mirror(target: HTMLCanvasElement, fit: () => KimmFitOptions): () => void;
   /** Loads her (no-op without a seat, while loading, or once she failed or the GPU refused her). */
   start(): void;
   /** The window was shown again: her ticker runs again (and sleeps after the idle time). */
@@ -83,6 +97,8 @@ export function createKimmLiveStage(options: KimmLiveStageOptions = {}): KimmLiv
   let live: KimmLive | null = null;
   let status: KimmLiveStatus = "idle";
   let releaseTimer: ReturnType<typeof setTimeout> | null = null;
+  /* her circles' mirrors, forwarded to the live instance whenever there is one */
+  const mirrors = new Map<HTMLCanvasElement, MirrorEntry>();
 
   const notify = (): void => {
     for (const listener of [...listeners]) listener();
@@ -99,6 +115,7 @@ export function createKimmLiveStage(options: KimmLiveStageOptions = {}): KimmLiv
         },
       });
       status = live.status;
+      for (const [target, entry] of mirrors) entry.off = live.mirror(target, entry.fit);
     }
     return live;
   };
@@ -196,6 +213,20 @@ export function createKimmLiveStage(options: KimmLiveStageOptions = {}): KimmLiv
     },
     holds(layer) {
       return layer !== null && holder()?.layer === layer;
+    },
+    get seated() {
+      return holder() !== null;
+    },
+    mirror(target, fit) {
+      mirrors.get(target)?.off();
+      const entry: MirrorEntry = { fit, off: () => undefined };
+      mirrors.set(target, entry);
+      if (live !== null) entry.off = live.mirror(target, fit);
+      return () => {
+        if (mirrors.get(target) !== entry) return;
+        entry.off();
+        mirrors.delete(target);
+      };
     },
     start() {
       if (holder() === null) return;

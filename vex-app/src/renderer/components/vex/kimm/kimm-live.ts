@@ -15,6 +15,11 @@
  * `KimmField.tsx`, which imports its own port) and with no glances by name (desktop gives her no `talk` or `key`
  * target: she follows the pointer and drifts). Her canvas takes no click: desktop's panel is decorative and takes no
  * pointer (`poke: false`).
+ *
+ * PHASE B, B4 (Cloud's D26 and D39): her circles mirror her (`mirror`): each draws the frame she renders into its own
+ * canvas while it is in view. While one does, she does not sleep on the idle timer: after `IDLE_SLEEP_MS` she keeps
+ * her idle life at `KIMM_IDLE_FPS` (`rest`), and wakes to the screen's rate on the next event. A hidden window, her
+ * panel gone (no seat) and a failure still stop her, and a mirror then holds its last frame under her chip.
  */
 
 import { KIMM_LIVE_LIBS, KIMM_LIVE_MODEL_BASE, KIMM_LIVE_MODEL_FILE } from "./kimm-assets.js";
@@ -23,6 +28,12 @@ import type { KimmFitOptions } from "./kimm-fit.js";
 import type { KimmReaction } from "./kimm-rig.js";
 import { KIMM_MIN_TEXTURE, probeGpu } from "./kimm-gates.js";
 import type { KimmEvent, KimmLiveMood } from "./kimm-live-moods.js";
+
+/** A circle's mirror: its fit, and how to stop the draw the live instance runs for it. */
+interface MirrorEntry {
+  readonly fit: () => KimmFitOptions;
+  off: () => void;
+}
 
 /** Her ticker sleeps this long after the last event (H3 `IDLE_MS`). */
 export const IDLE_SLEEP_MS = 12_000;
@@ -84,6 +95,11 @@ export interface KimmLive {
    * the password field stands, a point in client px, never the element.
    */
   react(signal: KimmReaction, at?: { readonly x: number; readonly y: number }): void;
+  /**
+   * A circle mirrors her (Phase B): her frame drawn into `target`, framed by `fit`, while she is live, until the
+   * returned function is called. Taken before she is live, it starts drawing once she is.
+   */
+  mirror(target: HTMLCanvasElement, fit: () => KimmFitOptions): () => void;
   sleep(): void;
   wake(): void;
   destroy(): void;
@@ -102,6 +118,8 @@ export function createKimmLive(options: KimmLiveOptions = {}): KimmLive {
   let hovered = false;
   let livelyOn = false;
   let timer: ReturnType<typeof setTimeout> | null = null;
+  /* her circles' mirrors: each target's fit, and the embed's release of it while she is live */
+  const mirrors = new Map<HTMLCanvasElement, MirrorEntry>();
   /* a destroy while loading ends that load: its model never mounts */
   let generation = 0;
 
@@ -126,7 +144,15 @@ export function createKimmLive(options: KimmLiveOptions = {}): KimmLive {
     clearTimer();
     embed?.sleep();
   };
-  /* awake while shown: the ticker runs and sleeps again IDLE_SLEEP_MS after the last event, unless hovered */
+  /* IDLE_SLEEP_MS after the last event: she sleeps, or keeps her idle life at 30 fps while a circle mirrors her */
+  const idle = (): void => {
+    timer = null;
+    if (!embed) return;
+    if (mirrors.size > 0) embed.rest(true);
+    else embed.sleep();
+  };
+  /* awake while shown: the ticker runs at the screen's rate and goes idle IDLE_SLEEP_MS after the last event, unless
+     hovered */
   const touch = (): void => {
     clearTimer();
     if (!embed) return;
@@ -134,8 +160,12 @@ export function createKimmLive(options: KimmLiveOptions = {}): KimmLive {
       embed.sleep();
       return;
     }
+    embed.rest(false);
     embed.wake();
-    if (!hovered && !livelyOn) timer = setTimeout(sleep, IDLE_SLEEP_MS);
+    if (!hovered && !livelyOn) timer = setTimeout(idle, IDLE_SLEEP_MS);
+  };
+  const attachMirrors = (next: KimmEmbed): void => {
+    for (const [target, entry] of mirrors) entry.off = next.mirror(target, entry.fit);
   };
 
   const start = (): Promise<boolean> => {
@@ -174,6 +204,7 @@ export function createKimmLive(options: KimmLiveOptions = {}): KimmLive {
           setStatus("failed");
           return false;
         }
+        attachMirrors(next);
         setStatus("live");
         touch();
         return true;
@@ -237,10 +268,32 @@ export function createKimmLive(options: KimmLiveOptions = {}): KimmLive {
       embed?.hover(hovered && on);
       touch();
     },
+    mirror(target, nextFit) {
+      mirrors.get(target)?.off();
+      const entry: MirrorEntry = { fit: nextFit, off: () => undefined };
+      mirrors.set(target, entry);
+      if (embed && status === "live") {
+        entry.off = embed.mirror(target, nextFit);
+        /* a circle that comes into view wakes her idle life, if she was asleep on the idle timer */
+        if (shown && timer === null) touch();
+      }
+      return () => {
+        if (mirrors.get(target) !== entry) return;
+        entry.off();
+        mirrors.delete(target);
+        /* the last circle went: idle, she sleeps again as before */
+        if (mirrors.size === 0 && embed && timer === null && !hovered && !livelyOn) embed.sleep();
+      };
+    },
     sleep,
     wake: touch,
     destroy() {
       generation += 1;
+      /* a mirror keeps no picture of a model that is gone: its entries stay, to draw again if she loads again */
+      for (const entry of mirrors.values()) {
+        entry.off();
+        entry.off = () => undefined;
+      }
       loading = null;
       clearTimer();
       embed?.destroy();

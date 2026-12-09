@@ -32,7 +32,7 @@ import { ok, type BridgeAnswers } from "../bridge.js";
 import { isoAt, MINUTE } from "../clock.js";
 import { fixture } from "../mark.js";
 import { EVM_WALLET, MODEL } from "./base.js";
-import { SWAP_CHAT } from "./sessions.js";
+import { CHATS, SWAP_CHAT } from "./sessions.js";
 
 export type SwapStage = "thinking" | "waiting" | "filled";
 
@@ -216,6 +216,27 @@ function runtimeState(stage: SwapStage): RuntimeStateDto {
 export function swapPendingAll(stage: SwapStage): ApprovalPendingGlobalDto[] {
   if (stage !== "waiting") return [];
   return [{ ...swapApproval(stage), sessionTitle: SWAP_CHAT.title, projectName: null }];
+}
+
+/**
+ * A decision raised in ANOTHER chat ("BTC 4h read"), as the app-wide inbox
+ * lists it: Phase B's Needs-you band says it wherever its card is not on
+ * screen, and the card proof's leg has it arrive while the swap card waits.
+ */
+export function elsewherePendingAll(): ApprovalPendingGlobalDto[] {
+  const other = CHATS[2] ?? SWAP_CHAT;
+  const base = swapApproval("waiting");
+  return [
+    fixture("needs-elsewhere.approval", {
+      ...base,
+      id: "h3-fixture-approval-elsewhere",
+      sessionId: other.id,
+      toolCallId: "call_h3_elsewhere",
+      reasoningPreview: "Buy 0.002 BTC with 120 USDC on Base, as the 4h read suggested.",
+      sessionTitle: other.title,
+      projectName: null,
+    }),
+  ];
 }
 
 /** Every read an open chat makes, answered for the swap chat at one stage. */

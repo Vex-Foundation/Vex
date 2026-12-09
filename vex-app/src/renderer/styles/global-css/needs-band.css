@@ -1,0 +1,108 @@
+/* THE NEEDS-YOU BAND (NeedsYouBand.tsx; Phase B, B2; VEX Cloud's SYSTEM.md
+ * part 5 and vex.css `.vx-needs`): across the top of the chat's column
+ * under the header, only while a decision waits somewhere not on screen.
+ * 60 high, white 8% ground, a 1px ink line at its foot. What waits (bold
+ * 15), where (14), its state (11 caps), and Review, the ink key with an
+ * arrow (the strongest key that is not blue). Its ground runs edge to edge
+ * across the column; its words start on the reading column's left edge and
+ * Review ends on its right edge (`--vex-read-x`, `--vex-read-w`, shell.css).
+ *
+ * It is a row of the centre column, after the offline row: it never pushes
+ * the header, and the frame never draws it in a chat that holds a waiting
+ * card, so it can never move one. A page's sheet starts under it, as it
+ * starts under the offline row (overlay.css).
+ *
+ * No colour is spelled here (the guard reads every sheet but tokens.css):
+ *   --vex-needs-band-ground   white 8%, written over the ink alias */
+
+:root {
+  --vex-needs-band-ground: color-mix(in srgb, var(--vex-alias-label-primary) 8%, transparent);
+  --vex-needs-band-h: 60px;
+}
+.vex-needs-band {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  border-bottom: 1px solid var(--vex-alias-rule-ink);
+  background-color: var(--vex-needs-band-ground);
+  font-family: var(--font-sans);
+}
+.vex-needs-band__row {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  box-sizing: border-box;
+  min-height: calc(var(--vex-needs-band-h) - 1px);
+  padding-block: 9px;
+  padding-inline: var(--vex-read-x, 24px)
+    max(24px, calc(var(--vex-chat-track, 100%) - var(--vex-read-x, 24px) - var(--vex-read-w, 0px)));
+}
+.vex-needs-band__item {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 14px;
+  margin-right: auto;
+}
+.vex-needs-band__item > b {
+  color: var(--vex-alias-label-primary);
+  font-size: 15px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.vex-needs-band__item > span {
+  overflow: hidden;
+  color: var(--vex-alias-label-secondary);
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vex-needs-band__state {
+  flex: none;
+  color: var(--vex-alias-label-secondary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.vex-needs-band__go {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 40px;
+  padding: 0 18px;
+  border: 1px solid var(--vex-alias-button-primary-fill);
+  background: var(--vex-alias-button-primary-fill);
+  color: var(--vex-alias-label-on-primary);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 500;
+  white-space: nowrap;
+  transition: background-color var(--vex-duration-fast) var(--vex-ease-standard);
+}
+.vex-needs-band__go:hover {
+  border-color: var(--vex-alias-button-primary-hover);
+  background: var(--vex-alias-button-primary-hover);
+}
+.vex-needs-band__go:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: 2px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-needs-band__go {
+    transition: none;
+  }
+}
+html[data-still] .vex-needs-band__go {
+  transition: none;
+}
+
+/* A page's sheet starts under the band (and under the offline row and the
+ * band together), as it starts under the offline row alone (overlay.css). */
+.vex-shell-frame[data-vex-frame="h3"] .vex-shell-centre:has(> .vex-needs-band) .vex-ov {
+  top: var(--vex-needs-band-h);
+}
+.vex-shell-frame[data-vex-frame="h3"] .vex-shell-centre:has(> .vex-connection-banner):has(> .vex-needs-band) .vex-ov {
+  top: calc(40px + var(--vex-needs-band-h));
+}
