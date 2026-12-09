@@ -236,6 +236,23 @@ describe("WatchlistPage", () => {
     expect(block?.lastElementChild).toBe(time);
   });
 
+  it("draws the follow and alert fields as the kit Input, figures in mono", async () => {
+    renderPage();
+    const token = await screen.findByTestId("watchlist-add-address");
+    fireEvent.click(screen.getByRole("button", { name: "Set alert" }));
+    const value = screen.getByTestId("watchlist-alert-value");
+    const note = screen.getByLabelText("Note (optional)");
+    for (const field of [token, value, note]) {
+      expect(field.className).toContain("border-line-input");
+      expect(field.className).toContain("h-10");
+    }
+    expect(token.className).toContain("font-mono");
+    expect(value.className).toContain("font-mono");
+    // The combobox keeps its role and list wiring through the primitive.
+    expect(token.getAttribute("role")).toBe("combobox");
+    expect(token.getAttribute("aria-autocomplete")).toBe("list");
+  });
+
   it("says what an alert is not", async () => {
     renderPage();
     expect((await screen.findByTestId("watchlist-footnote")).textContent).toContain("it never trades");

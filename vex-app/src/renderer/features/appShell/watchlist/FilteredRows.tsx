@@ -9,6 +9,7 @@
  */
 
 import { useId, useState, type JSX, type ReactNode } from "react";
+import { Input } from "../../../components/ui/input.js";
 
 /** The filter appears when a list has MORE than this many rows. */
 export const FILTER_THRESHOLD = 10;
@@ -49,7 +50,7 @@ export function FilteredRows<T>({
         <label htmlFor={inputId} className="sr-only">
           {`Filter ${label}`}
         </label>
-        <input
+        <Input
           id={inputId}
           type="search"
           autoComplete="off"
@@ -58,7 +59,7 @@ export function FilteredRows<T>({
           onChange={(event) => setFilter(event.target.value)}
           placeholder={`Filter ${rows.length} ${label}`}
           data-testid={testId === undefined ? undefined : `${testId}-filter`}
-          className="h-9 w-full border border-rule bg-surface-field px-3 text-[13px] text-ink-primary outline-none focus:border-accent-primary"
+          className="h-10 text-[13px]"
         />
       </div>
       {shown.length === 0 ? (

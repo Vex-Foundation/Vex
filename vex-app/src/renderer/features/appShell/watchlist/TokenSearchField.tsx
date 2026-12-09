@@ -17,6 +17,7 @@ import { useEffect, useId, useState, type JSX, type KeyboardEvent } from "react"
 import type { TokenSearchHitDto } from "@shared/schemas/alerts.js";
 import { alertChainName } from "@shared/alerts-copy.js";
 import { cn } from "../../../lib/utils.js";
+import { Input } from "../../../components/ui/input.js";
 import { useTokenSearch } from "../../../lib/api/alerts.js";
 import { hitDetail, looksLikeAddress, shortAddress } from "./token-search-format.js";
 
@@ -100,7 +101,7 @@ export function TokenSearchField({
 
   return (
     <div className="relative flex flex-col gap-1.5">
-      <input
+      <Input
         id={inputId}
         type="text"
         role="combobox"
@@ -121,7 +122,7 @@ export function TokenSearchField({
         onKeyDown={onKeyDown}
         placeholder={family === "solana" ? "Ticker, name or mint address" : "Ticker, name or 0x address"}
         data-testid="watchlist-add-address"
-        className="h-10 border border-rule bg-surface-field px-3 font-mono text-[13px] text-ink-primary outline-none focus:border-accent-primary"
+        className="h-10 font-mono text-[13px]"
       />
 
       {picked !== null ? (

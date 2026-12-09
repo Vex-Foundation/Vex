@@ -1610,6 +1610,16 @@
   align-items: center;
   gap: 8px;
 }
+/* The Lookup form: the Coin field takes the row, its key at the end. */
+.vex-mk__lookup {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.vex-mk__lookup > .vex-mk__filter {
+  min-width: 0;
+  flex: 1;
+}
 /* The heatmap: a tile's area follows its share of the volume shown
    (--vex-heat-share, 0 to 1) and its fill the size of its move
    (--vex-heat-strength, 0 to 1, full at a 10% move) in the trading colour. */

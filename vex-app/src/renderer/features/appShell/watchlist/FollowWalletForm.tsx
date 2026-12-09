@@ -9,6 +9,7 @@ import { useId, useState, type FormEvent, type JSX } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { FollowableChainDto, UnavailableChainDto } from "@shared/schemas/followed-wallets.js";
 import { Button } from "../../../components/ui/button.js";
+import { Input } from "../../../components/ui/input.js";
 import { SelectMenu } from "../../../components/ui/select-menu.js";
 import { invalidateFollowedWallets } from "../../../lib/api/followed-wallets.js";
 import { RowErrorLine } from "./RowErrorLine.js";
@@ -16,8 +17,8 @@ import { RowErrorLine } from "./RowErrorLine.js";
 /** Said when the follow call itself rejects. */
 export const FOLLOW_THROWN = "Couldn't follow that wallet. Try again.";
 
-const FIELD_CLASS =
-  "h-10 border border-rule bg-surface-field px-3 font-mono text-[13px] text-ink-primary outline-none focus:border-accent-primary";
+/** The kit field at the form's 40 high, its figures in mono. */
+const FIELD_CLASS = "h-10 font-mono text-[13px]";
 
 export function FollowWalletForm({
   available,
@@ -96,7 +97,7 @@ export function FollowWalletForm({
           <label htmlFor={addressId} className="text-[12px] font-medium text-ink-tertiary">
             Address
           </label>
-          <input
+          <Input
             id={addressId}
             type="text"
             autoComplete="off"
@@ -112,7 +113,7 @@ export function FollowWalletForm({
           <label htmlFor={labelId} className="text-[12px] font-medium text-ink-tertiary">
             Label (optional)
           </label>
-          <input
+          <Input
             id={labelId}
             type="text"
             autoComplete="off"

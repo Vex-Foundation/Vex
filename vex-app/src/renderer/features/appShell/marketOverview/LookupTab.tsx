@@ -8,6 +8,7 @@
 import { useState, type FormEvent, type JSX } from "react";
 import type { LookupMarketView } from "@vex-lib/market-overview/result-schema.js";
 import type { MarketLookupOutput } from "@shared/schemas/market-overview.js";
+import { Input } from "../../../components/ui/input.js";
 import { truncateAddress } from "../../../lib/format.js";
 import { changeDirection, changeText, priceText, venueName, volumeText } from "./overview-format.js";
 import { AskVexKey, lookupQuestion, tickerForPrompt } from "./AskVexKey.js";
@@ -30,12 +31,13 @@ export function LookupForm({
     <form className="vex-mk__box vex-mk__lookup" onSubmit={submit} data-testid="overview-lookup-form">
       <label className="vex-mk__filter">
         <span className="vex-mk__sub">Coin</span>
-        <input
+        <Input
           aria-label="Coin to look up"
           value={text}
           maxLength={128}
           placeholder="A ticker, a name or a token address"
           onChange={(event) => setText(event.target.value)}
+          className="h-10 min-w-0 flex-1 font-mono text-[13px]"
         />
       </label>
       <button type="submit" className="vex-mk__key" disabled={text.trim().length === 0}>
