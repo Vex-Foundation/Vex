@@ -49,6 +49,8 @@ const ROUTED = [
   "compaction-db.ts",
   "compaction-preparation-db.ts",
   "event-loop-samples-db.ts",
+  // Lighter's fill ledger, read for when Vex saw a position open.
+  "lighter-position-openings-db.ts",
   "long-memory-db.ts",
   "memory-db.ts",
   "memory-inspector-db.ts",

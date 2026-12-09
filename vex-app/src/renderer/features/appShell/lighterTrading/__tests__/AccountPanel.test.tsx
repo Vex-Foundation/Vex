@@ -270,6 +270,8 @@ describe("TradingBottomPanel", () => {
         marketId: 1, symbol: "BTC", side: "long", size: "0.25", entryPrice: "64000",
         value: "16000", unrealizedPnl: "0", liquidationPrice: "41000",
         initialMarginFraction: 1000, marginMode: "cross", allocatedMargin: "1600",
+        fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -285,6 +287,37 @@ describe("TradingBottomPanel", () => {
     expect(screen.getByRole("row", { busy: true })).toBeTruthy();
   });
 
+  it("opens a position's PnL card from its row, and the card only reads", () => {
+    const account: LighterTradingAccount = {
+      ...EMPTY_ACCOUNT,
+      positions: [{
+        marketId: 1, symbol: "BTC", side: "long", size: "0.25", entryPrice: "64000",
+        value: "16250", unrealizedPnl: "250", liquidationPrice: "41000",
+        initialMarginFraction: 1000, marginMode: "isolated", allocatedMargin: "1600",
+        fundingPaidOut: "-0.42", openedAt: null,
+      }],
+    };
+    mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
+    renderPanel();
+
+    const key = screen.getByRole("button", { name: "PnL card for the BTC long position" });
+    // One key in the row's actions cell, beside the row's other keys.
+    expect(key.closest('[role="cell"]')?.classList.contains("lit-row-actions")).toBe(true);
+    expect(key.getAttribute("aria-haspopup")).toBe("dialog");
+    expect(screen.getAllByRole("columnheader")).toHaveLength(9);
+    expect(screen.queryByRole("heading", { name: "Long BTC" })).toBeNull();
+
+    fireEvent.click(key);
+
+    expect(screen.getByRole("heading", { name: "Long BTC" })).toBeTruthy();
+    expect(screen.getByTestId("pnl-card-amount").textContent).toBe("+250.00 USDG");
+    expect(screen.getByText("Return on margin")).toBeTruthy();
+    for (const action of Object.values(mocks.actions)) expect(action).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("heading", { name: "Long BTC" })).toBeNull();
+  });
+
   it("formats a long liquidation price for the table while retaining the exact value", () => {
     const account: LighterTradingAccount = {
       ...EMPTY_ACCOUNT,
@@ -293,6 +326,8 @@ describe("TradingBottomPanel", () => {
         value: "23.219914", unrealizedPnl: "-0.009030",
         liquidationPrice: "1358.164250076146", initialMarginFraction: 5000,
         marginMode: "cross", allocatedMargin: "11.62",
+        fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));
@@ -419,6 +454,8 @@ describe("TradingBottomPanel", () => {
         initialMarginFraction: 1000,
         marginMode: "cross",
         allocatedMargin: "1600",
+        fundingPaidOut: null,
+        openedAt: null,
       }],
       openOrders: [{
         orderId: "order-1",
@@ -592,6 +629,8 @@ describe("TradingBottomPanel", () => {
         initialMarginFraction: 1000,
         marginMode: "cross",
         allocatedMargin: "1600",
+        fundingPaidOut: null,
+        openedAt: null,
       }],
     };
     mocks.useAccount.mockReturnValue(query({ data: { ok: true, data: account } }));

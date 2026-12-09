@@ -45,7 +45,7 @@ import type { MessagePage, SessionMessageDto } from "@shared/schemas/messages.js
 import type { RuntimeStateDto } from "@shared/schemas/runtime.js";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
 import { mergeAnswers, ok, type BridgeAnswers, type HarnessBridge } from "../bridge.js";
-import { DAY, H3_NOW, isoAt, MINUTE } from "../clock.js";
+import { DAY, H3_NOW, HOUR, isoAt, MINUTE } from "../clock.js";
 import { fixture } from "../mark.js";
 import { plateCandles } from "../plates/lighter/sample.js";
 import { baseAnswers, EVM_WALLET, MODEL } from "./base.js";
@@ -222,6 +222,10 @@ const ACCOUNT: LighterTradingAccount = fixture("lighter-desk.account", {
       initialMarginFraction: 1000,
       marginMode: "cross",
       allocatedMargin: null,
+      // Lighter's funding total for the position, and the open Vex saw in its
+      // fill ledger: what the PnL card (`lighter-pnl-card`) shows beside the PnL.
+      fundingPaidOut: "1.84",
+      openedAt: isoAt(-(5 * HOUR + 12 * MINUTE)),
     },
     {
       marketId: 0,
@@ -235,6 +239,8 @@ const ACCOUNT: LighterTradingAccount = fixture("lighter-desk.account", {
       initialMarginFraction: 2000,
       marginMode: "cross",
       allocatedMargin: null,
+      fundingPaidOut: null,
+      openedAt: null,
     },
   ],
   marginTerms: [

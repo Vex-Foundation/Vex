@@ -7,10 +7,11 @@ import type {
   LighterTradingFill,
 } from "@shared/schemas/lighter-trading.js";
 import { VexMark } from "../../../components/common/VexMark.js";
-import { LineChevronDown, LineChevronUp, LineRefresh, LineShield } from "../../../components/icons/line/index.js";
+import { LineChevronDown, LineChevronUp, LinePercent, LineRefresh, LineShield } from "../../../components/icons/line/index.js";
 import { useLighterTradingAccount, useLighterTradingFills } from "../../../lib/api/lighter-trading.js";
 import { accountRisk, marginUsage, positionMetrics, positionProtection, type ClosePortion, type LighterOpenOrderRow, type LighterPositionRow, type OrderCancelStage, type PositionCloseStage } from "./account-model.js";
 import { ClosePositionPopover } from "./ClosePositionPopover.js";
+import { PnlCardHost, pnlCardTarget, type PnlCardTarget } from "./pnl-card/PnlCardHost.js";
 import { MarketSymbol } from "./MarketSymbol.js";
 import { NO_VALUE, formatDecimalString, formatNumber, formatPrice, formatRetrievedAt } from "./format.js";
 import { wholeLeverageDisplay } from "./leverage-display.js";
@@ -439,6 +440,8 @@ function PositionsTab({ account, activeMarketId, activeMarkPrice, activePriceDec
   readonly closingPositions: ReadonlyMap<string, PositionCloseStage>;
   readonly actions: AccountActions;
 }): JSX.Element {
+  // The PnL card open from a row, if any: it reads the position, never trades.
+  const [pnlCard, setPnlCard] = useState<PnlCardTarget | null>(null);
   // How much of each row the Limit and Market buttons close; whole by default.
   if (account.positions.length === 0) {
     return <p className="lit-book-empty">No open positions.</p>;
@@ -530,6 +533,16 @@ function PositionsTab({ account, activeMarketId, activeMarkPrice, activePriceDec
                 >
                   <VexMark size={14} />
                 </button>
+                <button
+                  type="button"
+                  className="lit-row-key--icon"
+                  title="PnL card"
+                  onClick={() => setPnlCard(pnlCardTarget(position))}
+                  aria-label={`PnL card for the ${position.symbol} ${position.side} position`}
+                  aria-haspopup="dialog"
+                >
+                  <LinePercent size={14} />
+                </button>
                 <button type="button" onClick={() => actions.onProtectPosition(position)} aria-label={`Set stop loss and take profit for ${position.symbol}`}>
                   <LineShield size={14} />
                   <span className="lit-row-key__word">Protect</span>
@@ -553,6 +566,7 @@ function PositionsTab({ account, activeMarketId, activeMarkPrice, activePriceDec
         })}
       </div>
     </div>
+    <PnlCardHost account={account} target={pnlCard} onClose={() => setPnlCard(null)} />
     </>
   );
 }

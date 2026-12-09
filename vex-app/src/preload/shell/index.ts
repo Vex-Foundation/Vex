@@ -26,6 +26,7 @@ import { search } from "./search.js";
 import { secrets } from "./secrets.js";
 import { settings } from "./settings.js";
 import { shellBackdrop } from "./shell-backdrop.js";
+import { pictures } from "./pictures.js";
 import { support } from "./support.js";
 import { system } from "./system.js";
 import { terminal } from "./terminal.js";
@@ -45,6 +46,7 @@ export const shellBridge = {
   onboarding,
   settings,
   shellBackdrop,
+  pictures,
   telemetry,
   support,
   updater,

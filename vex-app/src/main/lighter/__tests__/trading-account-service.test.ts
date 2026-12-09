@@ -17,6 +17,13 @@ const secrets = vi.hoisted(() => ({
   sessionAccount: vi.fn(),
 }));
 
+const openings = vi.hoisted(() => ({
+  read: vi.fn(async (): Promise<ReadonlyMap<number, string>> => new Map()),
+}));
+vi.mock("../../database/lighter-position-openings-db.js", () => ({
+  readLighterPositionOpenings: (...args: unknown[]) => openings.read(...(args as [])),
+}));
+
 vi.mock("../session-account.js", () => ({
   resolveLighterSessionAccount: (...args: unknown[]) => secrets.sessionAccount(...args),
 }));
@@ -47,6 +54,7 @@ import {
   readLighterTradingAccount,
   readLighterTradingFills,
   resolveUniqueLighterAccountIndex,
+  withOpenings,
 } from "../trading-account-service.js";
 
 function position(overrides: Partial<LighterAccountPosition>): LighterAccountPosition {
@@ -112,6 +120,32 @@ describe("projectLighterTradingAccount", () => {
     expect(dto.positions[0]?.symbol).toBe("#1");
     expect(dto.assets[0]?.symbol).toBe("#1");
     expect(dto.summary?.collateral).toBe(null);
+  });
+
+  it("carries Lighter's funding paid out per position, and null where Lighter sent none or an unreadable value", () => {
+    const dto = projectLighterTradingAccount({
+      environment: "core",
+      accountIndex: 42,
+      account: {
+        account_index: 42,
+        positions: [
+          position({ market_id: 1, total_funding_paid_out: "-1.204" }),
+          position({ market_id: 2, symbol: "ETH" }),
+          position({ market_id: 3, symbol: "SOL", total_funding_paid_out: "about 3" }),
+          position({ market_id: 4, symbol: "HYPE", total_funding_paid_out: "0" }),
+        ],
+      },
+      orders: [],
+      openOrdersAvailable: false,
+      symbolFor,
+      now: () => 1,
+    });
+
+    expect(lighterTradingAccountSchema.safeParse(dto).success).toBe(true);
+    expect(dto.positions.map((p) => p.fundingPaidOut)).toEqual(["-1.204", null, null, "0"]);
+    // Funding is its own figure: the position's uPnL is Lighter's, untouched.
+    expect(dto.positions[0]?.unrealizedPnl).toBe("250.5");
+    expect(dto.summary?.unrealizedPnl).toBe("1002");
   });
 
   it("projects positions, orders, and a summed unrealized PnL into a schema-valid DTO", () => {
@@ -639,6 +673,46 @@ describe("Lighter account read: why there is nothing to show", () => {
     expect(takeLighterDeskPrewarmAccountLimits("core", 43, Date.now())).toBeNull();
     configureLighterOrderPreviewDeps(null);
     clearLighterDeskPrewarm();
+  });
+
+  it("knows since when only the positions Desktop's own fill ledger saw open", async () => {
+    reset();
+    secrets.listScopes.mockReturnValue([scope]);
+    client.getAccount.mockResolvedValueOnce({ accounts: [{
+      account_index: 42,
+      positions: [
+        position({ market_id: 1, sign: 1, position: "1.5" }),
+        position({ market_id: 2, symbol: "ETH", sign: -1, position: "10" }),
+      ],
+    }] });
+    openings.read.mockResolvedValueOnce(new Map([[1, "2026-12-09T07:42:00.000Z"]]));
+
+    const result = await readLighterTradingAccount("core", client, () => 1);
+
+    expect(openings.read).toHaveBeenLastCalledWith({
+      environment: "core",
+      accountIndex: 42,
+      positions: expect.arrayContaining([
+        expect.objectContaining({ marketId: 1, side: "long", size: "1.5" }),
+        expect.objectContaining({ marketId: 2, side: "short", size: "10" }),
+      ]),
+    });
+    expect(result.positions.map((p) => [p.marketId, p.openedAt])).toEqual([
+      [1, "2026-12-09T07:42:00.000Z"],
+      [2, null],
+    ]);
+    expect(lighterTradingAccountSchema.safeParse(result).success).toBe(true);
+  });
+
+  it("leaves every opening time unknown when the ledger answers nothing", async () => {
+    reset();
+    secrets.listScopes.mockReturnValue([scope]);
+    client.getAccount.mockResolvedValueOnce({ accounts: [{ account_index: 42, positions: [position({})] }] });
+    openings.read.mockResolvedValueOnce(new Map());
+
+    const result = await readLighterTradingAccount("core", client, () => 1);
+    expect(result.positions[0]?.openedAt).toBeNull();
+    expect(withOpenings(result, new Map()).positions).toBe(result.positions);
   });
 
   it("selects only the session wallet's account when other accounts have saved keys", async () => {

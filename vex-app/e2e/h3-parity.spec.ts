@@ -36,6 +36,8 @@
  *   <width>x<height>/<state>.png                 every state
  *   <width>x<height>/swap-waiting--vex-closed.png the card with Vex hidden
  *   approval-card.json                           the card boxes
+ *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
+ *                                                without and with the amount
  *
  * Run: VEX_H3_SHOTS=1 VEX_H3_DIR=/abs/out pnpm --dir vex-app exec playwright test --project h3-parity
  */
@@ -94,6 +96,8 @@ const STATES = [
   "lighter-zen",
   "lighter-zen-folded",
   "lighter-zen-ask",
+  // A position's PnL card over the desk, opened from its row's key.
+  "lighter-pnl-card",
 ] as const;
 
 /**
@@ -187,6 +191,21 @@ test.describe("H3 parity captures", () => {
       });
     }
   }
+
+  test("the PnL card's saved picture, without and with the amount", async ({ page }) => {
+    await open(page, SIZES[0], "state=lighter-pnl-card");
+    const dialog = page.locator('[data-vex-area="pnl-card"]');
+    for (const [name, includeAmount] of [["pnl-picture", false], ["pnl-picture--amount", true]] as const) {
+      await dialog.getByRole("checkbox", { name: "Include the amount" }).setChecked(includeAmount);
+      await page.evaluate(() => { delete window.__vexH3Picture; });
+      await dialog.getByRole("button", { name: "Save picture" }).click();
+      await expect(dialog.getByRole("status")).toHaveText("Picture saved.");
+      const bytes = await page.evaluate(() => Array.from(window.__vexH3Picture ?? []));
+      expect(bytes.length).toBeGreaterThan(0);
+      fs.mkdirSync(OUT_DIR, { recursive: true });
+      fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), Buffer.from(bytes));
+    }
+  });
 
   test.afterAll(() => {
     if (Object.keys(cardBoxes).length === 0) return;

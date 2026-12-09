@@ -63,6 +63,8 @@ function position(overrides: Partial<LighterTradingPosition> = {}): LighterTradi
     initialMarginFraction: 1000,
     marginMode: "cross",
     allocatedMargin: null,
+    fundingPaidOut: null,
+    openedAt: null,
     ...overrides,
   };
 }
@@ -81,6 +83,8 @@ const SHORT_BTC = position({
   initialMarginFraction: 2000,
   marginMode: "isolated",
   allocatedMargin: "200",
+  fundingPaidOut: null,
+  openedAt: null,
 });
 /** A position whose read carried almost nothing. */
 const BARE_SOL = position({
@@ -94,6 +98,8 @@ const BARE_SOL = position({
   initialMarginFraction: null,
   marginMode: null,
   allocatedMargin: null,
+  fundingPaidOut: null,
+  openedAt: null,
 });
 
 function account(overrides: Partial<LighterTradingAccount> = {}): LighterTradingAccount {
@@ -567,16 +573,36 @@ describe("LighterAccountCard - the positions", () => {
 });
 
 describe("LighterAccountCard - opening the desk", () => {
-  it("the row menu has one item, Open on the Lighter desk, rendered outside the table", () => {
+  it("the row menu has two items, Open on the Lighter desk and PnL card, rendered outside the table", () => {
     mockReady({ positions: [LONG_ETH] });
     const { container } = renderCard();
     fireEvent.click(screen.getByRole("button", { name: "Actions for the ETH position" }));
     const items = screen.getAllByRole("menuitem");
-    expect(items).toHaveLength(1);
-    expect(items[0]?.textContent).toBe("Open on the Lighter desk");
+    expect(items.map((item) => item.textContent)).toEqual(["Open on the Lighter desk", "PnL card"]);
     // The kit's menu portals into the body so the page's scroller never clips it.
     expect(container.contains(items[0] ?? null)).toBe(false);
     expect(document.body.contains(items[0] ?? null)).toBe(true);
+  });
+
+  it("opens the position's PnL card from its row menu, without leaving the page or trading", () => {
+    const saveDesk = vi.fn(realSaveDesk);
+    useLighterAnalysisStore.setState({ saveDesk });
+    mockReady({ positions: [LONG_ETH, SHORT_BTC] });
+    renderCard();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for the BTC position" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "PnL card" }));
+
+    expect(screen.getByRole("heading", { name: "Short BTC" })).toBeTruthy();
+    expect(screen.getByText(/^(Return on margin|Return on initial margin)$/)).toBeTruthy();
+    // A card, not a navigation: the desk is not saved and the page stays.
+    expect(saveDesk).not.toHaveBeenCalled();
+    expect(useUiStore.getState().runtimeMode).not.toBe("lighter");
+    // Its columns are unchanged: the key lives in the row's menu.
+    expect(document.querySelectorAll(".vex-pf-t--positions thead th")).toHaveLength(8);
+
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByRole("heading", { name: "Short BTC" })).toBeNull();
   });
 
   it("saves the position's market on the desk (saveDesk with its marketId) and enters Lighter", () => {

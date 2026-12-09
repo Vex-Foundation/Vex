@@ -488,6 +488,17 @@ export const CH = {
     read: "vex:shellBackdrop:read",
   },
 
+  /**
+   * SAVE A PICTURE the renderer drew (the PnL card's PNG) to a file the user
+   * chooses. The renderer sends bounded PNG bytes and a suggested NAME; main
+   * decodes them, opens the native save dialog parented to the window, and
+   * writes only the path the user picked there. No path crosses either way:
+   * the answer is `saved` or `cancelled`.
+   */
+  pictures: {
+    save: "vex:pictures:save",
+  },
+
   // Updater - user-triggered in-app update flow (M13). `check` may run on
   // app start/focus or manually; download + restart happen ONLY after an
   // explicit user action (skill vex-user-triggered-updates §"Non-negotiable

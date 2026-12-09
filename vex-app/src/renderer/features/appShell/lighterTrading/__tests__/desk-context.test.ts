@@ -47,6 +47,8 @@ const POSITION: LighterTradingAccount["positions"][number] = {
   initialMarginFraction: 1_000,
   marginMode: "cross",
   allocatedMargin: "1600",
+  fundingPaidOut: null,
+  openedAt: null,
 };
 
 describe("desk scope", () => {

@@ -123,6 +123,12 @@ export type VexDomain =
    */
   | "shellBackdrop"
   /**
+   * Saving a picture the renderer drew (the PnL card's PNG) through the
+   * native save dialog. A routing label: an unreadable picture is
+   * `validation.invalid_input`, a failed write `internal.unexpected`.
+   */
+  | "pictures"
+  /**
    * pools.fun launches and creator-fee claims (P3), over the two-stage
    * `prepare`/`deploy` contract.
    *

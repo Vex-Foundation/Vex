@@ -21,6 +21,7 @@ import type { SearchBridge } from "./search.js";
 import type { SecretsBridge } from "./secrets.js";
 import type { SettingsBridge } from "./settings.js";
 import type { ShellBackdropBridge } from "./shell-backdrop.js";
+import type { PicturesBridge } from "./pictures.js";
 import type { StudioBridge } from "./studio.js";
 import type { SupportBridge } from "./support.js";
 import type { SystemBridge } from "./system.js";
@@ -42,6 +43,7 @@ export type { SearchBridge } from "./search.js";
 export type { SecretsBridge } from "./secrets.js";
 export type { SettingsBridge } from "./settings.js";
 export type { ShellBackdropBridge } from "./shell-backdrop.js";
+export type { PicturesBridge } from "./pictures.js";
 export type { StudioBridge } from "./studio.js";
 export type { SupportBridge } from "./support.js";
 export type { SystemBridge } from "./system.js";
@@ -62,6 +64,8 @@ export interface VexShellBridge {
   readonly onboarding: OnboardingBridge;
   readonly settings: SettingsBridge;
   readonly shellBackdrop: ShellBackdropBridge;
+  /** Save a picture the renderer drew through the native save dialog. */
+  readonly pictures: PicturesBridge;
   readonly telemetry: TelemetryBridge;
   readonly support: SupportBridge;
   readonly updater: UpdaterBridge;

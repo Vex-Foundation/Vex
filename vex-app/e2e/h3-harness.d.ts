@@ -9,6 +9,8 @@
  */
 declare global {
   interface Window {
+    /** The last PNG the PnL card's Save picture drew (`lighter-pnl-card`). */
+    __vexH3Picture?: Uint8Array;
     readonly __vexH3Harness: {
       /** The loaded state's id, or null on the state index. */
       readonly state: string | null;
