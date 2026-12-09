@@ -74,6 +74,16 @@
   padding: 12px 16px;
 }
 
+/* A short window (under 760 high): the order's fields scroll above the fixed
+ * Review, LONG and SHORT block, the book hint (a hint, not a field) steps
+ * aside and the fields close up to 10, so REDUCE-ONLY and TP/SL stand whole
+ * at the desk's default split instead of half under REVIEW WITH VEX. The
+ * Review order card's column and place are unchanged. */
+@media (max-height: 759px) {
+  .lit-ticket-body { gap: 10px; }
+  .lit-ticket-book-hint { display: none; }
+}
+
 .lit-ticket-body::-webkit-scrollbar { width: 5px; }
 .lit-ticket-body::-webkit-scrollbar-thumb { background: var(--lit-line-strong); }
 
@@ -129,6 +139,21 @@
   letter-spacing: var(--tracking-label);
   text-overflow: ellipsis;
   text-transform: uppercase;
+}
+
+/* At the ticket's 340 (and 280) the word and the figure do not both fit
+ * beside CROSS · 10X, so the word steps out of sight rather than end in
+ * "AVAILAB...": still read before the figure by assistive tech, and the
+ * row's tooltip says it. */
+@container (max-width: 340px) {
+  .lit-ticket-available small {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 
 .lit-ticket-available b {

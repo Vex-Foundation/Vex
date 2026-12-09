@@ -368,6 +368,9 @@ async function d2Frames(page: Page, presses: readonly number[], ms: number): Pro
  */
 const DESK_SIZES = [
   { width: 1280, height: 800 },
+  // The widths where the desk sheds figures and its ticket closes up on a
+  // short window (Phase A, B10 to B12) all meet here.
+  { width: 1366, height: 768 },
   { width: 1440, height: 900 },
   { width: 1920, height: 1080 },
 ] as const;

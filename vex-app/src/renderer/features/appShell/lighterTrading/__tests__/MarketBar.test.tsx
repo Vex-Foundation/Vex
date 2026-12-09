@@ -1,3 +1,6 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import type { LighterTradingMarket } from "@shared/schemas/lighter-trading.js";
@@ -134,5 +137,40 @@ describe("MarketBar (H3-DESKTOP.md section 4.9)", () => {
     expect(bar.firstElementChild).toBe(picker);
     fireEvent.click(picker);
     expect(onOpenMarketPicker).toHaveBeenCalledOnce();
+  });
+
+  it("sheds a figure before it cuts one: Open interest under a 900 bar, Mark and the countdown words under 760", () => {
+    render(
+      <MarketBar
+        environment="core"
+        market={market}
+        marketPickerOpen={false}
+        onOpenMarketPicker={vi.fn()}
+        snapshot={null}
+        liveStats={null}
+        streamStatus="live"
+        streamReceivedAt={null}
+      />,
+    );
+    // The label's last words are their own span, so a narrow bar can drop
+    // them and keep "Funding" whole over the rate and its countdown.
+    const funding = screen.getByText("Funding", { exact: false, selector: ".lit-market-metric small" });
+    expect(funding.textContent).toBe("Funding / countdown");
+    expect(funding.querySelector(".lit-market-metric__tail")?.textContent).toBe(" / countdown");
+
+    const here = path.dirname(fileURLToPath(import.meta.url));
+    const css = readFileSync(
+      path.join(here, "..", "..", "..", "..", "styles", "global-css", "lighter-market-bar.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    const tier = (width: number): string => {
+      const at = css.indexOf(`@container (max-width: ${String(width)}px) {`);
+      expect(at, `the ${String(width)} tier`).toBeGreaterThanOrEqual(0);
+      return css.slice(at, css.indexOf("\n}", at));
+    };
+    expect(tier(900)).toContain('[data-metric="open-interest"] { display: none; }');
+    expect(tier(900)).not.toContain('[data-metric="mark"]');
+    expect(tier(760)).toContain('[data-metric="mark"]');
+    expect(tier(760)).toContain(".lit-market-metric__tail { display: none; }");
   });
 });

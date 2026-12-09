@@ -120,7 +120,8 @@ export function MarketBar({
           <MarketMetric
             metric="funding"
             pending={liveOnlyPending}
-            label={countdown === null ? "Funding" : "Funding / countdown"}
+            label="Funding"
+            labelTail={countdown === null ? undefined : " / countdown"}
             value={countdown === null
               ? formatProviderPercent(liveStats?.funding.currentRate ?? null)
               : `${formatProviderPercent(liveStats?.funding.currentRate ?? null)} / ${countdown}`}
@@ -235,9 +236,11 @@ export function streamStatusLabel(
 }
 
 /** One figure cell: its caps label over the mono value. */
-function MarketMetric({ metric, label, value, tone, title, pending = false }: {
+function MarketMetric({ metric, label, labelTail, value, tone, title, pending = false }: {
   readonly metric: string;
   readonly label: string;
+  /** The label's last words, the first thing a narrow bar sheds (" / countdown"). */
+  readonly labelTail?: string;
   readonly value: string;
   readonly tone?: "positive" | "negative";
   readonly title?: string;
@@ -253,7 +256,7 @@ function MarketMetric({ metric, label, value, tone, title, pending = false }: {
       aria-busy={pending || undefined}
       title={title}
     >
-      <small>{label}</small><b>{value}</b>
+      <small>{label}{labelTail === undefined ? null : <span className="lit-market-metric__tail">{labelTail}</span>}</small><b>{value}</b>
     </span>
   );
 }
