@@ -14,6 +14,12 @@
  * is a minute old or more reads at once, and a fresher one waits out the
  * rest of its minute.
  *
+ * A READ THAT FAILS KEEPS THE LAST GOOD ANSWER (H3-DESKTOP section 1.9, "A
+ * failed refresh", as the Watchlist does): the figures stay and
+ * `refreshFailed` names the failure and its time, until a read succeeds. Only
+ * a view with nothing good yet shows the failed answer itself. A new view
+ * (another venue, Stocks on or off) starts clean.
+ *
  * Main owns every venue request and the 60 second cache shared with the
  * agent's `market.*` tools; the renderer only names the view.
  */
@@ -32,13 +38,27 @@ import type { AbortableInvocation } from "@shared/types/bridge/common.js";
 export const OVERVIEW_POLL_MS = 60_000;
 
 export interface OverviewPollState<T> {
-  /** The last answer, kept on screen while the next read runs. */
+  /**
+   * The last good answer, kept on screen while the next read runs and when a
+   * later read fails. A failed answer stands here only while nothing good has
+   * been read for this view.
+   */
   readonly result: Result<T> | undefined;
-  /** When the last answer arrived (ms since epoch), or null before the first. */
+  /** When `result` arrived (ms since epoch), or null before the first. */
   readonly settledAt: number | null;
   /** True while a read is in flight. */
   readonly reading: boolean;
+  /**
+   * The newest read failed (refused or cut off): its message and when. Null
+   * once a read succeeds again, and on a new view.
+   */
+  readonly refreshFailed: { readonly message: string; readonly at: number } | null;
 }
+
+/** Said when a read is cut off without an answer (a torn-down IPC). */
+export const OVERVIEW_READ_CUT_OFF = "The read was cut off before the exchanges answered.";
+
+const IDLE = { result: undefined, settledAt: null, reading: false, refreshFailed: null } as const;
 
 export interface OverviewPollOptions {
   /** Repeat every this many ms after a read settles; null reads once. */
@@ -56,21 +76,22 @@ export function useOverviewPoll<T>(
   viewKey: string,
   read: () => AbortableInvocation<T>,
   options: OverviewPollOptions = {},
-): OverviewPollState<T> & { readonly refresh: () => void } {
+): OverviewPollState<T> & { readonly refresh: () => Promise<void> } {
   const intervalMs = options.intervalMs === undefined ? OVERVIEW_POLL_MS : options.intervalMs;
   const enabled = options.enabled ?? true;
   const now = options.now ?? Date.now;
 
-  const [state, setState] = useState<OverviewPollState<T>>({ result: undefined, settledAt: null, reading: false });
+  const [state, setState] = useState<OverviewPollState<T>>(IDLE);
   const readRef = useRef(read);
   readRef.current = read;
-  const tickRef = useRef<() => void>(() => undefined);
+  const tickRef = useRef<() => Promise<void>>(() => Promise.resolve());
 
   useEffect(() => {
     if (!enabled) return undefined;
     let alive = true;
     let timer: ReturnType<typeof setTimeout> | null = null;
     let inFlight: AbortableInvocation<T> | null = null;
+    let inFlightDone: Promise<void> = Promise.resolve();
     let lastSettled: number | null = null;
 
     const clearTimer = (): void => {
@@ -82,29 +103,49 @@ export function useOverviewPoll<T>(
       if (intervalMs === null || document.hidden) return;
       timer = setTimeout(tick, delayMs);
     };
-    function tick(): void {
+    /**
+     * A failed read: the last good answer stays and the failure is named.
+     * With nothing good to keep, a refused answer stands as the result.
+     */
+    const failed = (message: string, refused: Result<T> | null): void => {
+      const at = now();
+      lastSettled = at;
+      setState((s) =>
+        s.result?.ok === true || refused === null
+          ? { ...s, reading: false, refreshFailed: { message, at } }
+          : { result: refused, settledAt: at, reading: false, refreshFailed: { message, at } },
+      );
+    };
+    function tick(): Promise<void> {
       clearTimer();
-      if (!alive || inFlight !== null) return;
+      if (!alive) return Promise.resolve();
+      if (inFlight !== null) return inFlightDone;
       const invocation = readRef.current();
       inFlight = invocation;
       setState((s) => ({ ...s, reading: true }));
-      void invocation.promise.then(
+      inFlightDone = invocation.promise.then(
         (result) => {
           if (!alive || inFlight !== invocation) return;
           inFlight = null;
-          lastSettled = now();
-          setState({ result, settledAt: lastSettled, reading: false });
+          if (result.ok) {
+            lastSettled = now();
+            setState({ result, settledAt: lastSettled, reading: false, refreshFailed: null });
+          } else {
+            failed(result.error.message, result);
+          }
           if (intervalMs !== null) arm(intervalMs);
         },
         () => {
           // The bridge resolves every outcome as a Result; a rejection is a
-          // torn-down IPC. Keep the last answer and try again next minute.
+          // torn-down IPC. Keep the last answer, say the read failed, and try
+          // again next minute.
           if (!alive || inFlight !== invocation) return;
           inFlight = null;
-          setState((s) => ({ ...s, reading: false }));
+          failed(OVERVIEW_READ_CUT_OFF, null);
           if (intervalMs !== null) arm(intervalMs);
         },
       );
+      return inFlightDone;
     }
     const onVisibility = (): void => {
       if (document.hidden) {
@@ -117,18 +158,17 @@ export function useOverviewPoll<T>(
       else arm(intervalMs - age);
     };
 
-    tickRef.current = () => {
-      if (alive && inFlight === null) tick();
-    };
+    tickRef.current = () => (alive ? tick() : Promise.resolve());
     document.addEventListener("visibilitychange", onVisibility);
-    setState({ result: undefined, settledAt: null, reading: false });
-    tick();
+    // A new view starts clean: it never borrows another view's figures.
+    setState(IDLE);
+    void tick();
 
     return () => {
       alive = false;
       clearTimer();
       document.removeEventListener("visibilitychange", onVisibility);
-      tickRef.current = () => undefined;
+      tickRef.current = () => Promise.resolve();
       inFlight?.cancel();
       inFlight = null;
     };

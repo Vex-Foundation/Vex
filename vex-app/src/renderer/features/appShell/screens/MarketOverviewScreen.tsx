@@ -8,14 +8,15 @@
  * never disagree. The read repeats every 60 seconds while the page is open,
  * the next one armed only when the last settled (`useOverviewPoll`), and
  * stops when the page closes. A venue that did not answer gets its own
- * notice; the list never pretends to cover it.
+ * notice; the list never pretends to cover it. A refresh that fails keeps the
+ * figures on screen under one "Couldn't refresh the market." line with Retry;
+ * only a view that never loaded shows the failure in place of its rows.
  */
 
 import { useState, type JSX } from "react";
 import { MARKET_VENUES, type MarketVenue } from "@vex-lib/market-overview/ticker.js";
 import type { MoversScope } from "@vex-lib/market-overview/result-schema.js";
 import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
-import { EmptyBlock } from "../../../components/ui/empty-block.js";
 import {
   useOverviewHeatmap,
   useOverviewLookup,
@@ -30,6 +31,7 @@ import { venueName } from "../marketOverview/overview-format.js";
 import { VenueNotices } from "../marketOverview/VenueNotices.js";
 import { PageBar, PageTabs } from "./PageBar.js";
 import { CoverRows, PageLoading } from "./PageLoading.js";
+import { LoadFailedBlock, RefreshFailedNotice } from "./RefreshNotice.js";
 import { ShellScreen } from "./ShellScreen.js";
 
 export type OverviewTab = "movers" | "heatmap" | "lookup";
@@ -59,7 +61,7 @@ export function MarketOverviewScreen({
   const heatmap = useOverviewHeatmap({ venue, includeStocks }, tab === "heatmap");
   const [lookupQuery, setLookupQuery] = useState<string | null>(null);
   const lookup = useOverviewLookup(tab === "lookup" ? lookupQuery : null);
-  const current: OverviewPollState<unknown> & { readonly refresh: () => void } =
+  const current: OverviewPollState<unknown> & { readonly refresh: () => Promise<void> } =
     tab === "movers" ? movers : tab === "heatmap" ? heatmap : lookup;
 
   const answered = current.result?.ok === true;
@@ -77,7 +79,7 @@ export function MarketOverviewScreen({
       origin={origin}
       onClose={onClose}
       chapter={null}
-      busy={current.reading && current.result === undefined}
+      busy={current.reading && current.result === undefined && current.refreshFailed === null}
       bar={
         <PageBar
           tabs={
@@ -104,31 +106,39 @@ export function MarketOverviewScreen({
           <p className="vex-mk__note" data-testid="overview-lookup-hint">
             Name a coin to see which exchanges list it and where its deepest pools are.
           </p>
-        ) : current.result === undefined ? (
+        ) : current.result?.ok === true ? (
+          <>
+            {current.refreshFailed === null ? null : (
+              // The figures stay; one line says the newest read failed.
+              <RefreshFailedNotice text="Couldn't refresh the market." onRetry={current.refresh} />
+            )}
+            {tab === "movers" && movers.result?.ok === true ? (
+              <>
+                <VenueNotices venues={movers.result.data.venues} />
+                <MoversTab movers={movers.result.data} />
+              </>
+            ) : tab === "heatmap" && heatmap.result?.ok === true ? (
+              <>
+                <VenueNotices venues={heatmap.result.data.venues} />
+                <HeatmapTab heatmap={heatmap.result.data} />
+              </>
+            ) : tab === "lookup" && lookup.result?.ok === true ? (
+              <LookupResult lookup={lookup.result.data} />
+            ) : null}
+          </>
+        ) : current.refreshFailed === null ? (
           <PageLoading label="Reading the exchanges…">
             <CoverRows rows={5} />
           </PageLoading>
-        ) : !current.result.ok ? (
-          <EmptyBlock
+        ) : (
+          // Nothing has loaded for this view: the block in place of the rows.
+          <LoadFailedBlock
             scope="Market overview"
-            state="error"
-            title="The exchanges could not be read."
-            detail={current.result.error.message}
-            action={{ label: "Try again", onClick: current.refresh }}
+            text="Couldn't read the exchanges."
+            detail={current.refreshFailed.message}
+            onRetry={current.refresh}
           />
-        ) : tab === "movers" && movers.result?.ok === true ? (
-          <>
-            <VenueNotices venues={movers.result.data.venues} />
-            <MoversTab movers={movers.result.data} />
-          </>
-        ) : tab === "heatmap" && heatmap.result?.ok === true ? (
-          <>
-            <VenueNotices venues={heatmap.result.data.venues} />
-            <HeatmapTab heatmap={heatmap.result.data} />
-          </>
-        ) : tab === "lookup" && lookup.result?.ok === true ? (
-          <LookupResult lookup={lookup.result.data} />
-        ) : null}
+        )}
         <p className="vex-mk__foot" data-testid="market-overview-footnote">
           {MARKET_OVERVIEW_FOOTNOTE}
         </p>
