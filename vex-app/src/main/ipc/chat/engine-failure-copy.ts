@@ -297,12 +297,23 @@ function vexCloudError(signal: EngineFailureSignals, correlationId: string): Vex
 /**
  * The engine's `SessionModelUnavailableError` (F06), read by its own
  * properties like every other signal here: the session's model is not on the
- * active backend's catalogue (`delisted`), or a fresh pick named the other
- * backend (`backend_changed`). The model id is a validated catalogue id.
+ * active backend's catalogue (`delisted`), a fresh pick named the other
+ * backend (`backend_changed`), or a fresh pick's chosen key (or Vex
+ * Inference) cannot run it now (`source_unavailable`, with a bounded reason
+ * code). The model id is a validated catalogue id.
  */
-function sessionModelUnavailable(
-  cause: unknown,
-): { readonly modelId: string; readonly reason: "delisted" | "backend_changed" } | null {
+type SessionModelFailure =
+  | { readonly modelId: string; readonly reason: "delisted" | "backend_changed" }
+  | {
+      readonly modelId: string;
+      readonly reason: "source_unavailable";
+      /** Why the chat's chosen key (or Vex Inference) cannot run it. */
+      readonly sourceReason: (typeof SOURCE_REASONS)[number] | null;
+    };
+
+const SOURCE_REASONS = ["key_removed", "key_unverified", "signed_out", "model_unavailable"] as const;
+
+function sessionModelUnavailable(cause: unknown): SessionModelFailure | null {
   if (typeof cause !== "object" || cause === null) return null;
   const rec = cause as Record<string, unknown>;
   const own = (key: string): unknown =>
@@ -311,8 +322,27 @@ function sessionModelUnavailable(
   const modelId = own("modelId");
   const reason = own("reason");
   if (typeof modelId !== "string" || modelId.length === 0 || modelId.length > 200) return null;
+  if (reason === "source_unavailable") {
+    const sourceReason = SOURCE_REASONS.find((value) => value === own("sourceReason")) ?? null;
+    return { modelId, reason, sourceReason };
+  }
   if (reason !== "delisted" && reason !== "backend_changed") return null;
   return { modelId, reason };
+}
+
+/** A turn's own pick its chosen key (or Vex Inference) cannot run now: what to do about it. */
+function sourceUnavailableMessage(failure: Extract<SessionModelFailure, { reason: "source_unavailable" }>): string {
+  switch (failure.sourceReason) {
+    case "key_removed":
+      return "The key this chat runs on is no longer in your keys. Pick a model in the composer, then retry.";
+    case "key_unverified":
+      return "The key this chat runs on is not verified now. Check it in Settings > Models, or pick another key in the composer, then retry.";
+    case "signed_out":
+      return "This chat runs on Vex Inference, which needs a sign-in. Sign in on its side of Settings > Models, or pick another key, then retry.";
+    case "model_unavailable":
+    case null:
+      return `The key this chat runs on no longer offers ${failure.modelId}. Pick another model in the composer, then retry.`;
+  }
 }
 
 /**
@@ -359,7 +389,7 @@ function ownProviderError(
 }
 
 function sessionModelUnavailableError(
-  failure: { readonly modelId: string; readonly reason: "delisted" | "backend_changed" },
+  failure: SessionModelFailure,
   mode: InferenceProviderMode,
   correlationId: string,
   providerName: string | null,
@@ -370,9 +400,11 @@ function sessionModelUnavailableError(
     code: "validation.invalid_input",
     domain: "chat",
     message:
-      failure.reason === "delisted"
-        ? `This session's model, ${failure.modelId}, is no longer offered by ${backend}. Pick another model in the composer, then retry.`
-        : `${failure.modelId} was picked for another inference backend than ${backend}. Pick a model again, then retry.`,
+      failure.reason === "source_unavailable"
+        ? sourceUnavailableMessage(failure)
+        : failure.reason === "delisted"
+          ? `This session's model, ${failure.modelId}, is no longer offered by ${backend}. Pick another model in the composer, then retry.`
+          : `${failure.modelId} was picked for another inference backend than ${backend}. Pick a model again, then retry.`,
     retryable: false,
     userActionable: true,
     redacted: true,

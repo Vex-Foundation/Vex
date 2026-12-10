@@ -87,6 +87,12 @@ async function resolveSupportsReasoning(): Promise<boolean | null> {
 export async function resolveReasoningCapability(
   modelId: string,
   signal: AbortSignal,
+  /**
+   * The backend that runs the model, when it is not the active one (a
+   * chat's chosen key or Vex Inference); `presetId` names an
+   * OpenAI-compatible key's preset.
+   */
+  on?: { readonly backend: "openrouter" | "vexcloud" | "openai-compatible"; readonly presetId: string | null },
 ): Promise<{
   readonly reasoning: ReasoningCapability | null;
   readonly supportsReasoning: boolean | null;
@@ -98,13 +104,13 @@ export async function resolveReasoningCapability(
     // The catalogue of the backend the engine actually talks to: in Vex Cloud
     // mode its `/v1/models` publishes `mandatory: true` without `none`, so
     // the selector never offers Off there.
-    const source = activeInferenceProviderMode();
+    const source = on?.backend ?? activeInferenceProviderMode();
     if (source === "openai-compatible") {
       // No reasoning catalogue: the bundled table says whether the model
       // reasons, and the effort selector stays hidden.
-      const preset = activeOpenAICompatiblePreset();
+      const presetId = on === undefined ? (activeOpenAICompatiblePreset()?.id ?? null) : on.presetId;
       const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
-      const known = preset === null ? null : lookupModel(preset.id, modelId);
+      const known = presetId === null ? null : lookupModel(presetId, modelId);
       return { reasoning: null, supportsReasoning: known?.supportsReasoning ?? null };
     }
     const entry = await getModelReasoningCapability(modelId, { signal, source });

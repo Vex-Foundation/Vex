@@ -20,6 +20,7 @@ import { z } from "zod";
 import { reasoningCapabilitySchema } from "./reasoning.js";
 import { providerNameSchema } from "./provider.js";
 import { USD_DECIMAL_PATTERN } from "../usd-per-million.js";
+import { modelSourceSchema, type ModelSource } from "./model-source.js";
 
 /**
  * A catalogue model id as a pick may carry it: the shape the catalogues
@@ -46,20 +47,7 @@ export const missionModelPickSchema = z
   .strict();
 export type MissionModelPick = z.infer<typeof missionModelPickSchema>;
 
-/** An own key's id, the shape main gives every key (`models/own-keys.ts`). */
-export const modelSourceKeyIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
-
-/**
- * What a chat runs on when it does not run on the account's default (VEX
- * Cloud lets a chat pick its key): one of the user's saved own keys, by its
- * id, or Vex Inference. Absent means the default: the default key while
- * chats run on own keys, Vex Inference while they run there.
- */
-export const modelSourceSchema = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("key"), keyId: modelSourceKeyIdSchema }).strict(),
-  z.object({ kind: z.literal("vex") }).strict(),
-]);
-export type ModelSource = z.infer<typeof modelSourceSchema>;
+export { modelSourceKeyIdSchema, modelSourceSchema, type ModelSource } from "./model-source.js";
 
 /**
  * A chat session's model pick (F06): the inference backend it is made under,

@@ -186,6 +186,8 @@ afterEach(() => {
   delete process.env.AGENT_PROVIDER_PRESET;
   delete process.env.AGENT_MODEL_CONTEXT_WINDOW;
   delete process.env.GROQ_API_KEY;
+  delete process.env.OWN_MODEL_KEYS;
+  delete process.env.VEX_CLOUD_SESSION_TOKEN;
 });
 
 type ResultShape = { ok: boolean; data?: unknown; error?: { code: string; domain: string } };
@@ -436,6 +438,127 @@ describe("sessions.getModel: the session's own pick (F06)", () => {
       source: "global_default",
       modelId: "anthropic/claude-haiku-5.5",
       updatedAt: null,
+    });
+  });
+});
+
+const { serializeOwnModelKeys } = await import("@vex-agent/inference/own-keys.js");
+
+/** Three fake saved keys: OpenAI the default, a verified OpenRouter key, an unchecked Groq key. */
+function saveFakeKeys(fallbackModel: string | null = null): void {
+  const fake = (id: string, provider: "openai" | "openrouter" | "groq", model: string, status: "verified" | "unchecked") => ({
+    id,
+    provider,
+    baseUrl: null,
+    apiKey: `sk-test-${id}-000000000000000000`,
+    model,
+    contextWindow: null,
+    status,
+    failureCode: null,
+    checkedAt: null,
+  });
+  process.env.OWN_MODEL_KEYS = serializeOwnModelKeys({
+    defaultId: "k_openai",
+    fallbackToVexInference: false,
+    fallbackModel,
+    keys: [
+      fake("k_openai", "openai", "gpt-5", "verified"),
+      fake("k_router", "openrouter", "anthropic/claude-sonnet-4.5", "verified"),
+      fake("k_groq", "groq", "llama-3.3-70b-versatile", "unchecked"),
+    ],
+  });
+  process.env.AGENT_PROVIDER = "openai-compatible";
+  process.env.AGENT_PROVIDER_PRESET = "openai";
+  process.env.AGENT_MODEL = "gpt-5";
+}
+
+describe("models handler: one chosen source's list (per-chat key)", () => {
+  it("lists a saved OpenRouter key's catalogue with that key's own model first", async () => {
+    saveFakeKeys();
+    mocks.loadProviderModelCatalog.mockResolvedValue({
+      models: [catalogRow("openai/gpt-6-luna", "1.25", 1_050_000), catalogRow("anthropic/claude-sonnet-4.5", "3", 200_000)],
+    });
+    const result = await call(CH.models.listAvailable, { source: { kind: "key", keyId: "k_router" } });
+    const data = result.data as { models: Array<{ modelId: string; isDefault: boolean; providerId: string }> };
+    expect(data.models.map((m) => [m.modelId, m.isDefault])).toEqual([
+      ["anthropic/claude-sonnet-4.5", true],
+      ["openai/gpt-6-luna", false],
+    ]);
+    expect(data.models.every((m) => m.providerId === "openrouter")).toBe(true);
+    expect(mocks.loadProviderModelCatalog).toHaveBeenCalledWith(expect.objectContaining({ source: "openrouter" }));
+  });
+
+  it("lists Vex Inference for a signed-in chat, its default the Fallback model", async () => {
+    saveFakeKeys("openai/gpt-6-luna");
+    process.env.VEX_CLOUD_SESSION_TOKEN = "fake-session";
+    mocks.loadProviderModelCatalog.mockResolvedValue({
+      models: [catalogRow("anthropic/claude-haiku-5.5", "1", 1_000_000), catalogRow("openai/gpt-6-luna", "1.25", 1_050_000)],
+    });
+    const result = await call(CH.models.listAvailable, { source: { kind: "vex" } });
+    const data = result.data as { models: Array<{ modelId: string; isDefault: boolean; providerId: string }> };
+    expect(data.models[0]).toMatchObject({ modelId: "openai/gpt-6-luna", isDefault: true, providerId: "vexcloud" });
+    expect(data.models).toHaveLength(2);
+  });
+
+  it("refuses an unverified key, a removed key and a signed-out Vex Inference by name", async () => {
+    saveFakeKeys();
+    const unchecked = await call(CH.models.listAvailable, { source: { kind: "key", keyId: "k_groq" } });
+    expect(unchecked).toMatchObject({ ok: false, error: { code: "validation.invalid_input" } });
+    expect((unchecked.error as { message?: string }).message).toBe(
+      "Your Groq key is not verified. Check it in Settings > Models first.",
+    );
+    const gone = await call(CH.models.listAvailable, { source: { kind: "key", keyId: "k_gone" } });
+    expect((gone.error as { message?: string }).message).toBe("That key is no longer in your list.");
+    const out = await call(CH.models.listAvailable, { source: { kind: "vex" } });
+    expect((out.error as { message?: string }).message).toBe("Sign in to Vex Inference in Settings > Models first.");
+    expect(mocks.loadProviderModelCatalog).not.toHaveBeenCalled();
+  });
+
+  it("refuses a malformed source at the schema", async () => {
+    const bad = await call(CH.models.listAvailable, { source: { kind: "key", keyId: "../x" } });
+    expect(bad.ok).toBe(false);
+  });
+});
+
+describe("sessions.getModel: a chat's chosen source (per-chat key)", () => {
+  it("reports a pick on a saved key as the session's, on any backend, with its source", async () => {
+    saveFakeKeys();
+    mocks.getSessionModelPick.mockResolvedValue({
+      ok: true,
+      data: {
+        provider: "openrouter",
+        modelId: "anthropic/claude-sonnet-4.5",
+        source: { kind: "key", keyId: "k_router" },
+        updatedAt: "2026-12-10T10:00:00.000Z",
+      },
+    });
+    const result = await call(CH.sessions.getModel, { sessionId: SESSION });
+    expect(result.data).toMatchObject({
+      source: "session",
+      provider: "openrouter",
+      modelId: "anthropic/claude-sonnet-4.5",
+      pickSource: { kind: "key", keyId: "k_router" },
+      pickSourceStale: null,
+    });
+  });
+
+  it("reports the default, and why, for a pick on a key that cannot run now", async () => {
+    saveFakeKeys();
+    mocks.getSessionModelPick.mockResolvedValue({
+      ok: true,
+      data: {
+        provider: "openai-compatible",
+        modelId: "llama-3.3-70b-versatile",
+        source: { kind: "key", keyId: "k_groq" },
+        updatedAt: "2026-12-10T10:00:00.000Z",
+      },
+    });
+    const result = await call(CH.sessions.getModel, { sessionId: SESSION });
+    expect(result.data).toMatchObject({
+      source: "global_default",
+      modelId: "gpt-5",
+      pickSource: { kind: "key", keyId: "k_groq" },
+      pickSourceStale: "key_unverified",
     });
   });
 });

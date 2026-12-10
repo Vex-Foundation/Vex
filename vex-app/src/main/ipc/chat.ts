@@ -27,6 +27,8 @@ import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
 import { activeInferenceProviderMode, activeProviderDisplayName } from "../vex-cloud/active-mode.js";
 import { checkModelPick } from "./chat/model-pick.js";
+import { failingBackend } from "./chat/failing-backend.js";
+import { normalizeChatPick } from "../models/chat-source.js";
 
 export function registerChatSubmitHandler(): () => void {
   return registerHandler({
@@ -73,11 +75,15 @@ export function registerChatSubmitHandler(): () => void {
       }
 
       // F06: same rule for the model pick — a mission's model is the accepted
-      // contract's, never a per-turn choice. An agent session's pick is
-      // checked against the ACTIVE backend's catalogue before the engine sees
-      // it, so an unknown or foreign id never reaches a provider.
+      // contract's, never a per-turn choice, and a mission never switches
+      // keys. An agent session's pick is checked against its source's list
+      // (the ACTIVE backend's catalogue, or the chosen key's or Vex
+      // Inference's) before the engine sees it, so an unknown or foreign id
+      // never reaches a provider. A source that is the default is dropped,
+      // so the session follows the account's default. A per-chat choice is
+      // not an account change: no audit row.
       const requestedModel =
-        input.model !== undefined && session.data.mode !== "mission" ? input.model : undefined;
+        input.model !== undefined && session.data.mode !== "mission" ? normalizeChatPick(input.model) : undefined;
       if (input.model !== undefined && session.data.mode === "mission") {
         log.debug(
           `[ipc:vex:chat:submit] stripped model for mission session correlationId=${ctx.requestId}`,
@@ -135,7 +141,13 @@ export function registerChatSubmitHandler(): () => void {
         log.warn(
           `[ipc:vex:chat:submit] failed kind=${kind}${detail} correlationId=${ctx.requestId}`,
         );
-        return err(classifyEngineError(cause, ctx.requestId, activeInferenceProviderMode(), activeProviderDisplayName()));
+        // A chat on a chosen key failed there: the copy names that key's
+        // provider, not the account's default.
+        const backend = await failingBackend(input.sessionId, requestedModel, {
+          mode: activeInferenceProviderMode(),
+          name: activeProviderDisplayName(),
+        });
+        return err(classifyEngineError(cause, ctx.requestId, backend.mode, backend.name));
       }
     },
   });

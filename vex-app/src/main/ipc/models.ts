@@ -16,16 +16,30 @@
  * default option (`source: "global_default"`). When the env vars are missing
  * the handler returns `{source: "unconfigured", models: [], fetchedAt: null}`
  * — empty list, never an error toast.
+ *
+ * ONE SOURCE'S LIST (the picker's source switch, VEX Cloud's per-chat key).
+ * With `input.source`, the list is that source's own: a saved key's
+ * catalogue (OpenRouter's for an OpenRouter key, its endpoint's `/models` by
+ * the same pickable rule for an OpenAI-compatible key, the key's own model
+ * alone for a kind with no list here), the key's own model first and
+ * marked `isDefault`; or Vex Inference's, its default the Fallback model,
+ * else the default key's model, else the first it lists (the rule
+ * Settings > Models uses for Fallback). A key that is gone or not verified,
+ * or Vex Inference without a sign-in, is refused by name: the picker shows
+ * it but cannot choose it. Reading a list never changes anything.
  */
 
 import { CH } from "@shared/ipc/channels.js";
-import { ok, type Result } from "@shared/ipc/result.js";
+import { err, ok, type Result } from "@shared/ipc/result.js";
 import {
   modelsListAvailableInputSchema,
   modelsListAvailableResultSchema,
   type ModelOptionDto,
+  type ModelSource,
   type ModelsListAvailableResult,
 } from "@shared/schemas/models.js";
+import { backendOfOwnKey, ownModelKeysFromEnv, type OwnModelKey } from "@vex-agent/inference/own-keys.js";
+import { chatSourceState, endpointOfKey } from "../models/chat-source.js";
 import type { ProviderModelOption } from "@shared/schemas/provider.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
@@ -33,6 +47,7 @@ import { resolveReasoningCapability } from "./reasoning-capability-resolver.js";
 import {
   activeInferenceProviderMode,
   activeOpenAICompatibleEndpoint,
+  type ActiveOpenAICompatibleEndpoint,
 } from "../vex-cloud/active-mode.js";
 import { usdDecimalFromNumber } from "@shared/usd-per-million.js";
 
@@ -109,15 +124,19 @@ async function buildOpenAICompatibleResult(
   model: string,
   defaultReasoning: ModelOptionDto["reasoning"],
   signal: AbortSignal,
+  target: {
+    readonly endpoint: ActiveOpenAICompatibleEndpoint | null;
+    /** The window the user gave for `model` when the table does not know it. */
+    readonly userWindow: number | null;
+  } = { endpoint: activeOpenAICompatibleEndpoint(), userWindow: envUserWindow() },
 ): Promise<ModelsListAvailableResult> {
-  const endpoint = activeOpenAICompatibleEndpoint();
+  const endpoint = target.endpoint;
   const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
   const known = endpoint === null ? null : lookupModel(endpoint.preset.id, model);
-  const userWindow = Number.parseInt(process.env.AGENT_MODEL_CONTEXT_WINDOW ?? "", 10);
   const first: ModelOptionDto = {
     ...envOption("openai-compatible", model, defaultReasoning),
     brand: endpoint?.preset.id ?? "openai-compatible",
-    contextLength: known?.contextWindow ?? (Number.isInteger(userWindow) && userWindow > 0 ? userWindow : null),
+    contextLength: known?.contextWindow ?? target.userWindow,
     pricingInputPerMillion: known?.price ? usdDecimalFromNumber(known.price.inputPerM) : null,
     pricingOutputPerMillion: known?.price ? usdDecimalFromNumber(known.price.outputPerM) : null,
   };
@@ -152,6 +171,12 @@ async function buildOpenAICompatibleResult(
   }
 }
 
+/** The window the setup step saved for the default model, when it gave one. */
+function envUserWindow(): number | null {
+  const userWindow = Number.parseInt(process.env.AGENT_MODEL_CONTEXT_WINDOW ?? "", 10);
+  return Number.isInteger(userWindow) && userWindow > 0 ? userWindow : null;
+}
+
 async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResult> {
   const { provider, model } = readEnvDefault();
   if (provider === null || model === null) {
@@ -160,7 +185,21 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
   const { reasoning: defaultReasoning } = await resolveReasoningCapability(model, signal);
   const backend = activeInferenceProviderMode();
   if (backend === "openai-compatible") return buildOpenAICompatibleResult(model, defaultReasoning, signal);
+  return buildCatalogResult(backend, provider, model, defaultReasoning, signal);
+}
 
+/**
+ * A keyless catalogue (OpenRouter's or Vex Inference's) with `model` first
+ * as the default. `defaultReasoning` `undefined` reads the default's level
+ * from the same catalogue as every other row.
+ */
+async function buildCatalogResult(
+  backend: "openrouter" | "vexcloud",
+  provider: string,
+  model: string,
+  defaultReasoning: ModelOptionDto["reasoning"] | undefined,
+  signal: AbortSignal,
+): Promise<ModelsListAvailableResult> {
   let rows: readonly ProviderModelOption[];
   let capabilityOf: (modelId: string) => Promise<ModelOptionDto["reasoning"]>;
   try {
@@ -176,12 +215,13 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
     log.warn("[ipc:vex:models:listAvailable] catalogue unavailable; default only", cause);
     return {
       source: "global_default",
-      models: [envOption(provider, model, defaultReasoning)],
+      models: [envOption(provider, model, defaultReasoning ?? null)],
       fetchedAt: null,
     };
   }
 
   const defaultRow = rows.find((row) => row.modelId === model);
+  const firstReasoning = defaultReasoning === undefined ? await capabilityOf(model) : defaultReasoning;
   const others: ModelOptionDto[] = [];
   for (const row of rows) {
     if (row.modelId === model) continue;
@@ -191,13 +231,86 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
   // catalogue no longer lists still shows (the engine names it when it fails).
   const first =
     defaultRow === undefined
-      ? envOption(backend, model, defaultReasoning)
-      : catalogOption(defaultRow, backend, defaultReasoning, true);
+      ? envOption(backend, model, firstReasoning)
+      : catalogOption(defaultRow, backend, firstReasoning, true);
   return {
     source: "catalog",
     models: [first, ...others],
     fetchedAt: new Date().toISOString(),
   };
+}
+
+function sourceRefused(correlationId: string, message: string) {
+  return err({
+    code: "validation.invalid_input" as const,
+    domain: "models" as const,
+    message,
+    retryable: false,
+    userActionable: true,
+    redacted: true as const,
+    correlationId,
+  });
+}
+
+/** A saved key's own list, its own model first. */
+async function buildKeyResult(key: OwnModelKey, signal: AbortSignal): Promise<ModelsListAvailableResult> {
+  const backend = backendOfOwnKey(key.provider);
+  switch (backend) {
+    case "openrouter":
+      return buildCatalogResult("openrouter", "openrouter", key.model, undefined, signal);
+    case "openai-compatible":
+      return buildOpenAICompatibleResult(key.model, null, signal, {
+        endpoint: endpointOfKey(key),
+        userWindow: key.contextWindow,
+      });
+    default:
+      // A kind with no list here: its own model alone.
+      return { source: "global_default", models: [envOption(backend, key.model, null)], fetchedAt: null };
+  }
+}
+
+/**
+ * Vex Inference's list for a chat that chose it: its default the Fallback
+ * model, else the default key's model, else the first it lists.
+ */
+async function buildVexResult(signal: AbortSignal): Promise<ModelsListAvailableResult> {
+  const list = ownModelKeysFromEnv();
+  const preferred = [list.fallbackModel, list.keys.find((key) => key.id === list.defaultId)?.model ?? null];
+  let listed: readonly string[] = [];
+  try {
+    const { loadProviderModelCatalog } = await import("../onboarding/provider-model-catalog.js");
+    listed = (await loadProviderModelCatalog({ source: "vexcloud", signal })).models.map((row) => row.modelId);
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+  }
+  const model = preferred.find((id) => id !== null && listed.includes(id)) ?? listed[0];
+  if (model === undefined) return { source: "unconfigured", models: [], fetchedAt: null };
+  return buildCatalogResult("vexcloud", "vexcloud", model, undefined, signal);
+}
+
+async function buildSourceResult(
+  source: ModelSource,
+  signal: AbortSignal,
+  correlationId: string,
+): Promise<Result<ModelsListAvailableResult>> {
+  const state = chatSourceState(source);
+  switch (state.kind) {
+    case "default":
+      return ok(await buildResult(signal));
+    case "stale":
+      return sourceRefused(
+        correlationId,
+        state.reason === "key_removed"
+          ? "That key is no longer in your list."
+          : state.reason === "key_unverified"
+            ? `${state.name ?? "That key"} is not verified. Check it in Settings > Models first.`
+            : "Sign in to Vex Inference in Settings > Models first.",
+      );
+    case "vex":
+      return ok(await buildVexResult(signal));
+    case "key":
+      return ok(await buildKeyResult(state.key, signal));
+  }
 }
 
 export function registerModelsHandlers(): ReadonlyArray<() => void> {
@@ -208,15 +321,26 @@ export function registerModelsHandlers(): ReadonlyArray<() => void> {
       inputSchema: modelsListAvailableInputSchema,
       outputSchema: modelsListAvailableResultSchema,
       handle: async (
-        _input,
+        input,
         ctx,
       ): Promise<Result<ModelsListAvailableResult>> => {
-        const result = await buildResult(ctx.signal);
+        const outcome =
+          input.source === undefined
+            ? ok(await buildResult(ctx.signal))
+            : await buildSourceResult(input.source, ctx.signal, ctx.requestId);
+        if (!outcome.ok) {
+          log.info(
+            `[ipc:vex:models:listAvailable] source refused kind=${input.source?.kind ?? "none"} ` +
+              `correlationId=${ctx.requestId}`,
+          );
+          return outcome;
+        }
         log.info(
-          `[ipc:vex:models:listAvailable] ok source=${result.source} ` +
-            `count=${result.models.length} correlationId=${ctx.requestId}`,
+          `[ipc:vex:models:listAvailable] ok source=${outcome.data.source} ` +
+            `chosen=${input.source?.kind ?? "none"} count=${outcome.data.models.length} ` +
+            `correlationId=${ctx.requestId}`,
         );
-        return ok(result);
+        return outcome;
       },
     }),
   ];
