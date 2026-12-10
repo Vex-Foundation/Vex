@@ -126,11 +126,12 @@ const STATES = [
   "models-provider-select",
   "models-fallback",
   // The composer's model picker (section 1.8): closed, open on Vex
-  // Inference, a model's levels, and own keys.
+  // Inference, a model's levels, own keys, and an OpenAI-compatible default.
   "picker-closed",
   "picker-open",
   "picker-levels",
   "picker-keys",
+  "picker-own-provider",
 ] as const;
 
 /**
