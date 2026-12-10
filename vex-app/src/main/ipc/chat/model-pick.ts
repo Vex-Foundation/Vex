@@ -73,7 +73,7 @@ export async function checkModelPick(
     if (await isRunnableOpenAICompatibleModel(pick.modelId)) return null;
     return refusedPick(
       correlationId,
-      `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Inference (where you can enter its window), then send.`,
+      `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Models (where you can enter its window), then send.`,
     );
   }
   try {

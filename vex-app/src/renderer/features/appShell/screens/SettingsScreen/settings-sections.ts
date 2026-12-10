@@ -90,8 +90,8 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     stepId: "provider",
     group: "The agent",
     icon: "model",
-    name: "Inference",
-    hint: "Vex Inference or OpenRouter, the default model for new sessions, and the model for background work",
+    name: "Models",
+    hint: "Vex Inference or your own API keys, the default model, and Fallback",
   },
   {
     id: "memory",
@@ -322,12 +322,7 @@ export function settingsSectionStatus(
       // the section's own live read, never claimed here.
       if (!env.provider.configured) return { word: "Not set", tone: "warning" };
       return {
-        word:
-          env.provider.name === "openrouter"
-            ? "OpenRouter"
-            : env.provider.name === "vexcloud"
-              ? "Vex Inference"
-              : "Configured",
+        word: env.provider.name === "vexcloud" ? "Vex Inference" : "Own key",
         tone: "success",
       };
     case "memory": {

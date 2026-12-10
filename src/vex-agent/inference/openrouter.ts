@@ -45,7 +45,7 @@ import type {
   RequestCost,
 } from "./types.js";
 
-import { loadEnvConfig, type ProviderType } from "./config.js";
+import { loadEnvConfig, type EnvConfig, type ProviderType } from "./config.js";
 import type { AgentStreamBounds } from "../../lib/agent-config.js";
 import {
   OPENROUTER_SDK_TIMEOUT_MS,
@@ -152,9 +152,12 @@ export class OpenRouterProvider implements InferenceProvider {
    * the session bearer, anything else the bring-your-own-key client. Throws
    * by name when the selected backend's credential or `AGENT_MODEL` is absent;
    * background callers ask `isInferenceConfigured()` first.
+   *
+   * `env` is the key failover's seam (`key-failover.ts`): a backup key, or Vex
+   * Inference behind the user's keys, is the same class built from its own
+   * settings instead of the environment's default selection.
    */
-  constructor() {
-    const env = loadEnvConfig();
+  constructor(env: EnvConfig = loadEnvConfig()) {
 
     // Throws by name when the selected backend's credential is absent.
     const connection = resolveInferenceConnection(env);

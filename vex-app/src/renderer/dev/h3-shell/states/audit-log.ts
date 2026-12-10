@@ -1,6 +1,6 @@
 /**
  * STATES: AUDIT LOG - Settings > Records > Audit log (docs/design/H3-DESKTOP.md
- * section 4.20), with no chat selected:
+ * section 4.21), with no chat selected:
  *
  *   - `audit-log`        a week of changes, newest first, with "Show older";
  *   - `audit-log-empty`  a new install: "Nothing here yet.";

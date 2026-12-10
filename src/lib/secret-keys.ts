@@ -27,6 +27,13 @@ export const VAULT_SECRET_KEYS = [
   "OLLAMA_API_KEY",
   "LMSTUDIO_API_KEY",
   "CUSTOM_MODEL_API_KEY",
+  // The user's own model keys as ONE JSON entry (Settings > Models): every
+  // saved key with its provider, address, model and verified state, which one
+  // is the default, and whether Fallback to Vex Inference is on. Parsed by
+  // `vex-agent/inference/own-keys.ts`, written only by the app's own-keys
+  // store. The default key is ALSO kept in its own slot above, so everything
+  // that reads one provider keeps working. Mirrored and scrubbed like the rest.
+  "OWN_MODEL_KEYS",
   // Polymarket integration removed (Agent Scan §4.6): the 4 POLYMARKET_* keys
   // were dropped from this registry deliberately. Any already-vaulted values
   // are NOT migrated or purged here - the vault's `extraSecrets` retention

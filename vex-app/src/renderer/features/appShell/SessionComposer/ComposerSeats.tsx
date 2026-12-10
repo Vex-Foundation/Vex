@@ -1,22 +1,22 @@
 /**
  * Composer seats (B18/B20/B21): the MODEL CELL that leads the composer row
- * (docs/design/H3-DESKTOP.md section 1.8), and the status strip's first
- * cell over the row, the options control ("{model} HIGH") with the
- * legacy-plan chip.
+ * (docs/design/H3-DESKTOP.md section 1.8), the options control the Lighter
+ * desk keeps in its strip ("{model} HIGH"), and the legacy-plan chip.
  *
- * THE MODEL CELL is the model choice: the model's glyph in the row's first
- * cell (`ComposerModelGlyph`). In a resolved agent session it is the model
- * menu (F06, `ComposerModelMenu`: the session's own model, picked per
- * session); elsewhere (the welcome stage, a mission session) it opens
- * Settings, where the default model and the key live. Its accessible name
- * says the model and its provider in words either way.
+ * THE MODEL CELL is the model choice. In the box it holds the edged model
+ * key: the provider's mark, the model id in mono and the chevron; the
+ * picker's panel holds the levels (`ComposerModelMenu`). In a resolved agent
+ * session the panel picks the session's model; on the welcome it lists them
+ * and sets the level; in a mission session the key opens Settings, Models,
+ * where the default model and the keys live. Its accessible name says the
+ * model and its provider in words either way. The desk keeps its mark-only
+ * cell (section 4.9).
  *
- * THE OPTIONS CONTROL is H3's "DeepSeek V4.1 Flash 1017 HIGH": the model the
- * next turn runs on, as words in sentence case, then the reasoning effort as
- * its caps word, the effort key (`ReasoningEffortSelect`, named "Reasoning
- * effort", its menu opening upward). The name comes from the model catalogue
- * (`useAvailableModels`, the shared cache key), else the id; the label owns
- * the ellipsis. A model with no reasoning selector shows its name alone.
+ * THE OPTIONS CONTROL is the desk's "DeepSeek V4.1 Flash 1017 HIGH": the
+ * model the next turn runs on, as words, then the reasoning effort as its
+ * caps word, the effort key (`ReasoningEffortSelect`, named "Reasoning
+ * effort", its menu opening upward). The box has no options control: the
+ * key names the model and the panel holds the levels.
  *
  * SHRINK CONTRACT (codex Bug 3). The frame and the name may shrink
  * (`min-w-0`, no `shrink-0`), and the model label owns the ellipsis. Labels
@@ -32,7 +32,12 @@ import { Tooltip } from "../../../components/ui/tooltip.js";
 import { PROVIDER_DISPLAY_NAME } from "../../../components/common/ProviderMark.js";
 import { providerNameSchema, type ProviderName } from "@shared/schemas/provider.js";
 import { modelDisplayName } from "./model-display-name.js";
-import { ComposerModelMenu, type ComposerModelMenuProps } from "./ComposerModelMenu.js";
+import {
+  ComposerModelMenu,
+  MODEL_CHIP_CLASS,
+  ModelChipFace,
+  type ComposerModelMenuProps,
+} from "./ComposerModelMenu.js";
 import { ComposerModelGlyph, MODEL_CELL_KEY_CLASS } from "./ComposerModelGlyph.js";
 
 // Lazy: the plan modal pulls the markdown pipeline - a heavy graph the
@@ -75,10 +80,16 @@ function useModelEntry(modelId: string): {
 
 /**
  * The display-only model key, in the model cell where the model cannot be
- * picked here (the welcome stage, a mission session): the glyph, and a press
- * opens Settings, Inference.
+ * picked here (a mission session, or before the catalogue answers): the
+ * key's face without the chevron, and a press opens Settings, Models.
  */
-function ModelSettingsKey({ modelId }: { readonly modelId: string }): JSX.Element {
+function ModelSettingsKey({
+  modelId,
+  face,
+}: {
+  readonly modelId: string;
+  readonly face: "chip" | "cell";
+}): JSX.Element {
   const setShellRoute = useUiStore((s) => s.setShellRoute);
   const { provider } = useModelEntry(modelId);
   // The mark shows WHO serves the model (Vex Inference or OpenRouter); the
@@ -90,36 +101,43 @@ function ModelSettingsKey({ modelId }: { readonly modelId: string }): JSX.Elemen
       <button
         type="button"
         data-vex-area="composer-model-chip"
-        aria-label={`Model: ${modelId}${served}. Opens inference settings.`}
-        className={MODEL_CELL_KEY_CLASS}
+        aria-label={`Model: ${modelId}${served}. Opens Settings, Models.`}
+        className={face === "cell" ? MODEL_CELL_KEY_CLASS : MODEL_CHIP_CLASS}
         onClick={() => setShellRoute(inferenceSettingsRoute(null))}
       >
-        <ComposerModelGlyph provider={provider} />
+        {face === "cell" ? (
+          <ComposerModelGlyph provider={provider} />
+        ) : (
+          <ModelChipFace modelId={modelId} provider={provider} chevron={false} />
+        )}
       </button>
     </Tooltip>
   );
 }
 
 /**
- * The model cell: the model menu for a session that can pick, else the key
- * to Settings. With no model resolved yet the cell stands empty, so the row
- * keeps its cells.
+ * The model cell: the picker for a session that can pick (and the welcome),
+ * else the key to Settings. With no model resolved yet the cell stands
+ * empty, so the row keeps its cells.
  */
 export function ComposerModelCell({
   modelId,
   menu,
+  face = "chip",
 }: {
   readonly modelId: string | null;
-  /** The model menu (F06) for a session that can pick; absent shows the Settings key. */
-  readonly menu?: Omit<ComposerModelMenuProps, "modelId">;
+  /** The picker (F06); absent shows the Settings key. */
+  readonly menu?: Omit<ComposerModelMenuProps, "modelId" | "face">;
+  /** `chip` (the box) or `cell` (the desk's mark-only cell). */
+  readonly face?: "chip" | "cell";
 }): JSX.Element {
   if (modelId === null) {
     return <div aria-hidden data-vex-area="composer-model-cell" className="vex-composer-model" />;
   }
   return menu !== undefined ? (
-    <ComposerModelMenu modelId={modelId} {...menu} />
+    <ComposerModelMenu modelId={modelId} face={face} {...menu} />
   ) : (
-    <ModelSettingsKey modelId={modelId} />
+    <ModelSettingsKey modelId={modelId} face={face} />
   );
 }
 

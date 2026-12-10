@@ -110,6 +110,25 @@ function ProviderStepStub({
     </div>
   );
 }
+/** The Models page stub shows the side it was asked for and reports a side change. */
+function ModelsSectionStub({
+  requested,
+  onSideChange,
+}: {
+  readonly requested: string | null;
+  readonly onSideChange?: (provider: "vexcloud" | "openrouter") => void;
+}) {
+  return (
+    <div data-vex-models-stub="" data-vex-requested-choice={requested ?? "active"}>
+      <p>Models (stub)</p>
+      <button type="button" onClick={() => onSideChange?.("vexcloud")}>
+        Choose Vex Inference (stub)
+      </button>
+    </div>
+  );
+}
+vi.mock("../../../models/ModelsSection.js", () => ({ ModelsSection: ModelsSectionStub }));
+
 vi.mock("../../../wizard/index.js", () => ({
   KeystoreStep: stepStub("keystore"),
   WalletsStep: stepStub("wallets"),
@@ -314,7 +333,7 @@ describe("SettingsScreen", () => {
       "Vault",
       "Wallets",
       "API keys",
-      "Inference",
+      "Models",
       "Memory",
       "Tuning",
       "Superboard key",
@@ -327,9 +346,9 @@ describe("SettingsScreen", () => {
     expect(within(navRow("wallets")).getByText("Both chains")).not.toBeNull();
     expect(within(navRow("apiKeys")).getByText("Configured")).not.toBeNull();
     expect(within(navRow("superboardKey")).getByText("Linked")).not.toBeNull();
-    // The Inference row's word is the active provider.
-    expect(within(navRow("inference")).getByText("OpenRouter")).not.toBeNull();
-    expect(within(nav).queryByRole("button", { name: /^Model/ })).toBeNull();
+    // The Models row's word is the side chats run on.
+    expect(within(navRow("inference")).getByText("Own key")).not.toBeNull();
+    expect(within(nav).getAllByRole("button", { name: /^Models/ })).toHaveLength(1);
     expect(within(nav).queryByRole("button", { name: /^Vex Inference/ })).toBeNull();
     expect(within(navRow("memory")).getByText("Reachable")).not.toBeNull();
     expect(within(navRow("tuning")).getByText("Saved")).not.toBeNull();
@@ -650,12 +669,12 @@ describe("SettingsScreen", () => {
   });
 });
 
-describe("SettingsScreen - one Inference tab", () => {
+describe("SettingsScreen - one Models page", () => {
   function requestedChoice(): string | null {
-    return document.querySelector("[data-vex-step-stub=\"provider\"]")?.getAttribute("data-vex-requested-choice") ?? null;
+    return document.querySelector("[data-vex-models-stub]")?.getAttribute("data-vex-requested-choice") ?? null;
   }
 
-  it("lands every Vex Inference entry on Inference with Vex Inference shown", async () => {
+  it("lands every Vex Inference entry on Models with Vex Inference shown", async () => {
     const { inferenceSettingsRoute } = await import("../../../../stores/uiStore/shell-route.js");
     render(<ShellScreens />);
     act(() => {
@@ -667,10 +686,10 @@ describe("SettingsScreen - one Inference tab", () => {
     expect(requestedChoice()).toBe("vexcloud");
   });
 
-  it("opens Inference on the active provider when no choice is named", async () => {
+  it("opens Models on the side chats run on when no side is named", async () => {
     render(<ShellScreens />);
     openSettings("inference");
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     expect(requestedChoice()).toBe("active");
   });
 
@@ -679,7 +698,7 @@ describe("SettingsScreen - one Inference tab", () => {
     openSettings();
     await screen.findByRole("region", { name: "Settings" });
     fireEvent.click(navRow("inference"));
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     // The route follows the section, replacing in place.
     expect(useUiStore.getState().shellRoute).toMatchObject({ kind: "settings", section: "inference", inferenceProvider: null });
 
@@ -693,7 +712,7 @@ describe("SettingsScreen - one Inference tab", () => {
     });
     await screen.findByText("Funding page (stub)");
     fireEvent.keyDown(window, { key: "Escape" });
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     expect(useUiStore.getState().shellRoute).toMatchObject({ kind: "settings", section: "inference", inferenceProvider: "vexcloud" });
     expect(requestedChoice()).toBe("vexcloud");
   });

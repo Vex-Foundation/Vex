@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEngineBridgeStub } from "../../../../test/engine-bridge-stub.js";
 import type { Result } from "@shared/ipc/result.js";
@@ -28,6 +28,10 @@ import {
 // module graph (icons, RHF, brand marks) is far beyond this suite's
 // partial mocks. The screen has its own suite; a stub keeps THIS suite's
 // AppShell import light.
+// The model picker reads the own keys while its panel is open on an own-key model.
+vi.mock("../../../../lib/api/own-keys.js", () => ({
+  useOwnKeys: () => ({ data: undefined }),
+}));
 vi.mock("../../screens/SettingsScreen.js", () => ({
   SettingsScreen: () => null,
 }));
@@ -281,6 +285,25 @@ beforeEach(() => {
   });
 });
 
+/** The welcome's level block, in the model picker's panel (H3-DESKTOP.md section 1.8). */
+async function findLevels(): Promise<HTMLElement> {
+  const key = await screen.findByRole(
+    "button",
+    { name: /Reasoning: .*Opens the model menu\.$/ },
+    { timeout: 5000 },
+  );
+  if (key.getAttribute("aria-expanded") !== "true") fireEvent.click(key);
+  return screen.getByRole("radiogroup", { name: /^Reasoning for / });
+}
+
+function checkedLevel(group: HTMLElement): string {
+  return group.querySelector('[role="radio"][aria-checked="true"]')?.textContent ?? "";
+}
+
+function pickLevel(group: HTMLElement, label: string): void {
+  fireEvent.click(within(group).getByRole("radio", { name: new RegExp(`^${label}( Default)?$`) }));
+}
+
 describe("AppShell", () => {
   // Fixed constant every test's session-create mock returns below.
   const NEW_SESSION_ID = "a6bf4f85-e645-4df7-9bc5-70ec2eb0bd51";
@@ -294,7 +317,7 @@ describe("AppShell", () => {
     renderShell();
     // The first find in each case waits out the whole shell's cold render, which
     // a slow CI runner (macOS) takes longer than the default second to reach.
-    await screen.findByRole("combobox", { name: "Reasoning effort" }, { timeout: 5000 });
+    await findLevels();
 
     const draft = (await screen.findByLabelText("Ask Vex")) as HTMLTextAreaElement;
     fireEvent.change(draft, { target: { value: "untouched default" } });
@@ -319,14 +342,9 @@ describe("AppShell", () => {
     );
     renderShell();
 
-    const selector = await screen.findByRole(
-      "combobox",
-      { name: "Reasoning effort" },
-      { timeout: 5000 },
-    );
-    fireEvent.click(selector);
-    fireEvent.click(screen.getByRole("option", { name: "Low" }));
-    expect(selector.textContent).toContain("Low");
+    const levels = await findLevels();
+    pickLevel(levels, "Low");
+    expect(checkedLevel(levels)).toContain("Low");
 
     const draft = (await screen.findByLabelText("Ask Vex")) as HTMLTextAreaElement;
     fireEvent.change(draft, { target: { value: "research TAO liquidity" } });
@@ -341,9 +359,7 @@ describe("AppShell", () => {
     // The welcome composer's OWN visible pick survived the cancel — this is
     // the SAME composer instance's local state, untouched by
     // `closeCreateSession` (which only discards the create-handoff turn).
-    expect(
-      screen.getByRole("combobox", { name: "Reasoning effort" }).textContent,
-    ).toContain("Low");
+    expect(checkedLevel(await findLevels())).toContain("Low");
 
     // Re-pressing Send carries that SAME pick again.
     fireEvent.click(screen.getByRole("button", { name: "Send message" }));
@@ -366,13 +382,8 @@ describe("AppShell", () => {
     );
     renderShell();
 
-    const selector = await screen.findByRole(
-      "combobox",
-      { name: "Reasoning effort" },
-      { timeout: 5000 },
-    );
-    fireEvent.click(selector);
-    fireEvent.click(screen.getByRole("option", { name: "Low" }));
+    const levels = await findLevels();
+    pickLevel(levels, "Low");
 
     const draft = (await screen.findByLabelText("Ask Vex")) as HTMLTextAreaElement;
     fireEvent.change(draft, { target: { value: "LP rebalance" } });

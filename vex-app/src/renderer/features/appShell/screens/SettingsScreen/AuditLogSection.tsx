@@ -1,6 +1,6 @@
 /**
  * Settings > Records > Audit log (VEX Cloud's built `ActivitySettings` and
- * `ActivityItem`; docs/design/H3-DESKTOP.md section 4.20): every recorded
+ * `ActivityItem`; docs/design/H3-DESKTOP.md section 4.21): every recorded
  * change to the user's setup, newest first, as a ruled log of the time and
  * what changed.
  *

@@ -1,0 +1,408 @@
+/* THE COMPOSER'S MODEL PICKER (docs/design/H3-DESKTOP.md section 1.8;
+ * Cloud's `picker.css`, `.vx-pk-*`). Class stem: vex-mpk.
+ *
+ * The key: an edged cell, 40 high in the box's 56 row, the mark of who
+ * serves the model, the id in mono 13 and the chevron pointing up, where
+ * the panel rises. Open: the ink edge and the chosen fill. Held (a turn
+ * runs, a decision waits): its edge and a muted id, never an opacity fade.
+ *
+ * The panel: as wide as the composer, rising 8 over its top edge, on the
+ * field ground in the open control's edge on all four sides, no shadow. Only
+ * the list scrolls; the search, the heads, the level block and the foot stay
+ * in view. Tokens only, no colour literals. */
+
+/* ---- the key ---- */
+.vex-mpk-key {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 40px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--vex-alias-edge);
+  background: var(--vex-alias-fill-key);
+  color: var(--vex-alias-label-primary);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 100ms ease,
+    background-color 100ms ease;
+}
+.vex-mpk-key:not(:disabled):hover {
+  border-color: var(--vex-alias-edge-hover);
+  background: var(--vex-alias-interactive-hover);
+}
+.vex-mpk-key[aria-expanded="true"] {
+  border-color: var(--vex-alias-rule-ink);
+  background: var(--vex-alias-fill-chosen);
+}
+.vex-mpk-key:disabled {
+  background: transparent;
+  color: var(--vex-alias-label-tertiary);
+  cursor: not-allowed;
+}
+.vex-mpk-key > svg,
+.vex-mpk-key > span:first-child {
+  flex: none;
+}
+.vex-mpk-key__id {
+  min-width: 0;
+  overflow: hidden;
+  font: 400 13px / 1 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vex-mpk-key__chev {
+  flex: none;
+  color: var(--vex-alias-label-secondary);
+}
+
+/* The key's box: it gives way before the strip does, the id truncating. */
+.vex-mpk-root {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+/* The box's model cell holds the key, 8 in from its rules. */
+.vex-composer-box .vex-composer-modelcell {
+  align-items: center;
+  max-width: 320px;
+  padding: 0 8px;
+}
+.vex-composer-box .vex-composer-modelcell > div {
+  display: flex;
+  min-width: 0;
+}
+
+/* ---- the panel's seat: a slot on the composer's top edge ---- */
+.vex-mpk-slot {
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  z-index: 30;
+  height: 0;
+}
+/* The box's 1px frame lies outside its padding box: the slot sits on its outer edge. */
+.vex-composer-box > .vex-mpk-slot {
+  right: -1px;
+  bottom: calc(100% + 1px);
+  left: -1px;
+}
+.vex-mpk {
+  display: flex;
+  flex-direction: column;
+  /* the room between the header and the composer, 560 at most */
+  max-height: min(560px, calc(100vh - 280px));
+  border: 1px solid var(--vex-alias-edge-hover);
+  background: var(--vex-alias-field);
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-sans);
+  container: model-picker / inline-size;
+}
+.vex-mpk--hosted {
+  position: absolute;
+  right: 0;
+  bottom: 8px;
+  left: 0;
+}
+.vex-mpk--hung {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  z-index: 30;
+  width: min(44rem, calc(100vw - 2rem));
+  margin-bottom: 8px;
+}
+
+.vex-mpk__search {
+  flex: none;
+  height: 40px;
+  padding: 0 24px;
+  border: 0;
+  border-bottom: 1px solid var(--vex-alias-rule);
+  background: transparent;
+  color: var(--vex-alias-label-primary);
+  font: 400 13.5px / 1 var(--font-sans);
+}
+.vex-mpk__search::placeholder {
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-mpk__search:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+
+/* name | input | output | reasoning | the check; the figures right aligned under their heads */
+.vex-mpk__grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 88px 88px 88px 16px;
+  align-items: center;
+  column-gap: 16px;
+  padding: 0 24px;
+}
+.vex-mpk__heads {
+  flex: none;
+  height: 40px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+  color: var(--vex-alias-label-tertiary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__heads > [data-col="in"],
+.vex-mpk__heads > [data-col="out"] {
+  text-align: right;
+}
+.vex-mpk__heads small {
+  display: block;
+  margin-top: 2px;
+  font-size: 10px;
+  letter-spacing: 0.04em;
+  text-transform: none;
+}
+.vex-mpk__source {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--vex-alias-label-secondary);
+  white-space: nowrap;
+}
+.vex-mpk__source .vex-tag {
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__sub {
+  flex: none;
+  margin: 0;
+  padding: 6px 24px 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 12px;
+}
+
+.vex-mpk__scroll {
+  flex: 1 1 auto;
+  min-height: 72px;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  padding-bottom: 8px;
+}
+.vex-mpk__group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  margin: 0;
+  padding: 8px 24px 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__none {
+  padding: 24px;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13.5px;
+}
+.vex-mpk__row {
+  min-height: 36px;
+  padding-block: 6px;
+  color: var(--vex-alias-label-secondary);
+  font-size: 13.5px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.vex-mpk__row[data-active] {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__row[aria-selected="true"] {
+  background: var(--vex-alias-row-selected);
+  box-shadow: var(--vex-alias-chosen-bar);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__row[aria-disabled="true"] {
+  cursor: default;
+}
+.vex-mpk__name {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  min-width: 0;
+}
+.vex-mpk__id {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vex-mpk__cap {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--vex-alias-label-tertiary);
+  font: 400 11.5px / 1.3 var(--font-mono);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.vex-mpk__shrink {
+  flex-basis: 100%;
+  color: var(--vex-alias-label-secondary);
+  font-size: 12px;
+}
+.vex-mpk__px {
+  font: 400 12px / 1.3 var(--font-mono);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.vex-mpk__eff,
+.vex-mpk__own {
+  color: var(--vex-alias-label-tertiary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__heads > [data-col="eff"],
+.vex-mpk__eff {
+  padding-left: 12px;
+}
+.vex-mpk__own {
+  grid-column: 2 / 5;
+  text-align: right;
+}
+.vex-mpk__check {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  align-items: center;
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__backups {
+  margin-top: 4px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-mpk__backup {
+  min-height: 36px;
+  padding-block: 6px;
+  color: var(--vex-alias-label-secondary);
+  font-size: 13.5px;
+}
+
+/* ---- the level block of the session's model ---- */
+.vex-mpk__why {
+  display: grid;
+  flex: none;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 24px;
+  padding: 12px 24px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-mpk__why p {
+  margin: 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1.45;
+}
+.vex-mpk__why b {
+  color: var(--vex-alias-label-primary);
+  font-weight: 400;
+}
+.vex-mpk__why-note {
+  grid-column: 1 / -1;
+}
+.vex-mpk__seg {
+  display: inline-flex;
+  border: 1px solid var(--vex-alias-edge);
+}
+.vex-mpk__seg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-left: 1px solid var(--vex-alias-rule);
+  background: transparent;
+  color: var(--vex-alias-label-secondary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.vex-mpk__seg-item:first-child {
+  border-left: 0;
+}
+.vex-mpk__seg-item:hover {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__seg-item[aria-checked="true"] {
+  background: var(--vex-alias-fill-chosen);
+  box-shadow: inset 0 0 0 1px var(--vex-alias-rule-ink);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__seg-item:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-mpk__seg-default {
+  color: var(--vex-alias-label-tertiary);
+  font-size: 10px;
+}
+
+/* ---- links: caps, underlined ---- */
+.vex-mpk__foot {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 24px;
+  height: 40px;
+  padding: 0 24px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-mpk__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vex-alias-label-secondary);
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-decoration: underline;
+  text-decoration-color: var(--vex-alias-edge);
+  text-transform: uppercase;
+  text-underline-offset: 5px;
+  cursor: pointer;
+}
+.vex-mpk__link:hover {
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__link:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: 2px;
+}
+
+/* A narrow composer (the Lighter desk's rail): the Reasoning column goes,
+ * the prices narrow, the level block stacks. */
+@container model-picker (max-width: 560px) {
+  .vex-mpk__grid {
+    grid-template-columns: minmax(0, 1fr) 64px 64px 16px;
+    column-gap: 10px;
+    padding: 0 16px;
+  }
+  .vex-mpk__heads > [data-col="eff"],
+  .vex-mpk__eff {
+    display: none;
+  }
+  .vex-mpk__own {
+    grid-column: 2 / 4;
+  }
+  .vex-mpk__why {
+    grid-template-columns: minmax(0, 1fr);
+    padding: 12px 16px;
+  }
+}

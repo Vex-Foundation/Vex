@@ -2,7 +2,7 @@
  * `EV.engine.inferenceNotice` - a request that succeeded, but not quite as
  * asked, which the user must be told about (never silently).
  *
- * Four kinds. `max_tokens_clamped`: Vex Cloud lowered `max_tokens` (owner decision D16). The
+ * Five kinds. `max_tokens_clamped`: Vex Cloud lowered `max_tokens` (owner decision D16). The
  * gateway disclosed it in the `x-vex-max-tokens` response header; the engine
  * read it (`inference/openrouter/round-fetch.ts`) and the main-side bridge
  * forwards it here. `balance` means the VEX balance covers no more; a
@@ -16,6 +16,10 @@
  *
  * `session_model_fallback`: the session's own model (F06) was picked under
  * the other inference backend, so the turn ran on the default model.
+ *
+ * `own_key_fallback`: the default key refused the turn in a way that charged
+ * nothing, so another of the user's verified keys, or Vex Inference with
+ * Fallback on, answered it (`inference/key-failover.ts`).
  *
  * Bounded codes and integers only. Not model-visible: it describes the
  * transport, not the conversation.
@@ -106,11 +110,42 @@ const sessionModelFallbackNoticeSchema = z
   })
   .strict();
 
+/** Why a turn left the default key: each one a refusal that charged nothing. */
+export const OWN_KEY_FALLBACK_REASONS = [
+  "key_refused",
+  "no_credit",
+  "rate_limited",
+  "unavailable",
+  "unreachable",
+] as const;
+
+/**
+ * A turn the default key could not serve, answered by another of the user's
+ * keys or by Vex Inference. Backend ids, a bounded display name, model ids and
+ * the reason code only; never a key, an address or provider text.
+ */
+const ownKeyFallbackNoticeSchema = z
+  .object({
+    type: z.literal(INFERENCE_NOTICE_EVENT_TYPE),
+    kind: z.literal("own_key_fallback"),
+    sessionId: z.string().min(1).max(128),
+    missionRunId: z.null(),
+    provider: z.enum(["openrouter", "openai-compatible"]),
+    model: noticeModelIdSchema,
+    servedProvider: z.enum(["openrouter", "openai-compatible", "vexcloud"]),
+    servedProviderName: z.string().min(1).max(64).regex(/^[A-Za-z0-9 .'-]+$/),
+    servedModel: noticeModelIdSchema,
+    reason: z.enum(OWN_KEY_FALLBACK_REASONS),
+    occurredAt: z.string().datetime({ offset: true }),
+  })
+  .strict();
+
 export const inferenceNoticeEventSchema = z.discriminatedUnion("kind", [
   maxTokensClampedNoticeSchema,
   vexInferenceBalanceLowNoticeSchema,
   vexInferenceForeignWithdrawalNoticeSchema,
   sessionModelFallbackNoticeSchema,
+  ownKeyFallbackNoticeSchema,
 ]);
 
 export type InferenceNoticeEvent = z.infer<typeof inferenceNoticeEventSchema>;

@@ -2,9 +2,15 @@
  * Provider registry — resolves and caches the active inference provider.
  *
  * Resolution priority:
- * 1. AGENT_PROVIDER env (explicit choice: `openrouter` or `vexcloud`)
+ * 1. AGENT_PROVIDER env (explicit choice: `openrouter`, `vexcloud` or
+ *    `openai-compatible`)
  * 2. OPENROUTER_API_KEY present → OpenRouter
  * 3. null (agent won't start)
+ *
+ * The resolved provider is the user's DEFAULT key. When the user keeps more
+ * keys (`OWN_MODEL_KEYS`, Settings > Models), the conversational provider
+ * resolved here is wrapped in the key failover (`key-failover.ts`); the fresh
+ * background providers of `createProviderFromEnv` never are.
  *
  * Both backends are served by `OpenRouterProvider`: Vex Cloud speaks the
  * OpenRouter dialect, and the provider's constructor picks the base URL and
@@ -14,6 +20,33 @@
 import type { InferenceProvider } from "./types.js";
 import { loadEnvConfig } from "./config.js";
 import logger from "@utils/logger.js";
+
+/**
+ * Put the user's other verified keys (and Vex Inference, with Fallback on)
+ * behind the resolved default, for the conversational provider only
+ * (`key-failover.ts`). With nothing behind it the default is returned as it
+ * is, so a single-key or Vex Inference setup runs exactly as before. A
+ * failure here never stops the default: it is logged and the default runs
+ * alone.
+ */
+async function withOwnKeyFailover(primary: InferenceProvider): Promise<InferenceProvider> {
+  try {
+    const { ownModelKeysFromEnv } = await import("./own-keys.js");
+    const list = ownModelKeysFromEnv();
+    if (list.keys.length < 2 && !list.fallbackToVexInference) return primary;
+    const { buildFailoverMembers } = await import("./own-key-members.js");
+    const members = await buildFailoverMembers(loadEnvConfig(), list, primary.id);
+    if (members.length === 0) return primary;
+    const { KeyFailoverProvider } = await import("./key-failover.js");
+    logger.info("inference.registry.key_failover", { provider: primary.id, backups: members.length });
+    return new KeyFailoverProvider(primary, members);
+  } catch (err) {
+    logger.warn("inference.registry.key_failover_failed", {
+      error: err instanceof Error ? err.name : typeof err,
+    });
+    return primary;
+  }
+}
 
 // ── Lazy imports (avoid loading unused provider dependencies) ────
 
@@ -101,7 +134,7 @@ async function doResolve(): Promise<InferenceProvider | null> {
         provider: envConfig.agentProvider,
         source: "AGENT_PROVIDER",
       });
-      return provider;
+      return withOwnKeyFailover(provider);
     } catch (err) {
       logger.error("inference.registry.init_failed", {
         provider: envConfig.agentProvider,
@@ -119,7 +152,7 @@ async function doResolve(): Promise<InferenceProvider | null> {
         provider: "openrouter",
         source: "OPENROUTER_API_KEY",
       });
-      return provider;
+      return withOwnKeyFailover(provider);
     } catch (err) {
       logger.warn("inference.registry.openrouter_failed", {
         error: err instanceof Error ? err.message : String(err),

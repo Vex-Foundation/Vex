@@ -243,6 +243,16 @@ export const CH = {
   // `/models` catalogue fetch could enrich the option metadata.
   models: {
     listAvailable: "vex:models:listAvailable",
+    // Settings > Models, the Own key side: the user's own API keys, the
+    // default, and Fallback to Vex Inference. A key crosses IPC only into
+    // `ownKeysAdd`; every answer carries the last four characters at most.
+    ownKeysList: "vex:models:ownKeysList",
+    ownKeysAdd: "vex:models:ownKeysAdd",
+    ownKeysCheck: "vex:models:ownKeysCheck",
+    ownKeysMakeDefault: "vex:models:ownKeysMakeDefault",
+    ownKeysRemove: "vex:models:ownKeysRemove",
+    ownKeysSetFallback: "vex:models:ownKeysSetFallback",
+    ownKeysUse: "vex:models:ownKeysUse",
   },
 
   // Usage - last-turn + session totals from `usage_log`. Currency

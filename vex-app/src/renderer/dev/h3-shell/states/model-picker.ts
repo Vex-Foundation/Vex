@@ -1,0 +1,222 @@
+/**
+ * STATES: THE COMPOSER'S MODEL PICKER (H3-DESKTOP.md section 1.8), on the
+ * two-day chat with a catalogue of several makers:
+ *
+ *   - `picker-closed`: the edged key, the model id in mono and the chevron;
+ *   - `picker-open`: the panel on Vex Inference, the session's model
+ *     checked, its levels with the default chosen and PRICES AND LEVELS;
+ *   - `picker-levels`: the panel on a model that offers LOW to MAX, XHIGH
+ *     chosen, its default HIGH tagged;
+ *   - `picker-keys`: the panel on the default own key (OpenRouter), with an
+ *     OpenAI key standing in when it fails (Fallback's Vex Inference row
+ *     follows it, under the fold of the list), and a Groq key whose check
+ *     failed left out.
+ *
+ * Fake data only: key tails, never a key.
+ */
+
+import type { ModelOptionDto, ModelsListAvailableResult } from "@shared/schemas/models.js";
+import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import type { ReasoningCapability, ReasoningEffort } from "@shared/schemas/reasoning.js";
+import { mergeAnswers, ok, type BridgeAnswers } from "../bridge.js";
+import { isoAt, MINUTE } from "../clock.js";
+import { baseAnswers, ENV } from "../fixtures/base.js";
+import { CHATS, chatById, FUNDING_CHAT } from "../fixtures/sessions.js";
+import { twoDayChatAnswers } from "../fixtures/two-day-chat.js";
+import type { HarnessState } from "./types.js";
+
+const LEVELS: ReasoningCapability = {
+  supportedEfforts: ["low", "medium", "high", "xhigh", "max"],
+  defaultEffort: "high",
+  defaultEnabled: true,
+  mandatory: true,
+};
+
+function row(
+  providerId: string,
+  modelId: string,
+  input: string,
+  output: string,
+  over: Partial<ModelOptionDto> = {},
+): ModelOptionDto {
+  return {
+    providerId,
+    modelId,
+    displayName: modelId,
+    brand: modelId.slice(0, modelId.indexOf("/")),
+    contextLength: 200_000,
+    pricingInputPerMillion: input,
+    pricingOutputPerMillion: output,
+    reasoning: null,
+    isDefault: false,
+    ...over,
+  };
+}
+
+function catalogue(providerId: string, levelsOn: string, short: boolean): ModelsListAvailableResult {
+  const levels = (modelId: string): ReasoningCapability | null => (modelId === levelsOn ? LEVELS : null);
+  const models = [
+    row(providerId, "deepseek/deepseek-v4-flash", "0.3", "1.2", {
+      isDefault: true,
+      contextLength: 128_000,
+      reasoning: levels("deepseek/deepseek-v4-flash"),
+    }),
+    row(providerId, "anthropic/claude-sonnet-5", "3", "15", { reasoning: levels("anthropic/claude-sonnet-5") }),
+    row(providerId, "anthropic/claude-haiku-5", "0.8", "4", { reasoning: levels("anthropic/claude-haiku-5") }),
+    row(providerId, "openai/gpt-5.2", "1.75", "14", { contextLength: 400_000, reasoning: levels("openai/gpt-5.2") }),
+    row(providerId, "openai/gpt-5.2-mini", "0.25", "2", { reasoning: levels("openai/gpt-5.2-mini") }),
+    row(providerId, "google/gemini-3-pro", "1.25", "10", { contextLength: 1_000_000, reasoning: levels("google/gemini-3-pro") }),
+    row(providerId, "x-ai/grok-5", "3", "15", { reasoning: levels("x-ai/grok-5") }),
+  ];
+  // A short list leaves room for what follows it in view.
+  return { source: "catalog", models: short ? models.slice(0, 4) : models, fetchedAt: isoAt(-5 * MINUTE) };
+}
+
+const NOW = isoAt(-MINUTE);
+
+const OWN_KEYS: OwnKeysState = {
+  keys: [
+    {
+      id: "k_fixture_1",
+      provider: "openrouter",
+      model: "anthropic/claude-sonnet-5",
+      keyTail: "_QAA",
+      host: null,
+      status: "verified",
+      failureCode: null,
+      checkedAt: NOW,
+      isDefault: true,
+    },
+    {
+      id: "k_fixture_2",
+      provider: "openai",
+      model: "gpt-5.2",
+      keyTail: "8F2C",
+      host: null,
+      status: "verified",
+      failureCode: null,
+      checkedAt: NOW,
+      isDefault: false,
+    },
+    {
+      id: "k_fixture_3",
+      provider: "groq",
+      model: "openai/gpt-oss-120b",
+      keyTail: "ZK41",
+      host: null,
+      status: "failed",
+      failureCode: "provider.invalid_api_key",
+      checkedAt: NOW,
+      isDefault: false,
+    },
+  ],
+  defaultId: "k_fixture_1",
+  active: "own",
+  fallback: { on: true, model: "deepseek/deepseek-v4-flash", blocked: null },
+};
+
+interface PickerSetup {
+  readonly providerId: "vexcloud" | "openrouter";
+  /** The session's model: the one the key names and the panel checks. */
+  readonly modelId: string;
+  readonly effort?: ReasoningEffort;
+}
+
+function pickerAnswers({ providerId, modelId }: PickerSetup): BridgeAnswers {
+  const models = catalogue(providerId, modelId, providerId === "openrouter");
+  const session = models.models.find((model) => model.modelId === modelId);
+  return mergeAnswers(
+    baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
+    { sessions: { get: ({ id }) => ok(chatById(id)) } },
+    twoDayChatAnswers(),
+    {
+      models: {
+        listAvailable: () => ok(models),
+        ownKeysList: () => ok(providerId === "vexcloud" ? { ...OWN_KEYS, active: "vex" as const } : OWN_KEYS),
+      },
+      onboarding: {
+        getEnvState: () =>
+          ok({
+            ...ENV,
+            provider: { configured: true, name: providerId, modelLabel: modelId, endpointTag: null },
+          }),
+      },
+      sessions: {
+        getModel: () =>
+          ok({
+            sessionId: FUNDING_CHAT.id,
+            provider: providerId,
+            modelId,
+            source: "session" as const,
+            updatedAt: NOW,
+            supportsReasoning: (session?.reasoning ?? null) !== null,
+            reasoning: session?.reasoning ?? null,
+          }),
+      },
+    },
+  );
+}
+
+/** Two frames: React commits a press before the next one is read. */
+function settle(): Promise<void> {
+  return new Promise<void>((resolve) => {
+    requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+async function waitFor(selector: string): Promise<HTMLElement> {
+  for (let i = 0; i < 200; i += 1) {
+    const found = document.querySelector<HTMLElement>(selector);
+    if (found !== null) return found;
+    await settle();
+  }
+  throw new Error(`model picker state: ${selector} never appeared`);
+}
+
+/** Opens the panel, then picks a level when one is asked for. */
+function openPicker(effort?: ReasoningEffort): () => Promise<void> {
+  return async () => {
+    (await waitFor('[data-vex-area="composer-model-chip"]:not([disabled])')).click();
+    await waitFor('[data-vex-area="composer-model-menu"]');
+    if (effort !== undefined) (await waitFor(`[data-vex-level="${effort}"]`)).click();
+    await settle();
+  };
+}
+
+const UI = { activeSessionId: FUNDING_CHAT.id, shellRoute: { kind: "none" as const } };
+const READY = '[data-vex-area="chat-transcript"] [data-vex-day-separator]';
+
+export const pickerClosed: HarnessState = {
+  id: "picker-closed",
+  title: "Model picker: the edged key, closed",
+  answers: () => pickerAnswers({ providerId: "vexcloud", modelId: "anthropic/claude-sonnet-5" }),
+  ui: UI,
+  ready: READY,
+};
+
+export const pickerOpen: HarnessState = {
+  id: "picker-open",
+  title: "Model picker: open on Vex Inference, the session's model checked",
+  answers: () => pickerAnswers({ providerId: "vexcloud", modelId: "anthropic/claude-sonnet-5" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+export const pickerLevels: HarnessState = {
+  id: "picker-levels",
+  title: "Model picker: the levels of a model that offers LOW to MAX",
+  answers: () => pickerAnswers({ providerId: "vexcloud", modelId: "openai/gpt-5.2" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker("xhigh"),
+};
+
+export const pickerKeys: HarnessState = {
+  id: "picker-keys",
+  title: "Model picker: own keys, the default first and what stands in for it",
+  answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};

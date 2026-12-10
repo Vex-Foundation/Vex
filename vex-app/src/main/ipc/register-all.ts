@@ -47,6 +47,7 @@ import { registerMemoryInspectorHandlers } from "./memory-inspector.js";
 import { registerMessagesHandlers } from "./messages.js";
 import { registerMissionHandlers } from "./mission.js";
 import { registerModelsHandlers } from "./models.js";
+import { registerOwnKeysHandlers } from "./own-keys.js";
 import { registerOnboardingHandlers } from "./onboarding.js";
 import { registerBoardIconHandlers } from "./board-icons.js";
 import { registerBoardLiveHandlers } from "./board-live.js";
@@ -246,6 +247,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   teardowns.push(...registerApprovalsHandlers());
   teardowns.push(...registerWalletsSessionHandlers());
   teardowns.push(...registerModelsHandlers());
+  teardowns.push(...registerOwnKeysHandlers());
   teardowns.push(registerSessionsGetModelHandler());
   teardowns.push(registerChatSubmitHandler());
   teardowns.push(registerChatSteerHandler());

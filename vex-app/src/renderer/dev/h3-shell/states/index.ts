@@ -31,6 +31,8 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
+import { pickerClosed, pickerKeys, pickerLevels, pickerOpen } from "./model-picker.js";
+import { modelsAddKey, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
@@ -82,11 +84,24 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZenFolded,
   lighterZenAsk,
   lighterPnlCard,
-  // Settings > Records > Audit log (section 4.20): its rows, empty, and the
+  // Settings > Records > Audit log (section 4.21): its rows, empty, and the
   // Show filter open.
   auditLog,
   auditLogEmpty,
   auditLogShow,
+  // Settings > Models (H3-DESKTOP.md section 4.20): both sides, Add key, its
+  // provider menu open, and Fallback on.
+  modelsVex,
+  modelsKeys,
+  modelsAddKey,
+  modelsProviderSelect,
+  modelsFallback,
+  // The composer's model picker (section 1.8): closed, open, a model's
+  // levels, and own keys with what stands in for the default.
+  pickerClosed,
+  pickerOpen,
+  pickerLevels,
+  pickerKeys,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

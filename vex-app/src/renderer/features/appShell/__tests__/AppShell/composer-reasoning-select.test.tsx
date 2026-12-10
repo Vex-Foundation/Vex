@@ -21,7 +21,7 @@
  */
 
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent, waitFor } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
 import type { ModelsListAvailableResult } from "@shared/schemas/models.js";
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
@@ -74,6 +74,10 @@ vi.mock("../../../../lib/api/ask-user.js", () => ({
 }));
 vi.mock("../../../../lib/api/usage.js", () => ({
   useContextWindow: () => ({ data: undefined }),
+}));
+// The model picker reads the own keys while its panel is open on an own-key model.
+vi.mock("../../../../lib/api/own-keys.js", () => ({
+  useOwnKeys: () => ({ data: undefined }),
 }));
 vi.mock("../../../../lib/api/sessions.js", () => ({
   useSessionModel: () => ({ data: undefined }),
@@ -141,19 +145,44 @@ function modelsState(
   return { data: { ok: true, data: result } };
 }
 
+/**
+ * The levels now live in the model picker's panel (docs/design/H3-DESKTOP.md
+ * section 1.8): opens the panel through the model key when the composer
+ * offers one; a mission session's key opens Settings instead, so nothing
+ * opens there.
+ */
+function ensureOpen(): void {
+  if (document.querySelector('[data-vex-area="composer-model-menu"]') !== null) return;
+  const key = document.querySelector<HTMLButtonElement>('[data-vex-area="composer-model-chip"]');
+  if (key === null || key.disabled || key.getAttribute("aria-haspopup") !== "listbox") return;
+  fireEvent.click(key);
+}
+
+function levelGroup(): HTMLElement | null {
+  ensureOpen();
+  return screen.queryByRole("radiogroup", { name: /^Reasoning for / });
+}
+
+/** The checked level, or null when the composer offers no levels. */
 function selector(): HTMLElement | null {
-  return screen.queryByRole("combobox", { name: "Reasoning effort" });
+  return levelGroup()?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"]') ?? null;
 }
 
 function openSelector(): HTMLElement {
-  const trigger = screen.getByRole("combobox", { name: "Reasoning effort" });
-  fireEvent.click(trigger);
-  return trigger;
+  const group = levelGroup();
+  if (group === null) throw new Error("no level block");
+  return group;
 }
 
-function pick(optionLabel: string): void {
-  openSelector();
-  fireEvent.click(screen.getByRole("option", { name: optionLabel }));
+/** The levels' words in order, without the default's tag. */
+function levelWords(): string[] {
+  return within(openSelector())
+    .getAllByRole("radio")
+    .map((radio) => (radio.textContent ?? "").replace(/ Default$/, ""));
+}
+
+function pick(label: string): void {
+  fireEvent.click(within(openSelector()).getByRole("radio", { name: new RegExp(`^${label}( Default)?$`) }));
 }
 
 async function submitText(text: string): Promise<void> {
@@ -207,7 +236,7 @@ describe("SessionComposer reasoning selector - mount gate", () => {
     expect("reasoningEffort" in input).toBe(false);
   });
 
-  it("stays hidden when reasoning is null, and while the query is unresolved a quiet placeholder fills the slot instead", () => {
+  it("stays hidden when reasoning is null, and while the query is unresolved the model cell stands empty", () => {
     // Resolved, but the model has no reasoning capability.
     mockUseAvailableModels.mockReturnValue(modelsState(null));
     const first = render(
@@ -216,17 +245,14 @@ describe("SessionComposer reasoning selector - mount gate", () => {
     expect(selector()).toBeNull();
     first.unmount();
 
-    // Unresolved query (loading/error) — no data at all. The real selector
-    // still never mounts, but the INERT placeholder does (E3 welcome
-    // pending slot — applies to any agent-stage composer, not only welcome).
+    // Unresolved query (loading/error), no data at all: no model to pick
+    // and no levels; the model cell keeps its box (section 1.8).
     mockUseAvailableModels.mockReturnValue({ data: undefined });
     const { container } = render(
       <SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />,
     );
     expect(selector()).toBeNull();
-    expect(
-      container.querySelector("[data-vex-reasoning-placeholder]"),
-    ).not.toBeNull();
+    expect(container.querySelector('[data-vex-area="composer-model-cell"]')).not.toBeNull();
   });
 
   it("welcome stage counts as agent: shows the selector with the DEFAULT selection when capability data exists", () => {
@@ -258,10 +284,7 @@ describe("SessionComposer reasoning selector - options", () => {
       ),
     );
     render(<SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />);
-    openSelector();
-    expect(
-      screen.getAllByRole("option").map((o) => o.textContent),
-    ).toEqual(["High", "Medium", "Low", "Off"]);
+    expect(levelWords()).toEqual(["High", "Medium", "Low", "Off"]);
   });
 
   it("shows no Off for a mandatory capability (final set has no none)", () => {
@@ -271,11 +294,8 @@ describe("SessionComposer reasoning selector - options", () => {
       ),
     );
     render(<SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />);
-    openSelector();
-    expect(
-      screen.getAllByRole("option").map((o) => o.textContent),
-    ).toEqual(["Max", "High"]);
-    expect(screen.queryByRole("option", { name: "Off" })).toBeNull();
+    expect(levelWords()).toEqual(["Max", "High"]);
+    expect(within(openSelector()).queryByRole("radio", { name: /^Off/ })).toBeNull();
   });
 });
 
@@ -420,26 +440,17 @@ describe("SessionComposer reasoning selector - retry preserves the ridden effort
   });
 });
 
-describe("SessionComposer reasoning selector - a11y (SelectMenu contract)", () => {
-  it("is a combobox that toggles aria-expanded and lists options with aria-selected", () => {
+describe("SessionComposer reasoning selector - a11y (the picker's level block)", () => {
+  it("the model key toggles aria-expanded; the levels are a named radio group with the effective level checked", () => {
     render(<SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />);
-    const trigger = screen.getByRole("combobox", { name: "Reasoning effort" });
-    expect(trigger.getAttribute("aria-haspopup")).toBe("listbox");
-    expect(trigger.getAttribute("aria-expanded")).toBe("false");
-
-    fireEvent.click(trigger);
-    expect(trigger.getAttribute("aria-expanded")).toBe("true");
-    expect(
-      screen.getByRole("listbox", { name: "Reasoning effort" }),
-    ).toBeTruthy();
-    // Effective selection ("Medium") is the aria-selected option.
-    expect(
-      screen
-        .getByRole("option", { name: "Medium" })
-        .getAttribute("aria-selected"),
-    ).toBe("true");
-    expect(
-      screen.getByRole("option", { name: "Off" }).getAttribute("aria-selected"),
-    ).toBe("false");
+    const key = screen.getByRole("button", { name: /^Model: anthropic\/claude-sonnet-4/ });
+    expect(key.getAttribute("aria-haspopup")).toBe("listbox");
+    expect(key.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(key);
+    expect(key.getAttribute("aria-expanded")).toBe("true");
+    const group = screen.getByRole("radiogroup", { name: "Reasoning for anthropic/claude-sonnet-4" });
+    // Effective selection ("Medium", the preselect and so the default) is checked.
+    expect(within(group).getByRole("radio", { name: "Medium Default" }).getAttribute("aria-checked")).toBe("true");
+    expect(within(group).getByRole("radio", { name: "Off" }).getAttribute("aria-checked")).toBe("false");
   });
 });

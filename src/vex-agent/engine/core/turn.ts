@@ -314,8 +314,13 @@ export async function executeTurn(
       // `null` is an UNKNOWN cost (an unpriced model), stored as NULL and
       // counted apart from the priced total; it is never coerced to 0.
       cost: cost.totalCost,
-      provider: config.provider,
-      model: config.model,
+      // The backend and model that ANSWERED: a turn the key failover moved to
+      // another key or to Vex Inference is recorded under that one, never
+      // under the default it set out to use (`inference/key-failover.ts`).
+      // For every other turn `pricingConfig` names the same provider and
+      // model as `config`.
+      provider: pricingConfig.provider,
+      model: pricingConfig.model,
       currency: cost.currency,
       // NET cache savings (read − write surcharge; negative possible) +
       // cache-write tokens — persisted at log time (D-SAVINGS).

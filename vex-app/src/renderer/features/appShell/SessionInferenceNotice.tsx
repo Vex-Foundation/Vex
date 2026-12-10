@@ -14,13 +14,17 @@
  * other inference backend, so the turn ran on the default model (F06); the
  * next step is the composer's model menu.
  *
+ * `own_key_fallback`: the default key refused this turn in a way that charged
+ * nothing, so another of the user's keys (or Vex Inference, with Fallback on)
+ * answered it; the next step is Settings > Models.
+ *
  * `balance`: the VEX balance covered no more, so a long answer may stop
  * early; the next step is to top up. `model_limit`: the request asked above
  * what the model takes at this effort; nothing to do.
  */
 
 import type { JSX } from "react";
-import type { InferenceNoticeEvent } from "@shared/schemas/inference-notice.js";
+import type { InferenceNoticeEvent, OWN_KEY_FALLBACK_REASONS } from "@shared/schemas/inference-notice.js";
 import { Button } from "../../components/ui/button.js";
 import { StateWord } from "../../components/ui/state-word.js";
 import { useInferenceNoticeStore } from "../../stores/inferenceNoticeStore.js";
@@ -30,6 +34,8 @@ import { formatVexExact } from "@shared/vex-cloud-money.js";
 import { PROVIDER_DISPLAY_NAME } from "../../components/common/ProviderMark.js";
 import { modelDisplayName } from "./SessionComposer/model-display-name.js";
 
+type OwnKeyFallbackReason = (typeof OWN_KEY_FALLBACK_REASONS)[number];
+
 interface NoticeCopy {
   readonly word: string;
   readonly sentence: JSX.Element;
@@ -37,7 +43,32 @@ interface NoticeCopy {
   readonly marker: string;
 }
 
+/** Why the default key could not serve the turn, as the notice says it. */
+const OWN_KEY_FALLBACK_WHY: Readonly<Record<OwnKeyFallbackReason, string>> = {
+  key_refused: "was refused",
+  no_credit: "has no credit left",
+  rate_limited: "is rate limited",
+  unavailable: "found its provider unavailable",
+  unreachable: "could not reach its provider",
+};
+
 function noticeCopy(notice: InferenceNoticeEvent): NoticeCopy {
+  if (notice.kind === "own_key_fallback") {
+    const toVex = notice.servedProvider === "vexcloud";
+    return {
+      word: toVex ? "Answered by Vex Inference" : "Answered by another key",
+      marker: "own_key_fallback",
+      concerned: true,
+      sentence: (
+        <>
+          Your default key {OWN_KEY_FALLBACK_WHY[notice.reason]}, so nothing was charged there. This turn ran on{" "}
+          <span className="vex-num">{modelDisplayName(notice.servedModel)}</span> with{" "}
+          {toVex ? "Vex Inference, paid from your VEX balance" : notice.servedProviderName.replace(/^Your /, "your ")}.
+          Check your keys in Settings, Models.
+        </>
+      ),
+    };
+  }
   if (notice.kind === "session_model_fallback") {
     return {
       word: "Ran on your default model",
@@ -139,7 +170,9 @@ export function SessionInferenceNotice({ sessionId }: { readonly sessionId: stri
               ? "Dismiss the withdrawal notice"
               : notice.kind === "session_model_fallback"
                 ? "Dismiss the model notice"
-                : "Dismiss the answer limit notice"
+                : notice.kind === "own_key_fallback"
+                  ? "Dismiss the key fallback notice"
+                  : "Dismiss the answer limit notice"
         }
       >
         Dismiss

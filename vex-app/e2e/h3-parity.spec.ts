@@ -121,11 +121,24 @@ const STATES = [
   "lighter-zen-ask",
   // A position's PnL card over the desk, opened from its row's key.
   "lighter-pnl-card",
-  // Settings > Records > Audit log (section 4.20): a week of rows, a new
+  // Settings > Records > Audit log (section 4.21): a week of rows, a new
   // install's empty log, and the Show filter open over the rows.
   "audit-log",
   "audit-log-empty",
   "audit-log-show",
+  // Settings > Models (section 4.20): the Vex Inference side, the Own key
+  // side, Add key, its provider menu open, and Fallback on.
+  "models-vex",
+  "models-keys",
+  "models-add-key",
+  "models-provider-select",
+  "models-fallback",
+  // The composer's model picker (section 1.8): closed, open on Vex
+  // Inference, a model's levels, and own keys.
+  "picker-closed",
+  "picker-open",
+  "picker-levels",
+  "picker-keys",
 ] as const;
 
 /**
