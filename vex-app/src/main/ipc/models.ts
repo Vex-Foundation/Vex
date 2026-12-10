@@ -123,12 +123,12 @@ async function buildOpenAICompatibleResult(
   };
   if (endpoint === null) return { source: "global_default", models: [first], fetchedAt: null };
   try {
-    const { loadOpenAICompatibleModelCatalog } = await import(
+    const { isPickableEndpointRow, loadOpenAICompatibleModelCatalog } = await import(
       "../onboarding/openai-compatible-model-catalog.js"
     );
     const catalog = await loadOpenAICompatibleModelCatalog({ ...endpoint, signal });
     const others: ModelOptionDto[] = catalog.models
-      .filter((row) => row.modelId !== model && row.contextLength !== null && row.toolSupport === "supported")
+      .filter((row) => row.modelId !== model && isPickableEndpointRow(row))
       .map((row) => ({
         providerId: "openai-compatible",
         modelId: row.modelId,
