@@ -195,6 +195,8 @@ export const walletsKeys = {
 export const modelsKeys = {
   all: ["models"] as const,
   available: () => ["models", "available"] as const,
+  /** Settings > Models: the user's own keys (a view, never a key). */
+  ownKeys: () => ["models", "ownKeys"] as const,
 };
 
 export const sessionModelKeys = {
