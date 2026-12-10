@@ -25,6 +25,7 @@ import { withTransaction } from "@vex-agent/db/client.js";
 import * as missionsRepo from "@vex-agent/db/repos/missions.js";
 import type { MissionModelChoice } from "../types.js";
 import { normalizeMissionModel } from "./model-choice.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 export interface SetMissionModelInput {
   readonly sessionId: string;
@@ -68,6 +69,19 @@ export async function setMissionModel(input: SetMissionModelInput): Promise<SetM
     const acceptanceCleared = mission.acceptedContractHash !== null;
     if (acceptanceCleared) {
       await missionsRepo.clearAcceptance(client, input.missionId);
+      // In this transaction (savepoint: never fails it).
+      await recordAuditEvent(
+        {
+          entityType: "mission",
+          entityId: input.missionId,
+          action: "revoked",
+          from: "accepted",
+          to: "draft",
+          actor: "user",
+          details: { reason: "model_changed" },
+        },
+        { tx: client },
+      );
     }
 
     return { outcome: "updated", model, acceptanceCleared };

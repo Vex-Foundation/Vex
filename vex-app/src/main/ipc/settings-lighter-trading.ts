@@ -45,6 +45,27 @@ import { ensureEngineDbUrl } from "../database/engine-db-readiness.js";
 import { log } from "../logger/index.js";
 import { cancelledError, isAbortError } from "./cancel-helpers.js";
 import { registerHandler } from "./register-handler.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
+
+/**
+ * Record a leverage change Lighter confirmed, after the fact; any other
+ * outcome records nothing. Returns the result untouched.
+ */
+function auditLeverage(result: ApplyLighterLeverageResult): ApplyLighterLeverageResult {
+  if (result.status === "completed") {
+    recordAuditAfterCommit({
+      entityType: "leverage",
+      entityId: result.intentId,
+      action: "changed",
+      actor: "user",
+      details: {
+        venue: "lighter",
+        ...(result.observed === null ? {} : { value: `${result.observed.leverageDisplay}x` }),
+      },
+    });
+  }
+  return result;
+}
 
 export function registerLighterTradingSettingsHandlers(): Array<() => void> {
   return [
@@ -97,6 +118,17 @@ export function registerLighterTradingSettingsHandlers(): Array<() => void> {
             "@vex-agent/db/repos/lighter-trading-limits.js"
           );
           const row = await writeLighterTradingLimits(input);
+          recordAuditAfterCommit({
+            entityType: "trading_limits",
+            entityId: `lighter:${row.environment}`,
+            action: "changed",
+            actor: "user",
+            details: {
+              venue: "lighter",
+              network: row.environment,
+              value: `${String(row.agentCapitalSharePercent)}%`,
+            },
+          });
           return ok({
             environment: row.environment,
             walletAddress: input.walletAddress,
@@ -160,7 +192,7 @@ export function registerLighterTradingSettingsHandlers(): Array<() => void> {
           // executor's authority checks, which refuse BEFORE the reservation
           // and BEFORE submission. It can never cancel a transaction already
           // sent; that is what reconcile is for.
-          return ok(await confirmLighterLeverage(input, ctx.signal));
+          return ok(auditLeverage(await confirmLighterLeverage(input, ctx.signal)));
         } catch (cause) {
           return err(failure("confirmLighterLeverage", cause, ctx.requestId));
         }
@@ -194,7 +226,7 @@ export function registerLighterTradingSettingsHandlers(): Array<() => void> {
         if (!dbUrlOutcome.ok) return dbUrlOutcome;
         try {
           const { reconcileLighterLeverage } = await import("../lighter/leverage-execution.js");
-          return ok(await reconcileLighterLeverage(input));
+          return ok(auditLeverage(await reconcileLighterLeverage(input)));
         } catch (cause) {
           return err(failure("reconcileLighterLeverage", cause, ctx.requestId));
         }

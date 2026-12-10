@@ -57,6 +57,7 @@ import {
   computeContractHash,
 } from "./contract-hash.js";
 import { extractLegacyHyperliquidRiskV2, missionToDraft } from "./mapper.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 export interface RenewMissionInput {
   readonly sessionId: string;
@@ -217,6 +218,19 @@ export async function renewMission(
     // 'draft' forever (issue #41) — no model patch is coming to promote it.
     // Same tx client: the promotion commits atomically with the clone.
     await reconcileDraftReadiness(newId, client);
+
+    // The audit log, in this transaction (savepoint: never fails it). The
+    // renewed draft runs only after its own acceptance, recorded then.
+    await recordAuditEvent(
+      {
+        entityType: "mission",
+        entityId: source.id,
+        action: "renewed",
+        actor: "user",
+        ...(source.title === null ? {} : { details: { name: source.title } }),
+      },
+      { tx: client },
+    );
 
     return {
       outcome: "renewed",

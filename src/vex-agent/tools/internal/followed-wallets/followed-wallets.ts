@@ -60,6 +60,6 @@ export async function handleFollowedWallets(
     });
     return result.ok ? ok({ wallet: result.wallet }) : fail(refusalText(result));
   }
-  const removed = await unfollowWallet({ chain: args.chain, address: args.address });
+  const removed = await unfollowWallet({ chain: args.chain, address: args.address, origin: "chat" });
   return removed.ok ? ok({ walletId: removed.wallet.id }) : fail(refusalText(removed));
 }

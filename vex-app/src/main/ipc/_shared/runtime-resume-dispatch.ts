@@ -23,6 +23,7 @@ import { randomUUID } from "node:crypto";
 import { ok, err, type Result } from "@shared/ipc/result.js";
 import { getActiveRunForSession } from "../../database/mission-runs-db.js";
 import { log } from "../../logger/index.js";
+import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
 import { controlFailedError } from "../runtime/_errors.js";
 import { ensureEngineDbUrl } from "../../database/engine-db-readiness.js";
 import { emitControlStateAfterChange } from "../runtime/_emit-control-state.js";
@@ -167,6 +168,13 @@ export async function runResumeDispatch(
       return ok({ outcome: "blocked_error", reason: "status_changed" });
     }
     await markObserved(auditRequest.id);
+    recordAuditAfterCommit({
+      entityType: "mission",
+      entityId: runId,
+      action: "resumed",
+      ...(status === null ? {} : { from: status, to: "running" }),
+      actor: "user",
+    });
     const ownerId = claim.lease.ownerId;
     const { createLeaseHandle } = await import(
       "@vex-agent/engine/runtime/lease-handle.js"

@@ -91,12 +91,13 @@ describe("superboardRegisterStatus", () => {
 });
 
 describe("the Settings nav", () => {
-  it("has four groups in the design's order, App first", () => {
+  it("has five groups in the design's order, App first and Records last", () => {
     expect(SETTINGS_NAV.map((group) => group.name)).toEqual([
       "App",
       "Security and wallets",
       "The agent",
       "Connections",
+      "Records",
     ]);
   });
 
@@ -106,6 +107,7 @@ describe("the Settings nav", () => {
       ["vault", "wallets", "apiKeys"],
       ["profile", "inference", "memory", "tuning", "localRuntime"],
       ["superboardKey", "userMcp", "lighterPoints"],
+      ["auditLog"],
     ]);
     // Flattened, the sections keep the order the registry declares.
     expect(SETTINGS_NAV.flatMap((group) => group.items.map((item) => item.id)).slice(1)).toEqual(
@@ -136,6 +138,7 @@ describe("the Settings nav", () => {
         "Lighter",
         "Robinhood Chain points, and the trading setup the agent reads: capital share and leverage per market",
       ],
+      ["auditLog", "Audit log", "Every change to your wallets, keys, permissions and missions"],
     ]);
   });
 

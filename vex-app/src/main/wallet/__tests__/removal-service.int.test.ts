@@ -25,7 +25,7 @@ import { createSession } from "@vex-agent/db/repos/sessions.js";
 const password = "Disposable-wallet-password-2026";
 beforeEach(async () => {
   const tables = await query<{ tablename: string }>(`SELECT tablename FROM pg_tables
-    WHERE schemaname = 'public' AND tablename NOT IN ('schema_version','lighter_schema_marker')`);
+    WHERE schemaname = 'public' AND tablename NOT IN ('schema_version','lighter_schema_marker','audit_events')`);
   await execute(`TRUNCATE TABLE ${tables.map((table) => `"${table.tablename}"`).join(", ")} RESTART IDENTITY CASCADE`);
   rmSync(isolated.dir, { recursive: true, force: true });
 });

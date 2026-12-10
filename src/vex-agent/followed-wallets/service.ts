@@ -19,6 +19,7 @@ import {
   resolveWatchChain,
 } from "../engine/wake/watch/token-price/chain-domain.js";
 import * as walletRepo from "../db/repos/followed-wallets.js";
+import { recordAuditEvent, type AuditEvent } from "../db/repos/audit-events.js";
 import type { FollowedWalletOrigin, FollowedWalletRow, WalletActivityRow } from "../db/repos/followed-wallets.js";
 import { listFollowableChains, type FollowableChains } from "./chains.js";
 
@@ -69,12 +70,36 @@ export interface FollowedWalletServiceDeps {
     | "acknowledgeActivity"
   >;
   readonly listFollowableChains: () => FollowableChains;
+  /** The audit log's writer (never throws); absent, nothing is recorded. */
+  readonly recordAudit?: (event: AuditEvent) => Promise<unknown>;
 }
 
 const DEFAULT_DEPS: FollowedWalletServiceDeps = {
   repo: walletRepo,
   listFollowableChains,
+  recordAudit: (event) => recordAuditEvent(event),
 };
+
+/** The audit row for a follow or an unfollow, after its write committed. */
+async function auditFollow(
+  deps: FollowedWalletServiceDeps,
+  wallet: FollowedWalletRow,
+  action: "added" | "removed",
+  origin: FollowedWalletOrigin,
+): Promise<void> {
+  await deps.recordAudit?.({
+    entityType: "followed_wallet",
+    entityId: wallet.id,
+    action,
+    // The chat tool is the agent; the Watchlist page is the person.
+    actor: origin === "chat" ? "agent" : "user",
+    details: {
+      chain: wallet.chain,
+      address: wallet.address,
+      ...(wallet.label === null ? {} : { name: wallet.label }),
+    },
+  });
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -190,17 +215,24 @@ export async function followWallet(
     { ...wallet, label, origin: input.origin, sessionId: input.sessionId ?? null },
     WALLET_LIMIT,
   );
-  if (result.ok) return { ok: true, wallet: result.wallet };
+  if (result.ok) {
+    await auditFollow(deps, result.wallet, "added", input.origin);
+    return { ok: true, wallet: result.wallet };
+  }
   if (result.reason === "already_followed") {
     return refuse("already_followed", `That wallet is already followed on ${wallet.chain}.`);
   }
   return refuse("wallet_limit", `At most ${WALLET_LIMIT} wallets can be followed. Unfollow one first.`);
 }
 
-/** Which wallet to stop following: by id, or by chain and address. */
-export type UnfollowWalletInput =
+/**
+ * Which wallet to stop following: by id, or by chain and address. `origin`
+ * says who asked (for the audit log): the chat tool, or the page (default).
+ */
+export type UnfollowWalletInput = (
   | { readonly id: string }
-  | { readonly chain: string; readonly address: string };
+  | { readonly chain: string; readonly address: string }
+) & { readonly origin?: FollowedWalletOrigin };
 
 export type UnfollowWalletOutcome =
   | { readonly ok: true; readonly wallet: FollowedWalletRow }
@@ -227,7 +259,9 @@ export async function unfollowWallet(
     id = found.id;
   }
   const removed = await deps.repo.unfollowWallet(id);
-  return removed === null ? refuse("not_found", NOT_FOLLOWED) : { ok: true, wallet: removed };
+  if (removed === null) return refuse("not_found", NOT_FOLLOWED);
+  await auditFollow(deps, removed, "removed", input.origin ?? "app");
+  return { ok: true, wallet: removed };
 }
 
 /** Mark notices seen. Unknown ids are skipped. Returns how many changed. */

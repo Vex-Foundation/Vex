@@ -167,6 +167,8 @@ describe("result barrel surface", () => {
       "askUser",
       // Followed wallets: a routing label only; refusals are values in the DTO.
       "followedWallets",
+      // The audit log: a read-only routing label.
+      "auditLog",
       "studio",
       "images",
       // The user's own wallpaper: a preference with a byte store behind it,

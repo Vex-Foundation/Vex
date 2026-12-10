@@ -98,6 +98,10 @@ export default defineConfig({
       // The member's own profile picture (190): one row at most, the type and
       // size CHECKs, and the repo's store, replace, read back and clear.
       "src/__tests__/integration/migrations/190-user-profile-picture.int.test.ts",
+      // The audit log (191): append-only by trigger (UPDATE, DELETE and
+      // TRUNCATE refused), every CHECK, and the writer's savepoint that never
+      // fails the change it records.
+      "src/__tests__/integration/migrations/191-audit-events.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // The wallet activity tick: a silent first read, one notice per count,

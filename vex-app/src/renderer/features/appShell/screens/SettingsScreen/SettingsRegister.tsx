@@ -55,7 +55,8 @@ export function SettingsRegister({
             </div>
             {group.items.map((item) => {
               const status =
-                item.id === "preferences"
+                // Preferences and the audit log have no state to name.
+                item.id === "preferences" || item.id === "auditLog"
                   ? null
                   : settingsSectionStatus(item.id, env, superboard, runtimeStatus, userMcp, profile);
               return (

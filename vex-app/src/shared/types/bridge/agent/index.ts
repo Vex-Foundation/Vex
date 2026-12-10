@@ -33,6 +33,7 @@ import type { ImagesBridge } from "./images.js";
 import type { AlertsBridge } from "./alerts.js";
 import type { AskUserBridge } from "./ask-user.js";
 import type { FollowedWalletsBridge } from "./followed-wallets.js";
+import type { AuditLogBridge } from "./audit-log.js";
 import type { PortfolioBridge } from "./portfolio.js";
 import type { ProjectsBridge } from "./projects.js";
 import type { RuntimeBridge } from "./runtime.js";
@@ -88,6 +89,8 @@ export interface VexAgentBridge {
   readonly alerts: AlertsBridge;
   /** Followed wallets: addresses the user follows for a notice when they transact; never signs or sends. */
   readonly followedWallets: FollowedWalletsBridge;
+  /** Settings > Records > Audit log: the user's record of changes; read-only, never the agent's. */
+  readonly auditLog: AuditLogBridge;
   /**
    * The questions the agent asked mid-turn: list them, answer or skip. Answers
    * are checked against the stored row in main; never an approval.

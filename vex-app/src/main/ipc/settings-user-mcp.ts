@@ -40,6 +40,7 @@ import {
 import { whenEngineDbReady } from "../database/engine-db-readiness.js";
 import { deleteUserMcpToken, UserMcpTokenLockedError, writeUserMcpToken } from "../secrets/user-mcp-token.js";
 import { log } from "../logger/index.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { registerHandler, type HandlerContext } from "./register-handler.js";
 
 const REFUSAL_COPY: Readonly<Record<string, string>> = {
@@ -143,6 +144,34 @@ async function withDb(
   }
 }
 
+/**
+ * The audit row for a tool the user turned on or off (or let run without
+ * asking), after its write committed, named by its server and remote name.
+ * Never rejects, so the handler does not wait for it.
+ */
+async function auditToolChange(
+  toolId: string,
+  action: "enabled" | "disabled" | "changed",
+  move?: { readonly from: string; readonly to: string },
+): Promise<void> {
+  // A failed name read records the change without the names: it never
+  // fails the change itself.
+  const entries = await listServersWithTools().catch(() => []);
+  const entry = entries.find(({ tools }) => tools.some((tool) => tool.id === toolId));
+  const tool = entry?.tools.find((candidate) => candidate.id === toolId);
+  recordAuditAfterCommit({
+    entityType: "mcp_tool",
+    entityId: toolId,
+    action,
+    ...(move ?? {}),
+    actor: "user",
+    details: {
+      ...(entry === undefined ? {} : { name: entry.server.name }),
+      ...(tool === undefined ? {} : { tool: tool.remoteName }),
+    },
+  });
+}
+
 export function registerUserMcpSettingsHandlers(): Array<() => void> {
   return [
     registerHandler({
@@ -164,6 +193,9 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
             { writeToken: (id, token) => writeUserMcpToken(id, token), deleteToken: (id) => deleteUserMcpToken(id) },
           );
           if (!outcome.ok) return refusal(ctx, outcome.reason);
+          // The server's name only: its endpoint may carry a credential.
+          recordAuditAfterCommit({ entityType: "mcp_server", entityId: outcome.serverId, action: "added", actor: "user",
+            details: { name: input.name } });
           log.info(
             `[ipc:vex:settings:addUserMcpServer] added tools=${outcome.tools} unsupported=${outcome.unsupported} correlationId=${ctx.requestId}`,
           );
@@ -190,6 +222,8 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
             }
           }
           await removeServer(serverId);
+          recordAuditAfterCommit({ entityType: "mcp_server", entityId: serverId, action: "removed", actor: "user",
+            details: { name: server.name } });
           return null;
         }),
     }),
@@ -219,7 +253,9 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
       handle: ({ toolId, enabled }, ctx) =>
         withDb(ctx, "setUserMcpToolEnabled", async () => {
           const outcome = await setToolEnabled(toolId, enabled);
-          return outcome.ok ? null : refusal(ctx, outcome.reason);
+          if (!outcome.ok) return refusal(ctx, outcome.reason);
+          void auditToolChange(toolId, enabled ? "enabled" : "disabled");
+          return null;
         }),
     }),
     registerHandler({
@@ -230,7 +266,9 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
       handle: ({ toolId, autoRun }, ctx) =>
         withDb(ctx, "setUserMcpToolAutoRun", async () => {
           const outcome = await setToolAutoRun(toolId, autoRun);
-          return outcome.ok ? null : refusal(ctx, outcome.reason);
+          if (!outcome.ok) return refusal(ctx, outcome.reason);
+          void auditToolChange(toolId, "changed", autoRun ? { from: "ask_first", to: "run_without_asking" } : { from: "run_without_asking", to: "ask_first" });
+          return null;
         }),
     }),
     registerHandler({

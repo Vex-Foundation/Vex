@@ -6,7 +6,7 @@
  * Pins:
  *   - `shellRoute = { kind: "settings", section: null }` mounts the page
  *     through ShellScreens as a titled modal dialog ("Settings") with ONE nav:
- *     four groups (App, Security and wallets, The agent, Connections), eight
+ *     five groups (App, Security and wallets, The agent, Connections, Records), eight
  *     sections and Preferences (ONE Inference row; the separate Vex Inference row is gone), the
  *     page landing on Preferences,
  *   - status WORDS derive from envState (success / neutral / warning
@@ -297,7 +297,7 @@ function navRow(id: string): HTMLElement {
 }
 
 describe("SettingsScreen", () => {
-  it("mounts through ShellScreens as the Settings dialog with one nav of four groups and healthy status words", async () => {
+  it("mounts through ShellScreens as the Settings dialog with one nav of five groups and healthy status words", async () => {
     render(<ShellScreens />);
     openSettings();
 
@@ -308,7 +308,7 @@ describe("SettingsScreen", () => {
       within(nav)
         .getAllByRole("group")
         .map((group) => group.firstElementChild?.textContent),
-    ).toEqual(["App", "Security and wallets", "The agent", "Connections"]);
+    ).toEqual(["App", "Security and wallets", "The agent", "Connections", "Records"]);
     for (const name of [
       "Preferences",
       "Vault",
@@ -348,14 +348,15 @@ describe("SettingsScreen", () => {
       "superboardKey",
       "userMcp",
       "lighterPoints",
+      "auditLog",
     ]);
     // No numerals: a line icon per row (decorative), and a fill swatch beside
-    // every status word except Preferences, which has none.
+    // every status word except Preferences and the audit log, which have none.
     rows.forEach((row) => {
       expect(row.querySelector(".vex-reg__num")).toBeNull();
       expect(row.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       const swatch = row.querySelector(".vex-set__word .vex-swatch");
-      if (row.getAttribute("data-vex-settings-row") === "preferences") {
+      if (["preferences", "auditLog"].includes(row.getAttribute("data-vex-settings-row") ?? "")) {
         expect(swatch).toBeNull();
         return;
       }
@@ -389,7 +390,7 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-vex-settings-preferences]")).not.toBeNull(),
     );
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
     expect(screen.queryByRole("region", { name: "Chain endpoints" })).toBeNull();
   });
 
@@ -625,7 +626,7 @@ describe("SettingsScreen", () => {
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
       "preferences", "vault", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
-      "superboardKey", "userMcp", "lighterPoints",
+      "superboardKey", "userMcp", "lighterPoints", "auditLog",
     ]);
     const localRuntime = rows.find(
       (row) => row.getAttribute("data-vex-settings-row") === "localRuntime",
@@ -644,7 +645,7 @@ describe("SettingsScreen", () => {
     await screen.findByRole("region", { name: "Settings" });
     expect(screen.queryByText("Local runtime (stub)")).toBeNull();
     // Preferences and the ten sections every runtime lists.
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
     expect(document.querySelector('[data-vex-settings-row="localRuntime"]')).toBeNull();
   });
 });

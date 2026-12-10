@@ -17,6 +17,7 @@
 
 import type pg from "pg";
 import { queryOneWith, queryWith, getPool, withTransaction, type Executor } from "../client.js";
+import { recordAuditEvent } from "./audit-events.js";
 
 // ── Settings ─────────────────────────────────────────────────────────────
 
@@ -312,6 +313,23 @@ export async function expireRules(now: Date, db: Executor = getPool()): Promise<
       WHERE status IN ('active', 'paused') AND expires_at <= $1 RETURNING rule_id`,
     [now],
   );
+  // The audit log. On the pool the statement has committed, so the record is
+  // not awaited (the poller never waits on it); inside a caller's
+  // transaction it joins that transaction. A replay is a no-op.
+  const inCallerTx = db !== getPool();
+  for (const { rule_id: ruleId } of rows) {
+    const recorded = recordAuditEvent(
+      {
+        entityType: "auto_top_up_rule",
+        entityId: ruleId,
+        action: "expired",
+        actor: { service: "vex_inference" },
+        idempotencyKey: `auto_top_up_rule:${ruleId}:expired`,
+      },
+      inCallerTx ? { tx: db } : {},
+    );
+    if (inCallerTx) await recorded;
+  }
   return rows.length;
 }
 

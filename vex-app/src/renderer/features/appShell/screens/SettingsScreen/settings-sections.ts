@@ -1,6 +1,6 @@
 /**
- * Settings nav data (docs/design/R3-MINIMAL.md section 9.6): the four groups
- * (App, Security and wallets, The agent, Connections), the section rows (id,
+ * Settings nav data (docs/design/R3-MINIMAL.md section 9.6): the five groups
+ * (App, Security and wallets, The agent, Connections, Records), the section rows (id,
  * hosted wizard step, copy, line icon) and the pure status-word derivation the
  * nav renders. Status words derive from the same `useEnvState()` payload the
  * retired review cards read.
@@ -15,6 +15,7 @@ import type { WizardStepId } from "@shared/schemas/wizard.js";
 import type { LineIconName } from "../../../../components/icons/line/index.js";
 import type { SwatchState } from "../../../../components/ui/swatch.js";
 import type { SettingsSection } from "../../../../stores/uiStore.js";
+import { AUDIT_LOG_HINT, AUDIT_LOG_LEAD, AUDIT_LOG_TITLE } from "./audit-log-copy.js";
 import {
   LIGHTER_SECTION_HINT,
   LIGHTER_SECTION_NAME,
@@ -30,7 +31,8 @@ export type SettingsGroupName =
   | "App"
   | "Security and wallets"
   | "The agent"
-  | "Connections";
+  | "Connections"
+  | "Records";
 
 export interface SectionMeta {
   readonly id: SettingsSection;
@@ -139,6 +141,14 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     name: LIGHTER_SECTION_NAME,
     hint: LIGHTER_SECTION_HINT,
   },
+  {
+    id: "auditLog",
+    group: "Records",
+    icon: "activity",
+    name: AUDIT_LOG_TITLE,
+    hint: AUDIT_LOG_HINT,
+    lead: AUDIT_LOG_LEAD,
+  },
 ];
 
 /** The rows this install lists: the native-only ones only on the native runtime. */
@@ -164,10 +174,11 @@ const GROUP_ORDER: ReadonlyArray<Exclude<SettingsGroupName, "App">> = [
   "Security and wallets",
   "The agent",
   "Connections",
+  "Records",
 ];
 
 /**
- * The four groups with their rows, in the order the nav draws them. The
+ * The five groups with their rows, in the order the nav draws them. The
  * native-only rows are listed only on the native runtime.
  */
 export function settingsNav(native: boolean): ReadonlyArray<SettingsNavGroup> {
@@ -284,6 +295,8 @@ export function settingsSectionStatus(
   if (section === "superboardKey") return superboardRegisterStatus(superboard);
   if (section === "userMcp") return userMcpRegisterStatus(userMcp);
   if (section === "localRuntime") return localRuntimeRegisterStatus(runtime);
+  // The log has no state to name: it only grows. The nav draws no word for it.
+  if (section === "auditLog") return { word: "-", tone: "neutral" };
   if (env === null) return { word: "-", tone: "neutral" };
   switch (section) {
     case "vault":

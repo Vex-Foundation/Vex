@@ -52,6 +52,7 @@ import { UserMcpSection } from "./UserMcpSection.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
 import type { UserProfile } from "@shared/schemas/user-profile.js";
 import { ProfileSection } from "./ProfileSection.js";
+import { AuditLogSection } from "./AuditLogSection.js";
 
 export function SettingsSectionView({
   meta,
@@ -92,7 +93,7 @@ export function SettingsSectionView({
     >
       {meta.id === "localRuntime" ? (
         <LocalRuntimeHead meta={meta} />
-      ) : meta.stepId === undefined ? (
+      ) : meta.id === "auditLog" ? null /* draws its own head, with the Show filter */ : meta.stepId === undefined ? (
         <SettingsHead
           title={meta.name}
           status={settingsSectionStatus(
@@ -135,6 +136,8 @@ function renderSectionContent(
       return <LighterSection />;
     case "localRuntime":
       return <LocalRuntimeSection />;
+    case "auditLog":
+      return <AuditLogSection />;
   }
   switch (meta.stepId) {
     case undefined:
