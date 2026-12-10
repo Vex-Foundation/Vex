@@ -19,10 +19,14 @@
 import { appendMultipleToDotenvFile } from "@vex-lib/dotenv.js";
 import { err, ok, type Result } from "@shared/ipc/result.js";
 import {
+  MODEL_CONTEXT_WINDOW_MAX,
+  MODEL_CONTEXT_WINDOW_MIN,
+  NATIVE_PROVIDER_KEY_NAMES,
   OPENAI_COMPATIBLE_KEY_NAMES,
   PROVIDER_ENDPOINT_TAG_ENV_KEY,
   PROVIDER_PERSIST_CANONICAL_ORDER,
   checkOpenAICompatibleBaseUrl,
+  type NativeProviderWriteInput,
   type OpenAICompatiblePersistInput,
   type ProviderPersistFieldName,
   type ProviderPersistInput,
@@ -149,6 +153,60 @@ async function writeOpenAICompatibleProvider(
   return ok({ fieldsWritten });
 }
 
+/**
+ * A direct provider selection (Anthropic, Google Gemini). The caller has
+ * verified it with one real call. The key goes to the vault under the
+ * provider's own name, never to `.env`; the OpenAI-compatible preset and
+ * address are removed (they belong to another backend), and the window is
+ * written only when the caller supplies one inside the engine's bounds.
+ */
+async function writeNativeProvider(
+  input: NativeProviderWriteInput,
+  targetFile: string,
+): Promise<Result<ProviderWriteResult>> {
+  const keyName = NATIVE_PROVIDER_KEY_NAMES[input.provider];
+  const window = input.contextWindow;
+  const contextWindow =
+    window !== undefined && Number.isSafeInteger(window) && window >= MODEL_CONTEXT_WINDOW_MIN && window <= MODEL_CONTEXT_WINDOW_MAX
+      ? window
+      : null;
+  try {
+    const update: Partial<Record<VaultSecretKey, string>> = {};
+    update[keyName] = input.apiKey;
+    const secretWrite = await writeUnlockedSecrets(update);
+    if (!secretWrite.ok) return secretWrite;
+    stripManagedSecretsFromDotenvFile(targetFile);
+    appendMultipleToDotenvFile(
+      {
+        AGENT_MODEL: input.model,
+        AGENT_PROVIDER: input.provider,
+        AGENT_PROVIDER_PRESET: null,
+        AGENT_BASE_URL: null,
+        AGENT_MODEL_CONTEXT_WINDOW: contextWindow === null ? null : String(contextWindow),
+      },
+      targetFile,
+    );
+    delete process.env.AGENT_PROVIDER_PRESET;
+    delete process.env.AGENT_BASE_URL;
+    if (contextWindow === null) delete process.env.AGENT_MODEL_CONTEXT_WINDOW;
+  } catch (cause) {
+    log.error(`[provider-writer] failed to persist ${input.provider} provider keys to ${targetFile}`, cause);
+    return persistFailed();
+  }
+  log.info(`[provider-writer] persisted ${input.provider} provider keys to ${targetFile}`);
+  const fieldsWritten: ProviderPersistFieldName[] = [
+    keyName,
+    "AGENT_MODEL",
+    "AGENT_PROVIDER",
+    ...(contextWindow !== null ? (["AGENT_MODEL_CONTEXT_WINDOW"] as const) : []),
+  ];
+  return ok({ fieldsWritten });
+}
+
+function isNativeWrite(input: ProviderPersistInput | NativeProviderWriteInput): input is NativeProviderWriteInput {
+  return input.provider === "anthropic" || input.provider === "gemini";
+}
+
 export interface ProviderWriteResult {
   readonly fieldsWritten: ReadonlyArray<ProviderPersistFieldName>;
 }
@@ -159,10 +217,11 @@ export interface ProviderWriteResult {
  * keep the existing completion summary.
  */
 export async function writeProvider(
-  input: ProviderPersistInput,
+  input: ProviderPersistInput | NativeProviderWriteInput,
   options: ProviderWriterOptions = {},
 ): Promise<Result<ProviderWriteResult>> {
   const targetFile = options.envFile ?? ENV_FILE;
+  if (isNativeWrite(input)) return writeNativeProvider(input, targetFile);
   if (input.provider === "vexcloud") return writeVexCloudProvider(input, targetFile);
   if (input.provider === "openai-compatible") return writeOpenAICompatibleProvider(input, targetFile);
 
