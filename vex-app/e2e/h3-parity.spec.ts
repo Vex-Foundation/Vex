@@ -127,19 +127,23 @@ const STATES = [
   "audit-log-empty",
   "audit-log-show",
   // Settings > Models (section 4.20): the Vex Inference side, the Own key
-  // side, Add key, its provider menu open, and Fallback on.
+  // side, Add key, its provider menu open, Add key on Anthropic with Claude's
+  // models loaded, and Fallback on.
   "models-vex",
   "models-keys",
   "models-add-key",
   "models-provider-select",
+  "models-add-key-anthropic",
   "models-fallback",
   // The composer's model picker (section 1.8): closed, open on Vex
-  // Inference, a model's levels, own keys, and an OpenAI-compatible default.
+  // Inference, a model's levels, own keys, an OpenAI-compatible default, and
+  // a default Anthropic key.
   "picker-closed",
   "picker-open",
   "picker-levels",
   "picker-keys",
   "picker-own-provider",
+  "picker-anthropic",
 ] as const;
 
 /**

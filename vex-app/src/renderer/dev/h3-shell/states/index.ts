@@ -31,8 +31,8 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
-import { pickerClosed, pickerKeys, pickerLevels, pickerOpen, pickerOwnProvider } from "./model-picker.js";
-import { modelsAddKey, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
+import { pickerAnthropic, pickerClosed, pickerKeys, pickerLevels, pickerOpen, pickerOwnProvider } from "./model-picker.js";
+import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
@@ -95,6 +95,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsKeys,
   modelsAddKey,
   modelsProviderSelect,
+  modelsAddKeyAnthropic,
   modelsFallback,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
@@ -104,6 +105,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   pickerLevels,
   pickerKeys,
   pickerOwnProvider,
+  pickerAnthropic,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,
