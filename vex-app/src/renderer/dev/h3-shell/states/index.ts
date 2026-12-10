@@ -12,6 +12,7 @@ import { baseAnswers } from "../fixtures/base.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
+import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
 import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
@@ -79,6 +80,11 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZenFolded,
   lighterZenAsk,
   lighterPnlCard,
+  // Settings > Records > Audit log (section 4.20): its rows, empty, and the
+  // Show filter open.
+  auditLog,
+  auditLogEmpty,
+  auditLogShow,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

@@ -118,6 +118,11 @@ const STATES = [
   "lighter-zen-ask",
   // A position's PnL card over the desk, opened from its row's key.
   "lighter-pnl-card",
+  // Settings > Records > Audit log (section 4.20): a week of rows, a new
+  // install's empty log, and the Show filter open over the rows.
+  "audit-log",
+  "audit-log-empty",
+  "audit-log-show",
 ] as const;
 
 /**
