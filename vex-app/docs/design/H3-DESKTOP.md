@@ -715,7 +715,7 @@ H3 covers Cloud's screens. These desktop surfaces have no H3 plate:
 - Studio: projects, the explorer, terminals and their panes;
 - the Lighter desk: the market bar, the chart, the book, the ticket and its Review order card, the account dock, Zen, the desk chat and its drag;
 - the screens before the shell: wake and unlock, the system check and migration, the first-run stages and the wizard;
-- Board, the Watchlist (H3's Markets), Memory, Sessions, How Vex works, Vex Inference funds, Settings' sections and the Needs you page.
+- Board, the Watchlist (H3's Markets), Memory, Sessions, How Vex works, Vex Inference funds, Settings' sections (Records' Audit log follows Cloud's built page, section 4.20) and the Needs you page.
 
 They get our own H3 plates, composed in the harness from this document's tokens and cells and approved by the owner before any code for them is written (S8-01 to S8-03). Until then they keep their R3 layout and take only the H3 look (S1). Agent Scan, the Watchlist and Settings (H3's Activity, Markets and Settings) are in H3's nav but not drawn; they follow the page frame (section 1.9), with rows built from the console's and the chats list's cells.
 
@@ -831,6 +831,18 @@ The provider step's "your own provider" branch (`wizard/steps/provider/OpenAICom
 - **A failed list read is said once**, under the model field, open or closed, with Retry: main's own reason, then "Manual entry still works." (DRAFT, PD-27). The open picker says nothing more about it, and a model id can still be typed.
 
 The words marked DRAFT (PD-27) in sections 4.15 to 4.19, with the nav fold's "Show every page" and "Show {page} alone" (section 4.6) and Overview's "Couldn't refresh the market." (section 4.15), are desktop's own and wait for Cloud's copy pass; they are strings, cheap to change.
+
+### 4.20 Records: the Audit log
+Settings has a fifth nav group, **Records**, after Connections, with one row: **Audit log** (`SettingsScreen/AuditLogSection.tsx`, words in `audit-log-copy.ts`; VEX Cloud's built `ActivitySettings` and `ActivityItem`, its R3 `wx29-settings-audit`). The row draws no status word: the log only grows, so it has no state to name.
+
+- **The head** is the section head (section 1.9) drawn by the section itself: "Audit log", then the lead, Cloud's adapted to what desktop records: "Everything that changed in your account, from the audit log: wallets, keys, permissions, missions, approvals, funding, alerts and tools." At the end of the lead row, "Show" (11 caps, ink 2) beside the kit menu (`SelectMenu`, 248 wide, named "Show"): All activity, then one entry per group, as Cloud's filter: Wallets, keys and profile; Permissions and trading; Missions; Approvals; Funding and withdrawals; Watchlist and alerts; Tools (MCP). Choosing one reads that group from the newest row.
+- **The log** is one box on the card ground in the rule (`audit-log.css`): the column heads TIME and WHAT CHANGED (11 caps, ink 2), then one ruled row per event, newest first, at least 64 high, 14 16 in. TIME is the local date and time in mono (13, ink 2, `dateStyle` and `timeStyle` short). WHAT CHANGED is the sentence (14 / 22, ink): the thing, what happened and, when it moved, the move in parentheses: "Exchange key verified (unverified → verified)", "AI permission changed (Restricted → Full)". Under it a muted mono line (13, ink 2): who acted, then the row's tags, joined by " · ": "Vex · Robinhood Chain · lighter". The actor is "You" for a click, "Vex" for the agent after an approval, or the service by name ("Approval expiry", "Approval check", "Vex Inference"). Lighter's two mainnets read "Lighter mainnet" and "Robinhood Chain". From 480 of log width TIME is a column of its own (176); below it the row is one column and the heads are hidden.
+- **Paging**: 30 rows a page; "Show older" under the log (the quiet key, small) reads the next, "Loading older entries…" while it does. A page that fails leaves the rows and the key as they were and says "Could not load older entries." under the key.
+- **States**: the page kit throughout. The first read is the loading block ("Reading the audit log…" over three covers). Empty is "Nothing here yet." for All activity and "No activity of this kind yet." for a group. A first read that fails is the error block, "Could not load the audit log." with Retry, never the empty state; a refresh that fails keeps the rows under "Could not refresh the audit log." with Retry.
+- **Read-only, and never the agent's.** Nothing on the page changes anything, the channel (`vex.auditLog.list`) only reads, and the log is no tool, no Studio or MCP export and nothing in a prompt. What is recorded, and what never is, is in `src/vex-agent/db/repos/audit-events/README.md`.
+- **Harness**: `?state=audit-log` (a week of rows), `audit-log-empty` and `audit-log-show` (the filter open), captured by the parity spec.
+
+The words in section 4.20 are desktop's own (DRAFT, PD-27) and wait for Cloud's copy pass.
 
 ---
 
