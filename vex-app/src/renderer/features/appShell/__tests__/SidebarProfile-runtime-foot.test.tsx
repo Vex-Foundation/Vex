@@ -54,6 +54,7 @@ const {
   SidebarProfile,
   getRuntimeStatus,
   NIGHT_SHIFT_MESSAGE,
+  profilePanelWidth,
 } = await import("../SidebarProfile.js");
 const lineIcons = await import("../../../components/icons/line/index.js");
 
@@ -133,23 +134,63 @@ describe("getRuntimeStatus", () => {
   });
 });
 
+describe("profilePanelWidth: Cloud's account width", () => {
+  it("is the cell less 12 a side, so the panel fits every column that carries the cell", () => {
+    expect(profilePanelWidth(248)).toBe(224);
+    expect(profilePanelWidth(300)).toBe(276);
+    expect(profilePanelWidth(340.4)).toBe(316);
+  });
+
+  it("keeps Cloud's 224 floor where the cell is narrower, as on the 76 rail", () => {
+    expect(profilePanelWidth(76)).toBe(224);
+    expect(profilePanelWidth(0)).toBe(224);
+  });
+
+  it("names no fixed width in the sheet: the width comes from the cell", () => {
+    const css = readFileSync(
+      path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "styles", "global-css", "profile-menu.css"),
+      "utf8",
+    );
+    const at = css.indexOf(".vex-profile-menu--panel.vex-menu {");
+    const panel = css.slice(at, css.indexOf("}", at));
+    expect(panel).not.toMatch(/(^|\s)width:/);
+    expect(panel).toMatch(/min-width: 224px;/);
+  });
+});
+
 describe("SidebarProfile foot", () => {
   it("makes Lock Vex findable in expanded and collapsed profile menus", () => {
     const expanded = render(<SidebarProfile sidebarOpen />);
     fireEvent.click(screen.getByRole("button", { name: /account and settings/i }));
-    expect(screen.getByRole("menuitem", { name: /Lock Vex.*Require your password to return/ })).not.toBeNull();
+    expect(screen.getByRole("menuitem", { name: /Lock Vex/ })).not.toBeNull();
     expanded.unmount();
     render(<SidebarProfile sidebarOpen={false} menuSide="bottom" />);
     fireEvent.click(screen.getByRole("button", { name: /account and settings/i }));
     expect(screen.getByRole("menuitem", { name: /Lock Vex/ })).not.toBeNull();
   });
 
-  it("shows Lock Vex's chord from the one constant the Settings Vault row shares", async () => {
-    const { LOCK_VEX_SHORTCUT } = await import("../LockVexControl.js");
+  it("shows Lock Vex's chord as the kit's keycaps, spelling the constant the Settings Vault row shares", async () => {
+    const { LOCK_VEX_KEYSHORTCUTS, LOCK_VEX_SHORTCUT } = await import("../LockVexControl.js");
+    const { studioPlatform } = await import("../studio/keybindings-labels.js");
     render(<SidebarProfile sidebarOpen />);
     fireEvent.click(screen.getByRole("button", { name: /account and settings/i }));
     const lock = screen.getByRole("menuitem", { name: /Lock Vex/ });
-    expect(lock.querySelector(".vex-menu-shortcut")?.textContent).toBe(LOCK_VEX_SHORTCUT);
+    const caps = Array.from(lock.querySelectorAll(".vex-menu-shortcut .vex-keycaps .vex-keycap"), (cap) => cap.textContent);
+    expect(caps.join(studioPlatform === "darwin" ? "" : "+")).toBe(LOCK_VEX_SHORTCUT);
+    // A picture of the chord: the row says it through aria-keyshortcuts.
+    expect(lock.querySelector(".vex-keycaps")?.getAttribute("aria-hidden")).toBe("true");
+    expect(lock.getAttribute("aria-keyshortcuts")).toBe(LOCK_VEX_KEYSHORTCUTS);
+  });
+
+  it("draws every row as one line, the label alone, with no hint under it", () => {
+    render(<SidebarProfile sidebarOpen />);
+    fireEvent.click(screen.getByRole("button", { name: /account and settings/i }));
+    for (const item of screen.getAllByRole("menuitem")) {
+      expect(item.querySelector(".vex-profile-menu__s")).toBeNull();
+      expect(item.querySelectorAll(".vex-profile-menu__t")).toHaveLength(1);
+    }
+    expect(screen.getByRole("menuitem", { name: /^Memory$/ })).not.toBeNull();
+    expect(screen.getByRole("menuitem", { name: /^Settings$/ })).not.toBeNull();
   });
 
   it("hides Lock Vex when its rollback flag is off", () => {
@@ -330,9 +371,11 @@ describe("SidebarProfile foot", () => {
     expect(runtime.hasAttribute("disabled")).toBe(true);
     expect(runtime.querySelector(".vex-swatch")?.getAttribute("data-s")).toBe("done");
     expect(runtime.textContent).toContain("Connected");
-    // Lock Vex shows its chord at the right.
+    // The fill stands in the row's icon column, as a glyph would.
+    expect(runtime.querySelector(".vex-menu-item-icon .vex-swatch")).not.toBeNull();
+    // Lock Vex shows its chord at the right, as keycaps.
     const lock = screen.getByRole("menuitem", { name: /Lock Vex/ });
-    expect(lock.querySelector(".vex-menu-shortcut")?.textContent).toMatch(/L$/);
+    expect(lock.querySelector(".vex-menu-shortcut .vex-keycaps")?.textContent).toMatch(/L$/);
   });
 
   it("keeps the standard card when it opens downward from a top bar", () => {
@@ -405,7 +448,7 @@ describe("SidebarProfile foot", () => {
     expect(trigger.getAttribute("aria-expanded")).toBe("true");
   });
 
-  it("opens the panel with its foot on the cell's top edge, from the column's left", () => {
+  it("opens the panel as Cloud's account menu: the cell less 12 a side, its foot 6 above the cell", () => {
     render(<SidebarProfile sidebarOpen />);
     const trigger = screen.getByRole("button", { name: /account and settings/i });
     trigger.getBoundingClientRect = () =>
@@ -414,9 +457,11 @@ describe("SidebarProfile foot", () => {
     const menu = screen.getByRole("menu");
     expect(menu.classList.contains("vex-profile-menu--panel")).toBe(true);
     // jsdom lays nothing out (the list measures 0 high), so the list's top is
-    // where its foot lands: the cell's top edge, at the trigger's left.
-    expect(menu.style.top).toBe("828px");
-    expect(menu.style.left).toBe("0px");
+    // where its foot lands: 6 above the cell's top edge, 12 in from its left,
+    // as wide as the 248 cell less 24, so it never runs past the column.
+    expect(menu.style.top).toBe("822px");
+    expect(menu.style.left).toBe("12px");
+    expect(menu.style.width).toBe("224px");
     // Every item the menu had stays (the shell suite walks each one).
     for (const entry of ["Personalize", "Memory", "Sessions", "Agent Scan", "How Vex works", "Settings", "Lock Vex"]) {
       expect(screen.getByRole("menuitem", { name: new RegExp(entry) })).not.toBeNull();

@@ -361,9 +361,9 @@ describe("AppShell", () => {
     expect(screen.getByText("Connected")).not.toBeNull();
     expect(screen.queryByText("Connected to local runtime")).toBeNull();
 
-    // The profile actions each carry a hint subline. The
-    // Missions entry/screen is retired (owner: Sessions covers it); Agent Scan
-    // sits between Sessions and How Vex works.
+    // The profile actions are VEX Cloud's one-line account rows, with no
+    // hint subline. The Missions entry/screen is retired (owner: Sessions
+    // covers it); Agent Scan sits between Sessions and How Vex works.
     for (const entry of [
       "Personalize",
       "Memory",
@@ -384,10 +384,17 @@ describe("AppShell", () => {
     expect(menuItems).toHaveLength(8);
     expect(screen.queryByRole("menuitem", { name: /Missions/i })).toBeNull();
     expect(screen.queryByText("Results ledger")).toBeNull();
-    expect(screen.getByText("What Vex has learned")).not.toBeNull();
-    expect(screen.getByText("Find any conversation")).not.toBeNull();
-    expect(screen.getByText("Every move, verified on-chain")).not.toBeNull();
-    expect(screen.getByText("Start here - the five-minute tour")).not.toBeNull();
+    for (const hint of [
+      "Name, tone, instructions",
+      "What Vex has learned",
+      "Find any conversation",
+      "Every move, verified on-chain",
+      "Start here - the five-minute tour",
+      "Wallets, keys, model",
+      "Require your password to return",
+    ]) {
+      expect(screen.queryByText(hint)).toBeNull();
+    }
 
     fireEvent.click(screen.getByRole("menuitem", { name: /^Memory/i }));
     expect(useUiStore.getState().shellRoute.kind).toBe("memory");
