@@ -49,6 +49,13 @@ async function chosenBackend(
   if (state.kind === "vex") return { mode: "vexcloud", name: "Vex Inference" };
   if (state.kind !== "key") return fallback;
   const backend = backendOfOwnKey(state.key.provider);
-  if (backend === "openrouter") return { mode: "openrouter", name: "OpenRouter" };
-  return { mode: "openai-compatible", name: endpointOfKey(state.key)?.preset.displayName ?? null };
+  switch (backend) {
+    case "openrouter":
+      return { mode: "openrouter", name: "OpenRouter" };
+    case "openai-compatible":
+      return { mode: "openai-compatible", name: endpointOfKey(state.key)?.preset.displayName ?? null };
+    default:
+      // A kind this copy has no words for names the default, as before.
+      return fallback;
+  }
 }
