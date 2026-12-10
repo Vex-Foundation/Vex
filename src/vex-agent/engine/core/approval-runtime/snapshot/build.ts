@@ -40,6 +40,7 @@ import type {
   RejectSnapshot,
 } from "./types.js";
 import type { ApprovalRefusalReason } from "../../../../db/repos/approval-intents.js";
+import { recordApprovalDecisionInTx } from "./decision-audit.js";
 
 /** Release only the exact fee setup rejected by this locked host decision. */
 async function settleLighterFeeRejection(
@@ -182,6 +183,7 @@ export async function buildApproveSnapshot(
       "approve intent CAS missed despite decision=null",
     );
   }
+  await recordApprovalDecisionInTx(client, row, "approved", "user");
   return {
     type: "approved_in_tx",
     row,
@@ -216,6 +218,7 @@ async function autoRejectInTx(
     );
   }
   await settleLighterFeeRejection(client, row, approvalId, "expired");
+  await recordApprovalDecisionInTx(client, row, "expired", { service: "approval_gate" });
   return {
     type: "expired_in_tx",
     row,
@@ -333,6 +336,7 @@ async function policyDriftRejectInTx(
     );
   }
   await settleLighterFeeRejection(client, row, approvalId, "rejected");
+  await recordApprovalDecisionInTx(client, row, "rejected", { service: "approval_gate" }, "policy_drift");
   return {
     type: "policy_drift_blocked",
     row,
@@ -398,6 +402,12 @@ export async function buildRejectSnapshot(
   }
   await settleLighterFeeRejection(client, row, approvalId,
     reason === TOOL_RESULT_EXPIRED_REASON ? "expired" : "rejected");
+  await recordApprovalDecisionInTx(
+    client,
+    row,
+    reason === TOOL_RESULT_EXPIRED_REASON ? "expired" : "rejected",
+    reason === TOOL_RESULT_EXPIRED_REASON ? { service: "approval_sweep" } : "user",
+  );
   return {
     type: "rejected_in_tx",
     row,

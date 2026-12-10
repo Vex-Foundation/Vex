@@ -69,6 +69,7 @@ import {
   type RefusedStudioIntent,
 } from "@vex-agent/engine/core/approval-runtime/studio/refuse.js";
 import { acquireSessionControlLockOn } from "@vex-agent/engine/runtime/lease-and-status/session-control-lock.js";
+import { recordAuditEvent } from "@vex-agent/db/repos/audit-events.js";
 import { dbError, withClient } from "../sessions/connection.js";
 import { buildProjectDtos } from "./read.js";
 import {
@@ -148,6 +149,19 @@ async function runScopeTransaction(
   const backingSessionId = backing.rows[0]?.backing_session_id ?? null;
 
   await client.query("BEGIN");
+
+  // The permission this edit replaces, for the audit log only. A plain read
+  // under the version guard below: if anyone changed the row since, the
+  // guarded UPDATE matches nothing and this value is never used.
+  const priorPermission =
+    input.permission === undefined
+      ? null
+      : ((
+          await client.query<{ permission: string }>(
+            "SELECT permission FROM projects WHERE id = $1 AND scope_version = $2 AND deleted_at IS NULL",
+            [input.projectId, input.expectedScopeVersion],
+          )
+        ).rows[0]?.permission ?? null);
 
   // Edge 0 of the global lock order, before any row lock. A missing project has
   // no session to key on; the guarded UPDATE below then matches zero rows and
@@ -298,6 +312,23 @@ async function runScopeTransaction(
   if (dto === undefined) {
     await client.query("ROLLBACK");
     return dbError(`updateProjectScope lost row id=${input.projectId}`);
+  }
+
+  if (priorPermission !== null && priorPermission !== row.permission) {
+    // In this transaction, under a savepoint: it commits with the edit, and a
+    // failed audit write never fails the edit.
+    await recordAuditEvent(
+      {
+        entityType: "ai_permission",
+        entityId: input.projectId,
+        action: "changed",
+        from: priorPermission,
+        to: row.permission,
+        actor: "user",
+        details: { name: row.name },
+      },
+      { tx: client },
+    );
   }
 
   await client.query("COMMIT");

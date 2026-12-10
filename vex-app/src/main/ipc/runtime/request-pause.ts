@@ -27,6 +27,7 @@ import {
 } from "@shared/schemas/runtime.js";
 import { getActiveRunForSession } from "../../database/mission-runs-db.js";
 import { log } from "../../logger/index.js";
+import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
 import { registerHandler } from "../register-handler.js";
 import { controlFailedError } from "./_errors.js";
 import { ensureEngineDbUrl } from "../../database/engine-db-readiness.js";
@@ -97,6 +98,13 @@ export function registerRuntimeRequestPauseHandler(): () => void {
           kind: "pause_after_step",
           requestedBy: "user",
           correlationId: ctx.requestId,
+        });
+        recordAuditAfterCommit({
+          entityType: "mission",
+          entityId: request.missionRunId ?? input.sessionId,
+          action: "paused",
+          actor: "user",
+          details: { reason: "after_step" },
         });
         await emitControlStateAfterChange(input.sessionId, ctx.requestId);
         return ok({ outcome: "queued", requestId: request.id });

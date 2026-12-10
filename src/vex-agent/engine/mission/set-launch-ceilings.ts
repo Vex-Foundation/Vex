@@ -33,6 +33,7 @@ import { withTransaction } from "@vex-agent/db/client.js";
 import * as missionsRepo from "@vex-agent/db/repos/missions.js";
 
 import { REQUIRED_MAX_LAUNCH_VALUE_DECIMALS } from "./launch-ceiling.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 export interface SetMissionLaunchCeilingsInput {
   readonly sessionId: string;
@@ -118,6 +119,19 @@ export async function setMissionLaunchCeilings(
     const acceptanceCleared = mission.acceptedContractHash !== null;
     if (acceptanceCleared) {
       await missionsRepo.clearAcceptance(client, input.missionId);
+      // In this transaction (savepoint: never fails it).
+      await recordAuditEvent(
+        {
+          entityType: "mission",
+          entityId: input.missionId,
+          action: "revoked",
+          from: "accepted",
+          to: "draft",
+          actor: "user",
+          details: { reason: "launch_ceilings_changed" },
+        },
+        { tx: client },
+      );
     }
 
     return {
