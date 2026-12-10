@@ -277,6 +277,18 @@ html[data-os="mac"] .vex-shell-head__rail > .vex-shell-head__logo {
     font-size: 12px;
   }
 }
+/* UNDER 1024 (owner decision, 2026-12-10) her circle stands alone: her
+ * word leaves the cell, and with it the reversed Needs you plate, so the
+ * funds cell has room to say REAL FUNDS again (console.css). The circle
+ * carries her state: its ink ring while a decision waits, and the key's
+ * description says her state word and "Needs you" (VexHeadCell). The
+ * console line under the header keeps NEEDS YOU and its count. */
+.vex-shell-frame[data-vex-tier="band"] .vex-head-vex__mood {
+  display: none;
+}
+.vex-shell-frame[data-vex-tier="band"] .vex-head-vex__key {
+  padding: 0 20px;
+}
 @media (prefers-reduced-motion: reduce) {
   .vex-head-needs,
   .vex-head-vex__key {

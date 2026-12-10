@@ -14,7 +14,8 @@
  *                                      badge and the title bar's cluster
  *     [data-vex-head-cell="needs"]     NEEDS YOU and its count; a press opens
  *                                      the Needs you page and never decides
- *                                      (`NeedsYouHeadCell`)
+ *                                      (`NeedsYouHeadCell`); while her circle
+ *                                      reads Needs you, the count alone
  *     ChatHeaderCells, the chat's cells after it:
  *       [data-vex-head-cell="funds"]   the static network statement: Mainnet
  *                                      and the Real funds mark, never a menu
@@ -122,7 +123,7 @@ export function ShellHeader({
         deskHead={deskHead}
       />
       {/* Needs you, the shell's (section 6.2); the desk's plate has none. */}
-      {desk ? null : <NeedsYouHeadCell />}
+      {desk ? null : <NeedsYouHeadCell circle={vex !== null} />}
       <ChatHeaderCells />
       {/* The cell over Vex's column (sections 1.6 and 6.2): D2's VEX cell in
         * the shell, H3's Vex key on the desk, or nothing where the frame has

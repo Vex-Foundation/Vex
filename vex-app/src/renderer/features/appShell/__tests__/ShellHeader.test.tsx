@@ -65,7 +65,9 @@ vi.mock("../../vex/VexHeadCell.js", () => ({
   ),
 }));
 vi.mock("../../vex/NeedsYouHeadCell.js", () => ({
-  NeedsYouHeadCell: () => <div data-vex-head-cell="needs" data-testid="needs-you-head" />,
+  NeedsYouHeadCell: ({ circle }: { circle?: boolean }) => (
+    <div data-vex-head-cell="needs" data-testid="needs-you-head" data-circle={circle === true ? "" : undefined} />
+  ),
 }));
 
 const { ShellHeader } = await import("../ShellHeader.js");
@@ -150,6 +152,16 @@ describe("the header", () => {
     const head = document.querySelector("[data-vex-area='shell-head']");
     expect(head?.querySelector("[data-testid='needs-you-head']")).not.toBeNull();
     expect(head?.querySelector("[data-vex-head-cell='vex-key'] [data-testid='vex-head-cell']")).not.toBeNull();
+  });
+
+  it("tells the Needs you cell her circle stands, so the header says Needs you once", () => {
+    const view = render(header({ mode: "agent" }));
+    expect(document.querySelector("[data-testid='needs-you-head']")?.hasAttribute("data-circle")).toBe(true);
+    view.unmount();
+    // No Vex to toggle (the welcome's empty head here, Zen in the product):
+    // no circle, so the cell keeps its word.
+    render(header({ mode: "agent", empty: true }));
+    expect(document.querySelector("[data-testid='needs-you-head']")?.hasAttribute("data-circle")).toBe(false);
   });
 
   it("hands the VEX cell the toggle the frame solved, and keeps the cell where there is none", () => {

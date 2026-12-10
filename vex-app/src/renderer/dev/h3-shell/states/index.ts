@@ -12,6 +12,7 @@ import { baseAnswers } from "../fixtures/base.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
+import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
 import {
@@ -32,7 +33,7 @@ import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
 import { settings } from "./settings.js";
-import { studioBandFiles, studioProject, studioSplit } from "./studio.js";
+import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
 import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
@@ -61,6 +62,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   missionReady,
   portfolio,
   activity,
+  board,
   markets,
   marketOverview,
   marketOverviewRefreshFailed,
@@ -68,6 +70,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   studioProject,
   studioSplit,
   studioBandFiles,
+  studioNeeds,
   // The Lighter desk (H3-DESKTOP.md section 4.9), beside its approved plates.
   lighterDesk,
   lighterDeskReview,

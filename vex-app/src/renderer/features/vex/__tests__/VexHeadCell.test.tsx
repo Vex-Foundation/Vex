@@ -17,9 +17,14 @@
  *  - while a decision waits anywhere, her ring turns ink and her word reads
  *    "Needs you" on the ink plate, with no count (the NEEDS YOU cell keeps
  *    it), and a press still only shows or hides her;
+ *  - "Needs you" joins the key's description while a decision waits, so the
+ *    circle carries the state where the plate is not drawn; under 1024 the
+ *    sheet hides her word and the plate, and the key keeps its name;
  *  - under 1024, while her band rests, a press acts on nothing and says why.
  */
 
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { VexPresence } from "../useVexPresence.js";
@@ -192,6 +197,53 @@ describe("the VEX cell", () => {
     arrange({ state: "ready", word: "Ready", needsYou: waiting(null) });
     view.rerender(<VexHeadCell open onToggle={onToggle} />);
     expect(key().hasAttribute("data-vex-needs")).toBe(false);
+  });
+
+  it("says Needs you in its description while a decision waits, after her state word", () => {
+    const waiting = (count: number) => ({
+      status: "ready" as const,
+      unknownCopy: null,
+      count,
+      items: [],
+      retry: () => undefined,
+      retrying: false,
+    });
+    arrange({ state: "ready", word: "Ready", needsYou: waiting(1) });
+    const view = render(<VexHeadCell open={false} onToggle={() => undefined} />);
+    const described = (): (string | null | undefined)[] =>
+      (key().getAttribute("aria-describedby") ?? "").split(" ").map((id) => document.getElementById(id)?.textContent);
+    expect(described()).toEqual(["Ready", VEX_HEAD_NEEDS_WORD]);
+    // Its name stays what a press does.
+    expect(key().getAttribute("aria-label")).toBe("Show Vex");
+    // Held under 1024: her word, Needs you, then the reason.
+    const reason = "Vex shows her section after this turn.";
+    view.rerender(<VexHeadCell open={false} onToggle={() => undefined} held={reason} />);
+    expect(described()).toEqual(["Ready", VEX_HEAD_NEEDS_WORD, reason]);
+    // Nothing waits: her state word alone.
+    arrange({ state: "ready", word: "Ready", needsYou: waiting(0) });
+    view.rerender(<VexHeadCell open={false} onToggle={() => undefined} />);
+    expect(described()).toEqual(["Ready"]);
+  });
+
+  it("under 1024 stands as her circle alone: the sheet hides her word and the plate, the key keeps its padding", () => {
+    const sheet = readFileSync(join(process.cwd(), "src/renderer/styles/global-css/title-bar.css"), "utf8").replace(
+      /\/\*[\s\S]*?\*\//g,
+      "",
+    );
+    const body = (selector: string): string => {
+      const at = sheet.indexOf(`${selector} {`);
+      expect(at, `no rule for ${selector}`).toBeGreaterThan(-1);
+      const open = sheet.indexOf("{", at);
+      return sheet.slice(open + 1, sheet.indexOf("}", open)).replace(/\s+/g, " ").trim();
+    };
+    // The word and the plate are the same span's: both leave with it.
+    expect(body('.vex-shell-frame[data-vex-tier="band"] .vex-head-vex__mood')).toBe("display: none;");
+    expect(body('.vex-shell-frame[data-vex-tier="band"] .vex-head-vex__key')).toBe("padding: 0 20px;");
+    // The circle is not the sheet's to hide there.
+    expect(sheet).not.toMatch(/\[data-vex-tier="band"\][^{]*\.vex-kimm-circle[^{]*\{[^}]*display:\s*none/);
+    render(<VexHeadCell open={false} onToggle={() => undefined} held="Vex shows her section after this turn." />);
+    expect(key().querySelector(".vex-head-vex__mood .vex-head-vex__word")).not.toBeNull();
+    expect(key().querySelector("[data-vex-area='kimm-circle']")).not.toBeNull();
   });
 
   it("under 1024, while her band rests, acts on nothing and says why", () => {

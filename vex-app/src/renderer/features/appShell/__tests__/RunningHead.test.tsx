@@ -205,10 +205,32 @@ describe("the left cell", () => {
     expect(screen.queryByText("Read-only")).toBeNull();
   });
 
-  it("still names an open page in Studio, whose cell is left as it was", () => {
-    useUiStore.setState({ shellRoute: { kind: "settings", origin: null, section: null } });
-    renderHead("studio", null);
-    expect(title()).toBe("Settings");
+  it("in Studio too, leaves a top-level page's name to its h1 and keeps a subpage's crumb", () => {
+    reads.project = { name: "vex-core", permission: "full" };
+    useUiStore.setState({ activeProjectId: PROJECT });
+    for (const route of [
+      { kind: "settings", origin: null, section: null },
+      { kind: "needsYou", origin: null },
+      { kind: "portfolio", origin: null },
+      { kind: "board", origin: null },
+      { kind: "agentScan", origin: null, sessionId: null },
+    ] satisfies ShellRoute[]) {
+      useUiStore.setState({ shellRoute: route });
+      const head = renderHead("studio", SESSION);
+      expect(title(), route.kind).toBeUndefined();
+      // Not the project's title either: the cell stands empty over a page.
+      expect(head.textContent, route.kind).not.toContain("vex-core");
+      cleanup();
+    }
+    // A subpage keeps its crumb, the way up besides Escape.
+    useUiStore.setState({ shellRoute: { kind: "assets", origin: null, projectId: PROJECT } });
+    renderHead("studio", SESSION);
+    expect(title()).toBe("Portfolio/Project assets: vex-core");
+    cleanup();
+    // With no page open the project keeps its title.
+    useUiStore.setState({ shellRoute: { kind: "none" } });
+    renderHead("studio", SESSION);
+    expect(title()).toBe("vex-coreStudio · Full access");
   });
 
   it("opens its right cluster with the slot a page's own keys land in (Portfolio's refresh)", () => {

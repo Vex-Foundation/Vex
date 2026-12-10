@@ -14,6 +14,13 @@
  * disagree: a count nobody verified is not a number, so while the first read
  * runs or after a failed read the cell says the words alone.
  *
+ * ONE "NEEDS YOU" IN THE HEADER (owner decision, 2026-12-10). While a
+ * decision waits, her circle key in the VEX cell reads "Needs you" on its
+ * reversed plate (`VexHeadCell`), so where her circle stands (`circle`) this
+ * cell drops its visible word and keeps its count alone: the header says
+ * the words once. Its name still says them ("Needs you: 1"). When nothing
+ * waits, or the count is not known, the word stays, as before.
+ *
  * It stands in the agent shell and Studio. The Lighter desk keeps its
  * approved plate, which has no Needs you header control (section 4.8), and
  * under 1024 the console line carries Needs you and its Review (section
@@ -39,11 +46,23 @@ export function openNeedsYouPage(): void {
   useUiStore.getState().setShellRoute({ kind: "needsYou", origin: null, approvalId: null });
 }
 
-export function NeedsYouHeadCell(): JSX.Element {
+export interface NeedsYouHeadCellProps {
+  /**
+   * Her circle key stands in this header (the VEX cell): while a decision
+   * waits it reads "Needs you" on its plate, so this cell shows its count
+   * without the word.
+   */
+  readonly circle?: boolean;
+}
+
+export function NeedsYouHeadCell({ circle = false }: NeedsYouHeadCellProps = {}): JSX.Element {
   const needsYou = useNeedsYou();
   const count = needsYouCountText(needsYou);
   const hintId = useId();
   const zero = count === "0";
+  // A count stands exactly while her circle reads Needs you (both read the
+  // console's verified count): then the plate says the words.
+  const wordShown = !(circle && count !== null && !zero);
   const label = count === null ? NEEDS_YOU_HEAD_WORD : zero ? NEEDS_YOU_HEAD_NONE : `${NEEDS_YOU_HEAD_WORD}: ${count}`;
   return (
     <div data-vex-head-cell="needs" className="vex-shell-head__needs">
@@ -52,13 +71,16 @@ export function NeedsYouHeadCell(): JSX.Element {
         className="vex-head-needs"
         data-vex-area="needs-you-head"
         data-state={needsYou.status}
+        data-vex-needs-word={wordShown ? undefined : "plate"}
         aria-label={label}
         aria-describedby={hintId}
         onClick={openNeedsYouPage}
       >
-        <span className="vex-head-needs__word" aria-hidden="true">
-          {NEEDS_YOU_HEAD_WORD}
-        </span>
+        {wordShown ? (
+          <span className="vex-head-needs__word" aria-hidden="true">
+            {NEEDS_YOU_HEAD_WORD}
+          </span>
+        ) : null}
         {count === null || zero ? null : (
           <span className="vex-head-needs__count vex-num" aria-hidden="true">
             {count}

@@ -19,9 +19,10 @@
  *       the same glyph and words stand without the fill"): the hatch glyph,
  *       three strokes drawn by the sheet rather than shipped as art, and the
  *       words in caps. MAINNET is sans 14, REAL FUNDS 12 (section 2.3).
- *       Under 1280 the cell keeps MAINNET and the hatch, and "Real funds"
- *       stays for assistive tech only. It never shortens to MAIN, which
- *       read like the "Main wallet" label.
+ *       From 1024 to 1279 the cell keeps MAINNET and the hatch, and "Real
+ *       funds" stays for assistive tech only; under 1024, where her circle
+ *       drops its word, the words stand again (console.css). It never
+ *       shortens to MAIN, which read like the "Main wallet" label.
  *   [data-vex-head-cell="caption-reserve"]
  *       PAUSE ALL is left out (desktop has per-run pause and stop, and Lock
  *       Vex, which stops signing, not workers; section 4.1), so its cell
@@ -54,7 +55,8 @@ export function ChatHeaderCells(): JSX.Element {
       >
         <span className="vex-chat-funds__net">{CHAT_HEAD_NETWORK_WORD}</span>
         {/* The hatch glyph is the sheet's `::before`: decoration, no text.
-          * Under 1280 the words go to assistive tech only and the hatch stays. */}
+          * From 1024 to 1279 the words go to assistive tech only and the
+          * hatch stays; under 1024 they stand again. */}
         <span className="vex-chat-funds__mark" data-vex-real-funds-mark="">
           <span className="vex-chat-funds__words">{CHAT_HEAD_FUNDS_WORD}</span>
         </span>
