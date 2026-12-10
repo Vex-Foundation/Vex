@@ -1,6 +1,7 @@
 /**
  * Settings > Models, the Own key side: list, add (after one real call), check
- * again, make default, remove, Fallback, and "use my keys for chats". The
+ * again, make default, remove, Fallback, "use my keys for chats", and a direct
+ * provider's model list for Add key. The
  * store (`main/models/own-keys.ts`) does the work; this file only binds it to
  * the channels and their schemas.
  */
@@ -11,10 +12,12 @@ import {
   ownKeysAddInputSchema,
   ownKeysFallbackInputSchema,
   ownKeysListInputSchema,
+  ownKeysListModelsInputSchema,
   ownKeysStateSchema,
   ownKeysUseInputSchema,
 } from "@shared/schemas/own-model-keys.js";
-import { ownKeysStore, type OwnKeysStore } from "../models/own-keys.js";
+import { providerListOpenAICompatibleModelsResultSchema } from "@shared/schemas/provider.js";
+import { listNativeKeyModels, ownKeysStore, type OwnKeysStore } from "../models/own-keys.js";
 import { registerHandler } from "./register-handler.js";
 
 export function registerOwnKeysHandlers(store: () => OwnKeysStore = ownKeysStore): ReadonlyArray<() => void> {
@@ -67,6 +70,13 @@ export function registerOwnKeysHandlers(store: () => OwnKeysStore = ownKeysStore
       inputSchema: ownKeysUseInputSchema,
       outputSchema: ownKeysStateSchema,
       handle: (_input, ctx) => store().useOwnKeys(ctx.requestId),
+    }),
+    registerHandler({
+      channel: CH.models.ownKeysListModels,
+      domain: "models",
+      inputSchema: ownKeysListModelsInputSchema,
+      outputSchema: providerListOpenAICompatibleModelsResultSchema,
+      handle: (input, ctx) => listNativeKeyModels(input, ctx.requestId, ctx.signal),
     }),
   ];
 }

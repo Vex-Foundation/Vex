@@ -253,6 +253,9 @@ export const CH = {
     ownKeysRemove: "vex:models:ownKeysRemove",
     ownKeysSetFallback: "vex:models:ownKeysSetFallback",
     ownKeysUse: "vex:models:ownKeysUse",
+    // Add key's Load models for a direct provider (Anthropic, Google Gemini).
+    // A key typed in the form (not yet saved) rides this one call to main.
+    ownKeysListModels: "vex:models:ownKeysListModels",
   },
 
   // Usage - last-turn + session totals from `usage_log`. Currency

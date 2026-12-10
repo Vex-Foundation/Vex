@@ -7,8 +7,10 @@ import type {
   OwnKeyIdInput,
   OwnKeysAddInput,
   OwnKeysFallbackInput,
+  OwnKeysListModelsInput,
   OwnKeysState,
 } from "../../../schemas/own-model-keys.js";
+import type { ProviderListOpenAICompatibleModelsResult } from "../../../schemas/provider.js";
 
 /**
  * Global model catalogue. Returns the configured global default from env
@@ -29,4 +31,8 @@ export interface ModelsBridge {
   readonly ownKeysRemove: (input: OwnKeyIdInput) => Promise<Result<OwnKeysState>>;
   readonly ownKeysSetFallback: (input: OwnKeysFallbackInput) => Promise<Result<OwnKeysState>>;
   readonly ownKeysUse: () => Promise<Result<OwnKeysState>>;
+  /** A direct provider's models for Add key. The typed key rides this one call. */
+  readonly ownKeysListModels: (
+    input: OwnKeysListModelsInput
+  ) => Promise<Result<ProviderListOpenAICompatibleModelsResult>>;
 }

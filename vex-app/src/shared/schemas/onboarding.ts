@@ -103,12 +103,13 @@ export const providerStateSchema = z
      * fragment are refused at save, so no credential rides in it), and the
      * context window the user gave for a model the price table does not know
      * (`AGENT_MODEL_CONTEXT_WINDOW`). NON-SECRET: the key is only ever
-     * reported as present or not, never returned.
+     * reported as present or not, never returned. A direct provider
+     * (Anthropic, Google Gemini) reports `contextWindow` and `keyStored` too.
      */
     preset: openAICompatiblePresetIdSchema.nullable().optional(),
     baseUrl: z.string().max(2048).nullable().optional(),
     contextWindow: modelContextWindowSchema.nullable().optional(),
-    /** OpenAI-compatible only: a key for the preset is in the vault. */
+    /** OpenAI-compatible or a direct provider: a key for it is in the vault. */
     keyStored: z.boolean().optional(),
   })
   .strict();

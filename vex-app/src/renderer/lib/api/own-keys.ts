@@ -14,7 +14,8 @@
 
 import { queryOptions, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
-import type { OwnKeysAddInput, OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import type { OwnKeysAddInput, OwnKeysListModelsInput, OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import type { ProviderListOpenAICompatibleModelsResult } from "@shared/schemas/provider.js";
 import { modelsKeys, onboardingKeys, sessionModelKeys } from "./queryKeys.js";
 
 function ownKeysOptions() {
@@ -32,6 +33,16 @@ export function useOwnKeys(): UseQueryResult<Result<OwnKeysState>> {
 /** Add key: ONE real call checks it in main before anything is saved. */
 export function addOwnKey(input: OwnKeysAddInput): Promise<Result<OwnKeysState>> {
   return window.vex.models.ownKeysAdd(input);
+}
+
+/**
+ * A direct provider's models for Add key. A plain call for the same reason as
+ * `addOwnKey`: the input may carry the key the user typed.
+ */
+export function listOwnKeyModels(
+  input: OwnKeysListModelsInput,
+): Promise<Result<ProviderListOpenAICompatibleModelsResult>> {
+  return window.vex.models.ownKeysListModels(input);
 }
 
 export type OwnKeyAction =

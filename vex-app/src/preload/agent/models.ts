@@ -6,10 +6,12 @@ import {
   ownKeysAddInputSchema,
   ownKeysFallbackInputSchema,
   ownKeysListInputSchema,
+  ownKeysListModelsInputSchema,
   ownKeysUseInputSchema,
   type OwnKeyIdInput,
   type OwnKeysAddInput,
   type OwnKeysFallbackInput,
+  type OwnKeysListModelsInput,
 } from "../../shared/schemas/own-model-keys.js";
 import type { ModelsBridge } from "../../shared/types/bridge/agent/models.js";
 import { invokeWithSchema } from "../_dispatch.js";
@@ -42,5 +44,9 @@ export const models = {
   },
   ownKeysUse() {
     return invokeWithSchema(CH.models.ownKeysUse, {}, ownKeysUseInputSchema);
+  },
+  // A key typed in Add key (not yet saved) rides this one call to main.
+  ownKeysListModels(input: OwnKeysListModelsInput) {
+    return invokeWithSchema(CH.models.ownKeysListModels, input, ownKeysListModelsInputSchema);
   },
 } satisfies ModelsBridge;
