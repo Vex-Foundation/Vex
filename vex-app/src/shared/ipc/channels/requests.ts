@@ -368,6 +368,12 @@ export const CH = {
   // transact; nothing here signs, sends or creates an approval. Main waits for
   // the engine database, then calls the one engine service the chat tool also
   // uses. A refusal is a value the page shows by name, never an IPC error.
+  // The audit log (Settings > Records > Audit log). Read-only: no channel
+  // writes, edits or deletes a row, and the agent never reads it.
+  auditLog: {
+    list: "vex:auditLog:list",
+  },
+
   followedWallets: {
     list: "vex:followedWallets:list",
     follow: "vex:followedWallets:follow",
