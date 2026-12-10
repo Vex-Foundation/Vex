@@ -117,17 +117,17 @@ async function loadDefaultConfig(provider: SessionModelProvider): Promise<Infere
   return config;
 }
 
-/** The engine id of the user's own (OpenAI-compatible) provider. */
-const OWN_PROVIDER_ID = "openai-compatible";
+/** The engine ids of the user's own-key providers: OpenAI-compatible and the direct adapters. */
+const OWN_PROVIDER_IDS: ReadonlySet<string> = new Set(["openai-compatible", "anthropic", "gemini"]);
 
 /**
  * Whether the user's own provider may run `modelId` for a session: its
- * default always; any other model only when the active preset's table knows
- * its window and that it calls tools. Another backend answers `true`: its
+ * default always; any other model only when the active provider knows its
+ * window and that it calls tools. Another backend answers `true`: its
  * catalogue is asked by `loadConfig`.
  */
 async function ownProviderRuns(provider: SessionModelProvider, modelId: string): Promise<boolean> {
-  if (provider.id !== OWN_PROVIDER_ID) return true;
+  if (!OWN_PROVIDER_IDS.has(provider.id)) return true;
   if (modelId === (await loadDefaultConfig(provider)).model) return true;
   const info = await provider.describeModel?.(modelId);
   return info != null && info.contextWindow !== null && info.supportsTools === true;

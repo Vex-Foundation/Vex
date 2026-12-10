@@ -24,6 +24,8 @@ const SESSION_MODEL_PROVIDERS: ReadonlySet<string> = new Set<ProviderType>([
   "openrouter",
   "vexcloud",
   "openai-compatible",
+  "anthropic",
+  "gemini",
 ]);
 
 export interface SessionModelPick {

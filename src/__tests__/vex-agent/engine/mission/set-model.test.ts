@@ -75,7 +75,7 @@ describe("setMissionModel", () => {
 
   it("refuses a malformed model before opening a transaction", async () => {
     // What a caller outside the IPC schema could hand over.
-    const malformed: unknown = { provider: "anthropic", modelId: "x" };
+    const malformed: unknown = { provider: "mistral-direct", modelId: "x" };
     const r = await setMissionModel({
       sessionId: "session-1",
       missionId: "mission-1",

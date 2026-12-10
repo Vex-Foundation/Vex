@@ -157,6 +157,24 @@ describe("inference boundary gate", () => {
     }
   });
 
+  it("only the direct adapters import the Anthropic and Gemini SDKs", () => {
+    const adapterDirs: Record<string, string> = {
+      "@anthropic-ai/sdk": resolve(INFERENCE_DIR, "anthropic"),
+      "@google/genai": resolve(INFERENCE_DIR, "gemini"),
+    };
+    const offenders: string[] = [];
+    for (const file of SCAN_ROOTS.flatMap(listProductionFiles)) {
+      for (const spec of importSpecifiers(readFileSync(file, "utf8"))) {
+        for (const [pkg, home] of Object.entries(adapterDirs)) {
+          if ((spec === pkg || spec.startsWith(`${pkg}/`)) && !isInside(file, home)) {
+            offenders.push(`${relative(REPO_ROOT, file)} imports "${spec}"`);
+          }
+        }
+      }
+    }
+    expect(offenders).toEqual([]);
+  });
+
   it("does not count a path named only in a comment or a string", () => {
     const specs = importSpecifiers(
       [
