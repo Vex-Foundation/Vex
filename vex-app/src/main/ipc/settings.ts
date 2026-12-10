@@ -66,6 +66,7 @@ import type { ShareTokenRotationAvailability } from "@vex-agent/agentscan/share-
 import { registerChainEndpointSettingsHandlers } from "./settings-chain-endpoints.js";
 import { registerUserMcpSettingsHandlers } from "./settings-user-mcp.js";
 import { registerLighterTradingSettingsHandlers } from "./settings-lighter-trading.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 
 const empty = z.object({}).strict();
 
@@ -263,7 +264,17 @@ export function registerSettingsHandlers(): Array<() => void> {
       outputSchema: forgetLighterCredentialConnectionResultSchema,
       handle: async (input, ctx): Promise<Result<ForgetLighterCredentialConnectionResult>> => {
         try {
-          return ok(await forgetLighterCredentialConnection(input));
+          const forgotten = await forgetLighterCredentialConnection(input);
+          for (const scope of forgotten.removedScopes) {
+            recordAuditAfterCommit({
+              entityType: "exchange_key",
+              entityId: `lighter:${scope.environment}:${String(scope.accountIndex)}:${String(scope.apiKeyIndex)}`,
+              action: "removed",
+              actor: "user",
+              details: { venue: "lighter", network: scope.environment, address: forgotten.walletAddress },
+            });
+          }
+          return ok(forgotten);
         } catch (cause) {
           const reason = cleanupFailureReason(cause);
           log.warn(
@@ -329,6 +340,13 @@ export function registerSettingsHandlers(): Array<() => void> {
             environment,
             walletAddress,
             enabled,
+          });
+          recordAuditAfterCommit({
+            entityType: "lighter_trading",
+            entityId: `lighter:${environment}`,
+            action: enabled ? "enabled" : "disabled",
+            actor: "user",
+            details: { venue: "lighter", network: environment, address: walletAddress },
           });
           return ok(lighterIntegrationStateSchema.parse(
             mapLighterIntegrationSetting(setting),
@@ -432,6 +450,7 @@ export function registerSettingsHandlers(): Array<() => void> {
             import("@vex-agent/db/repos/soul.js"),
             import("@vex-agent/profile/rules.js"),
           ]);
+          const before = await getUserProfile();
           let timezone: string | null | undefined = input.timezone;
           if (typeof timezone === "string") {
             // Store the canonical name ("america/new_york" -> "America/New_York").
@@ -448,7 +467,10 @@ export function registerSettingsHandlers(): Array<() => void> {
             ...(input.riskAppetite !== undefined ? { riskAppetite: input.riskAppetite } : {}),
             ...(timezone !== undefined ? { timezone } : {}),
           });
-          return ok(userProfileSchema.parse(await getUserProfile()));
+          const after = await getUserProfile();
+          const { profileAuditEvents } = await import("@vex-agent/db/repos/audit-events/profile.js");
+          for (const event of profileAuditEvents(before, after, "user")) recordAuditAfterCommit(event);
+          return ok(userProfileSchema.parse(after));
         } catch (cause) {
           log.warn(`[ipc:vex:settings:setUserProfile] failed correlationId=${ctx.requestId}`, cause);
           return err(controlFailedError(ctx.requestId));

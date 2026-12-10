@@ -42,6 +42,7 @@ import {
   readUnlockedLighterTradingApiPrivateKey,
 } from "../secrets/lighter-trading-credential.js";
 import { signApprovedLighterKeyRegistration } from "./key-registration-signing.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 
 const RECONCILIATION_ATTEMPTS = 8;
 const RECONCILIATION_INTERVAL_MS = 750;
@@ -334,6 +335,17 @@ async function reconcileRegistration(
       throw executionError("the verified key lost its lifecycle transition");
     }
     intent = verified;
+    recordAuditAfterCommit({
+      entityType: "exchange_key",
+      entityId: intent.intentId,
+      action: "verified",
+      from: "unverified",
+      to: "verified",
+      // Every registration is the agent's request, run after the user
+      // approved it; a reconcile only carries that request forward.
+      actor: "agent",
+      details: { venue: "lighter", network: intent.environment },
+    });
   }
 
   if (intent.executionState === "key_verified") {
@@ -372,6 +384,15 @@ async function reconcileRegistration(
   if (activated.registrationState !== LIGHTER_TRADING_CREDENTIAL_ACTIVE_STATE) {
     throw executionError("the encrypted trading credential was not activated");
   }
+  recordAuditAfterCommit({
+    entityType: "exchange_key",
+    entityId: intent.intentId,
+    action: "activated",
+    from: "verified",
+    to: "active",
+    actor: "agent",
+    details: { venue: "lighter", network: intent.environment },
+  });
   return result(intent, "active");
 }
 
