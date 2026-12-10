@@ -85,6 +85,7 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
   },
   {
     id: "inference",
+    stepId: "provider",
     group: "The agent",
     icon: "model",
     name: "Models",
