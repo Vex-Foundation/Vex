@@ -27,7 +27,9 @@
  *      against the hidden render (`?vex=closed`): not one may differ.
  *   5. PHASE B. Her circle key hides and shows her, and a decision arrives
  *      in another chat: the card stands and no Needs-you band is drawn over
- *      the chat that holds it. Her circle mirrors her live figure only
+ *      the chat that holds it. In Studio (`studio-needs`) the band's Review
+ *      only opens the Needs you page, and there the same presses and an
+ *      arrival never draw the band and never move the card. Her circle mirrors her live figure only
  *      while her panel holds her (with it hidden the circle shows her chip),
  *      and under reduced motion it keeps her chip.
  *
@@ -1129,7 +1131,12 @@ interface PhaseBFrame {
 }
 
 /** Run `act` ("press": the circle key; "arrive": a decision in another chat) and read every painted frame for `ms`. */
-async function phaseBFrames(page: Page, act: "press" | "arrive", ms: number): Promise<PhaseBFrame[]> {
+async function phaseBFrames(
+  page: Page,
+  act: "press" | "arrive",
+  ms: number,
+  cardSelector: string = CARD,
+): Promise<PhaseBFrame[]> {
   return page.evaluate(
     async ({ card, band, key, act, ms }) => {
       const cardEl = document.querySelector(card);
@@ -1162,7 +1169,7 @@ async function phaseBFrames(page: Page, act: "press" | "arrive", ms: number): Pr
       });
       return frames;
     },
-    { card: CARD, band: BAND, key: HEAD_KEY, act, ms },
+    { card: cardSelector, band: BAND, key: HEAD_KEY, act, ms },
   );
 }
 
@@ -1202,6 +1209,84 @@ test.describe("Phase B card proof: her circle and the Needs-you band never move 
       await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "true");
       await expect(key).toHaveAttribute("data-vex-needs", "");
       expect(await page.evaluate(() => window.__vexH3Harness.unanswered())).toEqual([]);
+    });
+  }
+});
+
+/**
+ * PHASE B IN STUDIO (owner decision, 2026-12-10): Studio draws the Needs-you
+ * band too, by the same rules. Studio's centre holds no card, and the one
+ * page that holds them, Needs you, never has the band, so the band can never
+ * move a waiting card there. Read in the `studio-needs` state (a project
+ * open, the swap decision waiting in its chat, her panel hidden): the band
+ * stands across the top of Studio's centre under the header; its Review only
+ * opens the Needs you page at the decision (no decision call reaches the
+ * bridge); and there, with the card on screen, a decision arriving elsewhere
+ * and her circle showing and hiding her never draw the band and never move
+ * the card, on any painted frame.
+ */
+const PAGE_CARD = '[data-vex-area="shell-screen"] [data-vex-area="approval-card"]';
+
+/** The card's box once the page's entrance has settled: the same on two reads 300ms apart. */
+async function settledBox(page: Page, selector: string): Promise<Box> {
+  let last: Box | null = null;
+  for (let tries = 0; tries < 20; tries += 1) {
+    const box = await page.locator(selector).boundingBox();
+    expect(box).not.toBeNull();
+    const now = box as Box;
+    if (last !== null && JSON.stringify(last) === JSON.stringify(now)) return now;
+    last = now;
+    await page.waitForTimeout(300);
+  }
+  throw new Error(`${selector} never settled`);
+}
+
+test.describe("Phase B card proof in Studio: the Needs-you band never moves a waiting card", () => {
+  for (const size of SIZES) {
+    test(`Studio's band only opens the Needs you page, and there nothing moves the card, at ${sizeName(size)}`, async ({ page }) => {
+      const errors: string[] = [];
+      page.on("pageerror", (error) => errors.push(error.message));
+      await page.setViewportSize(size);
+      await openHarness(page, "/?state=studio-needs", 30_000);
+      await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "false");
+      const band = page.locator(BAND);
+      await expect(band).toHaveCount(1);
+      // A row of Studio's centre, flush under the header: it never pushes the header.
+      const head = await page.locator('[data-vex-area="shell-head"]').boundingBox();
+      const bandBox = await band.boundingBox();
+      expect(head).not.toBeNull();
+      expect(bandBox).not.toBeNull();
+      expect((bandBox as Box).y).toBeCloseTo((head as Box).y + (head as Box).height, 0);
+      // Studio's centre draws no card for the band to move.
+      await expect(page.locator('[data-vex-area="approval-card"]')).toHaveCount(0);
+      // Review only navigates: the Needs you page at that decision, its card
+      // there with its own gate; nothing is decided.
+      await page.locator('[data-vex-area="needs-you-band-go"]').click();
+      await expect(page.locator('[data-vex-area="shell-screen"] h1')).toHaveText("Needs you");
+      await expect(band).toHaveCount(0);
+      const card = await settledBox(page, PAGE_CARD);
+      const decided = (await page.evaluate(() => window.__vexH3Harness.calls())).filter((call) =>
+        /^approvals\.(approve|reject|confirm|decide)/.test(call),
+      );
+      expect(decided).toEqual([]);
+      const same = (frames: readonly PhaseBFrame[], name: string): void => {
+        expect(frames.length, name).toBeGreaterThanOrEqual(2);
+        for (const frame of frames) {
+          const at = `${name} ${frame.at.toFixed(1)}ms`;
+          expect(frame.card, at).toEqual(card);
+          expect(frame.band, at).toBe(false);
+        }
+      };
+      // A decision arrives in another chat while the card is on screen.
+      same(await phaseBFrames(page, "arrive", 600, PAGE_CARD), "arrive");
+      await expect(page.locator('[data-vex-head-cell="needs"] .vex-head-needs__count')).toHaveText("2");
+      // Her circle shows her, then hides her again: still no band over the card.
+      same(await phaseBFrames(page, "press", OPEN_MS + 120, PAGE_CARD), "show");
+      await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "true");
+      same(await phaseBFrames(page, "press", OPEN_MS + 120, PAGE_CARD), "hide");
+      await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "false");
+      expect(await page.evaluate(() => window.__vexH3Harness.unanswered())).toEqual([]);
+      expect(errors).toEqual([]);
     });
   }
 });

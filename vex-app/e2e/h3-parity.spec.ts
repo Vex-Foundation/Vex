@@ -105,6 +105,9 @@ const STATES = [
   "studio-project",
   "studio-split",
   "studio-band-files",
+  // Studio with a decision waiting in a chat and her panel hidden: the
+  // Needs-you band across the top of its centre (owner, 2026-12-10).
+  "studio-needs",
   // The Lighter desk (section 4.9), for review beside its approved plates
   // (`?plate=lighter-desk` and the rest).
   "lighter-desk",

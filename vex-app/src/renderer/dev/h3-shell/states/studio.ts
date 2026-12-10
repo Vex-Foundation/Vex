@@ -9,6 +9,12 @@
  *   studio-band-files  the first under 1024 (open it at 1000 x 720) with the
  *                      rail's Projects and files drawer open; at 1024 and
  *                      up, where the rail has no such key, it is the first
+ *   studio-needs       the first with the swap decision waiting in its chat
+ *                      and her panel hidden: from 1024 up the Needs-you band
+ *                      runs across the top of Studio's centre (owner
+ *                      decision, 2026-12-10); its Review only opens the
+ *                      Needs you page. `arriveElsewhere` adds a second
+ *                      decision, as on `swap-waiting`
  *
  * Each mounts the real `AppShell` in Studio mode on `vex-core` over the Studio
  * fixtures (`fixtures/studio.ts`): the projects, the explorer's listings, the
@@ -22,6 +28,8 @@ import { mergeAnswers, ok } from "../bridge.js";
 import { baseAnswers } from "../fixtures/base.js";
 import { CHATS, chatById } from "../fixtures/sessions.js";
 import { STUDIO_PROJECT, studioTerminalAnswers, type StudioTerminalScene } from "../fixtures/studio.js";
+import { elsewherePendingAll, swapPendingAll } from "../fixtures/swap-chat.js";
+import { ELSEWHERE } from "./swap-waiting.js";
 import type { HarnessState } from "./types.js";
 
 /** Resolve with the first element `find` returns, checking once a frame. */
@@ -61,27 +69,39 @@ function studioState(
   id: string,
   title: string,
   scene: StudioTerminalScene,
-  options: { readonly drawer?: boolean } = {},
+  options: { readonly drawer?: boolean; readonly needs?: boolean } = {},
 ): HarnessState {
+  const needs = options.needs === true;
   return {
     id,
     title,
     answers: () =>
       mergeAnswers(
-        baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
+        baseAnswers({ sessions: [...CHATS], pendingAll: needs ? swapPendingAll("waiting") : [] }),
         { sessions: { get: ({ id: sessionId }) => ok(chatById(sessionId)) } },
         studioTerminalAnswers(scene),
+        needs
+          ? {
+              approvals: {
+                listPendingAll: () =>
+                  ok([...swapPendingAll("waiting"), ...(ELSEWHERE.arrived ? elsewherePendingAll() : [])]),
+              },
+            }
+          : {},
       ),
     ui: {
       runtimeMode: "studio",
       activeSessionId: null,
       activeProjectId: STUDIO_PROJECT.id,
       shellRoute: { kind: "none" },
+      ...(needs ? { vexOpenChat: false } : {}),
     },
     // The Studio column settled (its project rows, or its rail) and a
-    // terminal's screen drawn.
+    // terminal's screen drawn; with a decision waiting, the band too from
+    // 1024 up (under it the console line keeps the job).
     ready:
-      '[data-vex-screen="appShell"]:has([data-vex-area="studio-sidebar"]):has(.xterm-screen)',
+      '[data-vex-screen="appShell"]:has([data-vex-area="studio-sidebar"]):has(.xterm-screen)'
+      + (needs ? ':is(:has([data-vex-area="needs-you-band"]), :has([data-vex-tier="band"]))' : ""),
     afterMount: async () => {
       if (options.drawer === true) {
         const key = await nextFrames(() =>
@@ -108,4 +128,11 @@ export const studioBandFiles = studioState(
   "Studio under 1024: the rail's Projects and files drawer open",
   { groups: [["session"], ["idle"]] },
   { drawer: true },
+);
+
+export const studioNeeds = studioState(
+  "studio-needs",
+  "Studio: a decision waits in a chat, her panel hidden: the Needs-you band",
+  { groups: [["session"], ["idle"]] },
+  { needs: true },
 );

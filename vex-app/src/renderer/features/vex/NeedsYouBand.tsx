@@ -13,22 +13,26 @@
  *
  * WITH THE VEX PANEL (G4, the owner keeps D2's panel for now). Her panel's
  * console lists every decision, so the frame draws the band only while that
- * list is not in view: from 1024 up, her panel hidden (in a chat, or on a
- * page where she starts closed), in the agent shell, and not on the Needs you
- * page itself. Under 1024 her console line keeps the job, the Lighter desk
- * keeps its approved plate, and Studio keeps its own centre (`AppShell`).
+ * list is not in view (`needsYouBandShownOf`): from 1024 up, her panel
+ * hidden (in a chat, or on a page where she starts closed), in the agent
+ * shell or Studio (owner decision, 2026-12-10), and not on the Needs you
+ * page itself. Under 1024 her console line keeps the job, and the Lighter
+ * desk keeps its approved plate.
  *
  * THE MONEY RULE. It is never drawn in a chat that holds a waiting decision
  * (any item raised in the chat on screen), so it can never move a docked
- * card: it appears or leaves only over a chat with no card. Review only
- * navigates: it opens the Needs you page at that decision
- * (`{ kind: "needsYou", approvalId }`), where the card keeps its own gate.
- * Nothing here approves, rejects or decides.
+ * card: it appears or leaves only over a chat with no card. Studio draws no
+ * chat (`needsYouBandSessionOf` reads none there): its centre holds no card,
+ * and the one page that holds cards, Needs you, never has the band, so a card
+ * there never moves when a decision arrives. Review only navigates: it opens
+ * the Needs you page at that decision (`{ kind: "needsYou", approvalId }`),
+ * where the card keeps its own gate. Nothing here approves, rejects or
+ * decides.
  */
 
 import { useId, type JSX } from "react";
 import { LineSvg } from "../../components/icons/line/LineSvg.js";
-import { useUiStore } from "../../stores/uiStore.js";
+import { useUiStore, type RuntimeMode, type ShellRoute } from "../../stores/uiStore.js";
 import { needsYouMetaText, type NeedsYouItem, type NeedsYouKind, type NeedsYouModel } from "./needs-you.js";
 import { useNeedsYou } from "./useVexPresence.js";
 
@@ -52,6 +56,35 @@ export const NEEDS_YOU_BAND_STATE: Readonly<Record<NeedsYouKind, string>> = {
 export interface NeedsYouBandPlace {
   /** The chat on screen, or null (the welcome, no chat). */
   readonly activeSessionId: string | null;
+}
+
+/** What the frame knows when it asks whether the band may stand. */
+export interface NeedsYouBandFrame {
+  readonly runtimeMode: RuntimeMode;
+  /** Under 1024: her console line keeps the job. */
+  readonly narrow: boolean;
+  /** Her panel (her console, which lists every decision) is shown. */
+  readonly vexShown: boolean;
+  /** The page on screen, `none` for the chat or Studio's centre. */
+  readonly routeKind: ShellRoute["kind"];
+}
+
+/**
+ * Whether the frame may draw the band: from 1024 up, in the agent shell or
+ * Studio, while her panel is hidden, and never on the Needs you page. Pure.
+ */
+export function needsYouBandShownOf(frame: NeedsYouBandFrame): boolean {
+  const mode = frame.runtimeMode === "agent" || frame.runtimeMode === "studio";
+  return mode && !frame.narrow && !frame.vexShown && frame.routeKind !== "needsYou";
+}
+
+/**
+ * The chat on screen, as the band reads it: the agent shell's open chat;
+ * none in Studio, whose centre draws no chat (the agent's last chat is kept
+ * for the way back, not shown). Pure.
+ */
+export function needsYouBandSessionOf(runtimeMode: RuntimeMode, activeSessionId: string | null): string | null {
+  return runtimeMode === "studio" ? null : activeSessionId;
 }
 
 /**
@@ -91,7 +124,7 @@ function ArrowGlyph(): JSX.Element {
 }
 
 export interface NeedsYouBandProps {
-  /** The frame's conditions hold (from 1024, her panel hidden, the agent shell, not the Needs you page). */
+  /** The frame's conditions hold (`needsYouBandShownOf`). */
   readonly shown: boolean;
   /** The chat on screen, or null. */
   readonly activeSessionId: string | null;

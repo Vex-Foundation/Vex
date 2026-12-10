@@ -2,8 +2,9 @@
  * The Needs-you band (Phase B, B2; VEX Cloud's SYSTEM.md part 5): drawn only
  * while a decision waits somewhere not on screen. This suite pins:
  *
- *  - shown and hidden by each condition: the frame's (`shown`: from 1024,
- *    her panel hidden, the agent shell, not the Needs you page), nothing
+ *  - shown and hidden by each condition: the frame's (`shown`, from
+ *    `needsYouBandShownOf`: from 1024, her panel hidden, the agent shell or
+ *    Studio, not the Needs you page), nothing
  *    waiting, a count nobody verified, and a chat on screen that holds any
  *    waiting decision (never drawn there, so it cannot move a docked card);
  *  - its words: what waits, where, its kind and how many more;
@@ -32,7 +33,14 @@ vi.mock("../../appShell/ApprovalCard/reveal-approval-card.js", () => ({
   },
 }));
 
-const { NeedsYouBand, needsYouBandItems, needsYouBandStateText, NEEDS_YOU_BAND_GO } = await import("../NeedsYouBand.js");
+const {
+  NeedsYouBand,
+  needsYouBandItems,
+  needsYouBandSessionOf,
+  needsYouBandShownOf,
+  needsYouBandStateText,
+  NEEDS_YOU_BAND_GO,
+} = await import("../NeedsYouBand.js");
 const { useUiStore } = await import("../../../stores/uiStore.js");
 
 function item(n: number, overrides: Partial<NeedsYouItem> = {}): NeedsYouItem {
@@ -142,6 +150,45 @@ describe("the Needs-you band", () => {
     fireEvent.click(go);
     expect(useUiStore.getState().shellRoute).toEqual({ kind: "needsYou", origin: null, approvalId: "a1" });
     expect(decide.calls).toBe(0);
+  });
+
+  it("may stand in the agent shell and in Studio, from 1024 up, her panel hidden, off the Needs you page", () => {
+    const frame = { runtimeMode: "agent", narrow: false, vexShown: false, routeKind: "none" } as const;
+    expect(needsYouBandShownOf(frame)).toBe(true);
+    expect(needsYouBandShownOf({ ...frame, runtimeMode: "studio" })).toBe(true);
+    expect(needsYouBandShownOf({ ...frame, runtimeMode: "studio", routeKind: "portfolio" })).toBe(true);
+    // The desk keeps its approved plate.
+    expect(needsYouBandShownOf({ ...frame, runtimeMode: "lighter" })).toBe(false);
+    for (const runtimeMode of ["agent", "studio"] as const) {
+      // Under 1024 her console line keeps the job.
+      expect(needsYouBandShownOf({ ...frame, runtimeMode, narrow: true })).toBe(false);
+      // Her console lists every decision while her panel shows.
+      expect(needsYouBandShownOf({ ...frame, runtimeMode, vexShown: true })).toBe(false);
+      // The Needs you page holds the cards themselves: never over them.
+      expect(needsYouBandShownOf({ ...frame, runtimeMode, routeKind: "needsYou" })).toBe(false);
+    }
+  });
+
+  it("reads no chat on screen in Studio, whose centre draws none", () => {
+    expect(needsYouBandSessionOf("agent", "s1")).toBe("s1");
+    expect(needsYouBandSessionOf("agent", null)).toBeNull();
+    // The agent's last chat is kept for the way back, not drawn in Studio.
+    expect(needsYouBandSessionOf("studio", "s1")).toBeNull();
+    arrange([item(1)]);
+    render(<NeedsYouBand shown activeSessionId={needsYouBandSessionOf("studio", "s1")} />);
+    expect(band()).not.toBeNull();
+  });
+
+  it("Review in Studio only opens the Needs you page at that decision", () => {
+    useUiStore.setState({ runtimeMode: "studio" });
+    render(<NeedsYouBand shown activeSessionId={needsYouBandSessionOf("studio", "s9")} />);
+    const go = band()?.querySelector<HTMLButtonElement>("button");
+    if (!go) throw new Error("Review is missing");
+    fireEvent.click(go);
+    expect(useUiStore.getState().shellRoute).toEqual({ kind: "needsYou", origin: null, approvalId: "a1" });
+    expect(useUiStore.getState().runtimeMode).toBe("studio");
+    expect(decide.calls).toBe(0);
+    useUiStore.setState({ runtimeMode: "agent" });
   });
 
   it("Review opens the page at its top for a wait that is not an approval", () => {
