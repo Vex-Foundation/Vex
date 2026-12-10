@@ -13,6 +13,7 @@ import { AnthropicProvider } from "@vex-agent/inference/anthropic/provider.js";
 import { ANTHROPIC_REFUSAL_NOTE } from "@vex-agent/inference/anthropic/stream.js";
 import type { EnvConfig } from "@vex-agent/inference/config.js";
 import { noChargeFailure } from "@vex-agent/inference/key-failover.js";
+import { TOOL_RESULT_PLACEHOLDER_CONTENT } from "@vex-agent/inference/native/transcript.js";
 import { readProviderErrorSignal, requestMayHaveRun } from "@vex-agent/inference/provider-error.js";
 import type { InferenceConfig, ProviderMessage, ToolDefinition } from "@vex-agent/inference/types.js";
 import {
@@ -298,7 +299,7 @@ describe("the Anthropic request", () => {
       {
         role: "user",
         content: [
-          { type: "tool_result", tool_use_id: "toolu_a", content: "[Engine: tool execution did not complete — placeholder]" },
+          { type: "tool_result", tool_use_id: "toolu_a", content: TOOL_RESULT_PLACEHOLDER_CONTENT },
         ],
       },
     ]);

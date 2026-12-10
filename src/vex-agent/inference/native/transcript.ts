@@ -19,6 +19,7 @@
 
 import logger from "@utils/logger.js";
 import { normalizeToolCallIds } from "../tool-call-id-normalization.js";
+import { TOOL_RESULT_PLACEHOLDER_CONTENT } from "../openrouter/mappers.js";
 import type {
   ProviderMessage,
   ProviderMessageCacheHint,
@@ -26,8 +27,8 @@ import type {
   ReasoningReplayPayload,
 } from "../types.js";
 
-/** The text a synthesized result carries; the same as the OpenRouter mapper's. */
-export const TOOL_RESULT_PLACEHOLDER_CONTENT = "[Engine: tool execution did not complete — placeholder]";
+/** The text a synthesized result carries: the OpenRouter mapper's own. */
+export { TOOL_RESULT_PLACEHOLDER_CONTENT };
 
 export interface SystemPart {
   readonly text: string;
