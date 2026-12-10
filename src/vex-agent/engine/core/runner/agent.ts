@@ -18,7 +18,7 @@ import { hydrateEngineSession } from "../hydrate.js";
 import * as sessionEffortRepo from "@vex-agent/db/repos/session-reasoning-effort.js";
 import * as sessionModelRepo from "@vex-agent/db/repos/session-model.js";
 import { clearSessionRouting } from "@vex-agent/inference/session-routing.js";
-import { loadSessionInferenceConfig, type SessionModelChoice } from "./session-model.js";
+import { loadSessionInference, type SessionModelChoice } from "./session-model.js";
 import { clampReasoningEffort } from "@vex-agent/inference/reasoning-effort.js";
 import type { TurnLoopConfig } from "../turn-loop.js";
 import { runTurnLoop } from "../turn-loop.js";
@@ -93,9 +93,11 @@ export interface TurnRequestOptions {
   readonly reasoningEffort?: ReasoningEffort;
   /**
    * Operator-chosen model for THIS turn and every later turn of the session
-   * (F06). The host validated it against the active backend's catalogue;
-   * the engine loads its config (`loadSessionInferenceConfig`) and persists
-   * it under the lease, so wake continuations and resumes run on it too.
+   * (F06), and the source it runs on when it names one (a saved key, Vex
+   * Inference). The host validated it against that source's list; the
+   * engine loads its provider and config (`loadSessionInference`) and
+   * persists it under the lease, so wake continuations and resumes run on
+   * it too.
    */
   readonly model?: SessionModelChoice;
 }
@@ -115,13 +117,14 @@ export async function processAgentTurn(
   // Runtime measurement: the loop records entry → loop start as pre-loop setup.
   const entryStartedAtMs = performance.now();
 
-  const provider = await resolveProvider();
-  if (!provider) throw new Error("No inference provider available");
+  const defaultProvider = await resolveProvider();
+  if (!defaultProvider) throw new Error("No inference provider available");
 
-  // The turn's own pick, else the session's, else the default (F06). Loaded
-  // BEFORE the lease and the first write, so a model that cannot run refuses
-  // the turn with nothing appended.
-  const config = await loadSessionInferenceConfig(provider, sessionId, options?.model);
+  // The turn's own pick, else the session's, else the default (F06), on the
+  // pick's chosen source when it names one (a saved key, Vex Inference).
+  // Loaded BEFORE the lease and the first write, so a model or a key that
+  // cannot run refuses the turn with nothing appended.
+  const { provider, config } = await loadSessionInference(defaultProvider, sessionId, options?.model);
 
   // Stamp the per-turn reasoning effort on OUR config copy (loadConfig hands
   // out caller-owned clones, never the cached reference). The support gate
@@ -165,11 +168,18 @@ export async function processAgentTurn(
     // reason. Moving off a model drops that model's in-memory routing state
     // for the session (a provider without session routing has none), so no stale failure count survives a later return to
     // it (the durable switch row stays the authority).
+    // The chosen source rides the pick (migration 192); a pick without one
+    // clears an earlier source, back to the default.
     if (options?.model !== undefined) {
       const previous = await sessionModelRepo.getSessionModel(sessionId);
-      await sessionModelRepo.setSessionModel(sessionId, options.model.provider, options.model.modelId);
+      await sessionModelRepo.setSessionModel(
+        sessionId,
+        options.model.provider,
+        options.model.modelId,
+        options.model.source,
+      );
       if (previous !== null && previous.modelId !== options.model.modelId) {
-        clearSessionRouting(provider, sessionId, previous.modelId);
+        clearSessionRouting(defaultProvider, sessionId, previous.modelId);
       }
     }
 
@@ -311,11 +321,12 @@ export async function continueAgentSessionUnderLease(
       };
     }
 
-    const provider = await resolveProvider();
-    if (!provider) throw new Error("No inference provider available");
+    const defaultProvider = await resolveProvider();
+    if (!defaultProvider) throw new Error("No inference provider available");
 
-    // The session's own model (F06): a wake continuation runs on the pick.
-    const config = await loadSessionInferenceConfig(provider, sessionId);
+    // The session's own model (F06): a wake continuation runs on the pick,
+    // on its chosen source when it names one.
+    const { provider, config } = await loadSessionInference(defaultProvider, sessionId);
 
     return await runAgentTurnUnderLease(
       sessionId,

@@ -13,6 +13,12 @@
  * skipped and logged by position; it never stops the default from running.
  * A key that IS the default's own key is skipped too, so a refused call is
  * never sent to the same key again.
+ *
+ * A CHAT'S CHOSEN KEY (VEX Cloud's per-chat key) is built by the same
+ * `providerForKey`, and the keys behind it follow Cloud's order
+ * (`resolveUserKeyModel`: the picked key, then the rest, default first):
+ * `buildChosenKeyMembers`. `providerForKey` is the one place a key's kind
+ * becomes a provider, so a new kind slots in there and nowhere else.
  */
 
 import logger from "@utils/logger.js";
@@ -99,16 +105,49 @@ export async function buildFailoverMembers(
   factories: MemberFactories = defaultFactories,
 ): Promise<FailoverMember[]> {
   if (primaryId === "vexcloud") return [];
+  const keys = backupKeys(list).filter((key) => !isDefaultsOwnKey(key, base));
+  return [...(await keyMembers(base, keys, factories)), ...(await vexFallbackMember(base, list, factories))];
+}
+
+/** The name a notice gives a key: "Your Groq key". */
+export function ownKeyLabel(key: OwnModelKey): string {
+  return `Your ${ownKeyProviderName(key.provider)} key`;
+}
+
+/**
+ * The provider one key runs on, on its own model. THE place a key's kind
+ * becomes a provider: a direct adapter adds its branch here. Throws when the
+ * key cannot be built (a malformed address, a missing key).
+ */
+export async function providerForKey(
+  base: EnvConfig,
+  key: OwnModelKey,
+  factories: MemberFactories = defaultFactories,
+): Promise<InferenceProvider> {
+  const env = envConfigForKey(base, key);
+  return backendOfOwnKey(key.provider) === "openrouter"
+    ? factories.openrouter(env)
+    : factories.openaiCompatible(env);
+}
+
+/** Vex Inference on `model`, for a signed-in user; throws when it cannot be built. */
+export async function vexInferenceProvider(
+  base: EnvConfig,
+  model: string,
+  factories: MemberFactories = defaultFactories,
+): Promise<InferenceProvider> {
+  return factories.openrouter({ ...base, agentProvider: "vexcloud", agentModel: model, openrouterEndpointTag: null });
+}
+
+async function keyMembers(
+  base: EnvConfig,
+  keys: readonly OwnModelKey[],
+  factories: MemberFactories,
+): Promise<FailoverMember[]> {
   const members: FailoverMember[] = [];
-  for (const [index, key] of backupKeys(list).entries()) {
-    if (isDefaultsOwnKey(key, base)) continue;
-    const env = envConfigForKey(base, key);
+  for (const [index, key] of keys.entries()) {
     try {
-      const provider =
-        backendOfOwnKey(key.provider) === "openrouter"
-          ? await factories.openrouter(env)
-          : await factories.openaiCompatible(env);
-      members.push({ provider, label: `Your ${ownKeyProviderName(key.provider)} key` });
+      members.push({ provider: await providerForKey(base, key, factories), label: ownKeyLabel(key) });
     } catch (cause) {
       logger.warn("inference.own_keys.member_unbuildable", {
         index,
@@ -117,20 +156,48 @@ export async function buildFailoverMembers(
       });
     }
   }
-  if (list.fallbackToVexInference && list.fallbackModel !== null && base.vexCloudSessionToken !== null) {
-    try {
-      const provider = await factories.openrouter({
-        ...base,
-        agentProvider: "vexcloud",
-        agentModel: list.fallbackModel,
-        openrouterEndpointTag: null,
-      });
-      members.push({ provider, label: "Vex Inference" });
-    } catch (cause) {
-      logger.warn("inference.own_keys.vex_fallback_unbuildable", {
-        error: cause instanceof Error ? cause.name : typeof cause,
-      });
-    }
-  }
   return members;
+}
+
+/** Vex Inference behind every key, only when the user turned Fallback on and is signed in. */
+async function vexFallbackMember(
+  base: EnvConfig,
+  list: OwnModelKeys,
+  factories: MemberFactories,
+): Promise<FailoverMember[]> {
+  if (!list.fallbackToVexInference || list.fallbackModel === null || base.vexCloudSessionToken === null) return [];
+  try {
+    return [{ provider: await vexInferenceProvider(base, list.fallbackModel, factories), label: "Vex Inference" }];
+  } catch (cause) {
+    logger.warn("inference.own_keys.vex_fallback_unbuildable", {
+      error: cause instanceof Error ? cause.name : typeof cause,
+    });
+    return [];
+  }
+}
+
+/** Whether two keys reach the same account: a refusal on one is a refusal on the other. */
+function sameAccount(a: OwnModelKey, b: OwnModelKey): boolean {
+  return a.provider === b.provider && a.apiKey === b.apiKey && a.baseUrl === b.baseUrl;
+}
+
+/**
+ * The members behind a chat's CHOSEN key, in the order a turn tries them:
+ * the default key first, then the other verified keys in list order (VEX
+ * Cloud's `resolveUserKeyModel` order), then Vex Inference when Fallback is
+ * on. A key on the chosen key's own account is skipped, so a refused call is
+ * never sent to the same account again. Each member runs its own model.
+ */
+export async function buildChosenKeyMembers(
+  base: EnvConfig,
+  list: OwnModelKeys,
+  chosen: OwnModelKey,
+  factories: MemberFactories = defaultFactories,
+): Promise<FailoverMember[]> {
+  const verified = list.keys.filter((key) => key.status === "verified" && !sameAccount(key, chosen));
+  const ordered = [
+    ...verified.filter((key) => key.id === list.defaultId),
+    ...verified.filter((key) => key.id !== list.defaultId),
+  ];
+  return [...(await keyMembers(base, ordered, factories)), ...(await vexFallbackMember(base, list, factories))];
 }

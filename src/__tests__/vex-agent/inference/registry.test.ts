@@ -23,6 +23,7 @@ const {
   resolveProvider,
   getActiveProvider,
   resetProvider,
+  resolveSourceProvider,
   switchProvider,
 } = await import("../../../vex-agent/inference/registry.js");
 
@@ -205,3 +206,56 @@ describe("registry: the OpenAI-compatible provider", () => {
     expect((await resolveProvider())?.displayName).toBe("Ollama");
   });
 });
+
+describe("registry: a chat's chosen key", () => {
+  const originalEnv = { ...process.env };
+  const LIST = JSON.stringify({
+    v: 1,
+    defaultId: "k-router",
+    fallbackToVexInference: false,
+    fallbackModel: null,
+    keys: [
+      { id: "k-router", provider: "openrouter", apiKey: "sk-or-test-0000000000", model: "openai/gpt-5", status: "verified" },
+      { id: "k-groq", provider: "groq", apiKey: "gsk-test-0000000000", model: "llama-3.3-70b-versatile", status: "verified" },
+    ],
+  });
+
+  beforeEach(() => {
+    resetProvider();
+    process.env.AGENT_PROVIDER = "openrouter";
+    process.env.AGENT_MODEL = "openai/gpt-5";
+    process.env.OPENROUTER_API_KEY = "sk-or-test-0000000000";
+    process.env.OWN_MODEL_KEYS = LIST;
+  });
+
+  afterEach(() => {
+    resetProvider();
+    process.env = { ...originalEnv };
+  });
+
+  it("builds a chosen key once, and a reset drops it, so a changed list is read again", async () => {
+    const first = await resolveSourceProvider({ kind: "key", keyId: "k-groq" }, "openrouter", "llama-3.3-70b-versatile");
+    const second = await resolveSourceProvider({ kind: "key", keyId: "k-groq" }, "openrouter", "llama-3.3-70b-versatile");
+    expect(first.kind).toBe("chosen");
+    expect(second).toBe(first);
+    expect(first.kind === "chosen" && first.provider.displayName).toBe("Groq");
+
+    process.env.OWN_MODEL_KEYS = JSON.stringify({ ...JSON.parse(LIST), keys: [] });
+    resetProvider();
+    expect(await resolveSourceProvider({ kind: "key", keyId: "k-groq" }, "openrouter", "x")).toEqual({
+      kind: "stale",
+      reason: "key_removed",
+      name: null,
+    });
+  });
+
+  it("the default key is the default, and a stale answer is never kept", async () => {
+    expect(await resolveSourceProvider({ kind: "key", keyId: "k-router" }, "openrouter", "openai/gpt-5")).toEqual({
+      kind: "default",
+    });
+    expect((await resolveSourceProvider({ kind: "vex" }, "openrouter", "openai/gpt-5")).kind).toBe("stale");
+    process.env.VEX_CLOUD_SESSION_TOKEN = "vex-session-test";
+    expect((await resolveSourceProvider({ kind: "vex" }, "openrouter", "openai/gpt-5")).kind).toBe("chosen");
+  });
+});
+

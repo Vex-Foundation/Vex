@@ -13,7 +13,13 @@
  *  - on the user's own OpenAI-compatible key (the real provider, fake key, no
  *    request sent), a pick runs on the picked model, and a persisted pick the
  *    preset in effect cannot run (the default key moved) runs the default
- *    and says so.
+ *    and says so;
+ *  - a pick on a CHOSEN source (a saved key, Vex Inference) runs the turn on
+ *    that source's provider and persists the source; a source that is the
+ *    default runs as the default; a stale source (removed, unverified,
+ *    signed out, or no longer listing the model) refuses a turn's own pick
+ *    with nothing written and runs a saved pick on the default with a notice
+ *    naming the source and why.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -30,6 +36,7 @@ const mockGetModel = vi.fn();
 const mockSetModel = vi.fn();
 const mockAppendMessage = vi.fn();
 const mockClearEndpointState = vi.fn();
+const mockResolveSource = vi.fn();
 
 vi.mock("@vex-agent/db/repos/session-model.js", () => ({
   getSessionModel: (...a: unknown[]) => mockGetModel(...a),
@@ -43,6 +50,7 @@ vi.mock("@vex-agent/db/repos/session-reasoning-effort.js", () => ({
 
 vi.mock("@vex-agent/inference/registry.js", () => ({
   resolveProvider: () => mockResolveProvider(),
+  resolveSourceProvider: (...a: unknown[]) => mockResolveSource(...a),
 }));
 
 vi.mock("@vex-agent/engine/events/index.js", () => ({
@@ -173,6 +181,13 @@ function hydrated() {
   };
 }
 
+/** The provider the turn loop was handed (positional arg 5). */
+function loopProvider(): unknown {
+  const call = mockRunTurnLoop.mock.calls[0];
+  if (call === undefined) throw new Error("runTurnLoop was never called");
+  return call[4];
+}
+
 /** The config the turn loop was handed (positional arg 6). */
 function loopConfig(): InferenceConfig {
   const call = mockRunTurnLoop.mock.calls[0];
@@ -180,8 +195,12 @@ function loopConfig(): InferenceConfig {
   return call[5] as InferenceConfig;
 }
 
-function pick(provider: "openrouter" | "vexcloud" | "openai-compatible", modelId: string) {
-  return { provider, modelId, updatedAt: "2026-10-23T10:00:00.000Z" };
+function pick(
+  provider: "openrouter" | "vexcloud" | "openai-compatible",
+  modelId: string,
+  source?: { readonly kind: "key"; readonly keyId: string } | { readonly kind: "vex" },
+) {
+  return { provider, modelId, ...(source !== undefined && { source }), updatedAt: "2026-10-23T10:00:00.000Z" };
 }
 
 let notices: InferenceNoticeEvent[] = [];
@@ -195,6 +214,7 @@ beforeEach(() => {
   mockGetModel.mockResolvedValue(null);
   mockSetModel.mockResolvedValue(undefined);
   mockAppendMessage.mockResolvedValue(undefined);
+  mockResolveSource.mockResolvedValue({ kind: "default" });
   notices = [];
   unsubscribe = inferenceNoticeBus.subscribe((event) => notices.push(event));
 });
@@ -287,7 +307,8 @@ describe("the runner entry points run on the session's model", () => {
       model: { provider: "vexcloud", modelId: PICKED_MODEL },
     });
 
-    expect(mockSetModel).toHaveBeenCalledWith("session-1", "vexcloud", PICKED_MODEL);
+    // A pick without a source is written whole: it clears an earlier source.
+    expect(mockSetModel).toHaveBeenCalledWith("session-1", "vexcloud", PICKED_MODEL, undefined);
     expect(loopConfig().model).toBe(PICKED_MODEL);
     // Moving off the previous pick drops its in-memory routing state, asked of
     // the provider's session routing hook.
@@ -356,7 +377,7 @@ describe("on the user's own OpenAI-compatible key", () => {
       model: { provider: "openai-compatible", modelId: OWN_PICK },
     });
 
-    expect(mockSetModel).toHaveBeenCalledWith("session-1", "openai-compatible", OWN_PICK);
+    expect(mockSetModel).toHaveBeenCalledWith("session-1", "openai-compatible", OWN_PICK, undefined);
     expect(loopConfig()).toMatchObject({ provider: "openai-compatible", model: OWN_PICK });
     expect(notices).toEqual([]);
   });
@@ -399,3 +420,139 @@ describe("on the user's own OpenAI-compatible key", () => {
     expect(mockSetModel).not.toHaveBeenCalled();
   });
 });
+
+describe("a chat's chosen source (a saved key, or Vex Inference)", () => {
+  const GROQ = { kind: "key", keyId: "k_groq" } as const;
+  const GROQ_MODEL = "groq/llama-4-scout";
+
+  /** The chosen key's provider: its own catalogue, its own id. */
+  function chosenKey() {
+    const loadConfig = vi.fn(async (options?: { readonly model?: string }) => {
+      const model = options?.model ?? GROQ_MODEL;
+      return model === GROQ_MODEL || model === PICKED_MODEL ? config(model, 1_000_000) : null;
+    });
+    return { id: "openrouter", displayName: "OpenRouter", loadConfig };
+  }
+
+  it("a turn's pick on a chosen key runs on that key's provider and persists the source", async () => {
+    const key = chosenKey();
+    mockResolveSource.mockResolvedValue({ kind: "chosen", provider: key, name: "Your OpenRouter key" });
+    await processAgentTurn("session-1", "hello", undefined, {
+      model: { provider: "openrouter", modelId: GROQ_MODEL, source: GROQ },
+    });
+
+    expect(mockResolveSource).toHaveBeenCalledWith(GROQ, "vexcloud", GROQ_MODEL);
+    expect(mockSetModel).toHaveBeenCalledWith("session-1", "openrouter", GROQ_MODEL, GROQ);
+    expect(loopProvider()).toBe(key);
+    // Wider than the default (summarizer) model: clamped to its window.
+    expect(loopConfig()).toMatchObject({ model: GROQ_MODEL, contextLimit: 200_000 });
+    expect(notices).toEqual([]);
+  });
+
+  it("a wake continuation and a gated resume run on the saved chosen key", async () => {
+    const key = chosenKey();
+    mockResolveSource.mockResolvedValue({ kind: "chosen", provider: key, name: "Your OpenRouter key" });
+    mockGetModel.mockResolvedValue(pick("openrouter", GROQ_MODEL, GROQ));
+    await continueAgentSessionUnderLease(
+      "session-1",
+      fakeLeaseHandle({ ownerId: "wake-executor-wake-1", sessionId: "session-1" }),
+    );
+    expect(loopProvider()).toBe(key);
+
+    mockRunTurnLoop.mockClear();
+    await runStopGatedSessionTurn({
+      sessionId: "session-1",
+      runnerLease: fakeLeaseHandle({ ownerId: "approval-resume", sessionId: "session-1" }),
+      logScope: "test",
+    });
+    expect(loopProvider()).toBe(key);
+  });
+
+  it("a source that is the default runs on the default provider", async () => {
+    const active = provider("vexcloud");
+    mockResolveProvider.mockResolvedValue(active);
+    mockGetModel.mockResolvedValue(pick("vexcloud", PICKED_MODEL, { kind: "vex" }));
+    await processAgentTurn("session-1", "hello");
+    expect(loopProvider()).toBe(active);
+    expect(loopConfig().model).toBe(PICKED_MODEL);
+  });
+
+  it.each([
+    ["key_removed", null],
+    ["key_unverified", "Your Groq key"],
+    ["signed_out", "Vex Inference"],
+  ] as const)("a saved pick on a %s source runs the default and says so", async (reason, name) => {
+    mockResolveSource.mockResolvedValue({ kind: "stale", reason, name });
+    mockGetModel.mockResolvedValue(pick("openrouter", GROQ_MODEL, GROQ));
+    const out = await loadSessionInferenceConfig(provider(), "session-1");
+    expect(out.model).toBe(DEFAULT_MODEL);
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: "session_model_fallback",
+        provider: "vexcloud",
+        model: DEFAULT_MODEL,
+        pickedProvider: "openrouter",
+        pickedModel: GROQ_MODEL,
+        pickedSource: { kind: "key", name, reason },
+      }),
+    ]);
+  });
+
+  it("a turn's own pick on a stale source is refused with nothing written", async () => {
+    mockResolveSource.mockResolvedValue({ kind: "stale", reason: "key_removed", name: null });
+    await expect(
+      processAgentTurn("session-1", "hello", undefined, {
+        model: { provider: "openrouter", modelId: GROQ_MODEL, source: GROQ },
+      }),
+    ).rejects.toMatchObject({
+      code: "session_model_unavailable",
+      reason: "source_unavailable",
+      sourceReason: "key_removed",
+      modelId: GROQ_MODEL,
+    });
+    expect(mockAppendMessage).not.toHaveBeenCalled();
+    expect(mockSetModel).not.toHaveBeenCalled();
+    expect(mockRunTurnLoop).not.toHaveBeenCalled();
+  });
+
+  it("a chosen key that no longer lists the model: a saved pick runs the default, a turn's pick is refused", async () => {
+    mockResolveSource.mockResolvedValue({ kind: "chosen", provider: chosenKey(), name: "Your OpenRouter key" });
+    mockGetModel.mockResolvedValue(pick("openrouter", "vendor/retired", GROQ));
+    const out = await loadSessionInferenceConfig(provider(), "session-1");
+    expect(out.model).toBe(DEFAULT_MODEL);
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: "session_model_fallback",
+        pickedSource: { kind: "key", name: "Your OpenRouter key", reason: "model_unavailable" },
+      }),
+    ]);
+
+    await expect(
+      loadSessionInferenceConfig(provider(), "session-1", {
+        provider: "openrouter",
+        modelId: "vendor/retired",
+        source: GROQ,
+      }),
+    ).rejects.toMatchObject({ reason: "source_unavailable", sourceReason: "model_unavailable" });
+  });
+
+  it("a pick naming another backend than its key's is never run on that key", async () => {
+    mockResolveSource.mockResolvedValue({ kind: "chosen", provider: chosenKey(), name: "Your OpenRouter key" });
+    await expect(
+      loadSessionInferenceConfig(provider(), "session-1", {
+        provider: "openai-compatible",
+        modelId: GROQ_MODEL,
+        source: GROQ,
+      }),
+    ).rejects.toMatchObject({ reason: "source_unavailable", sourceReason: "model_unavailable" });
+  });
+
+  it("a gauge read is quiet: no notice for a stale source", async () => {
+    mockResolveSource.mockResolvedValue({ kind: "stale", reason: "key_removed", name: null });
+    mockGetModel.mockResolvedValue(pick("openrouter", GROQ_MODEL, GROQ));
+    const out = await loadSessionInferenceConfig(provider(), "session-1", undefined, { quiet: true });
+    expect(out.model).toBe(DEFAULT_MODEL);
+    expect(notices).toEqual([]);
+  });
+});
+

@@ -104,8 +104,21 @@ export interface SessionModelFallbackNotice {
   /** The backend and model the session's pick names. */
   readonly pickedProvider: string;
   readonly pickedModel: string;
+  /**
+   * The pick named a source of its own (a saved key, or Vex Inference) that
+   * cannot run it now, and why. Absent for a pick on the default.
+   */
+  readonly pickedSource?: {
+    readonly kind: "key" | "vex";
+    /** "Your Groq key", "Vex Inference"; `null` when the key is gone. */
+    readonly name: string | null;
+    readonly reason: StaleSourceReason;
+  };
   readonly occurredAt: string;
 }
+
+/** Why a chat's chosen source cannot run its pick now. */
+export type StaleSourceReason = "key_removed" | "key_unverified" | "signed_out" | "model_unavailable";
 
 /** Why a turn left the default key: each one a refusal that charged nothing. */
 export type OwnKeyFallbackReason = "key_refused" | "no_credit" | "rate_limited" | "unavailable" | "unreachable";
@@ -129,6 +142,8 @@ export interface OwnKeyFallbackNotice {
   readonly servedProviderName: string;
   readonly servedModel: string;
   readonly reason: OwnKeyFallbackReason;
+  /** The key that refused was the chat's chosen key, not the default. */
+  readonly fromChosenKey?: true;
   readonly occurredAt: string;
 }
 
@@ -215,7 +230,8 @@ export function emitMaxTokensClampNotice(
 
 /**
  * Emit the notice that a session's own model was picked under the other
- * backend and this turn ran on the default model. The runner logs the fact
+ * backend, or on a source (a saved key, Vex Inference) that cannot run it
+ * now, and this turn ran on the default model. The runner logs the fact
  * itself; this only reaches the session's turn.
  */
 export function emitSessionModelFallbackNotice(
@@ -225,6 +241,7 @@ export function emitSessionModelFallbackNotice(
     readonly model: string;
     readonly pickedProvider: string;
     readonly pickedModel: string;
+    readonly pickedSource?: SessionModelFallbackNotice["pickedSource"];
   },
   bus: InferenceNoticeBus = inferenceNoticeBus,
 ): void {
@@ -237,6 +254,7 @@ export function emitSessionModelFallbackNotice(
     model: input.model,
     pickedProvider: input.pickedProvider,
     pickedModel: input.pickedModel,
+    ...(input.pickedSource !== undefined && { pickedSource: input.pickedSource }),
     occurredAt: new Date().toISOString(),
   });
 }
@@ -253,6 +271,7 @@ export function emitOwnKeyFallbackNotice(
     readonly servedProviderName: string;
     readonly servedModel: string;
     readonly reason: OwnKeyFallbackReason;
+    readonly fromChosenKey?: boolean;
   },
   bus: InferenceNoticeBus = inferenceNoticeBus,
 ): void {
@@ -267,6 +286,7 @@ export function emitOwnKeyFallbackNotice(
     servedProviderName: input.servedProviderName,
     servedModel: input.servedModel,
     reason: input.reason,
+    ...(input.fromChosenKey === true && { fromChosenKey: true as const }),
     occurredAt: new Date().toISOString(),
   });
 }
