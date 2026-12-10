@@ -30,6 +30,7 @@
  *    emptiness read.
  */
 
+import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
@@ -54,23 +55,29 @@ vi.mock("../../../../lib/api/runtime.js", () => ({
 }));
 // Reconfigurable: `undefined` is the cold-start case (the REASON control is a
 // quiet placeholder); a resolved model mounts the model chip.
-let models: ReadonlyArray<{
+type ModelRows = ReadonlyArray<{
   modelId: string;
   reasoning: ReasoningCapability | null;
   providerId?: string;
   brand?: string;
   isDefault?: boolean;
-}> | null = null;
+}>;
+let models: ModelRows | null = null;
+/** A chosen source's list (per-chat key), by `key:{id}` or `vex`; the default's is `models`. */
+const sourceModels = new Map<string, ModelRows>();
 vi.mock("../../../../lib/api/models.js", () => ({
-  useAvailableModels: () => ({
+  useAvailableModels: (source: { kind: "vex" } | { kind: "key"; keyId: string } | null = null) => {
+    const rows =
+      source === null ? models : (sourceModels.get(source.kind === "vex" ? "vex" : `key:${source.keyId}`) ?? null);
+    return {
     data:
-      models === null
+      rows === null
         ? undefined
         : {
             ok: true,
             data: {
               // The DTO fields this suite does not vary, as the real list carries them.
-              models: models.map((m) => ({
+              models: rows.map((m) => ({
                 isDefault: true,
                 displayName: m.modelId,
                 brand: "vendor",
@@ -81,7 +88,8 @@ vi.mock("../../../../lib/api/models.js", () => ({
               })),
             },
           },
-  }),
+    };
+  },
 }));
 
 let contextWindow: {
@@ -117,8 +125,9 @@ vi.mock("../../../../lib/api/sessions.js", () => ({
   useSessionPlan: () => ({ data: { ok: true, data: null } }),
   useExportSessionMarkdown: () => ({ isPending: false, mutate: vi.fn() }),
 }));
+let ownKeysState: OwnKeysState | null = null;
 vi.mock("../../../../lib/api/own-keys.js", () => ({
-  useOwnKeys: () => ({ data: undefined }),
+  useOwnKeys: () => ({ data: ownKeysState === null ? undefined : { ok: true, data: ownKeysState } }),
 }));
 vi.mock("../../PlanDisplayModal.js", () => ({ PlanDisplayModal: () => null }));
 vi.mock("../../SessionExportDialog.js", () => ({
@@ -396,6 +405,63 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
       useUiStore.setState({ modelPickBySession: {} });
     },
   );
+
+  it("per-chat key: choosing another saved key moves the chat to its own model, and the send carries the key", async () => {
+    const { useUiStore } = await import("../../../../stores/uiStore.js");
+    submitMock.mockResolvedValue({
+      ok: true,
+      data: { text: "ok", toolCallsMade: 0, pendingApprovals: [], stopReason: null, missionStatus: null, treatedAsInitialGoal: false },
+    });
+    models = [{ modelId: "anthropic/claude-sonnet-4.5", reasoning: null, providerId: "openrouter" }];
+    sourceModels.set("key:k_openai", [
+      { modelId: "gpt-6", reasoning: null, providerId: "openai-compatible", brand: "openai" },
+      { modelId: "gpt-6-mini", reasoning: null, providerId: "openai-compatible", brand: "openai", isDefault: false },
+    ]);
+    const view = (id: string, provider: "openrouter" | "openai", model: string, isDefault: boolean) => ({
+      id,
+      provider,
+      model,
+      keyTail: "AB12",
+      host: null,
+      status: "verified" as const,
+      failureCode: null,
+      checkedAt: null,
+      isDefault,
+    });
+    ownKeysState = {
+      keys: [view("k_router", "openrouter", "anthropic/claude-sonnet-4.5", true), view("k_openai", "openai", "gpt-6", false)],
+      defaultId: "k_router",
+      active: "own",
+      fallback: { on: false, model: null, blocked: null },
+    };
+    try {
+      const { container } = mountDocked();
+      fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
+      fireEvent.click(container.querySelector("[data-vex-model-source-head]") as HTMLElement);
+      fireEvent.click(container.querySelector('[data-vex-model-source-option="k_openai"]') as HTMLElement);
+      await vi.waitFor(() =>
+        expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
+          provider: "openai-compatible",
+          modelId: "gpt-6",
+          source: { kind: "key", keyId: "k_openai" },
+        }),
+      );
+      expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6");
+
+      const field = container.querySelector("textarea") as HTMLTextAreaElement;
+      fireEvent.change(field, { target: { value: "hello" } });
+      fireEvent.submit(field.closest("form") as HTMLFormElement);
+      await vi.waitFor(() => expect(submitMock).toHaveBeenCalled());
+      expect(submitMock.mock.calls[0]?.[0]).toMatchObject({
+        model: { provider: "openai-compatible", modelId: "gpt-6", source: { kind: "key", keyId: "k_openai" } },
+      });
+    } finally {
+      submitMock.mockReset();
+      useUiStore.setState({ modelPickBySession: {} });
+      ownKeysState = null;
+      sourceModels.clear();
+    }
+  });
 
   it("a mission session's key has no chevron and opens Settings, Models", () => {
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];

@@ -11,12 +11,14 @@
  * start is waiting; the next step is the funding page, where Cancel is.
  *
  * `session_model_fallback`: the session's own model was picked under the
- * other inference backend, so the turn ran on the default model (F06); the
- * next step is the composer's model menu.
+ * other inference backend, or on a key (or Vex Inference) the chat chose that
+ * cannot run it now, so the turn ran on the default model (F06); the next
+ * step is the composer's model menu.
  *
- * `own_key_fallback`: the default key refused this turn in a way that charged
- * nothing, so another of the user's keys (or Vex Inference, with Fallback on)
- * answered it; the next step is Settings > Models.
+ * `own_key_fallback`: the default key, or the key this chat chose, refused
+ * this turn in a way that charged nothing, so another of the user's keys (or
+ * Vex Inference, with Fallback on) answered it; the next step is
+ * Settings > Models.
  *
  * `balance`: the VEX balance covered no more, so a long answer may stop
  * early; the next step is to top up. `model_limit`: the request asked above
@@ -24,7 +26,11 @@
  */
 
 import type { JSX } from "react";
-import type { InferenceNoticeEvent, OWN_KEY_FALLBACK_REASONS } from "@shared/schemas/inference-notice.js";
+import type {
+  InferenceNoticeEvent,
+  OWN_KEY_FALLBACK_REASONS,
+  STALE_SOURCE_REASONS,
+} from "@shared/schemas/inference-notice.js";
 import type { ProviderName } from "@shared/schemas/provider.js";
 import { Button } from "../../components/ui/button.js";
 import { StateWord } from "../../components/ui/state-word.js";
@@ -53,6 +59,23 @@ const OWN_KEY_FALLBACK_WHY: Readonly<Record<OwnKeyFallbackReason, string>> = {
   unreachable: "could not reach its provider",
 };
 
+/** Why a chat's chosen source could not run its pick, as the notice says it. */
+function staleSourceWhy(
+  source: { readonly kind: "key" | "vex"; readonly name: string | null; readonly reason: (typeof STALE_SOURCE_REASONS)[number] },
+): string {
+  const name = source.kind === "vex" ? "Vex Inference" : (source.name?.replace(/^Your /, "your ") ?? "the key this chat ran on");
+  switch (source.reason) {
+    case "key_removed":
+      return "the key this chat ran on is no longer in your keys";
+    case "key_unverified":
+      return `${name} is not verified now`;
+    case "signed_out":
+      return "Vex Inference needs a sign-in";
+    case "model_unavailable":
+      return `${name} no longer runs it`;
+  }
+}
+
 /** A backend's name inside a sentence: the user's own provider reads lower case. */
 function backendInSentence(provider: ProviderName): string {
   return provider === "openai-compatible" ? "your own provider" : PROVIDER_DISPLAY_NAME[provider];
@@ -67,7 +90,8 @@ function noticeCopy(notice: InferenceNoticeEvent): NoticeCopy {
       concerned: true,
       sentence: (
         <>
-          Your default key {OWN_KEY_FALLBACK_WHY[notice.reason]}, so nothing was charged there. This turn ran on{" "}
+          {notice.fromChosenKey === true ? "The key this chat runs on" : "Your default key"}{" "}
+          {OWN_KEY_FALLBACK_WHY[notice.reason]}, so nothing was charged there. This turn ran on{" "}
           <span className="vex-num">{modelDisplayName(notice.servedModel)}</span> with{" "}
           {toVex ? "Vex Inference, paid from your VEX balance" : notice.servedProviderName.replace(/^Your /, "your ")}
           {notice.servedModel === notice.model ? null : (
@@ -89,7 +113,13 @@ function noticeCopy(notice: InferenceNoticeEvent): NoticeCopy {
       marker: "session_model_fallback",
       concerned: true,
       sentence:
-        notice.pickedProvider === notice.provider ? (
+        notice.pickedSource !== undefined ? (
+          // The chat chose a key (or Vex Inference) that cannot run its pick now.
+          <>
+            This chat&apos;s model, {picked}, could not run: {staleSourceWhy(notice.pickedSource)}. This turn ran on{" "}
+            {ran}, your default. Pick a model in the composer to change it.
+          </>
+        ) : notice.pickedProvider === notice.provider ? (
           // Only the user's own key: the default key moved to a provider that does not run the pick.
           <>
             This session&apos;s model, {picked}, is not one your default key runs now, so this turn ran on {ran}, that

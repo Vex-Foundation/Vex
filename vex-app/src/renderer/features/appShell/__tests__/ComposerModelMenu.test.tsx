@@ -27,6 +27,14 @@ vi.mock("../../../lib/api/own-keys.js", () => ({
   useOwnKeys: () => ({ data: ownKeys.state === null ? undefined : { ok: true, data: ownKeys.state } }),
 }));
 
+/** Each source's list as main would answer it, by the source's name (`default`, `vex`, `key:{id}`). */
+const lists = new Map<string, { ok: true; data: { source: "catalog"; models: readonly ModelOptionDto[]; fetchedAt: null } } | { ok: false; error: { message: string } }>();
+vi.mock("../../../lib/api/models.js", () => ({
+  useAvailableModels: (source: { kind: "vex" } | { kind: "key"; keyId: string } | null) => ({
+    data: lists.get(source === null ? "default" : source.kind === "vex" ? "vex" : `key:${source.keyId}`),
+  }),
+}));
+
 const { ComposerModelMenu } = await import("../SessionComposer/ComposerModelMenu.js");
 
 function option(modelId: string, over: Partial<ModelOptionDto> = {}): ModelOptionDto {
@@ -107,6 +115,7 @@ const KEYS: OwnKeysState = {
 afterEach(() => {
   cleanup();
   ownKeys.state = null;
+  lists.clear();
 });
 
 type Props = Parameters<typeof ComposerModelMenu>[0];
@@ -245,7 +254,8 @@ describe("ComposerModelMenu", () => {
     expect(document.getElementById(active)?.getAttribute("data-vex-model-option")).toBe("openai/gpt-6-luna");
     fireEvent.keyDown(search, { key: "ArrowDown" });
     fireEvent.keyDown(search, { key: "Enter" });
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "google/gemini-3.8-flash" }));
+    // A row of the default's list: no source.
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "google/gemini-3.8-flash" }), null);
     expect(panel(container)).not.toBeNull();
   });
 
@@ -357,5 +367,105 @@ describe("ComposerModelMenu", () => {
     const { container } = mount();
     fireEvent.click(key(container));
     expect(container.querySelectorAll("[style]:not([data-vex-provider-mark])")).toHaveLength(0);
+  });
+});
+
+describe("ComposerModelMenu: what a chat runs on (per-chat key)", () => {
+  const OPENAI_ROWS: readonly ModelOptionDto[] = [
+    option("gpt-6", { providerId: "openai-compatible", brand: "openai", isDefault: true }),
+    option("gpt-6-mini", { providerId: "openai-compatible", brand: "openai" }),
+  ];
+
+  function sourceHead(container: HTMLElement): HTMLElement {
+    const found = container.querySelector<HTMLElement>("[data-vex-model-source-head]");
+    if (found === null) throw new Error("no source head");
+    return found;
+  }
+
+  it("the head is the switch: the default first, every other key, a failed key disabled with why, then Vex Inference", () => {
+    ownKeys.state = KEYS;
+    const { container } = mount();
+    fireEvent.click(key(container));
+    fireEvent.click(sourceHead(container));
+    const group = screen.getByRole("radiogroup", { name: "Run this chat on" });
+    const rows = within(group).getAllByRole("radio");
+    expect(rows.map((row) => row.getAttribute("data-vex-model-source-option"))).toEqual(["k1", "k2", "k3", "vex"]);
+    expect(rows[0]?.getAttribute("aria-checked")).toBe("true");
+    expect(rows[0]?.textContent).toContain("Default");
+    expect((rows[1] as HTMLButtonElement).disabled).toBe(false);
+    expect((rows[2] as HTMLButtonElement).disabled).toBe(true);
+    expect(rows[2]?.textContent).toContain("Its last check failed. Check it in Settings, Models.");
+    expect((rows[3] as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("choosing a key shows its own models and moves the chat to that key's own model at once", () => {
+    ownKeys.state = KEYS;
+    lists.set("key:k2", { ok: true, data: { source: "catalog", models: OPENAI_ROWS, fetchedAt: null } });
+    const { container, onPick } = mount();
+    fireEvent.click(key(container));
+    fireEvent.click(sourceHead(container));
+    fireEvent.click(screen.getByRole("radio", { name: /Your OpenAI key/ }));
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-6" }), { kind: "key", keyId: "k2" });
+    expect(container.querySelector('[data-vex-model-option="gpt-6-mini"]')).not.toBeNull();
+    expect(sourceHead(container).textContent).toContain("Your OpenAI key");
+  });
+
+  it("a chat on a chosen key: its rows carry it, and the default key stands in first when it fails", () => {
+    ownKeys.state = KEYS;
+    const { container, onPick } = mount({ modelId: "gpt-6", options: OPENAI_ROWS, source: { kind: "key", keyId: "k2" }, reasoning: null });
+    fireEvent.click(key(container));
+    expect(sourceHead(container).textContent).toContain("Your OpenAI key");
+    expect(screen.getByText("When this key fails")).toBeTruthy();
+    const backups = [...container.querySelectorAll("[data-vex-model-backup]")].map((n) => n.getAttribute("data-vex-model-backup"));
+    expect(backups).toEqual(["openrouter", "vexcloud"]);
+    fireEvent.click(container.querySelector('[data-vex-model-option="gpt-6-mini"]') as HTMLElement);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-6-mini" }), { kind: "key", keyId: "k2" });
+  });
+
+  it("a chat on Vex Inference runs alone: no stand-ins", () => {
+    ownKeys.state = KEYS;
+    const { container } = mount({ source: { kind: "vex" }, reasoning: null });
+    fireEvent.click(key(container));
+    expect(sourceHead(container).textContent).toContain("Vex Inference");
+    expect(container.querySelector("[data-vex-model-backups]")).toBeNull();
+  });
+
+  it("Vex Inference without a sign-in shows but cannot be chosen, and says why", () => {
+    ownKeys.state = { ...KEYS, fallback: { on: false, model: null, blocked: "vex_signed_out" } };
+    const { container } = mount();
+    fireEvent.click(key(container));
+    fireEvent.click(sourceHead(container));
+    const vex = screen.getByRole("radio", { name: /Vex Inference/ }) as HTMLButtonElement;
+    expect(vex.disabled).toBe(true);
+    expect(vex.textContent).toContain("Sign in on the Vex Inference side of Settings, Models.");
+  });
+
+  it("says when the chat's saved key cannot run now, and that it runs on the default", () => {
+    ownKeys.state = KEYS;
+    const { container } = mount({ staleSource: { source: { kind: "key", keyId: "k3" }, reason: "key_unverified" } });
+    fireEvent.click(key(container));
+    expect(container.querySelector("[data-vex-model-stale]")?.textContent).toBe(
+      "This chat ran on your Groq key, which is not verified now. It runs on the default until you pick again.",
+    );
+  });
+
+  it("a source whose list main refuses says why and picks nothing", () => {
+    ownKeys.state = KEYS;
+    lists.set("vex", { ok: false, error: { message: "Sign in to Vex Inference in Settings > Models first." } });
+    const { container, onPick } = mount();
+    fireEvent.click(key(container));
+    fireEvent.click(sourceHead(container));
+    fireEvent.click(screen.getByRole("radio", { name: /Vex Inference/ }));
+    expect(container.querySelector("[data-vex-model-list-error]")?.textContent).toBe(
+      "Sign in to Vex Inference in Settings > Models first.",
+    );
+    expect(onPick).not.toHaveBeenCalled();
+  });
+
+  it("the welcome has no switch: a new chat starts on the default", () => {
+    ownKeys.state = KEYS;
+    const { container } = mount({ onPick: null });
+    fireEvent.click(key(container));
+    expect(sourceHead(container).tagName).toBe("SPAN");
   });
 });

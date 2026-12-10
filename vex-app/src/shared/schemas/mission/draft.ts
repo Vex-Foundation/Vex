@@ -13,7 +13,7 @@
 import { z } from "zod";
 
 import { reasoningEffortSchema } from "../reasoning.js";
-import { sessionModelPickSchema } from "../models.js";
+import { missionModelPickSchema } from "../models.js";
 
 export const MISSION_DRAFT_TITLE_MAX = 200;
 export const MISSION_DRAFT_GOAL_MAX = 4000;
@@ -82,7 +82,7 @@ export const missionConstraintsSchema = z
      * Contract-hash material (v10). Absent or null runs on the default model
      * at start. Written ONLY by the host through `mission.setModel`.
      */
-    model: sessionModelPickSchema.nullable().optional(),
+    model: missionModelPickSchema.nullable().optional(),
   })
   .strict();
 export type MissionConstraints = z.infer<typeof missionConstraintsSchema>;

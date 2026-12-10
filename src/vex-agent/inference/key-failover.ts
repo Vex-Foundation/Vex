@@ -37,6 +37,10 @@
  * session, and the turn's usage row is priced and labelled with the backup
  * that answered (`sessionRouting.resolve` hands the served config back to the
  * turn, the same seam the endpoint failover uses).
+ *
+ * A CHAT'S CHOSEN KEY is a primary too (`chosen-source.ts`): the same chain,
+ * built with the default key first behind it, and its notice says the chat's
+ * key refused (`fromChosenKey`), not the default.
  */
 
 import logger from "@utils/logger.js";
@@ -166,6 +170,8 @@ export class KeyFailoverProvider implements InferenceProvider {
   constructor(
     private readonly primary: InferenceProvider,
     private readonly backups: readonly FailoverMember[],
+    /** The primary is a chat's chosen key, not the account's default. */
+    private readonly primaryIsChosenKey = false,
   ) {
     this.id = primary.id;
     this.displayName = primary.displayName;
@@ -271,6 +277,7 @@ export class KeyFailoverProvider implements InferenceProvider {
       servedProviderName: member.label,
       servedModel: served.model,
       reason,
+      fromChosenKey: this.primaryIsChosenKey,
     });
   }
 
