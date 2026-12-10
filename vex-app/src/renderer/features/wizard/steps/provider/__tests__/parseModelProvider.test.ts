@@ -18,7 +18,18 @@ describe("parseModelProvider", () => {
     expect(parseModelProvider("  anthropic /claude-haiku")).toBe("anthropic");
   });
 
-  it("returns null when the id has no slash", () => {
+  it("names the maker of a direct key's bare id from its family", () => {
+    expect(parseModelProvider("claude-sonnet-5-5")).toBe("anthropic");
+    expect(parseModelProvider("gemini-3-pro")).toBe("google");
+    expect(parseModelProvider("gpt-5.2")).toBe("openai");
+    expect(parseModelProvider("o3")).toBe("openai");
+    expect(parseModelProvider("o4-mini")).toBe("openai");
+    expect(parseModelProvider("grok-4")).toBe("x-ai");
+    expect(parseModelProvider("llama-3.1-8b-instant")).toBe("meta-llama");
+    expect(parseModelProvider("odd-model")).toBeNull();
+  });
+
+  it("returns null when the id has no slash and no known family", () => {
     expect(parseModelProvider("noslash")).toBeNull();
     expect(parseModelProvider("anthropic")).toBeNull();
   });
