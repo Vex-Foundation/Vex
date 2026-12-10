@@ -18,7 +18,20 @@ import { AUDIT_LOG_EMPTY, AUDIT_LOG_PAGE } from "../fixtures/audit-log.js";
 import { baseAnswers } from "../fixtures/base.js";
 import { CHATS, chatById } from "../fixtures/sessions.js";
 import type { AuditLogPage } from "@shared/schemas/audit-log.js";
+import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
+import type { WizardState } from "@shared/schemas/wizard.js";
 import type { HarnessState } from "./types.js";
+
+/** Set up end to end: every wizard step done. */
+const SET_UP: WizardState = {
+  schemaVersion: 2,
+  currentStepId: "review",
+  completedSteps: ["keystore", "wallets", "apiKeys", "embedding", "agentCore", "provider"],
+  completed: true,
+};
+
+/** No MCP server added. */
+const NO_MCP: UserMcpListDto = { servers: [], enabledCount: 0, maxEnabled: 10, maxServers: 5 };
 
 const READY = '[data-vex-area="shell-screen"] [data-vex-audit-log]';
 
@@ -27,6 +40,10 @@ function answers(page: AuditLogPage): () => BridgeAnswers {
     mergeAnswers(baseAnswers({ sessions: [...CHATS], pendingAll: [] }), {
       sessions: { get: ({ id }) => ok(chatById(id)) },
       auditLog: { list: () => ok(page) },
+      // The nav's status words and the Settings page's own reads.
+      system: { runtime: () => ok({ native: true }), runtimeStatus: () => ok({ seq: 1, phase: "ready" }) },
+      settings: { listUserMcp: () => ok(NO_MCP), getSuperboardKey: () => ok({ kind: "missing" }) },
+      onboarding: { getWizardState: () => ok(SET_UP) },
     });
 }
 

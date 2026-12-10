@@ -52,6 +52,7 @@ vi.mock("../SettingsScreen/SuperboardKeySection.js", () => ({ SuperboardKeySecti
 vi.mock("../SettingsScreen/LighterSection.js", () => ({ LighterSection: () => null }));
 vi.mock("../SettingsScreen/LocalRuntimeSection.js", () => ({ LocalRuntimeSection: () => null }));
 vi.mock("../SettingsScreen/ProfileSection.js", () => ({ ProfileSection: () => null }));
+vi.mock("../SettingsScreen/AuditLogSection.js", () => ({ AuditLogSection: () => null }));
 vi.mock("../../../vexCloud/VexCloudAccountPanel.js", () => ({ VexCloudAccountPanel: () => null }));
 vi.mock("../../../runtime/bootstrap/useNativeRuntimeStatus.js", () => ({
   useNativeRuntimeStatus: () => ({ status: null, retry: () => {} }),
