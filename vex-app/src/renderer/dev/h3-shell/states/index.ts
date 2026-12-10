@@ -9,6 +9,7 @@
  */
 
 import { baseAnswers } from "../fixtures/base.js";
+import { accountPicture } from "./account-picture.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
@@ -51,6 +52,7 @@ const shell: HarnessState = {
 export const HARNESS_STATES: readonly HarnessState[] = [
   shell,
   newChat,
+  accountPicture,
   thinking,
   thought,
   swapWaiting,

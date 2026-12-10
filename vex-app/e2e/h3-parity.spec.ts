@@ -72,6 +72,9 @@ const SIZES = [
 /** Every state but the bare shell, in the harness's own order (`states/index.ts`). */
 const STATES = [
   "new-chat",
+  // The member's picture in the account cell's disc (Settings > Profile,
+  // Cloud's PLAN D47); on the rail, the disc alone.
+  "account-picture",
   "thinking",
   "thought",
   "swap-waiting",
