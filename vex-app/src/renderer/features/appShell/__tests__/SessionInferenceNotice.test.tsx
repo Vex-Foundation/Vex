@@ -129,6 +129,95 @@ describe("SessionInferenceNotice", () => {
     expect(screen.getByRole("button", { name: "Dismiss the model notice" })).toBeTruthy();
   });
 
+  it("a pick on your own key the default key no longer runs says the default key moved", () => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "session_model_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "openai-compatible",
+        model: "llama-3.3-70b-versatile",
+        pickedProvider: "openai-compatible",
+        pickedModel: "gpt-5.2",
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    expect(screen.getByRole("status").textContent).toContain(
+      "This session's model, gpt-5.2, is not one your default key runs now, so this turn ran on llama-3.3-70b-versatile, that key's default.",
+    );
+  });
+
+  it("a pick made on your own provider names it in lower case", () => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "session_model_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "vexcloud",
+        model: "anthropic/claude-haiku-5.5",
+        pickedProvider: "openai-compatible",
+        pickedModel: "llama-3.1-8b-instant",
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    expect(screen.getByRole("status").textContent).toContain(
+      "was picked for your own provider, so this turn ran on claude-haiku-5.5, your default for Vex Inference.",
+    );
+  });
+
+  it.each([
+    ["the default key's model", "llama-3.3-70b-versatile", ", its own model, instead of llama-3.3-70b-versatile."],
+    ["a pick", "llama-3.1-8b-instant", ", its own model, instead of llama-3.1-8b-instant."],
+  ])("another key that answered %s runs its own model, and the turn says so", (_case, model, clause) => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "own_key_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "openai-compatible",
+        model,
+        servedProvider: "openrouter",
+        servedProviderName: "Your OpenRouter key",
+        servedModel: "anthropic/claude-sonnet-4.5",
+        reason: "rate_limited",
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    const status = screen.getByRole("status");
+    expect(status.getAttribute("data-vex-inference-notice")).toBe("own_key_fallback");
+    expect(status.textContent).toContain(
+      `Your default key is rate limited, so nothing was charged there. This turn ran on claude-sonnet-4.5 with your OpenRouter key${clause}`,
+    );
+  });
+
+  it("a backup on the same model needs no clause", () => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "own_key_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "openrouter",
+        model: "anthropic/claude-sonnet-4.5",
+        servedProvider: "openrouter",
+        servedProviderName: "Your OpenRouter key",
+        servedModel: "anthropic/claude-sonnet-4.5",
+        reason: "key_refused",
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    expect(screen.getByRole("status").textContent).toContain(
+      "This turn ran on claude-sonnet-4.5 with your OpenRouter key. Check your keys in Settings, Models.",
+    );
+  });
+
   it("a model-limit clamp has no top-up advice", () => {
     act(() => useInferenceNoticeStore.getState().record(notice({ reason: "model_limit", requested: 200_000, effective: 65_536 })));
     render(<SessionInferenceNotice sessionId={SESSION} />);

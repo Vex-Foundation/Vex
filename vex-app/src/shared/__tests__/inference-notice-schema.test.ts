@@ -48,6 +48,13 @@ describe("the session model fallback notice on the wire (F06)", () => {
     expect(inferenceNoticeEventSchema.safeParse(FALLBACK).success).toBe(true);
   });
 
+  it("parses a pick made on the user's own provider", () => {
+    expect(
+      inferenceNoticeEventSchema.safeParse({ ...FALLBACK, provider: "openai-compatible", pickedProvider: "openai-compatible" })
+        .success,
+    ).toBe(true);
+  });
+
   it("refuses an extra field, an unknown backend and a malformed model id", () => {
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, prompt: "x" }).success).toBe(false);
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedProvider: "anthropic" }).success).toBe(false);
