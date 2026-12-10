@@ -1195,6 +1195,8 @@ test.describe("Phase B card proof: her circle and the Needs-you band never move 
       // A decision arrives in another chat while she is hidden.
       same(await phaseBFrames(page, "arrive", 600), "arrive");
       await expect(page.locator('[data-vex-head-cell="needs"] .vex-head-needs__count')).toHaveText("2");
+      // Her circle's plate says Needs you; the cell says its count alone.
+      await expect(page.locator('[data-vex-head-cell="needs"] .vex-head-needs__word')).toHaveCount(0);
       // A second read after the inbox settled, then shown again by her circle.
       same(await phaseBFrames(page, "press", OPEN_MS + 120), "show");
       await expect(page.locator(COLUMN)).toHaveAttribute("data-vex-shown", "true");

@@ -38,8 +38,9 @@
  * NEEDS YOU. While the console counts one or more decisions anywhere, her
  * ring turns ink and her word reads "Needs you", reversed on the ink plate,
  * so it cannot be missed in the header. The count stays in the NEEDS YOU
- * cell (it moves here only with B5). A press still only shows or hides her
- * panel: it never decides anything.
+ * cell (it moves here only with B5), which then shows its count without the
+ * word, so the header says "Needs you" once (owner, 2026-12-10). A press
+ * still only shows or hides her panel: it never decides anything.
  *
  * UNDER 1024 (section 1.10) the key opens and closes her band. While the
  * band rests (`held`: a turn, a waiting card, the composer in use) the key
