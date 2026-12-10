@@ -1,7 +1,7 @@
 /**
  * Pure sanitizer for the engine-error `detail` field (owner decree 2026-08-02:
  * a failed operation states what actually happened, in agent-friendly words -
- * sanitized, never silenced). Strips URLs, bearer tokens, sk- provider keys
+ * sanitized, never silenced). Strips URLs, bearer tokens, sk- and AIza provider keys
  * and long hex blobs, collapses whitespace and bounds length. Lives in
  * `shared/` because the main-side bridges apply it and tests exercise it pure.
  *
@@ -26,7 +26,7 @@ export const HEX_BLOB_MIN_DIGITS = 16;
 
 const URL_PATTERN = /\b(?:[a-z][a-z0-9+.-]*:\/\/|www\.)\S+/gi;
 const BEARER_PATTERN = /\bbearer\s+\S+/gi;
-const PROVIDER_KEY_PATTERN = /\bsk-[A-Za-z0-9_-]{8,}\b/g;
+const PROVIDER_KEY_PATTERN = /\b(?:sk-[A-Za-z0-9_-]{8,}|AIza[A-Za-z0-9_-]{20,})/g;
 const HEX_BLOB_PATTERN = /\b(?:0x)?[0-9a-fA-F]{16,}\b/g;
 
 /**

@@ -31,6 +31,21 @@ describe("text-redaction — Tier 1 hard redact", () => {
     expect(r.hardRedactCount).toBe(1);
   });
 
+  // Key shapes are built at run time so no key-shaped literal sits in source.
+  it.each([
+    ["an Anthropic key", `sk-ant-api03-${"x".repeat(40)}`],
+    ["a Google (Gemini) key", `AIza${"Q".repeat(35)}`],
+    ["a Google key ending in a dash", `AIza${"Q".repeat(34)}-`],
+  ])("redacts %s whole", (_label, key) => {
+    const r = redact(`provider said ${key} was refused`);
+    expect(r.text).toBe("provider said [REDACTED:api_key] was refused");
+    expect(r.hardRedactCount).toBe(1);
+  });
+
+  it("leaves prose that merely starts with AIza alone", () => {
+    expect(redact("AIzawa is a surname").text).toBe("AIzawa is a surname");
+  });
+
   it("redacts a JWT", () => {
     const r = redact(
       "Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c",

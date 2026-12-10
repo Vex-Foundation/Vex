@@ -104,6 +104,26 @@ describe("redact", () => {
     expect(out.message).toContain("[REDACTED]");
   });
 
+  it("scrubs Anthropic, OpenRouter and Google (Gemini) keys from strings and errors", () => {
+    const anthropic = `sk-ant-api03-${"x".repeat(40)}`;
+    const openrouter = `sk-or-v1-${"0".repeat(32)}`;
+    const google = `AIza${"Q".repeat(35)}`;
+    for (const key of [anthropic, openrouter, google]) {
+      const out = redact({ message: `refused ${key} here` }) as { message: string };
+      expect(out.message).toBe("refused [REDACTED] here");
+      const error = redact(new Error(`refused ${key}`)) as { message: string; stack?: string };
+      expect(error.message).not.toContain(key);
+      expect(error.stack ?? "").not.toContain(key);
+    }
+  });
+
+  it.each(["anthropicApiKey", "GEMINI_API_KEY", "x-api-key", "x-goog-api-key"])(
+    "redacts the provider key field %s",
+    (key) => {
+      expect(redact({ [key]: "anything" })).toEqual({ [key]: "[REDACTED]" });
+    },
+  );
+
   it("unwraps Errors to {name, message, stack} with scrubbed components", () => {
     const evmKey = "0x" + "a".repeat(64);
     const e = new Error(`leaked ${evmKey}`);
