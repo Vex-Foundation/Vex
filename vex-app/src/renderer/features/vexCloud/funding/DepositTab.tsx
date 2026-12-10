@@ -29,6 +29,7 @@ import {
   useVexCloudDepositWallets,
 } from "../../../lib/api/vex-cloud.js";
 import { WalletSelect } from "../../appShell/SessionWalletSelect.js";
+import { QuickTopUpForm } from "../models/QuickTopUpForm.js";
 import { FundingApprovalCard, UsdEstimateValue } from "./FundingApprovalCard.js";
 import { depositResultLook, NOT_AVAILABLE, rateOf, readAmount, shortAddress, spendableNowCopy } from "./funding-model.js";
 
@@ -52,9 +53,12 @@ function errorText(error: VexError): string {
 export function DepositTab({
   account,
   pin,
+  variant = "funding",
 }: {
   readonly account: VexCloudAccount;
   readonly pin: VexCloudDepositPin;
+  /** "quick": Settings > Models draws the editing view as Quick top-up; every other step is this form's own. */
+  readonly variant?: "funding" | "quick";
 }): JSX.Element {
   if (pin.state === "not_open") {
     return (
@@ -77,10 +81,16 @@ export function DepositTab({
       />
     );
   }
-  return <DepositForm account={account} />;
+  return <DepositForm account={account} variant={variant} />;
 }
 
-function DepositForm({ account }: { readonly account: VexCloudAccount }): JSX.Element {
+function DepositForm({
+  account,
+  variant,
+}: {
+  readonly account: VexCloudAccount;
+  readonly variant: "funding" | "quick";
+}): JSX.Element {
   const walletsQuery = useVexCloudDepositWallets(true);
   const invalidate = useInvalidateVexCloudFunding();
   const amountId = useId();
@@ -226,6 +236,28 @@ function DepositForm({ account }: { readonly account: VexCloudAccount }): JSX.El
           </Button>
         </div>
       </section>
+    );
+  }
+
+  if (variant === "quick") {
+    return (
+      <QuickTopUpForm
+        account={account}
+        wallets={wallets}
+        isLinked={isLinked}
+        walletAddress={walletAddress}
+        onWalletChange={setWalletAddress}
+        amountText={amountText}
+        onAmountText={setAmountText}
+        selected={selected}
+        reading={reading}
+        disabledReason={disabledReason}
+        preparing={step.kind === "preparing"}
+        onReview={review}
+        onCancelPreparing={step.kind === "preparing" ? step.cancel : null}
+        message={message}
+        unlinkedNote={SENDER_NOT_LINKED}
+      />
     );
   }
 
