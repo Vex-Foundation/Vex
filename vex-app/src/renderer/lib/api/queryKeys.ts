@@ -339,6 +339,15 @@ export const followedWalletsKeys = {
 };
 
 /**
+ * The audit log (Settings > Records > Audit log): one entry per Show filter
+ * group, each paged by `seq`. Read on opening the page, never pushed.
+ */
+export const auditLogKeys = {
+  all: ["auditLog"] as const,
+  list: (group: string | null) => ["auditLog", "list", group ?? "all"] as const,
+};
+
+/**
  * Vex Studio host status (B0) - one global entry. Kept live by
  * `useStudioHostStatus`'s effect (main-pushed `EV.studio.hostStatus` events ->
  * cache); the query itself is only the first read.

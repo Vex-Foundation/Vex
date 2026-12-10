@@ -102,6 +102,8 @@ export type SettingsSection =
   | "superboardKey"
   /** The user's own MCP servers and their read-only tools (F12). */
   | "userMcp"
+  /** Records: the audit log of the user's own changes, read-only. */
+  | "auditLog"
   /**
    * The inference provider (Vex Inference or OpenRouter) and its model, with
    * the Vex Inference account (sign-in, linked wallets, the VEX balance)
