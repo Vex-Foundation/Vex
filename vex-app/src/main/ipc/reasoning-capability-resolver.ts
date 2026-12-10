@@ -99,6 +99,19 @@ export async function resolveReasoningCapability(
     // mode its `/v1/models` publishes `mandatory: true` without `none`, so
     // the selector never offers Off there.
     const source = activeInferenceProviderMode();
+    if (source === "anthropic" || source === "gemini") {
+      // A direct provider: the levels its engine adapter offers for this
+      // model (Anthropic's from its Models API, Gemini's from the model's
+      // generation), the same ones a turn sends.
+      const { resolveProvider } = await import("@vex-agent/inference/registry.js");
+      const provider = await resolveProvider();
+      const config = provider === null ? null : await provider.loadConfig({ model: modelId }).catch(() => null);
+      const efforts = config?.reasoningSupport?.efforts ?? null;
+      if (efforts === null) return { reasoning: null, supportsReasoning: config === null ? null : false };
+      const { nativeReasoningCapability } = await import("../models/native-catalog.js");
+      const reasoning = nativeReasoningCapability(efforts);
+      return { reasoning, supportsReasoning: reasoning !== null };
+    }
     if (source === "openai-compatible") {
       // No reasoning catalogue: the bundled table says whether the model
       // reasons, and the effort selector stays hidden.

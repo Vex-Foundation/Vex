@@ -10,7 +10,8 @@
  * On the user's own (OpenAI-compatible) provider the default model always
  * runs; any other pick must be one the picker could offer: the table knows
  * its window and tools AND the endpoint's own model list names it, so no id
- * reaches an endpoint that does not list it.
+ * reaches an endpoint that does not list it. On a direct provider (Anthropic,
+ * Google Gemini) the same holds against the provider's own model list.
  *
  * NO NEW `VexErrorCode` (same rule as `engine-failure-copy.ts`): a refused
  * pick is `validation.invalid_input` with an actionable message; an
@@ -23,6 +24,8 @@ import type { ProviderListOpenAICompatibleModelsResult } from "@shared/schemas/p
 import { log } from "../../logger/index.js";
 import {
   activeInferenceProviderMode,
+  activeNativeApiKey,
+  activeNativeProvider,
   activeOpenAICompatibleEndpoint,
   activeOpenAICompatiblePreset,
   activeProviderDisplayName,
@@ -33,6 +36,8 @@ const BACKEND_NAME: Readonly<Record<SessionModelPick["provider"], string>> = {
   openrouter: "OpenRouter",
   vexcloud: "Vex Inference",
   "openai-compatible": "your own provider",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
 };
 
 /**
@@ -82,8 +87,61 @@ export type EndpointCatalogueLoader = (
   signal: AbortSignal,
 ) => Promise<ProviderListOpenAICompatibleModelsResult>;
 
+/** Reads a direct provider's model list; injected in tests, so no test reaches a provider. */
+export type NativeCatalogueLoader = (
+  provider: "anthropic" | "gemini",
+  apiKey: string,
+  signal: AbortSignal,
+) => Promise<readonly { readonly option: { readonly modelId: string }; readonly pickable: boolean }[]>;
+
 export interface CheckModelPickDeps {
   readonly loadEndpointCatalogue?: EndpointCatalogueLoader;
+  readonly loadNativeCatalogue?: NativeCatalogueLoader;
+}
+
+async function defaultNativeCatalogue(
+  provider: "anthropic" | "gemini",
+  apiKey: string,
+  signal: AbortSignal,
+): ReturnType<NativeCatalogueLoader> {
+  const { loadNativeModelRows } = await import("../../models/native-catalog.js");
+  return loadNativeModelRows(provider, apiKey, signal);
+}
+
+/**
+ * A pick on a direct provider: the default model runs; any other model only
+ * when the provider's own list names it and the engine knows its window (the
+ * picker's rule, `native-catalog.ts`).
+ */
+async function checkNativePick(
+  pick: SessionModelPick,
+  correlationId: string,
+  signal: AbortSignal,
+  backendName: string,
+  deps: CheckModelPickDeps,
+): Promise<VexError | null> {
+  if (pick.modelId === process.env.AGENT_MODEL?.trim()) return null;
+  const provider = activeNativeProvider();
+  const apiKey = activeNativeApiKey();
+  if (provider === null || apiKey === null) return catalogueUnavailable(correlationId, backendName);
+  try {
+    const rows = await (deps.loadNativeCatalogue ?? defaultNativeCatalogue)(provider, apiKey, signal);
+    const row = rows.find((entry) => entry.option.modelId === pick.modelId);
+    if (row?.pickable === true) return null;
+    if (row !== undefined) {
+      return refusedPick(
+        correlationId,
+        `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Models, then send.`,
+      );
+    }
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    return catalogueUnavailable(correlationId, backendName);
+  }
+  return refusedPick(
+    correlationId,
+    `${backendName} does not offer ${pick.modelId}. Pick another model, then send.`,
+  );
 }
 
 async function defaultEndpointCatalogue(
@@ -146,6 +204,9 @@ export async function checkModelPick(
   }
   if (backend === "openai-compatible") {
     return checkOpenAICompatiblePick(pick, correlationId, signal, backendName, deps);
+  }
+  if (backend === "anthropic" || backend === "gemini") {
+    return checkNativePick(pick, correlationId, signal, backendName, deps);
   }
   try {
     const { loadProviderModelCatalog } = await import("../../onboarding/provider-model-catalog.js");

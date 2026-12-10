@@ -32,6 +32,7 @@ import { registerHandler } from "./register-handler.js";
 import { resolveReasoningCapability } from "./reasoning-capability-resolver.js";
 import {
   activeInferenceProviderMode,
+  activeNativeApiKey,
   activeOpenAICompatibleEndpoint,
 } from "../vex-cloud/active-mode.js";
 import { usdDecimalFromNumber } from "@shared/usd-per-million.js";
@@ -152,6 +153,62 @@ async function buildOpenAICompatibleResult(
   }
 }
 
+/**
+ * A direct provider (Anthropic, Google Gemini) on the user's own key: the
+ * configured model first, then the provider's other models from its own list
+ * that the engine knows the window of (`native-catalog.ts`, the rule
+ * `chat.submit` applies to a pick), each with the table's price and its own
+ * reasoning levels. An unreadable list degrades to the configured model alone.
+ */
+async function buildNativeResult(
+  backend: "anthropic" | "gemini",
+  model: string,
+  defaultReasoning: ModelOptionDto["reasoning"],
+  signal: AbortSignal,
+): Promise<ModelsListAvailableResult> {
+  const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
+  const known = lookupModel(backend, model);
+  const userWindow = Number.parseInt(process.env.AGENT_MODEL_CONTEXT_WINDOW ?? "", 10);
+  const fallbackFirst: ModelOptionDto = {
+    ...envOption(backend, model, defaultReasoning),
+    contextLength: known?.contextWindow ?? (Number.isInteger(userWindow) && userWindow > 0 ? userWindow : null),
+    pricingInputPerMillion: known?.price ? usdDecimalFromNumber(known.price.inputPerM) : null,
+    pricingOutputPerMillion: known?.price ? usdDecimalFromNumber(known.price.outputPerM) : null,
+  };
+  const apiKey = activeNativeApiKey();
+  if (apiKey === null) return { source: "global_default", models: [fallbackFirst], fetchedAt: null };
+  try {
+    const { loadNativeModelRows } = await import("../models/native-catalog.js");
+    const rows = await loadNativeModelRows(backend, apiKey, signal);
+    const option = (row: (typeof rows)[number], isDefault: boolean): ModelOptionDto => ({
+      providerId: backend,
+      modelId: row.option.modelId,
+      displayName: row.displayName,
+      brand: backend,
+      contextLength: row.option.contextLength,
+      pricingInputPerMillion: row.option.pricingInputPerMillion,
+      pricingOutputPerMillion: row.option.pricingOutputPerMillion,
+      reasoning: row.reasoning,
+      isDefault,
+    });
+    const defaultRow = rows.find((row) => row.option.modelId === model);
+    const first =
+      defaultRow === undefined
+        ? fallbackFirst
+        : { ...option(defaultRow, true), contextLength: fallbackFirst.contextLength ?? defaultRow.option.contextLength };
+    const others = rows.filter((row) => row.option.modelId !== model && row.pickable).map((row) => option(row, false));
+    return { source: "catalog", models: [first, ...others], fetchedAt: new Date().toISOString() };
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    // The adapter's lean, scrubbed error; still logged by name only.
+    log.warn(
+      `[ipc:vex:models:listAvailable] ${backend} model list unavailable; default only ` +
+        `class=${cause instanceof Error ? cause.name : typeof cause}`,
+    );
+    return { source: "global_default", models: [fallbackFirst], fetchedAt: null };
+  }
+}
+
 async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResult> {
   const { provider, model } = readEnvDefault();
   if (provider === null || model === null) {
@@ -160,6 +217,9 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
   const { reasoning: defaultReasoning } = await resolveReasoningCapability(model, signal);
   const backend = activeInferenceProviderMode();
   if (backend === "openai-compatible") return buildOpenAICompatibleResult(model, defaultReasoning, signal);
+  if (backend === "anthropic" || backend === "gemini") {
+    return buildNativeResult(backend, model, defaultReasoning, signal);
+  }
 
   let rows: readonly ProviderModelOption[];
   let capabilityOf: (modelId: string) => Promise<ModelOptionDto["reasoning"]>;
