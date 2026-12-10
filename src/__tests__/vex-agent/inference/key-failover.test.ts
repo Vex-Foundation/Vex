@@ -11,7 +11,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { KeyFailoverProvider, noChargeFailure, type FailoverMember } from "@vex-agent/inference/key-failover.js";
 import { inferenceNoticeBus, type InferenceNoticeEvent } from "@vex-agent/inference/inference-notice-bus.js";
 import { attachStatus, attachCauseCode } from "@vex-agent/inference/openrouter/errors.js";
-import { attachRequestMayHaveRun } from "@vex-agent/inference/provider-error.js";
+import { attachNoChargeReason, attachRequestMayHaveRun } from "@vex-agent/inference/provider-error.js";
 import { resolveSessionConfig } from "@vex-agent/inference/session-routing.js";
 import type {
   InferenceConfig,
@@ -166,6 +166,16 @@ describe("which failures may move a turn", () => {
     expect(noChargeFailure(dropped)).toBeNull();
     expect(noChargeFailure(attachCauseCode(new Error("reset"), "ECONNRESET"))).toBeNull();
     expect(noChargeFailure(new Error("no signal at all"))).toBeNull();
+  });
+
+  it("a direct adapter's no-charge mark moves, even on a status that otherwise never does", () => {
+    // The Anthropic adapter marks a 5xx answered before the stream opened.
+    expect(noChargeFailure(attachNoChargeReason(statusError(500), "unavailable"))).toBe("unavailable");
+    expect(noChargeFailure(attachNoChargeReason(statusError(400), "key_refused"))).toBe("key_refused");
+    // A Stop still wins over the mark.
+    const stopped = attachNoChargeReason(statusError(500), "unavailable");
+    stopped.name = "AbortError";
+    expect(noChargeFailure(stopped)).toBeNull();
   });
 
   it("a Stop or a timeout never moves", () => {

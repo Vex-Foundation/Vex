@@ -54,6 +54,10 @@ async function chosenBackend(
       return { mode: "openrouter", name: "OpenRouter" };
     case "openai-compatible":
       return { mode: "openai-compatible", name: endpointOfKey(state.key)?.preset.displayName ?? null };
+    case "anthropic":
+      return { mode: "anthropic", name: "Anthropic" };
+    case "gemini":
+      return { mode: "gemini", name: "Google Gemini" };
     default:
       // A kind this copy has no words for names the default, as before.
       return fallback;

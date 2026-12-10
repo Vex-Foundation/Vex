@@ -25,7 +25,11 @@ export function ProviderCard({
         ? "Vex Inference"
         : p.name === "openrouter"
           ? "OpenRouter"
-          : null;
+          : p.name === "anthropic"
+            ? "Anthropic"
+            : p.name === "gemini"
+              ? "Google Gemini"
+              : null;
   // Optional-connections model: the provider never blocks finalize, but
   // it carries the strongest consequence - without it the agent cannot
   // run inference. Surface that as a warning, not a hard miss.

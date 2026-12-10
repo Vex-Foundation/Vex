@@ -21,7 +21,13 @@
  *     head names it, its own models listed, the default key standing in
  *     first when it fails;
  *   - `picker-stale-key`: a chat whose saved key (Groq) failed its check:
- *     it runs on the default, and the panel says so.
+ *     it runs on the default, and the panel says so;
+ *   - `picker-anthropic`: the panel on a default Anthropic key, Claude's own
+ *     model list with the price table's prices, each model's own levels (Off
+ *     only where the model can switch thinking off), and one model the table
+ *     does not price showing its cost as unknown;
+ *   - `picker-source-anthropic`: the source switch open with a direct
+ *     Anthropic key among the saved keys, its own mark and name.
  *
  * Every row shows its model's default level in REASONING, as Cloud's does;
  * a model without levels (Claude Haiku, Grok here) shows none.
@@ -204,8 +210,79 @@ const OPENAI_CATALOGUE: ModelsListAvailableResult = {
   fetchedAt: isoAt(-5 * MINUTE),
 };
 
+/** A default Anthropic key: Claude's own model list, priced from the table. */
+const ANTHROPIC_CATALOGUE: ModelsListAvailableResult = {
+  source: "catalog",
+  models: [
+    row("anthropic", "claude-sonnet-5-5", "2", "10", {
+      brand: "anthropic",
+      displayName: "Claude Sonnet 5.5",
+      isDefault: true,
+      contextLength: 1_000_000,
+      reasoning: { ...capability(["max", "xhigh", "high", "medium", "low", "none"], "high"), mandatory: false },
+    }),
+    row("anthropic", "claude-opus-5-5", "4", "20", {
+      brand: "anthropic",
+      displayName: "Claude Opus 5.5",
+      contextLength: 1_000_000,
+      reasoning: capability(["max", "xhigh", "high", "medium", "low"], "medium"),
+    }),
+    row("anthropic", "claude-haiku-5-5", "0.1", "0.5", {
+      brand: "anthropic",
+      displayName: "Claude Haiku 5.5",
+      contextLength: 1_000_000,
+      reasoning: { ...capability(["max", "xhigh", "high", "medium", "low", "none"], "medium"), mandatory: false },
+    }),
+    {
+      ...row("anthropic", "claude-preview-x", "0", "0", { brand: "anthropic", displayName: "Claude Preview X", contextLength: 200_000 }),
+      pricingInputPerMillion: null,
+      pricingOutputPerMillion: null,
+    },
+  ],
+  fetchedAt: isoAt(-5 * MINUTE),
+};
+
+const CLAUDE_KEY: OwnKeysState["keys"][number] = {
+  id: "k_fixture_5",
+  provider: "anthropic",
+  model: "claude-sonnet-5-5",
+  keyTail: "CLDE",
+  host: null,
+  status: "verified",
+  failureCode: null,
+  checkedAt: NOW,
+  isDefault: true,
+};
+
+const GEMINI_KEY: OwnKeysState["keys"][number] = {
+  id: "k_fixture_6",
+  provider: "gemini",
+  model: "gemini-2.5-pro",
+  keyTail: "GMNI",
+  host: null,
+  status: "verified",
+  failureCode: null,
+  checkedAt: NOW,
+  isDefault: false,
+};
+
+const ANTHROPIC_KEYS: OwnKeysState = {
+  keys: [CLAUDE_KEY, GEMINI_KEY],
+  defaultId: "k_fixture_5",
+  active: "own",
+  fallback: { on: false, model: null, blocked: null },
+};
+
+/** The OpenRouter default's keys with a direct Claude key saved beside them. */
+const KEYS_WITH_CLAUDE: OwnKeysState = {
+  ...OWN_KEYS,
+  keys: [...OWN_KEYS.keys.slice(0, 2), { ...CLAUDE_KEY, isDefault: false }, ...OWN_KEYS.keys.slice(2)],
+};
+
 interface PickerSetup {
-  readonly providerId: "vexcloud" | "openrouter" | "openai-compatible";
+  readonly providerId: "vexcloud" | "openrouter" | "openai-compatible" | "anthropic";
+  /** A direct Claude key saved beside the OpenRouter default (the source switch). */
+  readonly claudeKey?: boolean;
   /** The session's model: the one the key names and the panel checks. */
   readonly modelId: string;
   readonly effort?: ReasoningEffort;
@@ -213,9 +290,14 @@ interface PickerSetup {
   readonly chosen?: { readonly keyId: string; readonly stale: "key_unverified" | null };
 }
 
-function pickerAnswers({ providerId, modelId, chosen }: PickerSetup): BridgeAnswers {
+function pickerAnswers({ providerId, modelId, chosen, claudeKey = false }: PickerSetup): BridgeAnswers {
   const own = providerId === "openai-compatible" && chosen === undefined;
-  const models = own ? GROQ_CATALOGUE : catalogue(providerId, modelId, providerId === "openrouter");
+  const claude = providerId === "anthropic";
+  const models = own
+    ? GROQ_CATALOGUE
+    : claude
+      ? ANTHROPIC_CATALOGUE
+      : catalogue(providerId, modelId, providerId === "openrouter");
   // A chat on a chosen key reads that key's own list; a stale one reads the default's.
   const chosenList = chosen !== undefined && chosen.stale === null ? OPENAI_CATALOGUE : null;
   const sessionList = chosenList ?? models;
@@ -227,9 +309,25 @@ function pickerAnswers({ providerId, modelId, chosen }: PickerSetup): BridgeAnsw
     {
       models: {
         listAvailable: (input) =>
-          ok(input?.source?.kind === "key" && input.source.keyId === "k_fixture_2" ? OPENAI_CATALOGUE : models),
+          ok(
+            input?.source?.kind === "key" && input.source.keyId === "k_fixture_2"
+              ? OPENAI_CATALOGUE
+              : input?.source?.kind === "key" && input.source.keyId === CLAUDE_KEY.id && !claude
+                ? ANTHROPIC_CATALOGUE
+                : models,
+          ),
         ownKeysList: () =>
-          ok(own ? GROQ_KEYS : providerId === "vexcloud" ? { ...OWN_KEYS, active: "vex" as const } : OWN_KEYS),
+          ok(
+            own
+              ? GROQ_KEYS
+              : claude
+                ? ANTHROPIC_KEYS
+                : claudeKey
+                  ? KEYS_WITH_CLAUDE
+                  : providerId === "vexcloud"
+                    ? { ...OWN_KEYS, active: "vex" as const }
+                    : OWN_KEYS,
+          ),
       },
       onboarding: {
         getEnvState: () =>
@@ -387,4 +485,22 @@ export const pickerStaleKey: HarnessState = {
   ui: UI,
   ready: READY,
   afterMount: openPicker(),
+};
+
+export const pickerAnthropic: HarnessState = {
+  id: "picker-anthropic",
+  title: "Model picker: a default Anthropic key, Claude's models with their prices and levels",
+  answers: () => pickerAnswers({ providerId: "anthropic", modelId: "claude-sonnet-5-5" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+export const pickerSourceAnthropic: HarnessState = {
+  id: "picker-source-anthropic",
+  title: "Model picker: the source switch open with a direct Anthropic key saved",
+  answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5", claudeKey: true }),
+  ui: UI,
+  ready: READY,
+  afterMount: openSourceSwitch,
 };

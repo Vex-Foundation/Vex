@@ -7,7 +7,8 @@
  *
  * The source is third-party data, so it is treated as untrusted: only the
  * vendors Desktop has presets for are kept, only chat models (text out), and
- * only ids and numbers (plus two flags). An id must match a conservative
+ * only ids and numbers (plus two flags, and the first long-context price
+ * tier where a vendor charges more above a prompt size). An id must match a conservative
  * pattern and every number must be finite and in range, or the model is
  * skipped. Nothing else from the source (names, descriptions, URLs) reaches
  * the generated file. The output carries the date it was taken.
@@ -25,8 +26,12 @@ const OUT_FILE = resolve(
   "../src/vex-agent/inference/model-data/models-dev-snapshot.generated.ts",
 );
 
-/** models.dev vendor id for each hosted preset. Local presets have no table. */
-const VENDORS = ["openai", "deepseek", "groq", "mistral", "xai"] as const;
+/**
+ * models.dev vendor id for each hosted provider: the OpenAI-compatible
+ * presets, plus the two direct adapters (Anthropic, and Google for Gemini).
+ * Local presets have no table.
+ */
+const VENDORS = ["openai", "deepseek", "groq", "mistral", "xai", "anthropic", "google"] as const;
 
 const ID_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
 const MAX_TOKENS = 100_000_000;
@@ -41,6 +46,16 @@ interface SnapshotModel {
   readonly cacheWritePerM: number | null;
   readonly supportsTools: boolean | null;
   readonly supportsReasoning: boolean | null;
+  readonly longContext?: LongContextTier;
+}
+
+/** Prices above a prompt size (Gemini Pro above 200K, Claude Haiku 5.5 above 100K). */
+interface LongContextTier {
+  readonly abovePromptTokens: number;
+  readonly inputPerM: number;
+  readonly outputPerM: number;
+  readonly cacheReadPerM: number | null;
+  readonly cacheWritePerM: number | null;
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -62,9 +77,32 @@ function isChatModel(model: Record<string, unknown>): boolean {
   return output.includes("text") && (type === undefined || type === "chat" || type === "text");
 }
 
+/** The lowest context tier the source lists, when it is complete enough to price. */
+function longContextOf(cost: Record<string, unknown>): LongContextTier | null {
+  const tiers = Array.isArray(cost.tiers) ? cost.tiers : [];
+  let best: LongContextTier | null = null;
+  for (const entry of tiers) {
+    if (!isRecord(entry) || !isRecord(entry.tier) || entry.tier.type !== "context") continue;
+    const above = bounded(entry.tier.size, MAX_TOKENS);
+    const input = bounded(entry.input, MAX_PRICE_PER_M);
+    const output = bounded(entry.output, MAX_PRICE_PER_M);
+    if (above === null || above === 0 || input === null || output === null) continue;
+    if (best !== null && best.abovePromptTokens <= above) continue;
+    best = {
+      abovePromptTokens: above,
+      inputPerM: input,
+      outputPerM: output,
+      cacheReadPerM: bounded(entry.cache_read, MAX_PRICE_PER_M),
+      cacheWritePerM: bounded(entry.cache_write, MAX_PRICE_PER_M),
+    };
+  }
+  return best;
+}
+
 function modelOf(raw: Record<string, unknown>): SnapshotModel {
   const limit = isRecord(raw.limit) ? raw.limit : {};
   const cost = isRecord(raw.cost) ? raw.cost : {};
+  const longContext = longContextOf(cost);
   return {
     contextWindow: bounded(limit.context, MAX_TOKENS),
     maxOutputTokens: bounded(limit.output, MAX_TOKENS),
@@ -74,6 +112,7 @@ function modelOf(raw: Record<string, unknown>): SnapshotModel {
     cacheWritePerM: bounded(cost.cache_write, MAX_PRICE_PER_M),
     supportsTools: flag(raw.tool_call),
     supportsReasoning: flag(raw.reasoning),
+    ...(longContext !== null && { longContext }),
   };
 }
 

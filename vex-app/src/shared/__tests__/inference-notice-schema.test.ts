@@ -57,7 +57,7 @@ describe("the session model fallback notice on the wire (F06)", () => {
 
   it("refuses an extra field, an unknown backend and a malformed model id", () => {
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, prompt: "x" }).success).toBe(false);
-    expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedProvider: "anthropic" }).success).toBe(false);
+    expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedProvider: "cohere" }).success).toBe(false);
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedModel: "-model with spaces" }).success).toBe(false);
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, missionRunId: "run-1" }).success).toBe(false);
   });

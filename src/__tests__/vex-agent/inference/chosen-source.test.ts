@@ -60,6 +60,7 @@ const BASE: EnvConfig = {
   baseUrl: "https://api.openai.com/v1",
   openAICompatibleApiKey: "sk-test-k-openai-000000000000000000",
   modelContextWindow: null,
+  nativeApiKey: null,
 };
 
 function config(provider: string, model: string): InferenceConfig {
@@ -114,7 +115,7 @@ function recording(refusing: ReadonlySet<string> = new Set()): { built: EnvConfi
     built.push(env);
     return fake(env, refusing.has(env.agentModel ?? "") ? 401 : null);
   };
-  return { built, factories: { openrouter: make, openaiCompatible: make } };
+  return { built, factories: { openrouter: make, openaiCompatible: make, native: make } };
 }
 
 let notices: InferenceNoticeEvent[] = [];
@@ -140,6 +141,25 @@ describe("which provider a chosen source runs on", () => {
       providerPreset: "groq",
       agentModel: "groq-model",
       openAICompatibleApiKey: "sk-test-k-groq-000000000000000000",
+    });
+  });
+
+  it("a saved Claude key runs on the direct adapter with its own key and window", async () => {
+    const { built, factories } = recording();
+    const list: OwnModelKeys = { ...LIST, keys: [...LIST.keys, key("k-claude", "anthropic", { contextWindow: 300_000 })] };
+    const out = await buildChosenSourceProvider({ kind: "key", keyId: "k-claude" }, "openai-compatible", "x", {
+      base: BASE,
+      list,
+      factories,
+    });
+    expect(out.kind === "chosen" && out.name).toBe("Your Anthropic key");
+    expect(built[0]).toMatchObject({
+      agentProvider: "anthropic",
+      agentModel: "anthropic-model",
+      nativeApiKey: "sk-test-k-claude-000000000000000000",
+      openAICompatibleApiKey: null,
+      baseUrl: null,
+      modelContextWindow: 300_000,
     });
   });
 

@@ -20,6 +20,8 @@
  */
 
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
+import type { OwnModelKey } from "@vex-agent/inference/own-keys.js";
+import type { InferenceProvider } from "@vex-agent/inference/types.js";
 import {
   activeInferenceProviderMode,
   activeOpenAICompatiblePreset,
@@ -76,6 +78,30 @@ async function resolveSupportsReasoning(): Promise<boolean | null> {
 }
 
 /**
+ * Where a chat's chosen source runs its model, when it is not the active
+ * backend. `key` is the chosen saved key, for a direct provider whose levels
+ * are read through that key's own adapter.
+ */
+export interface ReasoningSource {
+  readonly backend: "openrouter" | "vexcloud" | "openai-compatible" | "anthropic" | "gemini";
+  readonly presetId: string | null;
+  readonly key?: OwnModelKey;
+}
+
+/** The provider the default runs on; `null` when it cannot be built. */
+async function defaultProvider(): Promise<InferenceProvider | null> {
+  const { resolveProvider } = await import("@vex-agent/inference/registry.js");
+  return resolveProvider();
+}
+
+/** A chosen key's own provider (its key stays in main); `null` when it cannot be built. */
+async function chosenKeyProvider(key: OwnModelKey): Promise<InferenceProvider | null> {
+  const { loadEnvConfig } = await import("@vex-agent/inference/config.js");
+  const { providerForKey } = await import("@vex-agent/inference/own-key-members.js");
+  return providerForKey(loadEnvConfig(), key).catch(() => null);
+}
+
+/**
  * D3 + D7: resolve the per-model reasoning capability for `modelId` from
  * the onboarding catalogue's reasoning-capability map (built from the SAME
  * `/models` fetch a response hook already reads — see
@@ -92,7 +118,7 @@ export async function resolveReasoningCapability(
    * chat's chosen key or Vex Inference); `presetId` names an
    * OpenAI-compatible key's preset.
    */
-  on?: { readonly backend: "openrouter" | "vexcloud" | "openai-compatible"; readonly presetId: string | null },
+  on?: ReasoningSource,
 ): Promise<{
   readonly reasoning: ReasoningCapability | null;
   readonly supportsReasoning: boolean | null;
@@ -105,6 +131,19 @@ export async function resolveReasoningCapability(
     // mode its `/v1/models` publishes `mandatory: true` without `none`, so
     // the selector never offers Off there.
     const source = on?.backend ?? activeInferenceProviderMode();
+    if (source === "anthropic" || source === "gemini") {
+      // A direct provider: the levels its engine adapter offers for this
+      // model (Anthropic's from its Models API, Gemini's from the model's
+      // generation), the same ones a turn sends. A chat's chosen key reads
+      // through that key's own provider, never the default's.
+      const provider = on?.key === undefined ? await defaultProvider() : await chosenKeyProvider(on.key);
+      const config = provider === null ? null : await provider.loadConfig({ model: modelId }).catch(() => null);
+      const efforts = config?.reasoningSupport?.efforts ?? null;
+      if (efforts === null) return { reasoning: null, supportsReasoning: config === null ? null : false };
+      const { nativeReasoningCapability } = await import("../models/native-catalog.js");
+      const reasoning = nativeReasoningCapability(efforts);
+      return { reasoning, supportsReasoning: reasoning !== null };
+    }
     if (source === "openai-compatible") {
       // No reasoning catalogue: the bundled table says whether the model
       // reasons, and the effort selector stays hidden.

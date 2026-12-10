@@ -66,8 +66,8 @@ describe("provider model catalogue schemas", () => {
 describe("OpenAI-compatible provider contract", () => {
   const base = { provider: "openai-compatible", model: "gpt-5" } as const;
 
-  it("is a third provider name", () => {
-    expect(providerNameSchema.options).toEqual(["openrouter", "vexcloud", "openai-compatible"]);
+  it("is a third provider name, before the direct Anthropic and Gemini keys", () => {
+    expect(providerNameSchema.options).toEqual(["openrouter", "vexcloud", "openai-compatible", "anthropic", "gemini"]);
   });
 
   it("lists every preset once, in setup order, with a name and a key rule", () => {

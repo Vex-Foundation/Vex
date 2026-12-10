@@ -78,7 +78,7 @@ describe("the own-keys list", () => {
       defaultId: "good",
       keys: [
         { id: "no-key", provider: "openai", apiKey: null, model: "gpt-5", status: "verified" },
-        { id: "bad-provider", provider: "anthropic", apiKey: "x", model: "m", status: "verified" },
+        { id: "bad-provider", provider: "cohere", apiKey: "x", model: "m", status: "verified" },
         { id: "plain-http", provider: "custom", baseUrl: "http://llm.example.com/v1", apiKey: null, model: "m" },
         { id: "good", provider: "ollama", apiKey: null, model: "qwen3:8b", status: "verified" },
         { id: "good", provider: "ollama", apiKey: null, model: "duplicate", status: "verified" },
@@ -132,6 +132,7 @@ describe("the members behind the default", () => {
     baseUrl: "https://api.openai.com/v1",
     openAICompatibleApiKey: "sk-test-openai-0000000000000000",
     modelContextWindow: null,
+    nativeApiKey: null,
   };
 
   function recordingFactories(): { built: EnvConfig[]; factories: MemberFactories } {
@@ -160,7 +161,7 @@ describe("the members behind the default", () => {
         }),
       };
     };
-    return { built, factories: { openrouter: make, openaiCompatible: make } };
+    return { built, factories: { openrouter: make, openaiCompatible: make, native: make } };
   }
 
   it("builds each verified backup from its own settings, then Vex Inference when Fallback is on", async () => {
@@ -216,5 +217,82 @@ describe("the members behind the default", () => {
       openAICompatibleApiKey: null,
       modelContextWindow: 32768,
     });
+  });
+
+  // Fake key shapes, built at run time.
+  const CLAUDE_KEY = `sk-ant-api03-${"0".repeat(40)}`;
+  const GEMINI_KEY = `AIza${"0".repeat(35)}`;
+
+  const NATIVE_LIST: OwnModelKeys = {
+    defaultId: "k-openai",
+    fallbackToVexInference: false,
+    fallbackModel: null,
+    keys: [
+      {
+        id: "k-openai",
+        provider: "openai",
+        baseUrl: null,
+        apiKey: "sk-test-openai-0000000000000000",
+        model: "gpt-5",
+        contextWindow: null,
+        status: "verified",
+        failureCode: null,
+        checkedAt: null,
+      },
+      {
+        id: "k-claude",
+        provider: "anthropic",
+        baseUrl: null,
+        apiKey: CLAUDE_KEY,
+        model: "claude-sonnet-5-5",
+        contextWindow: 1_000_000,
+        status: "verified",
+        failureCode: null,
+        checkedAt: null,
+      },
+      {
+        id: "k-gemini",
+        provider: "gemini",
+        baseUrl: null,
+        apiKey: GEMINI_KEY,
+        model: "gemini-2.5-pro",
+        contextWindow: null,
+        status: "verified",
+        failureCode: null,
+        checkedAt: null,
+      },
+    ],
+  };
+
+  it("builds Anthropic and Gemini backups as their direct adapters, with their own key", async () => {
+    const { built, factories } = recordingFactories();
+    const members = await buildFailoverMembers(BASE, NATIVE_LIST, "openai-compatible", factories);
+    expect(members.map((m) => m.label)).toEqual(["Your Anthropic key", "Your Google Gemini key"]);
+    expect(built[0]).toMatchObject({
+      agentProvider: "anthropic",
+      agentModel: "claude-sonnet-5-5",
+      nativeApiKey: CLAUDE_KEY,
+      modelContextWindow: 1_000_000,
+      providerPreset: null,
+      openAICompatibleApiKey: null,
+    });
+    expect(built[1]).toMatchObject({ agentProvider: "gemini", agentModel: "gemini-2.5-pro", nativeApiKey: GEMINI_KEY });
+  });
+
+  it("never lists a direct-adapter default's own key again", async () => {
+    const { factories } = recordingFactories();
+    const base: EnvConfig = { ...BASE, agentProvider: "anthropic", agentModel: "claude-sonnet-5-5", nativeApiKey: CLAUDE_KEY };
+    const members = await buildFailoverMembers(base, { ...NATIVE_LIST, defaultId: "k-claude" }, "anthropic", factories);
+    expect(members.map((m) => m.label)).toEqual(["Your OpenAI key", "Your Google Gemini key"]);
+  });
+
+  it("parses Anthropic and Gemini entries, and drops one with no key", () => {
+    const parsed = parseOwnModelKeys(serializeOwnModelKeys(NATIVE_LIST));
+    expect(parsed).toEqual(NATIVE_LIST);
+    const keyless = JSON.stringify({
+      v: 1,
+      keys: [{ id: "a", provider: "anthropic", apiKey: null, model: "claude-sonnet-5-5", status: "verified" }],
+    });
+    expect(parseOwnModelKeys(keyless).keys).toEqual([]);
   });
 });

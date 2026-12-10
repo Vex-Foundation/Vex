@@ -2,8 +2,8 @@
  * Provider registry — resolves and caches the active inference provider.
  *
  * Resolution priority:
- * 1. AGENT_PROVIDER env (explicit choice: `openrouter`, `vexcloud` or
- *    `openai-compatible`)
+ * 1. AGENT_PROVIDER env (explicit choice: `openrouter`, `vexcloud`,
+ *    `openai-compatible`, or a direct adapter: `anthropic`, `gemini`)
  * 2. OPENROUTER_API_KEY present → OpenRouter
  * 3. null (agent won't start)
  *
@@ -65,6 +65,16 @@ async function createOpenAICompatibleProvider(): Promise<InferenceProvider> {
   return new OpenAICompatibleProvider();
 }
 
+async function createAnthropicProvider(): Promise<InferenceProvider> {
+  const { AnthropicProvider } = await import("./anthropic/provider.js");
+  return new AnthropicProvider();
+}
+
+async function createGeminiProvider(): Promise<InferenceProvider> {
+  const { GeminiProvider } = await import("./gemini/provider.js");
+  return new GeminiProvider();
+}
+
 const PROVIDER_FACTORIES: Record<string, () => Promise<InferenceProvider>> = {
   "openrouter": createOpenRouterProvider,
   // Same class, mode-aware construction: the constructor reads
@@ -72,6 +82,9 @@ const PROVIDER_FACTORIES: Record<string, () => Promise<InferenceProvider>> = {
   "vexcloud": createOpenRouterProvider,
   // Any Chat Completions endpoint, chosen by AGENT_PROVIDER_PRESET.
   "openai-compatible": createOpenAICompatibleProvider,
+  // The direct adapters: the vendor's own API through its official SDK.
+  "anthropic": createAnthropicProvider,
+  "gemini": createGeminiProvider,
 };
 
 // ── Fresh, uncached providers for background work ───────────────

@@ -127,16 +127,19 @@ const STATES = [
   "audit-log-empty",
   "audit-log-show",
   // Settings > Models (section 4.20): the Vex Inference side, the Own key
-  // side, Add key, its provider menu open, and Fallback on.
+  // side, Add key, its provider menu open, Add key on Anthropic with Claude's
+  // models loaded, and Fallback on.
   "models-vex",
   "models-keys",
   "models-add-key",
   "models-provider-select",
+  "models-add-key-anthropic",
   "models-fallback",
   // The composer's model picker (section 1.8): closed, open on Vex
   // Inference, a model's levels, own keys, and an OpenAI-compatible default;
   // then what a chat runs on: the source switch open, a chat on a key that
-  // is not the default, and a chat whose saved key can no longer run.
+  // is not the default, and a chat whose saved key can no longer run; then a
+  // default Anthropic key, and the source switch with an Anthropic key listed.
   "picker-closed",
   "picker-open",
   "picker-levels",
@@ -145,6 +148,8 @@ const STATES = [
   "picker-source-switch",
   "picker-chosen-key",
   "picker-stale-key",
+  "picker-anthropic",
+  "picker-source-anthropic",
 ] as const;
 
 /**

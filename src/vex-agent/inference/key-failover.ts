@@ -14,8 +14,13 @@
  *     errno says no connection was made (refused, no such host, no route)
  *     and that the transport did not mark as possibly sent.
  *
- * Everything else goes to the caller exactly as thrown: a 400, a 500 or a
- * 502 (the vendor may have started the work), a timeout, a dropped
+ * One more case, set by a direct adapter that knows its vendor's billing:
+ *   - the Anthropic API answered 500, 502 or 504 before any output streamed.
+ *     The adapter marks such a failure (`attachNoChargeReason`), because the
+ *     Messages API does not bill a request that returns an error status.
+ *
+ * Everything else goes to the caller exactly as thrown: a 400, any other 500
+ * or 502 (the vendor may have started the work), a timeout, a dropped
  * connection, a user Stop, and ANY failure after the first chunk (the user
  * saw part of an answer, or a tool call may have been asked for). The same
  * request is never sent twice to the same key: each member is tried at most
@@ -42,7 +47,7 @@ import logger from "@utils/logger.js";
 import { isAbortError } from "@utils/cancellation.js";
 import { isInferenceTimeout } from "./attempt-timing.js";
 import { emitOwnKeyFallbackNotice, type OwnKeyFallbackReason } from "./inference-notice-bus.js";
-import { readProviderErrorSignal, requestMayHaveRun } from "./provider-error.js";
+import { noChargeReasonOf, readProviderErrorSignal, requestMayHaveRun } from "./provider-error.js";
 import { sessionRoutingOf } from "./session-routing.js";
 import type {
   InferenceConfig,
@@ -92,6 +97,8 @@ function causeCodeOf(err: Error): string | null {
 export function noChargeFailure(err: unknown): OwnKeyFallbackReason | null {
   if (!(err instanceof Error)) return null;
   if (isAbortError(err) || isInferenceTimeout(err)) return null;
+  const marked = noChargeReasonOf(err);
+  if (marked !== null) return marked;
   const signal = readProviderErrorSignal(err);
   if (signal.status !== null) return NO_CHARGE_STATUS.get(signal.status) ?? null;
   if (requestMayHaveRun(err)) return null;

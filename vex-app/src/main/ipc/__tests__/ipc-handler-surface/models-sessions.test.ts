@@ -55,6 +55,8 @@ const mocks = vi.hoisted(() => ({
   loadProviderModelCatalog: vi.fn().mockRejectedValue(new Error("catalogue offline")),
   // F06: sessions.getModel reads the session's own pick; none by default.
   getSessionModelPick: vi.fn().mockResolvedValue({ ok: true, data: null }),
+  // A direct provider's own model list (Anthropic, Gemini), never fetched here.
+  loadNativeModelRows: vi.fn().mockRejectedValue(new Error("list offline")),
   log: {
     info: vi.fn(),
     warn: vi.fn(),
@@ -128,6 +130,11 @@ vi.mock("@vex-agent/inference/registry.js", () => ({
 vi.mock("../../../onboarding/provider-model-catalog.js", () => ({
   getModelReasoningCapability: mocks.getModelReasoningCapability,
   loadProviderModelCatalog: mocks.loadProviderModelCatalog,
+}));
+
+vi.mock("../../../models/native-catalog.js", async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  loadNativeModelRows: mocks.loadNativeModelRows,
 }));
 
 vi.mock("../../../database/sessions-db.js", async (importOriginal) => ({
@@ -445,8 +452,13 @@ describe("sessions.getModel: the session's own pick (F06)", () => {
 const { serializeOwnModelKeys } = await import("@vex-agent/inference/own-keys.js");
 
 /** Three fake saved keys: OpenAI the default, a verified OpenRouter key, an unchecked Groq key. */
-function saveFakeKeys(fallbackModel: string | null = null): void {
-  const fake = (id: string, provider: "openai" | "openrouter" | "groq", model: string, status: "verified" | "unchecked") => ({
+function saveFakeKeys(fallbackModel: string | null = null, withClaude = false): void {
+  const fake = (
+    id: string,
+    provider: "openai" | "openrouter" | "groq" | "anthropic",
+    model: string,
+    status: "verified" | "unchecked",
+  ) => ({
     id,
     provider,
     baseUrl: null,
@@ -465,6 +477,7 @@ function saveFakeKeys(fallbackModel: string | null = null): void {
       fake("k_openai", "openai", "gpt-5", "verified"),
       fake("k_router", "openrouter", "anthropic/claude-sonnet-4.5", "verified"),
       fake("k_groq", "groq", "llama-3.3-70b-versatile", "unchecked"),
+      ...(withClaude ? [fake("k_claude", "anthropic", "claude-sonnet-5-5", "verified")] : []),
     ],
   });
   process.env.AGENT_PROVIDER = "openai-compatible";
@@ -486,6 +499,40 @@ describe("models handler: one chosen source's list (per-chat key)", () => {
     ]);
     expect(data.models.every((m) => m.providerId === "openrouter")).toBe(true);
     expect(mocks.loadProviderModelCatalog).toHaveBeenCalledWith(expect.objectContaining({ source: "openrouter" }));
+  });
+
+  it("lists a saved Claude key's own models, read with that key, its own model first", async () => {
+    saveFakeKeys(null, true);
+    const nativeRow = (modelId: string, pickable: boolean) => ({
+      option: {
+        modelId,
+        contextLength: 1_000_000,
+        maxOutputTokens: 128_000,
+        pricingInputPerMillion: "2",
+        pricingOutputPerMillion: "10",
+        toolSupport: "supported",
+      },
+      displayName: modelId,
+      reasoning: null,
+      pickable,
+    });
+    mocks.loadNativeModelRows.mockResolvedValueOnce([
+      nativeRow("claude-opus-5-5", true),
+      nativeRow("claude-sonnet-5-5", true),
+      nativeRow("claude-no-window", false),
+    ]);
+    const result = await call(CH.models.listAvailable, { source: { kind: "key", keyId: "k_claude" } });
+    const data = result.data as { models: Array<{ modelId: string; isDefault: boolean; providerId: string }> };
+    expect(data.models.map((m) => [m.modelId, m.isDefault])).toEqual([
+      ["claude-sonnet-5-5", true],
+      ["claude-opus-5-5", false],
+    ]);
+    expect(data.models.every((m) => m.providerId === "anthropic")).toBe(true);
+    expect(mocks.loadNativeModelRows).toHaveBeenCalledWith(
+      "anthropic",
+      "sk-test-k_claude-000000000000000000",
+      expect.anything(),
+    );
   });
 
   it("lists Vex Inference for a signed-in chat, its default the Fallback model", async () => {

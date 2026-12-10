@@ -1,7 +1,7 @@
 /**
  * Who serves a model row, in the words the composer's key and its tooltip
- * use: "Vex Inference", "OpenRouter", or on the user's own provider the
- * preset's name ("Groq", "OpenAI"). A Custom endpoint has no name of its
+ * use: "Vex Inference", "OpenRouter", "Anthropic", "Google Gemini", or on the
+ * user's own OpenAI-compatible provider the preset's name ("Groq", "OpenAI"). A Custom endpoint has no name of its
  * own, so it reads "your custom endpoint". `null` when the row names a
  * backend this build does not know: the key then claims no provider.
  */

@@ -20,8 +20,9 @@
  * ONE SOURCE'S LIST (the picker's source switch, VEX Cloud's per-chat key).
  * With `input.source`, the list is that source's own: a saved key's
  * catalogue (OpenRouter's for an OpenRouter key, its endpoint's `/models` by
- * the same pickable rule for an OpenAI-compatible key, the key's own model
- * alone for a kind with no list here), the key's own model first and
+ * the same pickable rule for an OpenAI-compatible key, the provider's own
+ * list for an Anthropic or Gemini key, the key's own model alone for a kind
+ * with no list here), the key's own model first and
  * marked `isDefault`; or Vex Inference's, its default the Fallback model,
  * else the default key's model, else the first it lists (the rule
  * Settings > Models uses for Fallback). A key that is gone or not verified,
@@ -46,6 +47,7 @@ import { registerHandler } from "./register-handler.js";
 import { resolveReasoningCapability } from "./reasoning-capability-resolver.js";
 import {
   activeInferenceProviderMode,
+  activeNativeApiKey,
   activeOpenAICompatibleEndpoint,
   type ActiveOpenAICompatibleEndpoint,
 } from "../vex-cloud/active-mode.js";
@@ -171,6 +173,65 @@ async function buildOpenAICompatibleResult(
   }
 }
 
+/**
+ * A direct provider (Anthropic, Google Gemini) on a key: `model` first, then
+ * the provider's other models from its own list that the engine knows the
+ * window of (`native-catalog.ts`, the rule `chat.submit` applies to a pick),
+ * each with the table's price and its own reasoning levels. An unreadable
+ * list degrades to `model` alone. The default key by default; a chat's
+ * chosen key passes its own key and saved window.
+ */
+async function buildNativeResult(
+  backend: "anthropic" | "gemini",
+  model: string,
+  defaultReasoning: ModelOptionDto["reasoning"],
+  signal: AbortSignal,
+  target: { readonly apiKey: string | null; readonly userWindow: number | null } = {
+    apiKey: activeNativeApiKey(),
+    userWindow: envUserWindow(),
+  },
+): Promise<ModelsListAvailableResult> {
+  const { lookupModel } = await import("@vex-agent/inference/model-data/lookup.js");
+  const known = lookupModel(backend, model);
+  const fallbackFirst: ModelOptionDto = {
+    ...envOption(backend, model, defaultReasoning),
+    contextLength: known?.contextWindow ?? target.userWindow,
+    pricingInputPerMillion: known?.price ? usdDecimalFromNumber(known.price.inputPerM) : null,
+    pricingOutputPerMillion: known?.price ? usdDecimalFromNumber(known.price.outputPerM) : null,
+  };
+  if (target.apiKey === null) return { source: "global_default", models: [fallbackFirst], fetchedAt: null };
+  try {
+    const { loadNativeModelRows } = await import("../models/native-catalog.js");
+    const rows = await loadNativeModelRows(backend, target.apiKey, signal);
+    const option = (row: (typeof rows)[number], isDefault: boolean): ModelOptionDto => ({
+      providerId: backend,
+      modelId: row.option.modelId,
+      displayName: row.displayName,
+      brand: backend,
+      contextLength: row.option.contextLength,
+      pricingInputPerMillion: row.option.pricingInputPerMillion,
+      pricingOutputPerMillion: row.option.pricingOutputPerMillion,
+      reasoning: row.reasoning,
+      isDefault,
+    });
+    const defaultRow = rows.find((row) => row.option.modelId === model);
+    const first =
+      defaultRow === undefined
+        ? fallbackFirst
+        : { ...option(defaultRow, true), contextLength: fallbackFirst.contextLength ?? defaultRow.option.contextLength };
+    const others = rows.filter((row) => row.option.modelId !== model && row.pickable).map((row) => option(row, false));
+    return { source: "catalog", models: [first, ...others], fetchedAt: new Date().toISOString() };
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    // The adapter's lean, scrubbed error; still logged by name only.
+    log.warn(
+      `[ipc:vex:models:listAvailable] ${backend} model list unavailable; default only ` +
+        `class=${cause instanceof Error ? cause.name : typeof cause}`,
+    );
+    return { source: "global_default", models: [fallbackFirst], fetchedAt: null };
+  }
+}
+
 /** The window the setup step saved for the default model, when it gave one. */
 function envUserWindow(): number | null {
   const userWindow = Number.parseInt(process.env.AGENT_MODEL_CONTEXT_WINDOW ?? "", 10);
@@ -185,6 +246,9 @@ async function buildResult(signal: AbortSignal): Promise<ModelsListAvailableResu
   const { reasoning: defaultReasoning } = await resolveReasoningCapability(model, signal);
   const backend = activeInferenceProviderMode();
   if (backend === "openai-compatible") return buildOpenAICompatibleResult(model, defaultReasoning, signal);
+  if (backend === "anthropic" || backend === "gemini") {
+    return buildNativeResult(backend, model, defaultReasoning, signal);
+  }
   return buildCatalogResult(backend, provider, model, defaultReasoning, signal);
 }
 
@@ -261,6 +325,12 @@ async function buildKeyResult(key: OwnModelKey, signal: AbortSignal): Promise<Mo
     case "openai-compatible":
       return buildOpenAICompatibleResult(key.model, null, signal, {
         endpoint: endpointOfKey(key),
+        userWindow: key.contextWindow,
+      });
+    case "anthropic":
+    case "gemini":
+      return buildNativeResult(backend, key.model, null, signal, {
+        apiKey: key.apiKey,
         userWindow: key.contextWindow,
       });
     default:

@@ -18,8 +18,10 @@
  * failover (`key-failover.ts`) may move a chat turn to.
  *
  * A PROVIDER IS AN ENTRY. `OWN_KEY_PROVIDER_IDS` is the list of providers a
- * key may name. A direct adapter (Anthropic, Google Gemini) is added later as
- * one more id here plus its member builder in `key-failover.ts`.
+ * key may name: OpenRouter, the two direct adapters (Anthropic, Google
+ * Gemini), then the OpenAI-compatible presets. An entry naming a provider this
+ * build does not know is dropped, so a list written by a newer build still
+ * parses; an older list never names the newer ids, so it parses unchanged.
  *
  * The parsed list is a SECRET (it carries every key). Nothing here logs a
  * value; a malformed entry is dropped and only its position is logged.
@@ -27,6 +29,7 @@
 
 import logger from "@utils/logger.js";
 import { AGENT_CONTEXT_LIMIT } from "../../lib/agent-config.js";
+import { isNativeProviderType, type NativeProviderType } from "./config.js";
 import { checkBaseUrl } from "./openai-compatible/base-url.js";
 import {
   OPENAI_COMPATIBLE_PRESET_IDS,
@@ -42,7 +45,7 @@ export const OWN_MODEL_KEYS_ENV = "OWN_MODEL_KEYS" as const;
 export const OWN_MODEL_KEYS_VERSION = 1;
 
 /** Every provider a key may name, in the order Add key offers them. */
-export const OWN_KEY_PROVIDER_IDS = ["openrouter", ...OPENAI_COMPATIBLE_PRESET_IDS] as const;
+export const OWN_KEY_PROVIDER_IDS = ["openrouter", "anthropic", "gemini", ...OPENAI_COMPATIBLE_PRESET_IDS] as const;
 export type OwnKeyProviderId = (typeof OWN_KEY_PROVIDER_IDS)[number];
 
 export function isOwnKeyProviderId(value: unknown): value is OwnKeyProviderId {
@@ -50,18 +53,31 @@ export function isOwnKeyProviderId(value: unknown): value is OwnKeyProviderId {
 }
 
 /** The engine backend a key's provider runs on. */
-export function backendOfOwnKey(provider: OwnKeyProviderId): "openrouter" | "openai-compatible" {
-  return provider === "openrouter" ? "openrouter" : "openai-compatible";
+export function backendOfOwnKey(
+  provider: OwnKeyProviderId,
+): "openrouter" | "openai-compatible" | NativeProviderType {
+  if (provider === "openrouter") return "openrouter";
+  if (isNativeProviderType(provider)) return provider;
+  return "openai-compatible";
 }
+
+/** The direct adapters' names as the user reads them. */
+const NATIVE_PROVIDER_NAMES: Readonly<Record<NativeProviderType, string>> = {
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
+};
 
 /** The provider's name as the user reads it. */
 export function ownKeyProviderName(provider: OwnKeyProviderId): string {
-  return provider === "openrouter" ? "OpenRouter" : getOpenAICompatiblePreset(provider).displayName;
+  if (provider === "openrouter") return "OpenRouter";
+  if (isNativeProviderType(provider)) return NATIVE_PROVIDER_NAMES[provider];
+  return getOpenAICompatiblePreset(provider).displayName;
 }
 
 /** Whether a key is required to save one for this provider. */
 export function ownKeyRequired(provider: OwnKeyProviderId): boolean {
-  return provider === "openrouter" || getOpenAICompatiblePreset(provider).keyRequirement === "required";
+  if (provider === "openrouter" || isNativeProviderType(provider)) return true;
+  return getOpenAICompatiblePreset(provider).keyRequirement === "required";
 }
 
 /**
@@ -236,6 +252,11 @@ export function ownModelKeysFromEnv(
  */
 export function backupKeys(list: OwnModelKeys): readonly OwnModelKey[] {
   return list.keys.filter((key) => key.status === "verified" && key.id !== list.defaultId);
+}
+
+/** Narrow a direct adapter for a key whose provider is Anthropic or Gemini. */
+export function nativeOfOwnKey(provider: OwnKeyProviderId): NativeProviderType | null {
+  return isNativeProviderType(provider) ? provider : null;
 }
 
 /** Narrow a preset id for a key whose provider is not OpenRouter. */

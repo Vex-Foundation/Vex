@@ -1,7 +1,8 @@
 /**
  * Provider mark: the small mark before an inference provider's name. The flat
  * vx disc (`VxToken`, the product mark beside Vex's messages) stands for Vex
- * Inference; OpenRouter's own one-ink mark stands for OpenRouter.
+ * Inference; OpenRouter's own one-ink mark stands for OpenRouter; Anthropic's
+ * one-ink mark and Gemini's own sparkle stand for the direct providers.
  *
  * This is the ONE renderer, shared by the provider choice (onboarding and
  * Settings) and the composer's model key, so a provider wears the same mark
@@ -16,7 +17,7 @@
  */
 
 import type { JSX } from "react";
-import { Openrouter } from "@thesvg/react";
+import { Anthropic, Gemini, Openrouter } from "@thesvg/react";
 import type { ProviderName } from "@shared/schemas/provider.js";
 import { VxToken } from "../ui/vx-token.js";
 
@@ -25,6 +26,8 @@ export const PROVIDER_DISPLAY_NAME: Readonly<Record<ProviderName, string>> = {
   vexcloud: "Vex Inference",
   openrouter: "OpenRouter",
   "openai-compatible": "Your own provider",
+  anthropic: "Anthropic",
+  gemini: "Google Gemini",
 };
 
 export function ProviderMark({
@@ -57,6 +60,25 @@ export function ProviderMark({
             focusable={false}
             data-vex-brand-mark="openrouter"
           />
+        </span>
+      );
+    }
+    case "anthropic":
+    case "gemini": {
+      // Anthropic's mark in `currentColor` (reads on both papers); Gemini's
+      // sparkle in its own colours, which read on both.
+      const glyph = Math.round((size * 4) / 5);
+      return (
+        <span
+          className="inline-flex shrink-0 items-center justify-center"
+          style={{ width: size, height: size }}
+          data-vex-provider-mark={provider}
+        >
+          {provider === "anthropic" ? (
+            <Anthropic variant="mono" width={glyph} height={glyph} aria-hidden focusable={false} data-vex-brand-mark="anthropic" />
+          ) : (
+            <Gemini width={glyph} height={glyph} aria-hidden focusable={false} data-vex-brand-mark="gemini" />
+          )}
         </span>
       );
     }

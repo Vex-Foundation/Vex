@@ -38,9 +38,13 @@ export function MemoryPrivacySection(): JSX.Element {
       ? null
       : model.providerId === "vexcloud"
         ? "Vex Inference"
-        : ownProvider
-          ? (preset?.displayName ?? "your own provider")
-          : "OpenRouter";
+        : model.providerId === "anthropic"
+          ? "Anthropic"
+          : model.providerId === "gemini"
+            ? "Google Gemini"
+            : ownProvider
+              ? (preset?.displayName ?? "your own provider")
+              : "OpenRouter";
   const onThisComputer = preset?.local === true;
 
   return (

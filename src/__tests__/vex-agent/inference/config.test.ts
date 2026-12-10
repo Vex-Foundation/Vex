@@ -30,6 +30,17 @@ describe("loadEnvConfig", () => {
     expect(config.agentProvider).toBe("openrouter");
   });
 
+  it("reads the direct provider's own vault key and no other", () => {
+    process.env.AGENT_PROVIDER = "anthropic";
+    process.env.ANTHROPIC_API_KEY = "sk-ant-test-0000";
+    process.env.GEMINI_API_KEY = "AIza-test-0000";
+    expect(loadEnvConfig().nativeApiKey).toBe("sk-ant-test-0000");
+    process.env.AGENT_PROVIDER = "gemini";
+    expect(loadEnvConfig().nativeApiKey).toBe("AIza-test-0000");
+    process.env.AGENT_PROVIDER = "openrouter";
+    expect(loadEnvConfig().nativeApiKey).toBeNull();
+  });
+
   it("is case-insensitive for AGENT_PROVIDER", () => {
     process.env.AGENT_PROVIDER = "OpenRouter";
     const config = loadEnvConfig();

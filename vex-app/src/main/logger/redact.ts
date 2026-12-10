@@ -26,6 +26,7 @@ const SENSITIVE_KEYS: ReadonlySet<string> = new Set([
   "pendingauthtoken", "claimtoken", "sharetoken", "sessiontoken", "tokens",
   "apikey", "auth", "authorization", "signature", "attestsignature", "sig",
   "apikeys", "openrouterapikey", "jupiterapikey", "legacyapikey",
+  "anthropicapikey", "geminiapikey", "googleapikey", "xapikey", "xgoogapikey",
   "keystore", "cipher", "ciphertext", "tag", "salt", "nonce", "iv", "jwt",
   "wallet", "address", "walletaddress", "tokenaddress", "wallets", "addresses",
 ]);
@@ -41,6 +42,10 @@ function isSensitiveField(key: string, value: unknown): boolean {
 }
 
 const SECRET_PATTERNS: ReadonlyArray<RegExp> = [
+  // Provider keys first, so a key is replaced whole before a shorter shape
+  // (base58) takes only its tail.
+  /\bsk-(?:ant-|or-)?[A-Za-z0-9_-]{20,}/g, // Anthropic, OpenRouter and other sk- provider keys
+  /\bAIza[A-Za-z0-9_-]{30,}/g, // Google API keys (Gemini)
   /\b0x[a-fA-F0-9]{64}\b/g, // EVM private key
   /\b0x[a-fA-F0-9]{40}\b/g, // EVM address
   /\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\b/g, // JWT

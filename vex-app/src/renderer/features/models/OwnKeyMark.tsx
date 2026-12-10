@@ -2,12 +2,12 @@
  * The brand mark of an own-key provider (Settings > Models): the vendor's own
  * one-ink mark where the package has one that reads on both papers, the
  * shared server glyph for a Custom address. Decorative: the row's text names
- * the provider. A direct adapter added later (Anthropic, Google Gemini) adds
- * one entry here.
+ * the provider. The direct providers (Anthropic, Google Gemini) wear the same
+ * marks as everywhere else.
  */
 
 import type { JSX, SVGProps } from "react";
-import { Deepseek, Groq, LmStudio, Mistral, Ollama, Openai, Openrouter, Xai } from "@thesvg/react";
+import { Anthropic, Deepseek, Gemini, Groq, LmStudio, Mistral, Ollama, Openai, Openrouter, Xai } from "@thesvg/react";
 import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import { ProviderMark } from "../../components/common/ProviderMark.js";
 
@@ -15,6 +15,8 @@ type MarkProps = SVGProps<SVGSVGElement> & { readonly "data-vex-brand-mark"?: st
 
 const MARKS: Readonly<Record<Exclude<OwnKeyProviderId, "custom">, (props: MarkProps) => JSX.Element>> = {
   openrouter: (props) => <Openrouter variant="mono" {...props} />,
+  anthropic: (props) => <Anthropic variant="mono" {...props} />,
+  gemini: (props) => <Gemini {...props} />,
   openai: (props) => <Openai variant="light" {...props} />,
   deepseek: (props) => <Deepseek {...props} />,
   groq: (props) => <Groq {...props} />,

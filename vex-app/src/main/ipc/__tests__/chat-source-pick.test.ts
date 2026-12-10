@@ -47,6 +47,8 @@ const LIST: OwnModelKeys = {
     key("k_groq", "groq", "llama-3.3-70b-versatile"),
     key("k_router", "openrouter", "anthropic/claude-sonnet-4.5"),
     key("k_unchecked", "deepseek", "deepseek-chat", { status: "unchecked" }),
+    key("k_claude", "anthropic", "claude-sonnet-5-5"),
+    key("k_gemini", "gemini", "gemini-2.5-pro"),
   ],
 };
 
@@ -243,6 +245,79 @@ describe("main checks a chat's chosen key before the turn", () => {
         lists([]),
       ),
     ).resolves.toBeNull();
+  });
+});
+
+describe("a chat on a chosen Claude or Gemini key is checked against that provider's own list", () => {
+  const CLAUDE = { kind: "key", keyId: "k_claude" } as const;
+  const GEMINI = { kind: "key", keyId: "k_gemini" } as const;
+
+  function nativeLists(rows: readonly { readonly modelId: string; readonly pickable: boolean }[]) {
+    const calls: { provider: string; apiKey: string }[] = [];
+    const deps: CheckModelPickDeps = {
+      sourceInputs: OWN,
+      loadNativeCatalogue: async (provider, apiKey) => {
+        calls.push({ provider, apiKey });
+        return rows.map((row) => ({ option: { modelId: row.modelId }, pickable: row.pickable }));
+      },
+    };
+    return { deps, calls };
+  }
+
+  it("runs the key's own model without reading its list", async () => {
+    const { deps, calls } = nativeLists([]);
+    await expect(
+      checkModelPick({ provider: "anthropic", modelId: "claude-sonnet-5-5", source: CLAUDE }, "c", signal, deps),
+    ).resolves.toBeNull();
+    expect(calls).toEqual([]);
+  });
+
+  it("reads the list with the chosen key, accepts a pickable model, and names the provider when it refuses", async () => {
+    const { deps, calls } = nativeLists([
+      { modelId: "claude-opus-5-5", pickable: true },
+      { modelId: "claude-unknown-window", pickable: false },
+    ]);
+    await expect(
+      checkModelPick({ provider: "anthropic", modelId: "claude-opus-5-5", source: CLAUDE }, "c", signal, deps),
+    ).resolves.toBeNull();
+    expect(calls).toEqual([{ provider: "anthropic", apiKey: "sk-test-k_claude-000000000000000000" }]);
+    const noWindow = await checkModelPick(
+      { provider: "anthropic", modelId: "claude-unknown-window", source: CLAUDE },
+      "c",
+      signal,
+      deps,
+    );
+    expect(noWindow?.message).toContain("Vex does not know the context window of claude-unknown-window on Anthropic.");
+    const absent = await checkModelPick({ provider: "gemini", modelId: "gemini-nope", source: GEMINI }, "c", signal, deps);
+    expect(absent?.message).toBe("Google Gemini does not offer gemini-nope. Pick another model, then send.");
+  });
+
+  it("refuses a pick named for another backend than the key's, and an unreadable list is the retryable refusal", async () => {
+    const { deps } = nativeLists([]);
+    const mismatch = await checkModelPick({ provider: "openrouter", modelId: "x", source: CLAUDE }, "c", signal, deps);
+    expect(mismatch?.message).toBe("x was picked for OpenRouter, not your Anthropic key. Pick a model again, then send.");
+    const failing: CheckModelPickDeps = {
+      sourceInputs: OWN,
+      loadNativeCatalogue: () => Promise.reject(new Error("unreachable")),
+    };
+    const unreadable = await checkModelPick({ provider: "gemini", modelId: "gemini-2.5-flash", source: GEMINI }, "c", signal, failing);
+    expect(unreadable?.code).toBe("provider.unavailable");
+    expect(unreadable?.retryable).toBe(true);
+  });
+
+  it("a failed turn on a chosen Claude or Gemini key names Anthropic or Google Gemini", async () => {
+    const DEFAULT = { mode: "openai-compatible" as const, name: "OpenAI" };
+    const noRead = async () => {
+      throw new Error("must not be read");
+    };
+    expect(await failingBackend("s", { provider: "anthropic", modelId: "x", source: CLAUDE }, DEFAULT, OWN, noRead)).toEqual({
+      mode: "anthropic",
+      name: "Anthropic",
+    });
+    expect(await failingBackend("s", { provider: "gemini", modelId: "x", source: GEMINI }, DEFAULT, OWN, noRead)).toEqual({
+      mode: "gemini",
+      name: "Google Gemini",
+    });
   });
 });
 

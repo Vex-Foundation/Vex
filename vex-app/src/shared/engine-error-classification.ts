@@ -96,6 +96,28 @@ const CATEGORY_BY_ERROR_TYPE: Readonly<Record<string, EngineErrorCategory>> = {
   image_download_failed: "media",
   // the SDK's own "we could not classify this" member
   unmapped: "unknown",
+  // The direct Anthropic adapter: the Messages API's own error types.
+  authentication_error: "account",
+  permission_error: "account",
+  billing_error: "account",
+  rate_limit_error: "capacity",
+  overloaded_error: "capacity",
+  api_error: "capacity",
+  timeout_error: "capacity",
+  request_too_large: "context",
+  invalid_request_error: "request",
+  not_found_error: "request",
+  // The direct Gemini adapter: the canonical status, or the ErrorInfo reason
+  // when it names the key, lowercased by the adapter.
+  api_key_invalid: "account",
+  api_key_service_blocked: "account",
+  unauthenticated: "account",
+  resource_exhausted: "capacity",
+  unavailable: "capacity",
+  internal: "capacity",
+  deadline_exceeded: "capacity",
+  invalid_argument: "request",
+  failed_precondition: "request",
 };
 
 /**
@@ -260,10 +282,12 @@ export type EngineErrorRemedy = (typeof ENGINE_ERROR_REMEDIES)[number];
  * bad key. `openai-compatible` is the user's own provider (a preset or a
  * custom address): its 401, 402 and 429 mean the same actions as OpenRouter's
  * (fix the key, add credit, wait), taken at that vendor, so it shares the
- * generic remedies and main's copy names the preset. Pure data, safe in the
+ * generic remedies and main's copy names the preset. `anthropic` and `gemini`
+ * are the direct providers, on the user's own key there: the same generic
+ * remedies, with copy that names the provider. Pure data, safe in the
  * renderer.
  */
-export const INFERENCE_PROVIDER_MODES = ["openrouter", "vexcloud", "openai-compatible"] as const;
+export const INFERENCE_PROVIDER_MODES = ["openrouter", "vexcloud", "openai-compatible", "anthropic", "gemini"] as const;
 export type InferenceProviderMode = (typeof INFERENCE_PROVIDER_MODES)[number];
 
 /** The Vex Cloud remedy for a status the gateway owns, or `null` to fall back. */
@@ -295,6 +319,7 @@ function vexCloudRemedy(signals: EngineFailureSignals): EngineErrorRemedy | null
 function isInsufficientFunds(signals: EngineFailureSignals): boolean {
   return (
     signals.errorType === "payment_required" ||
+    signals.errorType === "billing_error" ||
     signals.errorClass === "PaymentRequiredResponseError" ||
     signals.statusCode === 402
   );
@@ -304,6 +329,8 @@ function isInsufficientFunds(signals: EngineFailureSignals): boolean {
 function isRateLimited(signals: EngineFailureSignals): boolean {
   return (
     signals.errorType === "rate_limit_exceeded" ||
+    signals.errorType === "rate_limit_error" ||
+    signals.errorType === "resource_exhausted" ||
     signals.errorClass === "TooManyRequestsResponseError" ||
     signals.statusCode === 429
   );

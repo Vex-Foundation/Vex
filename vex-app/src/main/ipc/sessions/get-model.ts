@@ -29,7 +29,7 @@ import {
 import { getSessionModelPick, type SessionModelPickRow } from "../../database/sessions-db.js";
 import { log } from "../../logger/index.js";
 import { registerHandler } from "../register-handler.js";
-import { resolveReasoningCapability } from "../reasoning-capability-resolver.js";
+import { resolveReasoningCapability, type ReasoningSource } from "../reasoning-capability-resolver.js";
 import { activeInferenceProviderMode } from "../../vex-cloud/active-mode.js";
 import { backendOfOwnKey, presetOfOwnKey } from "@vex-agent/inference/own-keys.js";
 import { chatSourceState, type ChatSourceStale } from "../../models/chat-source.js";
@@ -64,7 +64,7 @@ interface ActivePick {
   /** The pick the next turn runs, or `null` for the default. */
   readonly pick: SessionModelPickRow | null;
   /** Where a chosen source's model is read, when it is not the active backend. */
-  readonly on?: { readonly backend: "openrouter" | "vexcloud" | "openai-compatible"; readonly presetId: string | null };
+  readonly on?: ReasoningSource;
   /** The pick's source cannot run now: why. */
   readonly stale: { readonly pick: SessionModelPickRow; readonly reason: ChatSourceStale } | null;
 }
@@ -89,7 +89,7 @@ async function readActivePick(sessionId: string): Promise<ActivePick> {
     if (state.kind === "vex") return { pick, on: { backend: "vexcloud", presetId: null }, stale: null };
     if (state.kind === "key") {
       const backend = backendOfOwnKey(state.key.provider);
-      return { pick, on: { backend, presetId: presetOfOwnKey(state.key.provider) }, stale: null };
+      return { pick, on: { backend, presetId: presetOfOwnKey(state.key.provider), key: state.key }, stale: null };
     }
     // The default: as a pick without a source.
     const { source: _default, ...plain } = pick;

@@ -9,6 +9,8 @@
  *     verified key, one whose check failed) and Fallback off;
  *   - `models-add-key`: Add key open under the list;
  *   - `models-provider-select`: Add key with its provider menu open;
+ *   - `models-add-key-anthropic`: Add key with Anthropic chosen, its helper
+ *     copy, and Claude's own models loaded with their prices;
  *   - `models-fallback`: Fallback on, naming the built-in model.
  *
  * Fake data only: no key exists here, only the last four characters a real
@@ -16,7 +18,7 @@
  */
 
 import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
-import type { ProviderName } from "@shared/schemas/provider.js";
+import type { ProviderListOpenAICompatibleModelsResult, ProviderName } from "@shared/schemas/provider.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
 import type { VexCloudAccount } from "@shared/schemas/vex-cloud.js";
@@ -108,6 +110,18 @@ const OWN_KEYS: OwnKeysState = {
   fallback: { on: false, model: null, blocked: null },
 };
 
+/** Claude's own model list as Add key reads it: prices from the dated table, one unpriced. */
+const CLAUDE_MODELS: ProviderListOpenAICompatibleModelsResult = {
+  models: [
+    { modelId: "claude-sonnet-5-5", contextLength: 1_000_000, maxOutputTokens: 128_000, pricingInputPerMillion: "2", pricingOutputPerMillion: "10", toolSupport: "supported" },
+    { modelId: "claude-opus-5-5", contextLength: 1_000_000, maxOutputTokens: 128_000, pricingInputPerMillion: "4", pricingOutputPerMillion: "20", toolSupport: "supported" },
+    { modelId: "claude-haiku-5-5", contextLength: 1_000_000, maxOutputTokens: 64_000, pricingInputPerMillion: "0.1", pricingOutputPerMillion: "0.5", toolSupport: "supported" },
+    { modelId: "claude-preview-x", contextLength: 200_000, maxOutputTokens: 64_000, pricingInputPerMillion: null, pricingOutputPerMillion: null, toolSupport: "supported" },
+  ],
+  source: "endpoint",
+  priceTableDate: "2026-12-01",
+};
+
 const SUPERBOARD: SuperboardKeyStatus = { kind: "missing" };
 const USER_MCP: UserMcpListDto = { servers: [], enabledCount: 0, maxEnabled: 8, maxServers: 5 };
 const WIZARD: WizardState = {
@@ -146,7 +160,7 @@ function modelsAnswers(provider: ProviderName, ownKeys: OwnKeysState): BridgeAns
           fetchedAt: NOW,
         }),
     },
-    models: { ownKeysList: () => ok(ownKeys) },
+    models: { ownKeysList: () => ok(ownKeys), ownKeysListModels: () => ok(CLAUDE_MODELS) },
     vexCloud: {
       account: () =>
         ok({
@@ -198,6 +212,17 @@ async function waitFor(selector: string): Promise<HTMLElement> {
     await settle();
   }
   throw new Error(`models state: ${selector} never appeared`);
+}
+
+async function waitForButton(text: string): Promise<HTMLButtonElement> {
+  for (let i = 0; i < 200; i += 1) {
+    const found = Array.from(document.querySelectorAll<HTMLButtonElement>("[data-vex-models-add-key] button")).find(
+      (button) => button.textContent === text,
+    );
+    if (found !== undefined) return found;
+    await settle();
+  }
+  throw new Error(`models state: the ${text} button never appeared`);
 }
 
 async function openAddKey(): Promise<void> {
@@ -252,4 +277,25 @@ export const modelsFallback: HarnessState = {
     modelsAnswers("openrouter", { ...OWN_KEYS, fallback: { on: true, model: MODEL.modelId, blocked: null } }),
   ui: UI("openrouter"),
   ready: '[data-vex-models-side="keys"] [data-vex-models-fallback-model]',
+};
+
+export const modelsAddKeyAnthropic: HarnessState = {
+  id: "models-add-key-anthropic",
+  title: "Settings > Models: Add key with Anthropic chosen and Claude's models loaded",
+  answers: () => modelsAnswers("openrouter", OWN_KEYS),
+  ui: UI("openrouter"),
+  ready: '[data-vex-models-side="keys"] [data-vex-models-fallback]',
+  afterMount: async () => {
+    await openAddKey();
+    (await waitFor("[data-vex-models-provider-select]")).click();
+    await waitFor('[role="menu"]');
+    const mark = await waitFor('[role="menuitem"] [data-vex-own-key-mark="anthropic"]');
+    const item = mark.closest<HTMLElement>('[role="menuitem"]');
+    if (item === null) throw new Error("models state: the Anthropic menu item never appeared");
+    item.click();
+    await waitFor('[data-vex-own-key-mark="anthropic"]');
+    (await waitForButton("Load models")).click();
+    await waitForButton("Reload models");
+    await settle();
+  },
 };

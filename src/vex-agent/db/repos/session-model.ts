@@ -29,6 +29,8 @@ const SESSION_MODEL_PROVIDERS: ReadonlySet<string> = new Set<ProviderType>([
   "openrouter",
   "vexcloud",
   "openai-compatible",
+  "anthropic",
+  "gemini",
 ]);
 
 /** What a pick runs on when it is not the default (VEX Cloud's per-chat key). */

@@ -10,10 +10,10 @@
  * the renderer, and the renderer sends one only to Add key.
  *
  * A PROVIDER IS AN ENTRY. `OWN_KEY_PROVIDERS` lists every provider Add key
- * offers, in order. A direct adapter (Anthropic, Google Gemini) is added as
- * one more entry here and in the engine's list, nothing else in the page
- * changes. The engine's id list must equal `OWN_KEY_PROVIDER_IDS`; a main-side
- * test fails if they drift.
+ * offers, in order. The direct adapters (Anthropic, Google Gemini) are two
+ * such entries, whose models come from the provider's own model list. The
+ * engine's id list must equal `OWN_KEY_PROVIDER_IDS`; a main-side test fails
+ * if they drift.
  */
 
 import { z } from "zod";
@@ -25,7 +25,16 @@ import {
   type OpenAICompatiblePresetId,
 } from "./provider.js";
 
-export const OWN_KEY_PROVIDER_IDS = ["openrouter", ...OPENAI_COMPATIBLE_PRESET_IDS] as const;
+/** The providers Vex talks to directly, each through its own official SDK. */
+export const NATIVE_KEY_PROVIDER_IDS = ["anthropic", "gemini"] as const;
+export const nativeKeyProviderIdSchema = z.enum(NATIVE_KEY_PROVIDER_IDS);
+export type NativeKeyProviderId = z.infer<typeof nativeKeyProviderIdSchema>;
+
+export function isNativeKeyProviderId(value: string): value is NativeKeyProviderId {
+  return (NATIVE_KEY_PROVIDER_IDS as readonly string[]).includes(value);
+}
+
+export const OWN_KEY_PROVIDER_IDS = ["openrouter", ...NATIVE_KEY_PROVIDER_IDS, ...OPENAI_COMPATIBLE_PRESET_IDS] as const;
 export const ownKeyProviderIdSchema = z.enum(OWN_KEY_PROVIDER_IDS);
 export type OwnKeyProviderId = z.infer<typeof ownKeyProviderIdSchema>;
 
@@ -39,8 +48,13 @@ export interface OwnKeyProviderInfo {
   readonly needsAddress: boolean;
   /** Runs on this machine: nothing is billed there. */
   readonly local: boolean;
-  /** Which model list Add key reads: OpenRouter's catalogue, or the endpoint's own. */
-  readonly modelSource: "openrouter" | "endpoint";
+  /**
+   * Which model list Add key reads: OpenRouter's catalogue, the endpoint's
+   * own, or (a direct adapter) the provider's own model list.
+   */
+  readonly modelSource: "openrouter" | "endpoint" | "native";
+  /** One line under the key field: where the key comes from. `null`: the generic line. */
+  readonly keyHint: string | null;
 }
 
 function presetInfo(id: OpenAICompatiblePresetId): OwnKeyProviderInfo {
@@ -52,6 +66,7 @@ function presetInfo(id: OpenAICompatiblePresetId): OwnKeyProviderInfo {
     needsAddress: preset.baseUrl === null,
     local: preset.local,
     modelSource: "endpoint",
+    keyHint: null,
   };
 }
 
@@ -64,6 +79,25 @@ export const OWN_KEY_PROVIDERS: readonly OwnKeyProviderInfo[] = [
     needsAddress: false,
     local: false,
     modelSource: "openrouter",
+    keyHint: null,
+  },
+  {
+    id: "anthropic",
+    name: "Anthropic",
+    keyRequirement: "required",
+    needsAddress: false,
+    local: false,
+    modelSource: "native",
+    keyHint: "A Claude API key from console.anthropic.com, under API keys. It starts with sk-ant-.",
+  },
+  {
+    id: "gemini",
+    name: "Google Gemini",
+    keyRequirement: "required",
+    needsAddress: false,
+    local: false,
+    modelSource: "native",
+    keyHint: "A Gemini API key from Google AI Studio (aistudio.google.com), under Get API key. It starts with AIza.",
   },
   ...OPENAI_COMPATIBLE_PRESET_IDS.map(presetInfo),
 ];
@@ -162,4 +196,17 @@ export const ownKeysFallbackInputSchema = z.object({ on: z.boolean() }).strict()
 export type OwnKeysFallbackInput = z.infer<typeof ownKeysFallbackInputSchema>;
 
 export const ownKeysListInputSchema = z.object({}).strict();
+
+/**
+ * Add key's Load models for a direct provider: its own model list, read with
+ * the key typed in the form (not yet saved) or, absent, the one stored for
+ * this provider. Answered in the endpoint list's shape.
+ */
+export const ownKeysListModelsInputSchema = z
+  .object({
+    provider: nativeKeyProviderIdSchema,
+    apiKey: apiKeyInputSchema.optional(),
+  })
+  .strict();
+export type OwnKeysListModelsInput = z.infer<typeof ownKeysListModelsInputSchema>;
 export const ownKeysUseInputSchema = z.object({}).strict();

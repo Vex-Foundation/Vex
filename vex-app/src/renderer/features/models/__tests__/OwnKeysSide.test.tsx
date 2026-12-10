@@ -60,6 +60,7 @@ const models = {
   ownKeysRemove: vi.fn(),
   ownKeysSetFallback: vi.fn(),
   ownKeysUse: vi.fn(),
+  ownKeysListModels: vi.fn(),
 };
 const onboarding = {
   providerListModels: vi.fn(),
@@ -216,6 +217,8 @@ describe("the Own key side", () => {
     const items = await screen.findAllByRole("menuitem");
     const expected = [
       "OpenRouter",
+      "Anthropic",
+      "Google Gemini",
       "OpenAI",
       "DeepSeek",
       "Groq",
@@ -227,9 +230,57 @@ describe("the Own key side", () => {
     ];
     expect(items).toHaveLength(expected.length);
     for (const name of expected) expect(screen.getByRole("menuitem", { name })).not.toBeNull();
-    expect(document.querySelectorAll("[data-vex-own-key-mark]").length).toBeGreaterThanOrEqual(8);
+    expect(document.querySelectorAll("[data-vex-own-key-mark]").length).toBeGreaterThanOrEqual(10);
     fireEvent.click(screen.getByRole("menuitem", { name: "Custom" }));
     expect(await screen.findByText("Address")).not.toBeNull();
+  });
+
+  it("Add key for Anthropic says where the key comes from, loads Claude's models with the typed key, and sends the listed window", async () => {
+    // Fake key shape, built at run time.
+    const claudeKey = `sk-ant-api03-${"0".repeat(36)}CLDE`;
+    models.ownKeysList.mockResolvedValue(ok(state({ keys: [], defaultId: null, active: "none" })));
+    models.ownKeysListModels.mockResolvedValue(
+      okResult({
+        models: [
+          {
+            modelId: "claude-unlisted-9",
+            contextLength: 300_000,
+            maxOutputTokens: 64_000,
+            pricingInputPerMillion: null,
+            pricingOutputPerMillion: null,
+            toolSupport: "supported" as const,
+          },
+        ],
+        source: "endpoint" as const,
+        priceTableDate: "2026-12-01",
+      }),
+    );
+    models.ownKeysAdd.mockResolvedValue(ok(state()));
+    renderSide();
+    fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+    fireEvent.click(requireValue(document.querySelector<HTMLElement>("[data-vex-models-provider-select]")));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Anthropic" }));
+    const form = requireValue(document.querySelector("[data-vex-models-add-key]"));
+    expect(form.textContent).toContain("A Claude API key from console.anthropic.com");
+    const field = requireValue(form.querySelector<HTMLInputElement>('input[type="password"]'));
+    fireEvent.change(field, { target: { value: claudeKey } });
+    fireEvent.click(screen.getByRole("button", { name: "Load models" }));
+    await waitFor(() => expect(models.ownKeysListModels).toHaveBeenCalledWith({ provider: "anthropic", apiKey: claudeKey }));
+    expect(await screen.findByRole("button", { name: "Reload models" })).not.toBeNull();
+    const modelInput = requireValue(form.querySelector<HTMLInputElement>('input[role="combobox"]'));
+    fireEvent.change(modelInput, { target: { value: "claude-unlisted-9" } });
+    // A direct provider's list reports the window: no window field.
+    expect(form.querySelector("[data-vex-models-context-window]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check key" }));
+    await waitFor(() =>
+      expect(models.ownKeysAdd).toHaveBeenCalledWith({
+        provider: "anthropic",
+        model: "claude-unlisted-9",
+        apiKey: claudeKey,
+        contextWindow: 300_000,
+      }),
+    );
+    expect(field.value).toBe("");
   });
 
   it("holds Fallback off and says why without a Vex Inference sign-in", async () => {

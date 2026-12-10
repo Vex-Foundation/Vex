@@ -113,9 +113,9 @@ const sessionModelFallbackNoticeSchema = z
     kind: z.literal("session_model_fallback"),
     sessionId: z.string().min(1).max(128),
     missionRunId: z.null(),
-    provider: z.enum(["openrouter", "vexcloud", "openai-compatible"]),
+    provider: z.enum(["openrouter", "vexcloud", "openai-compatible", "anthropic", "gemini"]),
     model: noticeModelIdSchema,
-    pickedProvider: z.enum(["openrouter", "vexcloud", "openai-compatible"]),
+    pickedProvider: z.enum(["openrouter", "vexcloud", "openai-compatible", "anthropic", "gemini"]),
     pickedModel: noticeModelIdSchema,
     /** The pick's own source (a saved key, Vex Inference), when it named one, and why it could not run. */
     pickedSource: z
@@ -150,9 +150,9 @@ const ownKeyFallbackNoticeSchema = z
     kind: z.literal("own_key_fallback"),
     sessionId: z.string().min(1).max(128),
     missionRunId: z.null(),
-    provider: z.enum(["openrouter", "openai-compatible"]),
+    provider: z.enum(["openrouter", "openai-compatible", "anthropic", "gemini"]),
     model: noticeModelIdSchema,
-    servedProvider: z.enum(["openrouter", "openai-compatible", "vexcloud"]),
+    servedProvider: z.enum(["openrouter", "openai-compatible", "anthropic", "gemini", "vexcloud"]),
     servedProviderName: sourceNameSchema,
     servedModel: noticeModelIdSchema,
     reason: z.enum(OWN_KEY_FALLBACK_REASONS),

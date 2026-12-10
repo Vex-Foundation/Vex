@@ -346,8 +346,9 @@ function sourceUnavailableMessage(failure: Extract<SessionModelFailure, { reason
 }
 
 /**
- * The user's own (OpenAI-compatible) provider: a rejected key, exhausted
- * credit or rate limit names the preset ("Groq", "OpenAI"), so the user knows
+ * The user's own provider (an OpenAI-compatible preset, or a direct provider
+ * such as Anthropic): a rejected key, exhausted credit or rate limit names
+ * it ("Groq", "Anthropic"), so the user knows
  * which account to check. Nothing from the vendor's text, the key or the
  * address. `null` falls back to the shared copy.
  */
@@ -395,7 +396,11 @@ function sessionModelUnavailableError(
   providerName: string | null,
 ): VexError {
   const backend =
-    mode === "vexcloud" ? "Vex Inference" : mode === "openai-compatible" ? (providerName ?? "your provider") : "OpenRouter";
+    mode === "vexcloud"
+      ? "Vex Inference"
+      : mode === "openai-compatible" || mode === "anthropic" || mode === "gemini"
+        ? (providerName ?? "your provider")
+        : "OpenRouter";
   return {
     code: "validation.invalid_input",
     domain: "chat",
@@ -419,7 +424,8 @@ function sessionModelUnavailableError(
  *
  * `mode` is the backend the engine is configured for. Vex Cloud's own
  * statuses get Vex Cloud copy; the user's own provider's 401, 402 and 429
- * name `providerName` (the preset in effect); OpenRouter copy is unchanged.
+ * name `providerName` (the preset or direct provider in effect); OpenRouter
+ * copy is unchanged.
  */
 export function classifyEngineError(
   cause: unknown,
@@ -445,7 +451,7 @@ export function classifyEngineError(
     const cloud = vexCloudError(signal, correlationId);
     if (cloud !== null) return cloud;
   }
-  if (mode === "openai-compatible" && providerName !== null) {
+  if ((mode === "openai-compatible" || mode === "anthropic" || mode === "gemini") && providerName !== null) {
     const own = ownProviderError(signal, providerName, correlationId, chatRetryAfterSeconds(cause));
     if (own !== null) return own;
   }

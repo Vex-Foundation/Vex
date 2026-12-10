@@ -6,6 +6,7 @@
  * Each member is the same provider class the registry builds for the default,
  * constructed from that key's own settings (`EnvConfig` with the key's
  * backend, model, address and key) instead of the environment's selection.
+ * An Anthropic or Gemini key builds the direct adapter for that vendor.
  * No endpoint pin is carried to a member: a pin is an OpenRouter choice made
  * for the default model only.
  *
@@ -27,6 +28,7 @@ import type { FailoverMember } from "./key-failover.js";
 import {
   backendOfOwnKey,
   backupKeys,
+  nativeOfOwnKey,
   ownKeyProviderName,
   presetOfOwnKey,
   type OwnModelKey,
@@ -41,6 +43,9 @@ function isDefaultsOwnKey(key: OwnModelKey, base: EnvConfig): boolean {
   if (backend === "openrouter") {
     return (base.agentProvider ?? "openrouter") === "openrouter" && base.openrouterApiKey === key.apiKey;
   }
+  if (backend !== "openai-compatible") {
+    return base.agentProvider === backend && base.nativeApiKey === key.apiKey;
+  }
   return (
     base.agentProvider === "openai-compatible" &&
     base.providerPreset === key.provider &&
@@ -51,6 +56,20 @@ function isDefaultsOwnKey(key: OwnModelKey, base: EnvConfig): boolean {
 
 /** The settings one key runs with, on top of the default's limits and bounds. */
 export function envConfigForKey(base: EnvConfig, key: OwnModelKey): EnvConfig {
+  const native = nativeOfOwnKey(key.provider);
+  if (native !== null) {
+    return {
+      ...base,
+      agentProvider: native,
+      agentModel: key.model,
+      openrouterEndpointTag: null,
+      providerPreset: null,
+      baseUrl: null,
+      openAICompatibleApiKey: null,
+      modelContextWindow: key.contextWindow,
+      nativeApiKey: key.apiKey,
+    };
+  }
   const preset = presetOfOwnKey(key.provider);
   if (preset === null) {
     return {
@@ -63,6 +82,7 @@ export function envConfigForKey(base: EnvConfig, key: OwnModelKey): EnvConfig {
       baseUrl: null,
       openAICompatibleApiKey: null,
       modelContextWindow: null,
+      nativeApiKey: null,
     };
   }
   return {
@@ -74,12 +94,15 @@ export function envConfigForKey(base: EnvConfig, key: OwnModelKey): EnvConfig {
     baseUrl: getOpenAICompatiblePreset(preset).baseUrl ?? key.baseUrl,
     openAICompatibleApiKey: key.apiKey,
     modelContextWindow: key.contextWindow,
+    nativeApiKey: null,
   };
 }
 
 export interface MemberFactories {
   readonly openrouter: (env: EnvConfig) => Promise<InferenceProvider>;
   readonly openaiCompatible: (env: EnvConfig) => Promise<InferenceProvider>;
+  /** The direct adapter `env.agentProvider` names (Anthropic or Gemini). */
+  readonly native: (env: EnvConfig) => Promise<InferenceProvider>;
 }
 
 const defaultFactories: MemberFactories = {
@@ -90,6 +113,14 @@ const defaultFactories: MemberFactories = {
   openaiCompatible: async (env) => {
     const { OpenAICompatibleProvider } = await import("./openai-compatible/provider.js");
     return new OpenAICompatibleProvider(env);
+  },
+  native: async (env) => {
+    if (env.agentProvider === "anthropic") {
+      const { AnthropicProvider } = await import("./anthropic/provider.js");
+      return new AnthropicProvider(env);
+    }
+    const { GeminiProvider } = await import("./gemini/provider.js");
+    return new GeminiProvider(env);
   },
 };
 
@@ -125,9 +156,12 @@ export async function providerForKey(
   factories: MemberFactories = defaultFactories,
 ): Promise<InferenceProvider> {
   const env = envConfigForKey(base, key);
-  return backendOfOwnKey(key.provider) === "openrouter"
+  const backend = backendOfOwnKey(key.provider);
+  return backend === "openrouter"
     ? factories.openrouter(env)
-    : factories.openaiCompatible(env);
+    : backend === "openai-compatible"
+      ? factories.openaiCompatible(env)
+      : factories.native(env);
 }
 
 /** Vex Inference on `model`, for a signed-in user; throws when it cannot be built. */

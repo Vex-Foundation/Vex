@@ -11,13 +11,14 @@
  * changes alone and nothing about the running provider moves.
  *
  * MIGRATION. Before the first save there is no list; the view is built from
- * the configured OpenRouter or OpenAI-compatible selection (one verified key,
- * the default), so an existing setup loses nothing. It is written to the
- * vault by the first change the user makes.
+ * the configured OpenRouter, OpenAI-compatible or direct (Anthropic, Gemini)
+ * selection (one verified key, the default), so an existing setup loses
+ * nothing. It is written to the vault by the first change the user makes.
  *
  * CHECKS. A key is added only after ONE real call accepted it and its model
- * (the setup step's own verifiers). Check again repeats that call and records
- * the outcome. A call never runs under the env lock.
+ * (the setup step's own verifiers; for Anthropic and Gemini, the engine
+ * adapter's own key check). Check again repeats that call and records the
+ * outcome. A call never runs under the env lock.
  *
  * SECRETS. Keys are read from and written to the vault here only. The view
  * carries the key's last four characters; logs carry ids, provider ids and
@@ -31,6 +32,7 @@ import {
   EMPTY_OWN_MODEL_KEYS,
   OWN_MODEL_KEYS_ENV,
   backendOfOwnKey,
+  nativeOfOwnKey,
   parseOwnModelKeys,
   presetOfOwnKey,
   serializeOwnModelKeys,
@@ -41,14 +43,16 @@ import { checkBaseUrl } from "@vex-agent/inference/openai-compatible/base-url.js
 import { getOpenAICompatiblePreset } from "@vex-agent/inference/openai-compatible/presets.js";
 import { lookupModel } from "@vex-agent/inference/model-data/lookup.js";
 import { err, ok, type Result } from "@shared/ipc/result.js";
-import { OPENAI_COMPATIBLE_KEY_NAMES } from "@shared/schemas/provider.js";
+import { NATIVE_PROVIDER_KEY_NAMES, OPENAI_COMPATIBLE_KEY_NAMES } from "@shared/schemas/provider.js";
 import {
   ownKeyProviderInfo,
   type OwnKeyProviderId,
   type OwnKeyView,
   type OwnKeysAddInput,
+  type OwnKeysListModelsInput,
   type OwnKeysState,
 } from "@shared/schemas/own-model-keys.js";
+import type { ProviderListOpenAICompatibleModelsResult } from "@shared/schemas/provider.js";
 import { ENV_FILE } from "../paths/config-dir.js";
 import { log } from "../logger/index.js";
 import { withEnvWriteLock } from "../onboarding/env-write-mutex.js";
@@ -56,6 +60,8 @@ import { probeProvider } from "../onboarding/provider-state.js";
 import { writeProvider } from "../onboarding/provider-writer.js";
 import { verifyOpenRouterConnection } from "../onboarding/openrouter-test-client.js";
 import { verifyOpenAICompatibleConnection } from "../onboarding/openai-compatible-test-client.js";
+import { mapNativeFailure, verifyNativeConnection } from "../onboarding/native-test-client.js";
+import { loadNativeModelRows, nativeCatalogResult, type NativeCatalogDeps } from "./native-catalog.js";
 import { loadProviderModelCatalog } from "../onboarding/provider-model-catalog.js";
 import { getUnlockedSecretPresence, readUnlockedSecret, writeUnlockedSecrets } from "../secrets/session.js";
 import { applyNativeEmbeddingEnv } from "../runtime/native/embedding-env.js";
@@ -114,6 +120,8 @@ function failure(
 }
 
 function slotOf(provider: OwnKeyProviderId): VaultSecretKey {
+  const native = nativeOfOwnKey(provider);
+  if (native !== null) return NATIVE_PROVIDER_KEY_NAMES[native];
   const preset = presetOfOwnKey(provider);
   return preset === null ? "OPENROUTER_API_KEY" : OPENAI_COMPATIBLE_KEY_NAMES[preset];
 }
@@ -301,6 +309,14 @@ export function createOwnKeysStore(deps: OwnKeysDeps) {
 
   /** The window to save: none for a model the table knows; the user's answer otherwise. */
   function windowOf(input: OwnKeysAddInput, correlationId: string): Result<number | null> {
+    const native = nativeOfOwnKey(input.provider);
+    if (native !== null) {
+      // A direct provider's own model list reports the window, and Add key
+      // sends it; Anthropic's adapter also reads it from its Models API. A
+      // model the table knows needs none.
+      const known = lookupModel(native, input.model.trim());
+      return ok(known !== null && known.contextWindow !== null ? null : (input.contextWindow ?? null));
+    }
     const preset = presetOfOwnKey(input.provider);
     if (preset === null) return ok(null);
     const known = lookupModel(preset, input.model.trim());
@@ -584,9 +600,20 @@ async function reloadEngine(): Promise<void> {
 
 /** Write `key` as the engine's selection with the setup step's own writer. */
 async function applySelection(key: OwnModelKey, correlationId: string): Promise<Result<void>> {
+  const native = nativeOfOwnKey(key.provider);
   const preset = presetOfOwnKey(key.provider);
   let written;
-  if (preset === null) {
+  if (native !== null) {
+    if (key.apiKey === null) {
+      return failure("provider.api_key_required", `${ownKeyProviderInfo(key.provider).name} needs an API key.`, correlationId);
+    }
+    written = await writeProvider({
+      provider: native,
+      model: key.model,
+      apiKey: key.apiKey,
+      ...(key.contextWindow !== null && { contextWindow: key.contextWindow }),
+    });
+  } else if (preset === null) {
     if (key.apiKey === null) return failure("provider.api_key_required", "OpenRouter needs an API key.", correlationId);
     written = await writeProvider({ provider: "openrouter", model: key.model, apiKey: key.apiKey });
   } else {
@@ -614,6 +641,16 @@ async function verify(
   correlationId: string,
   signal: AbortSignal | undefined,
 ): Promise<Result<unknown>> {
+  const native = nativeOfOwnKey(draft.provider);
+  if (native !== null) {
+    if (draft.apiKey === null) {
+      return failure("provider.api_key_required", `${ownKeyProviderInfo(draft.provider).name} needs an API key.`, correlationId);
+    }
+    return verifyNativeConnection(
+      { provider: native, apiKey: draft.apiKey, model: draft.model },
+      { correlationId, ...(signal !== undefined && { signal }) },
+    );
+  }
   if (backendOfOwnKey(draft.provider) === "openrouter") {
     if (draft.apiKey === null) {
       return failure("provider.api_key_required", "OpenRouter needs an API key.", correlationId);
@@ -634,6 +671,9 @@ async function readSelection(): Promise<Selection | null> {
   if (!state.configured || state.modelLabel === null) return null;
   if (state.name === "openrouter") {
     return { provider: "openrouter", model: state.modelLabel, baseUrl: null, contextWindow: null };
+  }
+  if (state.name === "anthropic" || state.name === "gemini") {
+    return { provider: state.name, model: state.modelLabel, baseUrl: null, contextWindow: state.contextWindow ?? null };
   }
   if (state.name === "openai-compatible" && state.preset !== undefined && state.preset !== null) {
     return {
@@ -660,6 +700,40 @@ async function vexSignedIn(): Promise<boolean> {
 async function vexModels(signal: AbortSignal | undefined): Promise<readonly string[]> {
   const catalogue = await loadProviderModelCatalog({ source: "vexcloud", ...(signal !== undefined && { signal }) });
   return catalogue.models.map((option) => option.modelId);
+}
+
+/**
+ * Add key's Load models for a direct provider: its own model list, read with
+ * the key typed in the form or, absent, the one stored for this provider.
+ * The key is used for this one call only and never logged.
+ */
+export async function listNativeKeyModels(
+  input: OwnKeysListModelsInput,
+  correlationId: string,
+  signal: AbortSignal | undefined,
+  deps: NativeCatalogDeps & { readonly readSecret?: OwnKeysDeps["readSecret"] } = {},
+): Promise<Result<ProviderListOpenAICompatibleModelsResult>> {
+  let apiKey = input.apiKey?.trim() ?? null;
+  if (apiKey === null) {
+    const stored = await (deps.readSecret ?? readUnlockedSecret)(NATIVE_PROVIDER_KEY_NAMES[input.provider]);
+    if (!stored.ok) return stored;
+    apiKey = stored.data;
+  }
+  if (apiKey === null || apiKey.length === 0) {
+    return failure(
+      "provider.api_key_required",
+      `Enter your ${ownKeyProviderInfo(input.provider).name} API key first. Vex reads the model list with it.`,
+      correlationId,
+    );
+  }
+  try {
+    const rows = await loadNativeModelRows(input.provider, apiKey, signal, deps);
+    log.info(`${LOG} models provider=${input.provider} count=${rows.length} correlationId=${correlationId}`);
+    return ok(nativeCatalogResult(rows));
+  } catch (cause) {
+    if (signal?.aborted === true && cause instanceof Error && cause.name === "AbortError") throw cause;
+    return err(mapNativeFailure(cause, input.provider, "list", correlationId));
+  }
 }
 
 let productionStore: OwnKeysStore | null = null;
