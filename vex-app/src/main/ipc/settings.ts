@@ -66,6 +66,7 @@ import type { ShareTokenRotationAvailability } from "@vex-agent/agentscan/share-
 import { registerChainEndpointSettingsHandlers } from "./settings-chain-endpoints.js";
 import { registerUserMcpSettingsHandlers } from "./settings-user-mcp.js";
 import { registerLighterTradingSettingsHandlers } from "./settings-lighter-trading.js";
+import { registerProfilePictureSettingsHandlers } from "./settings-profile-picture.js";
 
 const empty = z.object({}).strict();
 
@@ -179,6 +180,7 @@ export function registerSettingsHandlers(): Array<() => void> {
     ...registerChainEndpointSettingsHandlers(),
     ...registerUserMcpSettingsHandlers(),
     ...registerLighterTradingSettingsHandlers(),
+    ...registerProfilePictureSettingsHandlers(),
   ];
 
   handlers.push(

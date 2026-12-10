@@ -96,11 +96,10 @@ function sourcesUnder(dir: string): string[] {
 describe("the picture stays on the person's own screens", () => {
   const root = path.resolve(__dirname, "../../../../..");
   const repo = path.join(root, "src", "vex-agent", "db", "repos", "profile-picture.ts");
+  const ipc = path.join(root, "vex-app", "src", "main", "ipc", "settings-profile-picture.ts");
 
   it("no engine, tool or library code reads the table or imports the repo", () => {
-    const readers = [
-      ...sourcesUnder(path.join(root, "src")),
-    ].filter((file) => {
+    const readers = sourcesUnder(path.join(root, "src")).filter((file) => {
       if (file === repo) return false;
       const text = readFileSync(file, "utf8");
       return /user_profile_picture|repos\/profile-picture/.test(text);
@@ -108,4 +107,10 @@ describe("the picture stays on the person's own screens", () => {
     expect(readers.map((file) => path.relative(root, file))).toEqual([]);
   });
 
+  it("in the app, only main's Settings IPC imports the repo", () => {
+    const readers = sourcesUnder(path.join(root, "vex-app", "src")).filter((file) =>
+      /repos\/profile-picture/.test(readFileSync(file, "utf8")),
+    );
+    expect(readers.map((file) => path.relative(root, file))).toEqual([path.relative(root, ipc)]);
+  });
 });

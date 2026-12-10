@@ -13,6 +13,7 @@ import type { AbortableInvocation } from "../common.js";
 import type { Preferences, SetNotificationPreferencesInput } from "../../../schemas/preferences.js";
 import type { SuperboardKeyStatus } from "../../../schemas/superboard-key.js";
 import type { UserProfile, UserProfilePatch } from "../../../schemas/user-profile.js";
+import type { ProfilePictureView, SetProfilePictureInput } from "../../../schemas/profile-picture.js";
 import type {
   ForgetLighterCredentialConnectionInput,
   ForgetLighterCredentialConnectionResult,
@@ -118,6 +119,15 @@ export interface SettingsBridge {
   readonly getUserProfile: () => Promise<Result<UserProfile>>;
   /** Writes only the fields present; an absent field keeps its stored value. */
   readonly setUserProfile: (patch: UserProfilePatch) => Promise<Result<UserProfile>>;
+  /**
+   * The member's own picture (Settings > Profile > Picture): a `data:` URL, or
+   * null for the drawn disc. Kept on this computer; never in a prompt.
+   */
+  readonly getProfilePicture: () => Promise<Result<ProfilePictureView>>;
+  /** Stores a JPEG, PNG or WebP (by content) of at most 200 KB and 1024 px a side. */
+  readonly setProfilePicture: (input: SetProfilePictureInput) => Promise<Result<ProfilePictureView>>;
+  /** Deletes the picture; answers null. */
+  readonly clearProfilePicture: () => Promise<Result<ProfilePictureView>>;
   readonly getSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;
   readonly generateSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;
   readonly rotateSuperboardKey: () => Promise<Result<SuperboardKeyStatus>>;

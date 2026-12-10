@@ -464,6 +464,12 @@ export const CH = {
     // description) - DB-backed (soul singleton), replaces persona.md.
     getUserProfile: "vex:settings:getUserProfile",
     setUserProfile: "vex:settings:setUserProfile",
+    // The member's own picture (Settings > Profile > Picture, migration 190):
+    // read as a `data:` URL, set from bytes judged by content in the preload
+    // and again in main, cleared. Local only; never in a prompt.
+    getProfilePicture: "vex:settings:getProfilePicture",
+    setProfilePicture: "vex:settings:setProfilePicture",
+    clearProfilePicture: "vex:settings:clearProfilePicture",
     getSuperboardKey: "vex:settings:getSuperboardKey",
     generateSuperboardKey: "vex:settings:generateSuperboardKey",
     rotateSuperboardKey: "vex:settings:rotateSuperboardKey",
