@@ -65,6 +65,13 @@ describe("auditActor and auditMeta", () => {
         details: { address: "0xabc", chain: "evm", name: "Main" },
       }),
     ).toBe("You · evm · Main · 0xabc");
+    expect(
+      auditMeta({
+        actorType: "user",
+        actorService: null,
+        details: { address: "0x7a57000000000000000000000000000000000001" },
+      }),
+    ).toBe("You · 0x7a57…0001");
     expect(auditMeta({ actorType: "user", actorService: null, details: { network: "core" } })).toBe(
       "You · Lighter mainnet",
     );

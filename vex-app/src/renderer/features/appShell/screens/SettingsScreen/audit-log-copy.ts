@@ -11,6 +11,7 @@
  */
 
 import type { AuditLogGroup, AuditLogItem } from "@shared/schemas/audit-log.js";
+import { truncateAddress } from "../../../../lib/format.js";
 
 export const AUDIT_LOG_TITLE = "Audit log";
 export const AUDIT_LOG_LEAD =
@@ -150,6 +151,8 @@ function detailText(key: string, value: string): string {
   if (key === "network") return labelOf(NETWORK_LABELS, value) ?? value;
   if (key === "reason" || key === "venue") return words(value);
   if (key === "timezone" && value === "device") return "this device's zone";
+  // A wallet address reads short, as the rest of the app shows one (0x7a57…0001).
+  if (key === "address") return truncateAddress(value);
   return value;
 }
 
