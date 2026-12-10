@@ -102,6 +102,17 @@
     white-space: nowrap;
   }
 }
+/* Under 1024, where her circle drops its word (title-bar.css; owner
+ * decision, 2026-12-10), the shell's header has the room, so REAL FUNDS
+ * stands in words again beside its hatch. The Lighter desk's header keeps
+ * H3's Vex key and the rule above. */
+.vex-shell-frame[data-vex-tier="band"] > .vex-shell-head:has(.vex-head-vex) .vex-chat-funds__words {
+  position: static;
+  width: auto;
+  height: auto;
+  overflow: visible;
+  clip-path: none;
+}
 /* THE CAPTION RESERVE, where H3 draws PAUSE ALL: the Windows and Linux
  * caption buttons stand over it, so it is a cell of its own, divided by the
  * rule, only while the overlay is there; elsewhere it is 0 wide and draws

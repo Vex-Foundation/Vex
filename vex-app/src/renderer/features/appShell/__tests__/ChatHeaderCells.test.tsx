@@ -65,6 +65,21 @@ describe("the chat's header cells", () => {
     expect(funds?.querySelector(".vex-chat-funds__words")?.textContent).toBe("Real funds");
   });
 
+  it("say REAL FUNDS in words again under 1024, where her circle drops its word, in the shell's header only", () => {
+    const narrow = rule(
+      '.vex-shell-frame[data-vex-tier="band"] > .vex-shell-head:has(.vex-head-vex) .vex-chat-funds__words',
+    );
+    // The clip of the 1279 rule is undone, so the words stand beside the hatch.
+    expect(narrow).toMatch(/position:\s*static;/);
+    expect(narrow).toMatch(/width:\s*auto;/);
+    expect(narrow).toMatch(/height:\s*auto;/);
+    expect(narrow).toMatch(/overflow:\s*visible;/);
+    expect(narrow).toMatch(/clip-path:\s*none;/);
+    // It follows the 1279 rule in the sheet and reads her circle's cell, so
+    // the Lighter desk's header (H3's Vex key) keeps the hatch alone.
+    expect(SHEET.indexOf(".vex-shell-head:has(.vex-head-vex)")).toBeGreaterThan(SHEET.indexOf("@media (max-width: 1279px)"));
+  });
+
   it("offer no menu: no control, no chevron, nothing to choose on a mainnet-only app", () => {
     const [funds] = cells();
     expect(funds?.querySelector("button, [role='button'], [aria-haspopup], svg")).toBeNull();

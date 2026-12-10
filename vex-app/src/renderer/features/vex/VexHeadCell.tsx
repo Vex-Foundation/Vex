@@ -42,6 +42,12 @@
  * word, so the header says "Needs you" once (owner, 2026-12-10). A press
  * still only shows or hides her panel: it never decides anything.
  *
+ * UNDER 1024 her circle stands alone (owner decision, 2026-12-10): the sheet
+ * hides her word and the reversed plate, so the funds cell says REAL FUNDS
+ * again, and the key keeps its name; while a decision waits the ink ring
+ * and the key's description ("Needs you", after her state word) carry it,
+ * and the console line keeps NEEDS YOU and its count.
+ *
  * UNDER 1024 (section 1.10) the key opens and closes her band. While the
  * band rests (`held`: a turn, a waiting card, the composer in use) the key
  * says why instead of acting: the reason joins its description and its
@@ -101,7 +107,14 @@ export function VexHeadCell({
   // header would disagree in timing. A count nobody verified is not a wait.
   const needs = (presence.needsYou.count ?? 0) > 0;
   const stateId = useId();
+  const needsId = useId();
   const reasonId = useId();
+  // Her state word, then "Needs you" while a decision waits (the plate's
+  // words, so the circle carries the state where the plate is not drawn,
+  // under 1024), then the band's hold reason.
+  const describedBy = [stateId, needs ? needsId : null, held === null ? null : reasonId]
+    .filter((id) => id !== null)
+    .join(" ");
   return (
     <div
       className="vex-head-vex"
@@ -119,7 +132,7 @@ export function VexHeadCell({
           aria-label={name}
           data-vex-needs={needs ? "" : undefined}
           aria-controls={controls}
-          aria-describedby={held === null ? stateId : `${stateId} ${reasonId}`}
+          aria-describedby={describedBy}
           aria-keyshortcuts={vexToggleAriaShortcut(platform)}
           aria-disabled={held === null ? undefined : true}
           data-vex-key-held={held === null ? undefined : ""}
@@ -140,6 +153,11 @@ export function VexHeadCell({
       <span id={stateId} hidden>
         {presence.word}
       </span>
+      {needs ? (
+        <span id={needsId} hidden>
+          {VEX_HEAD_NEEDS_WORD}
+        </span>
+      ) : null}
       {held === null ? null : (
         <span id={reasonId} hidden>
           {held}
