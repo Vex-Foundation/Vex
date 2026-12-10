@@ -450,7 +450,9 @@ export function registerSettingsHandlers(): Array<() => void> {
             import("@vex-agent/db/repos/soul.js"),
             import("@vex-agent/profile/rules.js"),
           ]);
-          const before = await getUserProfile();
+          // For the audit log only: a failed read records nothing and never
+          // fails the save.
+          const before = await getUserProfile().catch(() => null);
           let timezone: string | null | undefined = input.timezone;
           if (typeof timezone === "string") {
             // Store the canonical name ("america/new_york" -> "America/New_York").
@@ -468,8 +470,14 @@ export function registerSettingsHandlers(): Array<() => void> {
             ...(timezone !== undefined ? { timezone } : {}),
           });
           const after = await getUserProfile();
-          const { profileAuditEvents } = await import("@vex-agent/db/repos/audit-events/profile.js");
-          for (const event of profileAuditEvents(before, after, "user")) recordAuditAfterCommit(event);
+          if (before !== null) {
+            void import("@vex-agent/db/repos/audit-events/profile.js").then(
+              ({ profileAuditEvents }) => {
+                for (const event of profileAuditEvents(before, after, "user")) recordAuditAfterCommit(event);
+              },
+              (cause: unknown) => log.warn("[audit] profile rows not recorded", cause instanceof Error ? cause.message : String(cause)),
+            );
+          }
           return ok(userProfileSchema.parse(after));
         } catch (cause) {
           log.warn(`[ipc:vex:settings:setUserProfile] failed correlationId=${ctx.requestId}`, cause);
