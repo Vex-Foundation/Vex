@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useRef, useState, ty
 import { LOCK_BUTTON } from "@shared/lock-button.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { showToast } from "../../lib/toast.js";
+import type { StudioChord } from "./studio/keybindings.js";
 import { studioPlatform } from "./studio/keybindings-labels.js";
 
 /**
@@ -10,6 +11,15 @@ import { studioPlatform } from "./studio/keybindings-labels.js";
  * disagree.
  */
 export const LOCK_VEX_SHORTCUT = studioPlatform === "darwin" ? "\u21e7\u2318L" : "Ctrl+Shift+L";
+
+/**
+ * The same chord as keys, for the kit's keycaps (the profile menu's Lock Vex
+ * row): main's accelerator, CommandOrControl+Shift+L (`main/menu-template.ts`).
+ */
+export const LOCK_VEX_CHORD: StudioChord = { code: "KeyL", ctrlOrCmd: true, shift: true };
+
+/** What a screen reader hears for the chord (`aria-keyshortcuts`). */
+export const LOCK_VEX_KEYSHORTCUTS = studioPlatform === "darwin" ? "Meta+Shift+L" : "Control+Shift+L";
 
 interface LockControl {
   readonly pending: boolean;

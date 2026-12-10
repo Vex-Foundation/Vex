@@ -34,8 +34,14 @@ export interface MenuItem {
   readonly danger?: boolean;
   /** Nested card opened to the right on hover/focus. */
   readonly submenu?: readonly MenuItem[];
-  /** A keyboard shortcut shown at the right of the row, for reading only. */
-  readonly shortcut?: string;
+  /**
+   * A keyboard shortcut shown at the right of the row, for reading only: a
+   * word ("Ctrl+K") or the kit's keycaps. Hidden from assistive technology;
+   * `keyshortcuts` is what a screen reader hears.
+   */
+  readonly shortcut?: ReactNode;
+  /** The row's `aria-keyshortcuts` (`Meta+Shift+L`), when it has a shortcut. */
+  readonly keyshortcuts?: string;
 }
 
 /** Hairline between item groups (not selectable). */
@@ -107,6 +113,8 @@ export interface MenuProps {
     readonly state: "open" | "closing";
     readonly className: string;
     readonly onAnimationEnd: AnimationEventHandler<HTMLDivElement>;
+    /** The list's own size (a panel as wide as the cell it rises from); placement still comes from the anchor. */
+    readonly style?: CSSProperties;
   };
 }
 
@@ -263,6 +271,7 @@ export function Menu({
           // in a disabled state has to be heard as disabled, not vanish.
           aria-disabled={entry.disabled === true ? true : undefined}
           aria-haspopup={hasSub ? "menu" : undefined}
+          aria-keyshortcuts={entry.keyshortcuts}
           aria-expanded={hasSub ? subOpen : undefined}
           onFocus={() => setOpenSubmenuId(hasSub ? entry.id : null)}
           onClick={() => {
@@ -326,7 +335,11 @@ export function Menu({
         side === "top" && !portal && "vex-menu-side-top",
         align === "end" && !portal && "vex-menu-align-end",
       )}
-      style={portal ? fixedPos ?? MEASURE_STYLE : undefined}
+      style={
+        portal
+          ? { ...listPresentation?.style, ...(fixedPos ?? MEASURE_STYLE) }
+          : listPresentation?.style
+      }
       role="menu"
       data-state={listPresentation?.state}
       inert={!open}

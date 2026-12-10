@@ -117,6 +117,8 @@ const KEY_LABELS: Readonly<Record<string, string>> = {
   KeyA: "A",
   KeyB: "B",
   KeyE: "E",
+  // Lock Vex (`LockVexControl.tsx`), drawn as keycaps in the profile menu.
+  KeyL: "L",
   KeyN: "N",
   KeyP: "P",
   KeyW: "W",
