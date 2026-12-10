@@ -124,7 +124,9 @@ describe("the console's Needs you head", () => {
     render(<VexConsoleNeedsYou needsYou={model({ count: 0 })} />);
     const head = within(section()).getByRole("heading", { level: 2 });
     expect(head.querySelector(".vex-console__label")?.textContent).toBe("Needs you");
-    expect(head.querySelector(".vex-console__count")?.textContent).toBe("0");
+    // At zero no figure is drawn; the ear still hears that nothing waits.
+    expect(head.querySelector(".vex-console__count")).toBeNull();
+    expect(head.textContent).toBe("Needs you: nothing waits");
     // The section is named by its head.
     expect(screen.getByRole("region", { name: /^Needs you/ })).toBe(section());
   });
@@ -147,15 +149,15 @@ describe("the console's decision row", () => {
     expect(within(row()).queryByRole("button")).toBeNull();
   });
 
-  it("mutes a zero count, and only a zero (VEX Cloud's b[data-zero])", () => {
+  it("draws a count only while something waits, never a zero (the owner, 2026-12-10)", () => {
     const view = render(<VexConsoleNeedsYou needsYou={model({ count: 0 })} />);
-    expect(section().querySelector(".vex-console__count")?.hasAttribute("data-zero")).toBe(true);
+    expect(section().querySelector(".vex-console__count")).toBeNull();
     view.unmount();
     const item = approvalNeedsYouItem(approval({ id: "a1", sessionId: SESSION }), NOW);
     render(<VexConsoleNeedsYou needsYou={ready([item])} />);
-    expect(section().querySelector(".vex-console__count")?.hasAttribute("data-zero")).toBe(false);
+    expect(section().querySelector(".vex-console__count")?.textContent).toBe("1");
     const sheet = readFileSync(join(process.cwd(), "src/renderer/styles/global-css/vex-sidebar.css"), "utf8");
-    expect(sheet).toMatch(/\.vex-console__count\[data-zero\] \{\s*color: var\(--vex-alias-label-tertiary\);/);
+    expect(sheet).not.toContain("[data-zero]");
   });
 
   it("gives the card's own sentence, its meta line, and a key that only opens the card", () => {

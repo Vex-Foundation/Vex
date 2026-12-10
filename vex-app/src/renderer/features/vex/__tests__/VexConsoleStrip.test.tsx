@@ -221,7 +221,9 @@ describe("VexConsoleStrip: Needs you on the console line", () => {
   it("is words, not a key, when nothing needs you, and on the page strip from 1024", () => {
     render(<VexConsoleStrip band={band} />);
     expect(document.querySelector("[data-vex-area='vex-console-line-needs']")).toBeNull();
-    expect(document.querySelector(".vex-strip__head")?.textContent).toBe("Needs you0");
+    // No zero figure: the head reads Needs you, and the ear hears nothing waits.
+    expect(document.querySelector(".vex-strip__head .vex-console__count")).toBeNull();
+    expect(document.querySelector(".vex-strip__head")?.textContent).toBe("Needs you: nothing waits");
     cleanup();
     const item = approvalNeedsYouItem(approval({ id: "a1" }), Date.parse("2026-11-04T12:00:00.000Z"));
     arrange({

@@ -270,12 +270,12 @@ export function VexConsoleNeedsYou({ needsYou }: { readonly needsYou: NeedsYouRe
       <div className="vex-console__head vex-console__head--needs">
         <h2 id={headId} className="vex-console__heading">
           <span className="vex-console__label">Needs you</span>
-          {count === null ? null : (
+          {count === null ? null : count === "0" ? (
+            <span className="sr-only">: nothing waits</span>
+          ) : (
             <>
               <span className="sr-only">: </span>
-              <span className="vex-console__count vex-num" data-zero={count === "0" ? "" : undefined}>
-                {count}
-              </span>
+              <span className="vex-console__count vex-num">{count}</span>
             </>
           )}
         </h2>
