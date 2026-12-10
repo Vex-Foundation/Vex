@@ -195,6 +195,8 @@ export const walletsKeys = {
 export const modelsKeys = {
   all: ["models"] as const,
   available: () => ["models", "available"] as const,
+  /** One chosen source's list (a saved key by id, or Vex Inference); under `available`, so a reset of it resets these. */
+  availableFor: (source: string) => ["models", "available", source] as const,
   /** Settings > Models: the user's own keys (a view, never a key). */
   ownKeys: () => ["models", "ownKeys"] as const,
 };

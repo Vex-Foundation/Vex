@@ -13,7 +13,15 @@
  *     failed left out;
  *   - `picker-own-provider`: the panel on a default own key from an
  *     OpenAI-compatible provider (Groq), its endpoint's models listed and
- *     pickable, the key named "on Groq".
+ *     pickable, the key named "on Groq";
+ *   - `picker-source-switch`: the source switch open (VEX Cloud's per-chat
+ *     key): the default OpenRouter key, the OpenAI key, the Groq key whose
+ *     check failed disabled with why, and Vex Inference;
+ *   - `picker-chosen-key`: a chat on the OpenAI key, not the default: the
+ *     head names it, its own models listed, the default key standing in
+ *     first when it fails;
+ *   - `picker-stale-key`: a chat whose saved key (Groq) failed its check:
+ *     it runs on the default, and the panel says so.
  *
  * Every row shows its model's default level in REASONING, as Cloud's does;
  * a model without levels (Claude Haiku, Grok here) shows none.
@@ -177,24 +185,49 @@ const GROQ_KEYS: OwnKeysState = {
   fallback: { on: false, model: null, blocked: null },
 };
 
+/** The OpenAI key's own list (`k_fixture_2`): its own model first. */
+const OPENAI_CATALOGUE: ModelsListAvailableResult = {
+  source: "catalog",
+  models: [
+    row("openai-compatible", "gpt-5.2", "1.75", "14", {
+      brand: "openai",
+      isDefault: true,
+      contextLength: 400_000,
+      reasoning: capability(["minimal", "low", "medium", "high", "xhigh"], "medium"),
+    }),
+    row("openai-compatible", "gpt-5.2-mini", "0.25", "2", {
+      brand: "openai",
+      reasoning: capability(["low", "medium", "high"], "low"),
+    }),
+    row("openai-compatible", "gpt-4.1", "2", "8", { brand: "openai", contextLength: 1_000_000 }),
+  ],
+  fetchedAt: isoAt(-5 * MINUTE),
+};
+
 interface PickerSetup {
   readonly providerId: "vexcloud" | "openrouter" | "openai-compatible";
   /** The session's model: the one the key names and the panel checks. */
   readonly modelId: string;
   readonly effort?: ReasoningEffort;
+  /** The chat's chosen source and whether it can run now (per-chat key). */
+  readonly chosen?: { readonly keyId: string; readonly stale: "key_unverified" | null };
 }
 
-function pickerAnswers({ providerId, modelId }: PickerSetup): BridgeAnswers {
-  const own = providerId === "openai-compatible";
+function pickerAnswers({ providerId, modelId, chosen }: PickerSetup): BridgeAnswers {
+  const own = providerId === "openai-compatible" && chosen === undefined;
   const models = own ? GROQ_CATALOGUE : catalogue(providerId, modelId, providerId === "openrouter");
-  const session = models.models.find((model) => model.modelId === modelId);
+  // A chat on a chosen key reads that key's own list; a stale one reads the default's.
+  const chosenList = chosen !== undefined && chosen.stale === null ? OPENAI_CATALOGUE : null;
+  const sessionList = chosenList ?? models;
+  const session = sessionList.models.find((model) => model.modelId === modelId);
   return mergeAnswers(
     baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
     { sessions: { get: ({ id }) => ok(chatById(id)) } },
     twoDayChatAnswers(),
     {
       models: {
-        listAvailable: () => ok(models),
+        listAvailable: (input) =>
+          ok(input?.source?.kind === "key" && input.source.keyId === "k_fixture_2" ? OPENAI_CATALOGUE : models),
         ownKeysList: () =>
           ok(own ? GROQ_KEYS : providerId === "vexcloud" ? { ...OWN_KEYS, active: "vex" as const } : OWN_KEYS),
       },
@@ -213,15 +246,30 @@ function pickerAnswers({ providerId, modelId }: PickerSetup): BridgeAnswers {
       },
       sessions: {
         getModel: () =>
-          ok({
-            sessionId: FUNDING_CHAT.id,
-            provider: providerId,
-            modelId,
-            source: "session" as const,
-            updatedAt: NOW,
-            supportsReasoning: (session?.reasoning ?? null) !== null,
-            reasoning: session?.reasoning ?? null,
-          }),
+          ok(
+            chosen?.stale !== undefined && chosen.stale !== null
+              ? {
+                  sessionId: FUNDING_CHAT.id,
+                  provider: providerId,
+                  modelId: "deepseek/deepseek-v4-flash",
+                  source: "global_default" as const,
+                  updatedAt: null,
+                  supportsReasoning: true,
+                  reasoning: CATALOGUE_LEVELS["deepseek/deepseek-v4-flash"] ?? null,
+                  pickSource: { kind: "key" as const, keyId: chosen.keyId },
+                  pickSourceStale: chosen.stale,
+                }
+              : {
+                  sessionId: FUNDING_CHAT.id,
+                  provider: chosen === undefined ? providerId : ("openai-compatible" as const),
+                  modelId,
+                  source: "session" as const,
+                  updatedAt: NOW,
+                  supportsReasoning: (session?.reasoning ?? null) !== null,
+                  reasoning: session?.reasoning ?? null,
+                  ...(chosen === undefined ? {} : { pickSource: { kind: "key" as const, keyId: chosen.keyId } }),
+                },
+          ),
       },
     },
   );
@@ -295,6 +343,47 @@ export const pickerOwnProvider: HarnessState = {
   id: "picker-own-provider",
   title: "Model picker: a Groq default key, its endpoint's models pickable",
   answers: () => pickerAnswers({ providerId: "openai-compatible", modelId: "llama-3.1-8b-instant" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+/** Opens the panel, then the source switch in its head. */
+async function openSourceSwitch(): Promise<void> {
+  await openPicker()();
+  (await waitFor("[data-vex-model-source-head]")).click();
+  await waitFor("[data-vex-model-sources]");
+  await settle();
+}
+
+export const pickerSourceSwitch: HarnessState = {
+  id: "picker-source-switch",
+  title: "Model picker: what this chat runs on, the switch open",
+  answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openSourceSwitch,
+};
+
+export const pickerChosenKey: HarnessState = {
+  id: "picker-chosen-key",
+  title: "Model picker: a chat on the OpenAI key, not the default",
+  answers: () =>
+    pickerAnswers({ providerId: "openrouter", modelId: "gpt-5.2", chosen: { keyId: "k_fixture_2", stale: null } }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+export const pickerStaleKey: HarnessState = {
+  id: "picker-stale-key",
+  title: "Model picker: a chat whose saved key failed its check runs on the default",
+  answers: () =>
+    pickerAnswers({
+      providerId: "openrouter",
+      modelId: "anthropic/claude-sonnet-5",
+      chosen: { keyId: "k_fixture_3", stale: "key_unverified" },
+    }),
   ui: UI,
   ready: READY,
   afterMount: openPicker(),
