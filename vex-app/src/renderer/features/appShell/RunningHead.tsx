@@ -9,8 +9,10 @@
  *     mission), a subpage's crumb when one is open ("Portfolio / All
  *     assets", each parent a link up to it: `screens/page-crumbs.ts`), or
  *     the Studio project with its access. A top-level page leaves the cell:
- *     its own h1 names it (`ShellScreen`). In Studio the cell still names
- *     any open page, as it did. The page itself draws no crumb or close row.
+ *     its own h1 names it (`ShellScreen`), in Studio as in the agent shell
+ *     (owner decision, 2026-12-10), so over a page the cell names neither
+ *     the page nor the chat or project under it. The page itself draws no
+ *     crumb or close row.
  *     The cell ends in the cluster (gap 8): the page keys (a page's own keys
  *     such as Portfolio's refresh, through `pageKeysSlot.tsx`; export; a
  *     close key for a page with no other way back), the Studio host status
@@ -216,7 +218,8 @@ function useProjectName(projectId: string | null): string | null {
 /**
  * The open page's title as a title cell draws it, or null with no page open.
  * A project's register names its project, as its own dialog does ("Project
- * assets: vex-core"). With `subpagesOnly` (the agent shell's title cell) a
+ * assets: vex-core"). With `subpagesOnly` (the shell's title cell, the
+ * agent shell's and Studio's) a
  * top-level page draws nothing, since its own h1 names it, and only a
  * subpage's crumb stands (`titleCellNamesPage`). Lighter's title row draws
  * the whole title while a page stands over the desk (`LighterSidebar.tsx`),
@@ -252,8 +255,9 @@ function TitleBarContext({
 }): JSX.Element | null {
   const routeKind = useUiStore((s) => s.shellRoute.kind);
   const activeProjectId = useUiStore((s) => s.activeProjectId);
-  // A top-level page names itself; Studio's cell is left as it was.
-  if (routeKind !== "none") return <OpenPageTitle subpagesOnly={runtimeMode !== "studio"} />;
+  // A top-level page names itself in its h1, in the agent shell and in
+  // Studio alike (owner decision, 2026-12-10); a subpage keeps its crumb.
+  if (routeKind !== "none") return <OpenPageTitle subpagesOnly />;
   if (runtimeMode === "studio") return <ProjectTitle projectId={activeProjectId} />;
   return <SessionTitle sessionId={sessionId} />;
 }
