@@ -21,7 +21,7 @@ import {
   type BoardRef,
 } from "../../Board/board-surface-contracts.js";
 import { boardSpec } from "../../Board/__tests__/boardFixture.js";
-import { BOARD_PAGE_EMPTY, BOARD_PAGE_EMPTY_ACTION, BoardScreen } from "../BoardScreen.js";
+import { BOARD_LEAD, BOARD_PAGE_EMPTY, BOARD_PAGE_EMPTY_ACTION, BoardScreen } from "../BoardScreen.js";
 
 function ref(sessionId: string, messageId: number): BoardRef {
   return boardRefOf(
@@ -89,6 +89,36 @@ describe("BoardScreen", () => {
     expect(
       document.querySelector('[data-vex-area="board-page"]')?.getAttribute("data-state"),
     ).toBe("board");
+  });
+
+  it("names itself as every page does: its visible h1 and its lead over the board", () => {
+    resetStores("s1");
+    act(() => {
+      useBoardSurfaceStore.getState().noteBoardRow(ref("s1", 12), "settled");
+    });
+    mount();
+    const page = screen.getByRole("region", { name: "Board" });
+    const head = page.querySelector("[data-vex-page-head]");
+    expect(head?.querySelector("h1.vex-pg-title")?.textContent).toBe("Board");
+    expect(head?.querySelector(".vex-pg-lead")?.textContent).toBe(BOARD_LEAD);
+    // The head stands before the board, which keeps its own place under it.
+    const board = page.querySelector('[data-vex-area="board-page"]');
+    expect(head !== null && board !== null && (head.compareDocumentPosition(board) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0).toBe(true);
+    expect(screen.getByTestId("grid").textContent).toBe("board 12");
+  });
+
+  it("keeps its title and lead with no board to bind", () => {
+    resetStores("s1");
+    mount();
+    expect(screen.getByRole("heading", { level: 1, name: "Board" })).toBeTruthy();
+    expect(screen.getByText(BOARD_LEAD)).toBeTruthy();
+  });
+
+  it("words its lead plainly, with no dash standing in for punctuation", () => {
+    expect(BOARD_LEAD).toBe(
+      "Tokens Vex gathered for you in a chat, with their prices and checks. Open one for its chart, or ask Vex about it. A board only shows; it never trades.",
+    );
+    expect(BOARD_LEAD).not.toMatch(/[\u2013\u2014]| - /);
   });
 
   it("opens the pinned board before a newer one", () => {

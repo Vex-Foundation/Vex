@@ -1,9 +1,10 @@
 /**
  * BoardScreen: the `board` page in the centre column, both sidebars standing
  * (docs/design/R3-MINIMAL.md sections 2.3 and 9.4). Vex is hidden by default
- * here (a table page, `vexOpenPages`); the title bar names the page, keeps
- * Needs you and the token chip, and Ask Vex about a token opens in the Vex
- * sidebar.
+ * here (a table page, `vexOpenPages`). The page names itself as every page
+ * does (H3-DESKTOP.md section 1.9): its visible h1 and its lead
+ * (`BOARD_LEAD`) over the board, which keeps the whole column; Ask Vex about
+ * a token opens in the Vex sidebar.
  *
  * THE PAGE IS A PLACE, NOT AN OWNER. The board itself is rendered by the one
  * shell-level host (`Board/BoardModalHost.tsx`), which owns the binding, the
@@ -23,6 +24,14 @@ import { isDialogOnScreen } from "../../../components/ui/dialog.js";
 import { setBoardPageSlot } from "../Board/board-page-slot.js";
 import { useBoardSurfaceStore } from "../Board/board-surface-store.js";
 import { ShellScreen } from "./ShellScreen.js";
+
+/**
+ * The page's lead under its visible title (docs/design/H3-DESKTOP.md section
+ * 1.9, the page head every page draws), in plain words: what a board is, what
+ * can be done with it, and that it never trades.
+ */
+export const BOARD_LEAD =
+  "Tokens Vex gathered for you in a chat, with their prices and checks. Open one for its chart, or ask Vex about it. A board only shows; it never trades.";
 
 /** The page's word when no board can be bound (the old rail's copy, Vex spelt as the app spells her). */
 export const BOARD_PAGE_EMPTY = "No board yet. Ask Vex to compose one.";
@@ -69,7 +78,7 @@ export function BoardScreen({
   readonly onClose: () => void;
 }): JSX.Element {
   return (
-    <ShellScreen title="Board" origin={origin} onClose={onClose}>
+    <ShellScreen title="Board" origin={origin} onClose={onClose} lead={BOARD_LEAD}>
       <BoardPage />
     </ShellScreen>
   );

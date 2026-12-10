@@ -12,6 +12,7 @@ import { baseAnswers } from "../fixtures/base.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
+import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
 import {
@@ -61,6 +62,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   missionReady,
   portfolio,
   activity,
+  board,
   markets,
   marketOverview,
   marketOverviewRefreshFailed,

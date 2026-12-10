@@ -92,6 +92,9 @@ const STATES = [
   // The pages H3 draws no plate for, in the page frame (H3-DESKTOP.md
   // section 4.9): captured so the owner's plates can be judged against them.
   "activity",
+  // The Board's head: its visible title and lead over the page (owner,
+  // 2026-12-10), here with no board to bind.
+  "board",
   "markets",
   // Market overview on its first read, and after a refresh that failed.
   "market-overview",
