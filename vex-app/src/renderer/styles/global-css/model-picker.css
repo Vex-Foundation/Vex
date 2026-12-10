@@ -292,6 +292,74 @@
   font-size: 13.5px;
 }
 
+/* ---- the source switch (a chat's key, VEX Cloud's per-chat key) ---- */
+.vex-mpk__source--switch {
+  height: 32px;
+  margin-left: -8px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  cursor: pointer;
+}
+.vex-mpk__source--switch:hover,
+.vex-mpk__source--switch[aria-expanded="true"] {
+  border-color: var(--vex-alias-edge);
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__source--switch:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-mpk__source-chev {
+  flex: none;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-mpk__sources {
+  padding-bottom: 8px;
+}
+.vex-mpk__srcrow {
+  width: 100%;
+  min-height: 40px;
+  padding-block: 6px;
+  border: 0;
+  background: transparent;
+  color: var(--vex-alias-label-secondary);
+  font: inherit;
+  font-size: 13.5px;
+  line-height: 1.25;
+  text-align: left;
+  cursor: pointer;
+}
+.vex-mpk__srcrow:hover:not(:disabled) {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__srcrow[aria-checked="true"] {
+  background: var(--vex-alias-row-selected);
+  box-shadow: var(--vex-alias-chosen-bar);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mpk__srcrow:disabled {
+  color: var(--vex-alias-label-tertiary);
+  cursor: default;
+}
+.vex-mpk__srcrow:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-mpk__whynot {
+  flex-basis: 100%;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 12px;
+}
+.vex-mpk__stale {
+  color: var(--vex-alias-label-secondary);
+}
+
 /* ---- the level block of the session's model ---- */
 .vex-mpk__why {
   display: grid;

@@ -15,11 +15,14 @@
  * whose id this app did not create (one per withdrawal id).
  *
  * `session_model_fallback`: the session's own model (F06) was picked under
- * the other inference backend, so the turn ran on the default model.
+ * the other inference backend, or on a chosen source (a saved key, Vex
+ * Inference) that cannot run it now (`pickedSource`), so the turn ran on the
+ * default model.
  *
- * `own_key_fallback`: the default key refused the turn in a way that charged
- * nothing, so another of the user's verified keys, or Vex Inference with
- * Fallback on, answered it (`inference/key-failover.ts`).
+ * `own_key_fallback`: the default key, or the chat's chosen key
+ * (`fromChosenKey`), refused the turn in a way that charged nothing, so
+ * another of the user's verified keys, or Vex Inference with Fallback on,
+ * answered it (`inference/key-failover.ts`).
  *
  * Bounded codes and integers only. Not model-visible: it describes the
  * transport, not the conversation.
@@ -92,6 +95,12 @@ const noticeModelIdSchema = z
   .max(200)
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
 
+/** A source's name as the user reads it: "Your Groq key", "Vex Inference". */
+const sourceNameSchema = z.string().min(1).max(64).regex(/^[A-Za-z0-9 .'-]+$/);
+
+/** Why a chat's chosen source cannot run its pick now. */
+export const STALE_SOURCE_REASONS = ["key_removed", "key_unverified", "signed_out", "model_unavailable"] as const;
+
 /**
  * F06: the session's own model was picked under another inference backend,
  * or on the user's own key before the default key moved to a provider that
@@ -108,6 +117,15 @@ const sessionModelFallbackNoticeSchema = z
     model: noticeModelIdSchema,
     pickedProvider: z.enum(["openrouter", "vexcloud", "openai-compatible"]),
     pickedModel: noticeModelIdSchema,
+    /** The pick's own source (a saved key, Vex Inference), when it named one, and why it could not run. */
+    pickedSource: z
+      .object({
+        kind: z.enum(["key", "vex"]),
+        name: sourceNameSchema.nullable(),
+        reason: z.enum(STALE_SOURCE_REASONS),
+      })
+      .strict()
+      .optional(),
     occurredAt: z.string().datetime({ offset: true }),
   })
   .strict();
@@ -135,9 +153,11 @@ const ownKeyFallbackNoticeSchema = z
     provider: z.enum(["openrouter", "openai-compatible"]),
     model: noticeModelIdSchema,
     servedProvider: z.enum(["openrouter", "openai-compatible", "vexcloud"]),
-    servedProviderName: z.string().min(1).max(64).regex(/^[A-Za-z0-9 .'-]+$/),
+    servedProviderName: sourceNameSchema,
     servedModel: noticeModelIdSchema,
     reason: z.enum(OWN_KEY_FALLBACK_REASONS),
+    /** The key that refused was the chat's chosen key, not the default. */
+    fromChosenKey: z.literal(true).optional(),
     occurredAt: z.string().datetime({ offset: true }),
   })
   .strict();

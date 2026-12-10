@@ -123,11 +123,12 @@ export async function runStopGatedSessionTurn(
     }
 
     const { resolveProvider } = await import("@vex-agent/inference/registry.js");
-    const provider = await resolveProvider();
-    if (!provider) throw new Error("No inference provider available");
-    // The session's own model (F06): a resume runs on the operator's pick.
-    const { loadSessionInferenceConfig } = await import("./session-model.js");
-    const config = await loadSessionInferenceConfig(provider, input.sessionId);
+    const defaultProvider = await resolveProvider();
+    if (!defaultProvider) throw new Error("No inference provider available");
+    // The session's own model (F06): a resume runs on the operator's pick,
+    // on its chosen source when it names one.
+    const { loadSessionInference } = await import("./session-model.js");
+    const { provider, config } = await loadSessionInference(defaultProvider, input.sessionId);
 
     if (input.beforeTurn !== undefined) await input.beforeTurn();
 

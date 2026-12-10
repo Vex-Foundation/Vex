@@ -22,6 +22,7 @@
 
 import { z } from "zod";
 import { reasoningCapabilitySchema } from "./reasoning.js";
+import { modelSourceSchema } from "./model-source.js";
 
 export const VEX_APP_SESSION_SCOPE = "vex_app" as const;
 export const INITIAL_GOAL_MAX_LENGTH = 2000;
@@ -371,6 +372,18 @@ export const sessionModelDtoSchema = z
      * for `supportsReasoning` only).
      */
     reasoning: reasoningCapabilitySchema.nullable(),
+    /**
+     * What the session's pick runs on when it is not the default (a saved
+     * key by its id, or Vex Inference); `null` or absent: the default. Set
+     * with `source: "session"`, and with a stale source below.
+     */
+    pickSource: modelSourceSchema.nullable().optional(),
+    /**
+     * The pick's source cannot run now, so the next turn runs the default
+     * (`source: "global_default"`) and says so: the key was removed, is not
+     * verified, or Vex Inference has no sign-in. `null` or absent: it can.
+     */
+    pickSourceStale: z.enum(["key_removed", "key_unverified", "signed_out"]).nullable().optional(),
   })
   .strict();
 export type SessionModelDto = z.infer<typeof sessionModelDtoSchema>;

@@ -10,6 +10,13 @@
  * runs (and says so in a notice). When the env values are absent:
  * `source: "unconfigured"`. The composer reads this to show and pick the
  * model.
+ *
+ * A CHOSEN SOURCE (VEX Cloud's per-chat key). A pick naming a saved key or
+ * Vex Inference that can run now reads as the session's, on any backend,
+ * with `pickSource`. One that cannot (the key was removed or is not
+ * verified, Vex Inference has no sign-in) reads as the default, which is
+ * what the next turn runs, with `pickSourceStale` saying why, so the picker
+ * can say so. A source that is the default reads as a pick without one.
  */
 
 import { CH } from "@shared/ipc/channels.js";
@@ -24,6 +31,8 @@ import { log } from "../../logger/index.js";
 import { registerHandler } from "../register-handler.js";
 import { resolveReasoningCapability } from "../reasoning-capability-resolver.js";
 import { activeInferenceProviderMode } from "../../vex-cloud/active-mode.js";
+import { backendOfOwnKey, presetOfOwnKey } from "@vex-agent/inference/own-keys.js";
+import { chatSourceState, type ChatSourceStale } from "../../models/chat-source.js";
 
 const MODEL_ID_MAX = 200;
 const PROVIDER_ID_MAX = 64;
@@ -51,19 +60,42 @@ function readEnvDefault(): {
   return { provider, model };
 }
 
+interface ActivePick {
+  /** The pick the next turn runs, or `null` for the default. */
+  readonly pick: SessionModelPickRow | null;
+  /** Where a chosen source's model is read, when it is not the active backend. */
+  readonly on?: { readonly backend: "openrouter" | "vexcloud" | "openai-compatible"; readonly presetId: string | null };
+  /** The pick's source cannot run now: why. */
+  readonly stale: { readonly pick: SessionModelPickRow; readonly reason: ChatSourceStale } | null;
+}
+
 /**
- * The session's pick when it was made under the backend the engine talks to
- * now, else `null`. Best-effort: a failed read shows the default, which is
- * also what the engine runs when its own read fails.
+ * The session's pick when the next turn runs it: one made under the backend
+ * the engine talks to now, or one on a chosen source that can run now.
+ * Best-effort: a failed read shows the default, which is also what the
+ * engine runs when its own read fails.
  */
-async function readActivePick(sessionId: string): Promise<SessionModelPickRow | null> {
+async function readActivePick(sessionId: string): Promise<ActivePick> {
   const outcome = await getSessionModelPick(sessionId);
   if (!outcome.ok) {
     log.warn(`[ipc:vex:sessions:getModel] pick read failed sessionId=${sessionId}`);
-    return null;
+    return { pick: null, stale: null };
   }
   const pick = outcome.data;
-  return pick !== null && pick.provider === activeInferenceProviderMode() ? pick : null;
+  if (pick === null) return { pick: null, stale: null };
+  if (pick.source !== undefined) {
+    const state = chatSourceState(pick.source);
+    if (state.kind === "stale") return { pick: null, stale: { pick, reason: state.reason } };
+    if (state.kind === "vex") return { pick, on: { backend: "vexcloud", presetId: null }, stale: null };
+    if (state.kind === "key") {
+      const backend = backendOfOwnKey(state.key.provider);
+      return { pick, on: { backend, presetId: presetOfOwnKey(state.key.provider) }, stale: null };
+    }
+    // The default: as a pick without a source.
+    const { source: _default, ...plain } = pick;
+    return { pick: plain.provider === activeInferenceProviderMode() ? plain : null, stale: null };
+  }
+  return { pick: pick.provider === activeInferenceProviderMode() ? pick : null, stale: null };
 }
 
 export function registerSessionsGetModelHandler(): () => void {
@@ -74,7 +106,9 @@ export function registerSessionsGetModelHandler(): () => void {
     outputSchema: sessionModelDtoSchema,
     handle: async (input, ctx): Promise<Result<SessionModelDto>> => {
       const { provider, model } = readEnvDefault();
-      const pick = provider !== null && model !== null ? await readActivePick(input.sessionId) : null;
+      const active: ActivePick =
+        provider !== null && model !== null ? await readActivePick(input.sessionId) : { pick: null, stale: null };
+      const pick = active.pick;
       const dto: SessionModelDto =
         pick !== null
           ? {
@@ -83,7 +117,9 @@ export function registerSessionsGetModelHandler(): () => void {
               modelId: pick.modelId,
               source: "session",
               updatedAt: pick.updatedAt,
-              ...(await resolveReasoningCapability(pick.modelId, ctx.signal)),
+              ...(await resolveReasoningCapability(pick.modelId, ctx.signal, active.on)),
+              pickSource: pick.source ?? null,
+              pickSourceStale: null,
             }
           : provider !== null && model !== null
           ? {
@@ -93,6 +129,8 @@ export function registerSessionsGetModelHandler(): () => void {
               source: "global_default",
               updatedAt: null,
               ...(await resolveReasoningCapability(model, ctx.signal)),
+              pickSource: active.stale?.pick.source ?? null,
+              pickSourceStale: active.stale?.reason ?? null,
             }
           : {
               sessionId: input.sessionId,

@@ -218,6 +218,55 @@ describe("SessionInferenceNotice", () => {
     );
   });
 
+  it("the key this chat chose refused the turn: the notice names it, not the default key", () => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "own_key_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "openai-compatible",
+        model: "llama-3.3-70b-versatile",
+        servedProvider: "openai-compatible",
+        servedProviderName: "Your OpenAI key",
+        servedModel: "gpt-5.2",
+        reason: "rate_limited",
+        fromChosenKey: true,
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    expect(screen.getByRole("status").textContent).toContain(
+      "The key this chat runs on is rate limited, so nothing was charged there. This turn ran on gpt-5.2 with your OpenAI key, its own model, instead of llama-3.3-70b-versatile.",
+    );
+  });
+
+  it.each([
+    [{ kind: "key" as const, name: "Your Groq key", reason: "key_unverified" as const }, "your Groq key is not verified now"],
+    [{ kind: "key" as const, name: null, reason: "key_removed" as const }, "the key this chat ran on is no longer in your keys"],
+    [{ kind: "vex" as const, name: "Vex Inference", reason: "signed_out" as const }, "Vex Inference needs a sign-in"],
+    [{ kind: "key" as const, name: "Your Groq key", reason: "model_unavailable" as const }, "your Groq key no longer runs it"],
+  ])("a chat whose chosen source cannot run its pick says why and that the default ran (%#)", (pickedSource, why) => {
+    act(() =>
+      useInferenceNoticeStore.getState().record({
+        type: "engine.inference.notice",
+        kind: "session_model_fallback",
+        sessionId: SESSION,
+        missionRunId: null,
+        provider: "openrouter",
+        model: "anthropic/claude-sonnet-4.5",
+        pickedProvider: "openai-compatible",
+        pickedModel: "llama-3.1-8b-instant",
+        pickedSource,
+        occurredAt: "2026-12-10T12:00:00.000Z",
+      }),
+    );
+    render(<SessionInferenceNotice sessionId={SESSION} />);
+    expect(screen.getByRole("status").textContent).toContain(
+      `This chat's model, llama-3.1-8b-instant, could not run: ${why}. This turn ran on claude-sonnet-4.5, your default.`,
+    );
+  });
+
   it("a model-limit clamp has no top-up advice", () => {
     act(() => useInferenceNoticeStore.getState().record(notice({ reason: "model_limit", requested: 200_000, effective: 65_536 })));
     render(<SessionInferenceNotice sessionId={SESSION} />);

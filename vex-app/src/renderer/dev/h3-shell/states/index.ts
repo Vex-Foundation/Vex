@@ -31,7 +31,16 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
-import { pickerClosed, pickerKeys, pickerLevels, pickerOpen, pickerOwnProvider } from "./model-picker.js";
+import {
+  pickerChosenKey,
+  pickerClosed,
+  pickerKeys,
+  pickerLevels,
+  pickerOpen,
+  pickerOwnProvider,
+  pickerSourceSwitch,
+  pickerStaleKey,
+} from "./model-picker.js";
 import { modelsAddKey, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
@@ -98,12 +107,16 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsFallback,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
-  // key on an OpenAI-compatible provider.
+  // key on an OpenAI-compatible provider; then what a chat runs on: the
+  // source switch open, a chat on another key, a chat whose key went stale.
   pickerClosed,
   pickerOpen,
   pickerLevels,
   pickerKeys,
   pickerOwnProvider,
+  pickerSourceSwitch,
+  pickerChosenKey,
+  pickerStaleKey,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

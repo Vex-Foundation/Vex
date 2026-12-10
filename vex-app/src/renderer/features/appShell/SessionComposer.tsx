@@ -375,6 +375,8 @@ export function SessionComposer({
         menu: {
           options: composerModel.options,
           onPick: composerModel.canPick ? composerModel.pick : null,
+          source: composerModel.source,
+          staleSource: composerModel.pendingPick === null ? composerModel.staleSource : null,
           // Never changes under a running turn, and never stands over a
           // waiting decision.
           disabled: submitPending || awaitingApproval,
