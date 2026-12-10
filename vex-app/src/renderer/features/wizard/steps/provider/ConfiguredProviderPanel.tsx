@@ -270,7 +270,9 @@ export function ConfiguredProviderPanel({
   const description =
     providerName === "openrouter"
       ? "OpenRouter is active. Changes apply the next time the agent starts."
-      : ownProvider
+      : providerName === "anthropic" || providerName === "gemini"
+        ? `Your ${providerName === "anthropic" ? "Anthropic" : "Google Gemini"} key is active. Manage it in Settings > Models.`
+        : ownProvider
         ? `${ownPreset?.displayName ?? "Your own provider"} is active. Changes apply the next time the agent starts.`
         : "A provider is configured.";
 

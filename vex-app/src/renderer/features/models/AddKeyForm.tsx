@@ -6,9 +6,11 @@
  *
  * The provider select lists every provider `OWN_KEY_PROVIDERS` names, each
  * with its mark. The model field is the setup step's own picker: OpenRouter's
- * catalogue for OpenRouter, the endpoint's own list (Load models) for every
- * other provider. A model the price table does not know asks for its context
- * window, as the setup step does.
+ * catalogue for OpenRouter, the provider's own model list for Anthropic and
+ * Google Gemini (Load models, read with the key typed here), the endpoint's
+ * own list (Load models) for every other provider. A model the price table
+ * does not know asks for its context window on an endpoint; a direct
+ * provider's list reports the window itself.
  *
  * SECRET HANDLING (the setup step's rule): the key lives only in an
  * uncontrolled field, is read at submit time, and the field is cleared before
@@ -27,6 +29,7 @@ import {
 import {
   MIN_API_KEY_LENGTH,
   OWN_KEY_PROVIDERS,
+  isNativeKeyProviderId,
   ownKeyProviderInfo,
   type OwnKeyProviderId,
   type OwnKeysAddInput,
@@ -38,7 +41,7 @@ import { Button } from "../../components/ui/button.js";
 import { Input } from "../../components/ui/input.js";
 import { Menu } from "../../components/ui/menu.js";
 import { listOpenAICompatibleModels, useProviderModels } from "../../lib/api/provider.js";
-import { addOwnKey } from "../../lib/api/own-keys.js";
+import { addOwnKey, listOwnKeyModels } from "../../lib/api/own-keys.js";
 import { ModelPicker } from "../wizard/steps/provider/ModelPicker.js";
 import { parseContextWindow } from "../wizard/steps/provider/OpenAICompatibleProviderForm.js";
 import { OwnKeyMark } from "./OwnKeyMark.js";
@@ -46,6 +49,10 @@ import { OwnKeyMark } from "./OwnKeyMark.js";
 interface LoadedModels {
   readonly models: readonly OpenAICompatibleModelOption[];
   readonly source: "endpoint" | "suggested";
+}
+
+function windowInBounds(value: number): boolean {
+  return Number.isInteger(value) && value >= MODEL_CONTEXT_WINDOW_MIN && value <= MODEL_CONTEXT_WINDOW_MAX;
 }
 
 function pickerOption(option: OpenAICompatibleModelOption, provider: string): ProviderModelOption {
@@ -137,13 +144,19 @@ export function AddKeyForm({
       return;
     }
     const typedKey = keyRef.current?.value.trim() ?? "";
+    if (info.modelSource === "native" && typedKey.length > 0 && typedKey.length < MIN_API_KEY_LENGTH) {
+      setListError(`That key looks too short. A key has at least ${MIN_API_KEY_LENGTH} characters.`);
+      return;
+    }
     setLoading(true);
     try {
-      const result = await listOpenAICompatibleModels({
-        preset: provider,
-        ...(info.needsAddress && { baseUrl: address.trim() }),
-        ...(typedKey.length > 0 && { apiKey: typedKey }),
-      });
+      const result = isNativeKeyProviderId(provider)
+        ? await listOwnKeyModels({ provider, ...(typedKey.length > 0 && { apiKey: typedKey }) })
+        : await listOpenAICompatibleModels({
+            preset: provider,
+            ...(info.needsAddress && { baseUrl: address.trim() }),
+            ...(typedKey.length > 0 && { apiKey: typedKey }),
+          });
       if (!result.ok) {
         setLoaded(null);
         setListError(result.error.message);
@@ -153,7 +166,7 @@ export function AddKeyForm({
     } finally {
       setLoading(false);
     }
-  }, [address, addressReady, info.needsAddress, provider]);
+  }, [address, addressReady, info.modelSource, info.needsAddress, provider]);
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
@@ -182,12 +195,16 @@ export function AddKeyForm({
       );
       return;
     }
+    // A direct provider's own list reports the window; it travels with the
+    // key so a model the price table does not know still runs inside it.
+    const listedWindow = info.modelSource === "native" ? (selected?.contextLength ?? null) : null;
     const input: OwnKeysAddInput = {
       provider,
       model: modelId,
       ...(info.needsAddress && { baseUrl: address.trim() }),
       ...(typedKey.length > 0 && { apiKey: typedKey }),
       ...(needsWindow && parsedWindow !== null && { contextWindow: parsedWindow }),
+      ...(listedWindow !== null && windowInBounds(listedWindow) && { contextWindow: listedWindow }),
     };
     // Cleared before the await: the key is never held past this point.
     if (keyRef.current) keyRef.current.value = "";
@@ -297,7 +314,7 @@ export function AddKeyForm({
         <p className="vex-mdl-help" id={ids.keyHelp}>
           {info.local
             ? "Only if the endpoint asks for one. The key is stored encrypted and never shown again."
-            : "Your chats are sent to this provider and billed to your account there. The key is stored encrypted and never shown again."}
+            : `${info.keyHint === null ? "" : `${info.keyHint} `}Your chats are sent to this provider and billed to your account there. The key is stored encrypted and never shown again.`}
         </p>
       </div>
 
@@ -306,7 +323,7 @@ export function AddKeyForm({
           <label className="vex-mdl-label" htmlFor={ids.model}>
             Model
           </label>
-          {info.modelSource === "endpoint" ? (
+          {info.modelSource !== "openrouter" ? (
             <button
               type="button"
               className="vex-wz-link"
@@ -336,6 +353,12 @@ export function AddKeyForm({
         />
         {info.modelSource === "endpoint" && loaded === null ? (
           <p className="vex-mdl-help">Load the endpoint&apos;s models, or type a model id.</p>
+        ) : null}
+        {info.modelSource === "native" && loaded === null ? (
+          <p className="vex-mdl-help">
+            Enter your key, then load {info.name}&apos;s models. Prices come from Vex&apos;s dated price table; a model
+            it does not list shows Cost unknown.
+          </p>
         ) : null}
       </div>
 
