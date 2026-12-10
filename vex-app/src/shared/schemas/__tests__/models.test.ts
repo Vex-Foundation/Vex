@@ -4,6 +4,9 @@ import {
   modelsListAvailableInputSchema,
   modelsListAvailableResultSchema,
   modelsListSourceSchema,
+  missionModelPickSchema,
+  sameModelSource,
+  sessionModelPickSchema,
 } from "../models.js";
 
 describe("models schemas", () => {
@@ -99,5 +102,69 @@ describe("models schemas", () => {
         fetchedAt: null,
       }).success,
     ).toBe(true);
+  });
+
+  describe("a chat's pick and its source", () => {
+    it("an old pick without a source still parses and means the default", () => {
+      const parsed = sessionModelPickSchema.safeParse({ provider: "openrouter", modelId: "openai/gpt-5" });
+      expect(parsed.success).toBe(true);
+      expect(parsed.success && parsed.data.source).toBeUndefined();
+    });
+
+    it("a pick may name a saved key by its id, or Vex Inference", () => {
+      expect(
+        sessionModelPickSchema.safeParse({
+          provider: "openai-compatible",
+          modelId: "llama-3.3-70b-versatile",
+          source: { kind: "key", keyId: "k_0123456789abcdef" },
+        }).success,
+      ).toBe(true);
+      expect(
+        sessionModelPickSchema.safeParse({ provider: "vexcloud", modelId: "openai/gpt-5", source: { kind: "vex" } })
+          .success,
+      ).toBe(true);
+    });
+
+    it("refuses a malformed key id or an unknown source kind", () => {
+      for (const source of [
+        { kind: "key", keyId: "" },
+        { kind: "key", keyId: "has space" },
+        { kind: "key", keyId: "x".repeat(65) },
+        { kind: "key" },
+        { kind: "default" },
+        { kind: "vex", keyId: "k_1" },
+      ]) {
+        expect(sessionModelPickSchema.safeParse({ provider: "openrouter", modelId: "openai/gpt-5", source }).success).toBe(
+          false,
+        );
+      }
+    });
+
+    it("a mission's model never carries a source", () => {
+      expect(missionModelPickSchema.safeParse({ provider: "openrouter", modelId: "openai/gpt-5" }).success).toBe(true);
+      expect(
+        missionModelPickSchema.safeParse({
+          provider: "openrouter",
+          modelId: "openai/gpt-5",
+          source: { kind: "key", keyId: "k_1" },
+        }).success,
+      ).toBe(false);
+    });
+
+    it("the list may be asked for one source", () => {
+      expect(modelsListAvailableInputSchema.safeParse({}).success).toBe(true);
+      expect(modelsListAvailableInputSchema.safeParse({ source: { kind: "vex" } }).success).toBe(true);
+      expect(modelsListAvailableInputSchema.safeParse({ source: { kind: "key", keyId: "k_1" } }).success).toBe(true);
+      expect(modelsListAvailableInputSchema.safeParse({ source: { kind: "other" } }).success).toBe(false);
+    });
+
+    it("sameModelSource compares by kind and key id", () => {
+      expect(sameModelSource(undefined, null)).toBe(true);
+      expect(sameModelSource({ kind: "vex" }, { kind: "vex" })).toBe(true);
+      expect(sameModelSource({ kind: "key", keyId: "a" }, { kind: "key", keyId: "a" })).toBe(true);
+      expect(sameModelSource({ kind: "key", keyId: "a" }, { kind: "key", keyId: "b" })).toBe(false);
+      expect(sameModelSource({ kind: "key", keyId: "a" }, { kind: "vex" })).toBe(false);
+      expect(sameModelSource({ kind: "vex" }, undefined)).toBe(false);
+    });
   });
 });

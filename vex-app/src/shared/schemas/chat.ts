@@ -49,10 +49,12 @@ export const chatSubmitInputSchema = z
     /**
      * The session's model pick (F06). Optional + additive. Absent means "no
      * new pick": the turn runs on the session's persisted pick, else the
-     * default. Present, main checks it against the ACTIVE backend's
-     * catalogue and the engine persists it, so every later turn of the
-     * session (wake continuations and resumes included) runs on it.
-     * Stripped for mission sessions, whose model is the accepted contract's.
+     * default. Present, main checks it against its source's list (the
+     * ACTIVE backend's catalogue, or the chosen key's or Vex Inference's)
+     * and the engine persists it, so every later turn of the session (wake
+     * continuations and resumes included) runs on it. Stripped for mission
+     * sessions, whose model is the accepted contract's and which never
+     * switch keys.
      */
     model: sessionModelPickSchema.optional(),
   })

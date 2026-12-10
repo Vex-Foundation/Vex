@@ -33,17 +33,53 @@ export const modelIdSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
 
 /**
- * A session's model pick (F06): the inference backend it is made under and
- * the catalogue id. Main checks it against that backend's catalogue before
- * the engine sees it.
+ * A mission contract's model (F06): the inference backend and the catalogue
+ * id, nothing more. A mission never names a key: it runs on whatever key the
+ * account runs on at its start and never moves (`engine/mission/model.ts`),
+ * so this shape is strict and refuses a `source`.
  */
-export const sessionModelPickSchema = z
+export const missionModelPickSchema = z
   .object({
     provider: providerNameSchema,
     modelId: modelIdSchema,
   })
   .strict();
+export type MissionModelPick = z.infer<typeof missionModelPickSchema>;
+
+/** An own key's id, the shape main gives every key (`models/own-keys.ts`). */
+export const modelSourceKeyIdSchema = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+
+/**
+ * What a chat runs on when it does not run on the account's default (VEX
+ * Cloud lets a chat pick its key): one of the user's saved own keys, by its
+ * id, or Vex Inference. Absent means the default: the default key while
+ * chats run on own keys, Vex Inference while they run there.
+ */
+export const modelSourceSchema = z.discriminatedUnion("kind", [
+  z.object({ kind: z.literal("key"), keyId: modelSourceKeyIdSchema }).strict(),
+  z.object({ kind: z.literal("vex") }).strict(),
+]);
+export type ModelSource = z.infer<typeof modelSourceSchema>;
+
+/**
+ * A chat session's model pick (F06): the inference backend it is made under,
+ * the catalogue id and, optionally, the source it runs on. A pick written
+ * before sources existed has none and still parses: it means the default.
+ * With a source, `provider` is that source's backend (an own key's
+ * `openrouter` or `openai-compatible`, or `vexcloud`). Main checks the pick
+ * against that source's own list before the engine sees it.
+ */
+export const sessionModelPickSchema = missionModelPickSchema
+  .extend({ source: modelSourceSchema.optional() })
+  .strict();
 export type SessionModelPick = z.infer<typeof sessionModelPickSchema>;
+
+/** Whether two sources are the same (both absent counts as the same). */
+export function sameModelSource(a: ModelSource | undefined | null, b: ModelSource | undefined | null): boolean {
+  if (a == null || b == null) return a == null && b == null;
+  if (a.kind === "vex" || b.kind === "vex") return a.kind === b.kind;
+  return a.keyId === b.keyId;
+}
 
 export const modelOptionDtoSchema = z
   .object({
@@ -83,7 +119,15 @@ export const modelOptionDtoSchema = z
   .strict();
 export type ModelOptionDto = z.infer<typeof modelOptionDtoSchema>;
 
-export const modelsListAvailableInputSchema = z.object({}).strict();
+/**
+ * Without a `source`, the list of what chats run on now (the active
+ * backend, its default first). With one, that source's own list, for the
+ * picker's source switch: a key's catalogue (OpenRouter's, or its endpoint's
+ * `/models`) with the key's own model first, or Vex Inference's.
+ */
+export const modelsListAvailableInputSchema = z
+  .object({ source: modelSourceSchema.optional() })
+  .strict();
 export type ModelsListAvailableInput = z.infer<
   typeof modelsListAvailableInputSchema
 >;

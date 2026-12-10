@@ -9,7 +9,7 @@ import { z } from "zod";
 import { sessionIdField, missionIdField } from "./_common.js";
 import { MISSION_MAX_LAUNCH_COUNT } from "./draft.js";
 import { reasoningEffortSchema } from "../reasoning.js";
-import { sessionModelPickSchema } from "../models.js";
+import { missionModelPickSchema } from "../models.js";
 
 // ── acceptContract ──────────────────────────────────────────────
 
@@ -325,7 +325,7 @@ export const missionSetModelInputSchema = z
   .object({
     sessionId: sessionIdField,
     missionId: missionIdField,
-    model: sessionModelPickSchema.nullable(),
+    model: missionModelPickSchema.nullable(),
   })
   .strict();
 export type MissionSetModelInput = z.infer<typeof missionSetModelInputSchema>;
@@ -334,7 +334,7 @@ export const missionSetModelResultSchema = z.discriminatedUnion("outcome", [
   z
     .object({
       outcome: z.literal("updated"),
-      model: sessionModelPickSchema.nullable(),
+      model: missionModelPickSchema.nullable(),
       acceptanceCleared: z.boolean(),
     })
     .strict(),
