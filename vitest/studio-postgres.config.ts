@@ -102,6 +102,9 @@ export default defineConfig({
       // TRUNCATE refused), every CHECK, and the writer's savepoint that never
       // fails the change it records.
       "src/__tests__/integration/migrations/191-audit-events.int.test.ts",
+      // The key a chat runs on (192): applied over a 191 schema with picks,
+      // idempotent, the CHECK's shapes, and the repo's round trip.
+      "src/__tests__/integration/migrations/192-sessions-model-source.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // The wallet activity tick: a silent first read, one notice per count,
