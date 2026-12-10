@@ -219,7 +219,12 @@ test.describe("H3 parity captures", () => {
             // A menu whose key the frame folds away at this size is not taken.
             if (!(await trigger.isVisible())) continue;
             await trigger.click();
-            await page.locator(menu.open).first().waitFor({ state: "visible" });
+            const list = page.locator(menu.open).first();
+            await list.waitFor({ state: "visible" });
+            // A portal list is measured hidden, then placed; its rows inherit
+            // the hidden and come back on reduced motion's 0.01ms transition,
+            // so the capture waits for a row itself to show.
+            await list.locator("button").first().waitFor({ state: "visible" });
             await capture(page, size, `${state}--${menu.name}`);
           }
           return;
