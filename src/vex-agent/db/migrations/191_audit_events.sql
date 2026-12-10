@@ -1,6 +1,6 @@
 -- 191: the audit log. One row per change to the user's own setup: wallets,
--- exchange keys, the AI permission and trading defaults, mission contracts,
--- approval decisions, Pause all, auto top-up rules, withdrawals, MCP servers,
+-- exchange keys, permissions and trading settings, mission contracts and
+-- runs, approval decisions, auto top-up rules, withdrawals, MCP servers,
 -- followed wallets, price alerts and the profile. Settings > Records > Audit
 -- log reads it, newest first.
 --
@@ -26,7 +26,7 @@
 --   entity_type    what changed ('wallet', 'exchange_key', 'mission', ...),
 --                  a snake_case code the app names.
 --   entity_id      which one: a row id, a public address or a fixed name
---                  ('pause_all'). Text: desktop ids are not all UUIDs.
+--                  ('profile'). Text: desktop ids are not all UUIDs.
 --   action         what happened to it ('created', 'renamed', 'approved').
 --   from_state,    the move, when the change moved something
 --   to_state       ('restricted' -> 'full'); both NULL otherwise.

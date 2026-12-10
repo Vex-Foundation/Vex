@@ -24,7 +24,7 @@
 
 import type pg from "pg";
 import logger from "@utils/logger.js";
-import { getPool, queryWith, type Executor } from "../client.js";
+import { getPool, queryWith } from "../client.js";
 import { jsonb } from "../params.js";
 import {
   AUDIT_GROUPS,
@@ -42,6 +42,14 @@ export { looksLikeSecret } from "./audit-events/details.js";
 export const AUDIT_PAGE_SIZE = 30;
 
 const SAVEPOINT = "vex_audit_event";
+
+/**
+ * The caller's open transaction: any pg client (a pool client or main's own
+ * `Client`) with a `BEGIN` already issued.
+ */
+export interface AuditTransaction {
+  query(sql: string, params?: unknown[]): Promise<unknown>;
+}
 
 interface AuditRowValues {
   readonly entityType: string;
@@ -88,7 +96,7 @@ const INSERT_SQL = `INSERT INTO audit_events
   VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
   ON CONFLICT (idempotency_key) WHERE idempotency_key IS NOT NULL DO NOTHING`;
 
-async function insertRow(exec: Executor, row: AuditRowValues): Promise<void> {
+async function insertRow(exec: AuditTransaction, row: AuditRowValues): Promise<void> {
   await exec.query(INSERT_SQL, [
     row.entityType,
     row.entityId,
@@ -121,7 +129,7 @@ function logFailure(event: AuditEvent, cause: unknown): void {
  */
 export async function recordAuditEvent(
   event: AuditEvent,
-  options: { readonly tx?: pg.PoolClient } = {},
+  options: { readonly tx?: AuditTransaction } = {},
 ): Promise<boolean> {
   let row: AuditRowValues | { readonly refused: string };
   try {

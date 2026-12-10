@@ -205,7 +205,7 @@ describe("recordAuditEvent and listAuditEvents", () => {
       entityType: "price_alert",
       entityId,
       action: "cancelled",
-      actor: { service: "mission_runner" },
+      actor: { service: "vex_inference" },
     });
     const rows = await query<{ actor_type: string; actor_service: string | null }>(
       "SELECT actor_type, actor_service FROM audit_events WHERE entity_id = $1 ORDER BY seq",
@@ -213,7 +213,7 @@ describe("recordAuditEvent and listAuditEvents", () => {
     );
     expect(rows).toEqual([
       { actor_type: "agent", actor_service: null },
-      { actor_type: "service", actor_service: "mission_runner" },
+      { actor_type: "service", actor_service: "vex_inference" },
     ]);
   });
 
@@ -225,14 +225,14 @@ describe("recordAuditEvent and listAuditEvents", () => {
       await recordAuditEvent({ entityType: "followed_wallet", entityId, action: "added", actor: "user" });
     }
     const pause = `test-${randomUUID()}`;
-    await recordAuditEvent({ entityType: "pause_all", entityId: pause, action: "paused", actor: "user" });
+    await recordAuditEvent({ entityType: "lighter_trading", entityId: pause, action: "disabled", actor: "user" });
 
     const first = await listAuditEvents({ group: "watchlist", before: null, limit: 2 });
     expect(first.items.map((i) => i.entityId)).toEqual([ids[2], ids[1]]);
     expect(first.next).toBe(first.items[1]?.seq);
     const second = await listAuditEvents({ group: "watchlist", before: first.next, limit: 2 });
     expect(second.items[0]?.entityId).toBe(ids[0]);
-    expect(second.items.every((i) => i.entityType !== "pause_all")).toBe(true);
+    expect(second.items.every((i) => i.entityType !== "lighter_trading")).toBe(true);
 
     const all = await listAuditEvents({ group: null, before: null, limit: 1 });
     expect(all.items[0]?.entityId).toBe(pause);

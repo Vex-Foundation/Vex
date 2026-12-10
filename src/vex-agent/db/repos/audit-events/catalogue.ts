@@ -9,16 +9,23 @@
 
 /** What changed. One code per kind of thing the user owns or controls. */
 export const AUDIT_ENTITY_TYPES = [
-  // Wallets and keys
+  // Account: wallets, keys and the profile
   "wallet",
   "exchange_key",
   /** Reserved for the Models settings (the user's own model keys). */
   "model_key",
-  // Pauses and permissions
+  "profile",
+  "time_zone",
+  // Permissions and trading settings
+  /** A Studio project's Restricted or Full access (a chat's is fixed at creation). */
   "ai_permission",
+  "risk_appetite",
+  /** Lighter trading on or off for a network. */
+  "lighter_trading",
+  /** Lighter's agent capital share. */
   "trading_limits",
-  "trading_defaults",
-  "pause_all",
+  /** A Lighter market's leverage. */
+  "leverage",
   // Missions
   "mission",
   // Approvals
@@ -32,8 +39,6 @@ export const AUDIT_ENTITY_TYPES = [
   // Tools (MCP)
   "mcp_server",
   "mcp_tool",
-  // Profile
-  "profile",
 ] as const;
 export type AuditEntityType = (typeof AUDIT_ENTITY_TYPES)[number];
 
@@ -59,6 +64,7 @@ export const AUDIT_ACTIONS = [
   "expired",
   "started",
   "cancelled",
+  "activated",
   "enabled",
   "disabled",
   "set",
@@ -69,8 +75,13 @@ export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 export const AUDIT_SERVICES = [
   /** The approval sweep that expires a decision nobody made in time. */
   "approval_sweep",
-  /** The mission runner (a run that stops itself, a contract that lapses). */
-  "mission_runner",
+  /**
+   * The approval gate's own refusal when Approve is pressed: the request had
+   * expired, or the permission it was asked under has tightened since.
+   */
+  "approval_gate",
+  /** The Vex Inference poller that lapses an auto top-up rule past its end. */
+  "vex_inference",
 ] as const;
 export type AuditService = (typeof AUDIT_SERVICES)[number];
 
@@ -106,8 +117,10 @@ export const AUDIT_DETAIL_KEYS = [
   "kind",
   /** An MCP tool's name. */
   "tool",
-  /** A time zone ('Europe/Warsaw'). */
+  /** A time zone ('Europe/Warsaw'), or 'device'. */
   "timezone",
+  /** A setting's new value ('25%', '10x'). */
+  "value",
   /** A short reason code ('expired', 'user_stopped'). */
   "reason",
 ] as const;
@@ -116,8 +129,8 @@ export type AuditDetails = Readonly<Partial<Record<AuditDetailKey, string>>>;
 
 /** The Show filter's groups, each a set of entity types. */
 export const AUDIT_GROUPS = {
-  accounts: ["wallet", "exchange_key", "model_key", "profile"],
-  controls: ["ai_permission", "trading_limits", "trading_defaults", "pause_all"],
+  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone"],
+  controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage"],
   missions: ["mission"],
   approvals: ["approval"],
   funding: ["auto_top_up_rule", "withdrawal"],
