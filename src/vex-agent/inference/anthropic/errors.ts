@@ -25,6 +25,9 @@ import { abortedError, connectionError, nativeError } from "../native/errors.js"
 import { INFERENCE_TIMEOUT_ERROR_NAME } from "../inference-timeout.js";
 import { ANTHROPIC_PROVIDER_NAME } from "./client.js";
 
+/** What the Messages API says when a prompt is over the model's window. */
+const CONTEXT_OVERFLOW = /prompt is too long|input length and `max_tokens` exceed context limit|exceeds? the (model's )?context window/i;
+
 /** 5xx statuses the API answers without running (or billing) the call. */
 const NO_CHARGE_SERVER_STATUSES: ReadonlySet<number> = new Set([500, 502, 504]);
 
@@ -79,7 +82,10 @@ export function anthropicError(err: unknown, context: AnthropicFailureContext): 
     return connectionError(base, err.cause ?? err);
   }
   if (err instanceof Anthropic.APIError) {
-    const errorType = boundedType(err.type);
+    // The one fact read from the API's text: a prompt over the model's
+    // window, turned into the engine's bounded label. The text is never kept.
+    const errorType =
+      err.status === 400 && CONTEXT_OVERFLOW.test(err.message) ? "context_length_exceeded" : boundedType(err.type);
     const status = typeof err.status === "number" ? err.status : undefined;
     if (status === undefined || context.streamOpened) {
       // An `error` event inside an open stream: output may already have run.

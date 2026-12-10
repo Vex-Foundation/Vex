@@ -436,6 +436,15 @@ describe("Anthropic failures", () => {
     expect(error instanceof Error ? error.message.includes(KEY) : true).toBe(false);
   });
 
+  it("labels a prompt over the window as a context overflow, without keeping the API's text", async () => {
+    const { provider } = setup(() =>
+      jsonResponse(400, { type: "error", error: { type: "invalid_request_error", message: "prompt is too long: 1200000 tokens > 1000000 maximum" } }),
+    );
+    const error = await provider.chatCompletion(CONVERSATION, [], await configOf(provider)).catch((err: unknown) => err);
+    expect(readProviderErrorSignal(error).errorType).toBe("context_length_exceeded");
+    expect(error instanceof Error ? error.message : "").not.toContain("1200000");
+  });
+
   it("a 400 is the caller's to see, and never moves the turn", async () => {
     const { provider } = setup(() => jsonResponse(400, { type: "error", error: { type: "invalid_request_error", message: "no" } }));
     const error = await provider.chatCompletion(CONVERSATION, [], await configOf(provider)).catch((err: unknown) => err);

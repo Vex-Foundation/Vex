@@ -155,7 +155,7 @@ describe("the Gemini key check", () => {
     );
     expect(fake.requests).toHaveLength(1);
     expect(readProviderErrorSignal(error).status).toBe(400);
-    expect(readProviderErrorSignal(error).errorType).toBe("API_KEY_INVALID");
+    expect(readProviderErrorSignal(error).errorType).toBe("api_key_invalid");
     expect(error instanceof Error ? error.message : "").not.toContain(GEMINI_KEY);
   });
 });

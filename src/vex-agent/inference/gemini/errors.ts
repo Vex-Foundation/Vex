@@ -38,6 +38,11 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 const LABEL = /^[A-Z][A-Z0-9_]{1,63}$/;
 
+/** What Gemini says when a prompt is over the model's input limit. */
+const CONTEXT_OVERFLOW = /input token count .*exceeds|exceeds the maximum number of tokens/i;
+/** The engine's own label for a context overflow (`classifyEngineFailure` reads it). */
+export const CONTEXT_OVERFLOW_LABEL = "context_length_exceeded";
+
 /** The `ErrorInfo` reason and the canonical status out of an `ApiError` message, nothing else. */
 export function geminiErrorLabels(message: string): { readonly status: string | null; readonly reason: string | null } {
   const start = message.indexOf("{");
@@ -51,6 +56,11 @@ export function geminiErrorLabels(message: string): { readonly status: string | 
   const error = isRecord(parsed) && isRecord(parsed.error) ? parsed.error : null;
   if (error === null) return { status: null, reason: null };
   const status = typeof error.status === "string" && LABEL.test(error.status) ? error.status : null;
+  // The one fact read from the API's text: a prompt over the model's window,
+  // turned into a bounded label. The text itself is never kept.
+  if (status === "INVALID_ARGUMENT" && typeof error.message === "string" && CONTEXT_OVERFLOW.test(error.message)) {
+    return { status, reason: CONTEXT_OVERFLOW_LABEL };
+  }
   let reason: string | null = null;
   if (Array.isArray(error.details)) {
     for (const detail of error.details) {
@@ -70,7 +80,10 @@ export function geminiError(err: unknown, context: GeminiFailureContext): Error 
 
   if (err instanceof ApiError) {
     const labels = geminiErrorLabels(err.message);
-    const errorType = labels.reason ?? labels.status;
+    // Lower snake case, the shape every error type takes on its way to the
+    // renderer (`API_KEY_INVALID` becomes `api_key_invalid`).
+    const label = labels.reason ?? labels.status;
+    const errorType = label === null ? null : label.toLowerCase();
     if (context.streamOpened) {
       return nativeError({
         ...base,

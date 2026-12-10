@@ -316,10 +316,21 @@ describe("Gemini failures", () => {
     const error = await provider.chatCompletion(CONVERSATION, [], await configOf(provider)).catch((err: unknown) => err);
     expect(fake.requests).toHaveLength(1);
     expect(readProviderErrorSignal(error).status).toBe(code);
-    expect(readProviderErrorSignal(error).errorType).toBe(reason ?? status);
+    expect(readProviderErrorSignal(error).errorType).toBe((reason ?? status).toLowerCase());
     expect(requestMayHaveRun(error)).toBe(false);
     expect(noChargeFailure(error)).toBe(expected);
     expect(error instanceof Error ? error.message.includes(KEY) : true).toBe(false);
+  });
+
+  it("labels a prompt over the window as a context overflow", async () => {
+    const { provider } = setup(() =>
+      jsonResponse(400, {
+        error: { code: 400, message: "The input token count (1200000) exceeds the maximum number of tokens allowed (1048576).", status: "INVALID_ARGUMENT" },
+      }),
+    );
+    const error = await provider.chatCompletion(CONVERSATION, [], await configOf(provider)).catch((err: unknown) => err);
+    expect(readProviderErrorSignal(error).errorType).toBe("context_length_exceeded");
+    expect(error instanceof Error ? error.message : "").not.toContain("1048576");
   });
 
   it("a 500 before the stream opened is not resent and does not move the turn", async () => {

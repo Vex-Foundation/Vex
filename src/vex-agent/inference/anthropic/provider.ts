@@ -158,10 +158,9 @@ export class AnthropicProvider implements InferenceProvider {
     const known = this.known(model);
     const info = await this.info(model);
     const reasoning = info === null ? NO_ANTHROPIC_REASONING : anthropicReasoningOf(info);
-    const window =
-      known?.contextWindow ??
-      (info?.max_input_tokens ?? null) ??
-      (model === this.model ? this.env.modelContextWindow : null);
+    const listedWindow: number | null = info === null ? null : info.max_input_tokens;
+    const ownWindow = model === this.model ? this.env.modelContextWindow : null;
+    const window = known?.contextWindow ?? listedWindow ?? ownWindow;
     const maxOutput = known?.maxOutputTokens ?? info?.max_tokens ?? null;
     const price = known?.price ?? null;
     const support = anthropicEffortSupport(reasoning);
