@@ -861,7 +861,7 @@ Settings has a fifth nav group, **Records**, after Connections, with one row: **
 - **Read-only, and never the agent's.** Nothing on the page changes anything, the channel (`vex.auditLog.list`) only reads, and the log is no tool, no Studio or MCP export and nothing in a prompt. What is recorded, and what never is, is in `src/vex-agent/db/repos/audit-events/README.md`.
 - **Harness**: `?state=audit-log` (a week of rows), `audit-log-empty` and `audit-log-show` (the filter open), captured by the parity spec.
 
-The words in section 4.21 are desktop's own (DRAFT, PD-27) and wait for Cloud's copy pass.
+The words in section 4.21 are desktop's own; the owner accepted them as they are (2026-12-10).
 
 ---
 
