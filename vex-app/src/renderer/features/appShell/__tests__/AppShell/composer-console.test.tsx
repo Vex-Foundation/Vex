@@ -223,9 +223,12 @@ describe("composer capsule - chrome", () => {
     );
     const form = container.querySelector('[data-vex-area="chat-composer"]') as HTMLElement;
     expect(form.className).toContain("vex-composer-box");
-    // The field's cell first, then the row (docs/design/H3-DESKTOP.md
-    // section 6.5): no status strip of its own over the field any more.
-    const parts = Array.from(form.children);
+    // The model picker's empty seat on the top edge (section 1.8), then the
+    // field's cell, then the row (docs/design/H3-DESKTOP.md section 6.5): no
+    // status strip of its own over the field any more.
+    const [slot, ...parts] = Array.from(form.children);
+    expect(slot?.getAttribute("data-vex-area")).toBe("composer-model-slot");
+    expect(slot?.children).toHaveLength(0);
     expect(parts.map((el) => el.className)).toEqual(["vex-composer-field", "vex-composer-row"]);
     expect(parts[0]?.contains(draftField())).toBe(true);
     const row = parts[1] as HTMLElement;
@@ -233,7 +236,9 @@ describe("composer capsule - chrome", () => {
     const cells = Array.from(row.children);
     expect(cells).toHaveLength(3);
     expect(cells[0]?.getAttribute("data-vex-area")).toBe("composer-model-group");
-    expect(cells[0]?.querySelector(".vex-composer-model")).not.toBeNull();
+    expect(
+      cells[0]?.querySelector('[data-vex-area="composer-model-chip"], [data-vex-area="composer-model-cell"]'),
+    ).not.toBeNull();
     // The status strip's cells stand in the row, nothing of them lost.
     expect(cells[1]?.getAttribute("data-vex-area")).toBe("composer-strip");
     expect(cells[1]?.textContent).toContain("AI permission");
@@ -254,7 +259,8 @@ describe("composer capsule - chrome", () => {
       );
       const form = container.querySelector('[data-vex-area="chat-composer"]') as HTMLElement;
       expect(form.className).not.toContain("vex-composer-box");
-      const parts = Array.from(form.children);
+      const [slot, ...parts] = Array.from(form.children);
+      expect(slot?.getAttribute("data-vex-area")).toBe("composer-model-slot");
       expect(parts.map((el) => el.getAttribute("data-vex-area"))).toEqual(["composer-strip", "composer-row"]);
       expect(parts[0]?.className).toContain("@container");
       const row = parts[1] as HTMLElement;

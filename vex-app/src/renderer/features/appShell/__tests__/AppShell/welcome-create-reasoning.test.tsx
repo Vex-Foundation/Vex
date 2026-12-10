@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEngineBridgeStub } from "../../../../test/engine-bridge-stub.js";
 import type { Result } from "@shared/ipc/result.js";
@@ -28,6 +28,10 @@ import {
 // module graph (icons, RHF, brand marks) is far beyond this suite's
 // partial mocks. The screen has its own suite; a stub keeps THIS suite's
 // AppShell import light.
+// The model picker reads the own keys while its panel is open on an own-key model.
+vi.mock("../../../../lib/api/own-keys.js", () => ({
+  useOwnKeys: () => ({ data: undefined }),
+}));
 vi.mock("../../screens/SettingsScreen.js", () => ({
   SettingsScreen: () => null,
 }));
@@ -281,6 +285,25 @@ beforeEach(() => {
   });
 });
 
+/** The welcome's level block, in the model picker's panel (H3-DESKTOP.md section 1.8). */
+async function findLevels(): Promise<HTMLElement> {
+  const key = await screen.findByRole(
+    "button",
+    { name: /Reasoning: .*Opens the model menu\.$/ },
+    { timeout: 5000 },
+  );
+  if (key.getAttribute("aria-expanded") !== "true") fireEvent.click(key);
+  return screen.getByRole("radiogroup", { name: /^Reasoning for / });
+}
+
+function checkedLevel(group: HTMLElement): string {
+  return group.querySelector('[role="radio"][aria-checked="true"]')?.textContent ?? "";
+}
+
+function pickLevel(group: HTMLElement, label: string): void {
+  fireEvent.click(within(group).getByRole("radio", { name: new RegExp(`^${label}( Default)?$`) }));
+}
+
 describe("AppShell", () => {
   // Fixed constant every test's session-create mock returns below.
   const NEW_SESSION_ID = "a6bf4f85-e645-4df7-9bc5-70ec2eb0bd51";
@@ -294,18 +317,13 @@ describe("AppShell", () => {
     renderShell();
 
     // Preselect with no upstream default → "medium" (selectDefaultReasoningEffort).
-    const selector = await screen.findByRole(
-      "combobox",
-      { name: "Reasoning effort" },
-      { timeout: 5000 },
-    );
-    expect(selector.textContent).toContain("Medium");
+    const levels = await findLevels();
+    expect(checkedLevel(levels)).toContain("Medium");
 
     // Pick something OTHER than the default so a passing test can only mean
     // the EXACT pick rode, never a recomputed default.
-    fireEvent.click(selector);
-    fireEvent.click(screen.getByRole("option", { name: "Low" }));
-    expect(selector.textContent).toContain("Low");
+    pickLevel(levels, "Low");
+    expect(checkedLevel(levels)).toContain("Low");
 
     const draft = (await screen.findByLabelText("Ask Vex")) as HTMLTextAreaElement;
     fireEvent.change(draft, { target: { value: "research TAO liquidity" } });
@@ -360,7 +378,7 @@ describe("AppShell", () => {
     // The control slot shows the quiet inert placeholder, never the real
     // selector, while the query is unresolved — and Send is NOT blocked.
     const draft = (await screen.findByLabelText("Ask Vex")) as HTMLTextAreaElement;
-    expect(screen.queryByRole("combobox", { name: "Reasoning effort" })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Reasoning: / })).toBeNull();
     const send = screen.getByRole("button", { name: "Send message" });
     fireEvent.change(draft, { target: { value: "research TAO liquidity" } });
     expect((send as HTMLButtonElement).disabled).toBe(false);
@@ -385,7 +403,7 @@ describe("AppShell", () => {
     // second submit, no late store seed from a value that was never there
     // to snapshot).
     resolveModels(reasoningModelsResult(fullEffortCapability()));
-    await screen.findByRole("combobox", { name: "Reasoning effort" }, { timeout: 5000 });
+    await findLevels();
     expect(chatSubmitMock).toHaveBeenCalledTimes(1);
     expect(
       useUiStore.getState().reasoningEffortBySession[NEW_SESSION_ID],
