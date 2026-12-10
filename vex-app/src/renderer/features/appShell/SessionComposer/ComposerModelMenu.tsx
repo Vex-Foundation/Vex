@@ -70,7 +70,6 @@ import { cn } from "../../../lib/utils.js";
 import { useOwnKeys } from "../../../lib/api/own-keys.js";
 import { Tag } from "../../../components/ui/stamp.js";
 import { LineIcon } from "../../../components/icons/line/index.js";
-import { PROVIDER_DISPLAY_NAME } from "../../../components/common/ProviderMark.js";
 import { ModelBrandIcon } from "../../wizard/steps/provider/ModelBrandIcon.js";
 import { OwnKeyMark } from "../../models/OwnKeyMark.js";
 import { keyName, maskedKey, type ModelsSide } from "../../models/own-key-view.js";
@@ -80,6 +79,7 @@ import {
 } from "../../wizard/steps/provider/formatModelMeta.js";
 import { modelDisplayName } from "./model-display-name.js";
 import { ComposerModelGlyph, MODEL_CELL_KEY_CLASS } from "./ComposerModelGlyph.js";
+import { servedByName } from "./served-by.js";
 
 /** The levels' words in the segment and the Reasoning column (caps by CSS). */
 export const LEVEL_LABEL: Readonly<Record<ReasoningEffort, string>> = {
@@ -186,7 +186,8 @@ export function ComposerModelMenu({
 
   const current = options.find((option) => option.modelId === modelId) ?? null;
   const provider = servedBy(current);
-  const served = provider === null ? "" : ` on ${PROVIDER_DISPLAY_NAME[provider]}`;
+  const servedName = servedByName(current);
+  const served = servedName === null ? "" : ` on ${servedName}`;
   const level = reasoning === null ? "" : ` Reasoning: ${LEVEL_LABEL[reasoning.value]}.`;
   const words = `Model: ${modelId}${served}.${level}`;
 

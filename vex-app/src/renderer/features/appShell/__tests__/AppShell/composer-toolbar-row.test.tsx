@@ -58,6 +58,7 @@ let models: ReadonlyArray<{
   modelId: string;
   reasoning: ReasoningCapability | null;
   providerId?: string;
+  brand?: string;
   isDefault?: boolean;
 }> | null = null;
 vi.mock("../../../../lib/api/models.js", () => ({
@@ -359,6 +360,45 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     submitMock.mockReset();
     useUiStore.setState({ modelPickBySession: {} });
   });
+
+  it.each([
+    ["groq", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "Groq"],
+    ["custom", "my-finetune", "my-finetune-large", "your custom endpoint"],
+  ])(
+    "a pick on an OpenAI-compatible default key (%s) rides the next send, naming its provider",
+    async (preset, first, picked, served) => {
+      const { useUiStore } = await import("../../../../stores/uiStore.js");
+      submitMock.mockResolvedValue({
+        ok: true,
+        data: { text: "ok", toolCallsMade: 0, pendingApprovals: [], stopReason: null, missionStatus: null, treatedAsInitialGoal: false },
+      });
+      models = [
+        { modelId: first, reasoning: null, providerId: "openai-compatible", brand: preset },
+        { modelId: picked, reasoning: null, providerId: "openai-compatible", brand: preset, isDefault: false },
+      ];
+      const { container } = mountDocked();
+      const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
+      expect(chip.getAttribute("aria-label")).toBe(`Model: ${first} on ${served}. Opens the model menu.`);
+      fireEvent.click(chip);
+      fireEvent.click(container.querySelector(`[data-vex-model-option="${picked}"]`) as HTMLElement);
+      expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
+        provider: "openai-compatible",
+        modelId: picked,
+      });
+
+      const field = container.querySelector("textarea") as HTMLTextAreaElement;
+      fireEvent.change(field, { target: { value: "hello" } });
+      fireEvent.submit(field.closest("form") as HTMLFormElement);
+      await vi.waitFor(() => expect(submitMock).toHaveBeenCalled());
+      expect(submitMock.mock.calls[0]?.[0]).toMatchObject({
+        sessionId: SESSION,
+        message: "hello",
+        model: { provider: "openai-compatible", modelId: picked },
+      });
+      submitMock.mockReset();
+      useUiStore.setState({ modelPickBySession: {} });
+    },
+  );
 
   it("a mission session's key has no chevron and opens Settings, Models", () => {
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];

@@ -29,7 +29,6 @@ import { inferenceSettingsRoute } from "../../../stores/uiStore/shell-route.js";
 import { useSessionPlan } from "../../../lib/api/sessions.js";
 import { useAvailableModels } from "../../../lib/api/models.js";
 import { Tooltip } from "../../../components/ui/tooltip.js";
-import { PROVIDER_DISPLAY_NAME } from "../../../components/common/ProviderMark.js";
 import { providerNameSchema, type ProviderName } from "@shared/schemas/provider.js";
 import { modelDisplayName } from "./model-display-name.js";
 import {
@@ -39,6 +38,7 @@ import {
   type ComposerModelMenuProps,
 } from "./ComposerModelMenu.js";
 import { ComposerModelGlyph, MODEL_CELL_KEY_CLASS } from "./ComposerModelGlyph.js";
+import { servedByName } from "./served-by.js";
 
 // Lazy: the plan modal pulls the markdown pipeline - a heavy graph the
 // composer must not pay for until the review actually opens.
@@ -61,6 +61,7 @@ export { modelDisplayName };
 function useModelEntry(modelId: string): {
   readonly name: string;
   readonly provider: ProviderName | null;
+  readonly servedName: string | null;
 } {
   const models = useAvailableModels();
   const entry =
@@ -75,6 +76,7 @@ function useModelEntry(modelId: string): {
   return {
     name: modelDisplayName(name),
     provider: provider.success ? provider.data : null,
+    servedName: servedByName(entry),
   };
 }
 
@@ -91,11 +93,11 @@ function ModelSettingsKey({
   readonly face: "chip" | "cell";
 }): JSX.Element {
   const setShellRoute = useUiStore((s) => s.setShellRoute);
-  const { provider } = useModelEntry(modelId);
+  const { provider, servedName } = useModelEntry(modelId);
   // The mark shows WHO serves the model (Vex Inference or OpenRouter); the
   // accessible name and the tooltip say it in words. An unknown provider
   // draws the line model glyph and claims nothing.
-  const served = provider === null ? "" : ` on ${PROVIDER_DISPLAY_NAME[provider]}`;
+  const served = servedName === null ? "" : ` on ${servedName}`;
   return (
     <Tooltip label={`${modelId}${served} - change it in Settings`} side="top" delayMs={300}>
       <button
