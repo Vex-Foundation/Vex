@@ -146,14 +146,15 @@ describe("profilePanelWidth: Cloud's account width", () => {
     expect(profilePanelWidth(0)).toBe(224);
   });
 
-  it("names no fixed width in the sheet: the width comes from the cell", () => {
+  it("names no fixed width in the sheet: the floor comes from the cell, the rest from the rows", () => {
     const css = readFileSync(
       path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "styles", "global-css", "profile-menu.css"),
       "utf8",
     );
     const at = css.indexOf(".vex-profile-menu--panel.vex-menu {");
     const panel = css.slice(at, css.indexOf("}", at));
-    expect(panel).not.toMatch(/(^|\s)width:/);
+    expect(panel).not.toMatch(/(^|\s)width: \d/);
+    expect(panel).toMatch(/(^|\s)width: max-content;/);
     expect(panel).toMatch(/min-width: 224px;/);
   });
 });
@@ -458,10 +459,11 @@ describe("SidebarProfile foot", () => {
     expect(menu.classList.contains("vex-profile-menu--panel")).toBe(true);
     // jsdom lays nothing out (the list measures 0 high), so the list's top is
     // where its foot lands: 6 above the cell's top edge, 12 in from its left,
-    // as wide as the 248 cell less 24, so it never runs past the column.
+    // at least as wide as the 248 cell less 24 (the sheet lets a row widen
+    // it, as Cloud's w-max does).
     expect(menu.style.top).toBe("822px");
     expect(menu.style.left).toBe("12px");
-    expect(menu.style.width).toBe("224px");
+    expect(menu.style.minWidth).toBe("224px");
     // Every item the menu had stays (the shell suite walks each one).
     for (const entry of ["Personalize", "Memory", "Sessions", "Agent Scan", "How Vex works", "Settings", "Lock Vex"]) {
       expect(screen.getByRole("menuitem", { name: new RegExp(entry) })).not.toBeNull();

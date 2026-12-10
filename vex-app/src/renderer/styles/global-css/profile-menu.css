@@ -25,11 +25,12 @@
  * The menu is the Menu primitive's card (ui-primitives/menu.css); opened
  * upward from the cell it becomes the profile panel, laid out as VEX Cloud's
  * account menu (`account-menu.tsx`; `ui/menu.tsx` `width="account"` and
- * `ACCOUNT_OFFSET`; overlays.css `.vx-mn`): as wide as the cell less 12 on
- * each side and at least 224 (SidebarProfile sets the width from the cell, so
- * it fits the chats column, the Lighter desk's rail foot and a standalone
- * Studio sidebar alike; on the 76 rail it keeps the 224 floor and rises over
- * the page beside it), 12 in from the cell's left edge, its foot 6 above the
+ * `ACCOUNT_OFFSET`; overlays.css `.vx-mn`): at least as wide as the cell
+ * less 12 on each side and 224, and wider only when a row needs it, as
+ * Cloud's w-max (SidebarProfile sets the floor from the cell, so it fits
+ * the chats column, the Lighter desk's rail foot and a standalone Studio
+ * sidebar alike; on the 76 rail it keeps the 224 floor and rises over the
+ * page beside it), 12 in from the cell's left edge, its foot 6 above the
  * cell; the card ground (a menu over the column, section 2.1) inside the 58%
  * edge of a rising menu (all four sides), padding 4 0. Rows are Cloud's
  * rising rows: one line, 44 high, 16 in, an 18 icon column muted (ink on the
@@ -199,10 +200,12 @@ html[data-still] .vex-prof__chev {
   cursor: default;
 }
 
-/* The panel: opened upward from the account cell, as wide as the cell less
- * 12 a side (SidebarProfile sets the width), 12 in from the cell's edge, so
+/* The panel: opened upward from the account cell, at least as wide as the
+ * cell less 12 a side (SidebarProfile sets that floor), as wide as its
+ * widest row past it (Lock Vex with its keycaps, 230), 12 in from the cell's edge, so
  * its rows' 18 icons stand at 29 to 47, over the 34 disc at 24 to 58. */
 .vex-profile-menu--panel.vex-menu {
+  width: max-content;
   min-width: 224px;
   max-width: calc(100vw - 24px);
   padding: 4px 0;

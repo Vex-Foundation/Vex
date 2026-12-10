@@ -24,9 +24,10 @@
  * Sessions, Agent Scan, How Vex works, Settings, Lock Vex, plus a read-only
  * runtime row pinned in the menu footer. Opened upward from the cell, the
  * menu is the profile panel, laid out as VEX Cloud's account menu
- * (`account-menu.tsx`, `MenuContent width="account"`): as wide as the cell
- * less 12 on each side, at least 224, so it always fits the column it rises
- * from; 6 above the cell, so its own four edges show; one-line rows 44 high,
+ * (`account-menu.tsx`, `MenuContent width="account"`): at least as wide as
+ * the cell less 12 on each side and 224, wider only when a row needs it
+ * (Lock Vex's keycaps take it to 230 in a 248 column), so it fits the column
+ * it rises from; 6 above the cell, so its own four edges show; one-line rows 44 high,
  * the label in 13 caps after an 18 icon column that stands over the disc,
  * Lock Vex's chord as the kit's keycaps at the right; groups split by
  * full-width rules; the card ground in the rising edge, never a shadow. On
@@ -169,7 +170,7 @@ function entryIcon(Icon: LineIconComponent): ReactNode {
 /**
  * Profile panel geometry, VEX Cloud's account menu (`ui/menu.tsx`,
  * `ACCOUNT_OFFSET` and `width="account"`): 12 in from the cell's left edge,
- * as wide as the cell less 12 on each side and at least 224, its foot 6 above
+ * at least as wide as the cell less 12 on each side and 224, its foot 6 above
  * the cell's top edge.
  */
 const PANEL_INSET_X = 12;
@@ -178,7 +179,7 @@ const PANEL_RISE = 6;
 /** The Menu primitive's own gap between an upward list and its anchor. */
 const MENU_GAP = 4;
 
-/** The panel's width for a cell `cellWidth` wide: the cell less 12 a side, at least 224. */
+/** The panel's least width for a cell `cellWidth` wide: the cell less 12 a side, at least 224. */
 export function profilePanelWidth(cellWidth: number): number {
   return Math.max(PANEL_MIN_WIDTH, Math.round(cellWidth) - 2 * PANEL_INSET_X);
 }
@@ -459,8 +460,9 @@ export function SidebarProfile({
         listPresentation={{
           state: menuPhase === "closing" && !reducedMotion ? "closing" : "open",
           className: cn("vex-profile-menu", menuSide === "top" && "vex-profile-menu--panel"),
-          // The panel is as wide as the cell less 12 a side (at least 224).
-          style: menuSide === "top" && cellWidth > 0 ? { width: profilePanelWidth(cellWidth) } : undefined,
+          // At least as wide as the cell less 12 a side (and 224), growing
+          // only if a row needs it (Cloud's `min-w-[max(...)]` and `w-max`).
+          style: menuSide === "top" && cellWidth > 0 ? { minWidth: profilePanelWidth(cellWidth) } : undefined,
           onAnimationEnd: (event) => {
             if (event.target !== event.currentTarget || event.animationName !== "vex-profile-menu-exit") return;
             // An interrupted exit must not close a menu the user reopened.
