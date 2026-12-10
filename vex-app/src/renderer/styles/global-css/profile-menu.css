@@ -15,9 +15,12 @@
  * ground, so nothing scrolled under it shows through. Closed to the
  * rail it is the disc alone, centred in its cell.
  *
- * The disc is the transcript's (chat-transcript.css, `.vex-you__disc`): the
- * circle on Cloud's avatar ground (--vx-avatar, #151618), on the chosen
- * rule (#3C3F3E measured), the person glyph in ink.
+ * The disc (`PersonAvatar`) is the transcript's old one: the circle on
+ * Cloud's avatar ground (--vx-avatar, #151618), on the chosen rule (#3C3F3E
+ * measured), the person glyph in ink. Once the member sets a picture
+ * (Settings > Profile, Cloud's PLAN D47) the picture fills the circle,
+ * clipped by SVG, and the rule is drawn again over its edge. Settings >
+ * Profile draws the same disc at 64.
  *
  * The menu is the Menu primitive's card (ui-primitives/menu.css); opened
  * upward from the cell it becomes the profile panel: 316 wide, 12 in from the
