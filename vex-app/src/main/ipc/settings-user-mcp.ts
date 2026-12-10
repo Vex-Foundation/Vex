@@ -147,6 +147,7 @@ async function withDb(
 /**
  * The audit row for a tool the user turned on or off (or let run without
  * asking), after its write committed, named by its server and remote name.
+ * Never rejects, so the handler does not wait for it.
  */
 async function auditToolChange(
   toolId: string,
@@ -253,7 +254,7 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
         withDb(ctx, "setUserMcpToolEnabled", async () => {
           const outcome = await setToolEnabled(toolId, enabled);
           if (!outcome.ok) return refusal(ctx, outcome.reason);
-          await auditToolChange(toolId, enabled ? "enabled" : "disabled");
+          void auditToolChange(toolId, enabled ? "enabled" : "disabled");
           return null;
         }),
     }),
@@ -266,7 +267,7 @@ export function registerUserMcpSettingsHandlers(): Array<() => void> {
         withDb(ctx, "setUserMcpToolAutoRun", async () => {
           const outcome = await setToolAutoRun(toolId, autoRun);
           if (!outcome.ok) return refusal(ctx, outcome.reason);
-          await auditToolChange(toolId, "changed", autoRun ? { from: "ask_first", to: "run_without_asking" } : { from: "run_without_asking", to: "ask_first" });
+          void auditToolChange(toolId, "changed", autoRun ? { from: "ask_first", to: "run_without_asking" } : { from: "run_without_asking", to: "ask_first" });
           return null;
         }),
     }),
