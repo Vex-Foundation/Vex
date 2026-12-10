@@ -55,15 +55,16 @@ vi.mock("../../../../lib/api/runtime.js", () => ({
 }));
 // Reconfigurable: `undefined` is the cold-start case (the REASON control is a
 // quiet placeholder); a resolved model mounts the model chip.
-let models: ReadonlyArray<{
+type ModelRows = ReadonlyArray<{
   modelId: string;
   reasoning: ReasoningCapability | null;
   providerId?: string;
   brand?: string;
   isDefault?: boolean;
-}> | null = null;
+}>;
+let models: ModelRows | null = null;
 /** A chosen source's list (per-chat key), by `key:{id}` or `vex`; the default's is `models`. */
-const sourceModels = new Map<string, NonNullable<typeof models>>();
+const sourceModels = new Map<string, ModelRows>();
 vi.mock("../../../../lib/api/models.js", () => ({
   useAvailableModels: (source: { kind: "vex" } | { kind: "key"; keyId: string } | null = null) => {
     const rows =
