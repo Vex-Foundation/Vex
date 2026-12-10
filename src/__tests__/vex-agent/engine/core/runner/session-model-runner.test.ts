@@ -9,10 +9,16 @@
  *  - a pick made under the OTHER backend runs the default and raises the
  *    `session_model_fallback` notice (never silent);
  *  - a pick the ACTIVE backend no longer lists fails loudly by name, and an
- *    interactive turn that names one appends and writes nothing.
+ *    interactive turn that names one appends and writes nothing;
+ *  - on the user's own OpenAI-compatible key (the real provider, fake key, no
+ *    request sent), a pick runs on the picked model, and a persisted pick the
+ *    preset in effect cannot run (the default key moved) runs the default
+ *    and says so.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadEnvConfig } from "@vex-agent/inference/config.js";
+import { OpenAICompatibleProvider } from "@vex-agent/inference/openai-compatible/provider.js";
 import { fakeLeaseHandle } from "../../../../helpers/lease-guard.js";
 import type { InferenceConfig } from "@vex-agent/inference/types.js";
 import type { InferenceNoticeEvent } from "@vex-agent/inference/inference-notice-bus.js";
@@ -174,7 +180,7 @@ function loopConfig(): InferenceConfig {
   return call[5] as InferenceConfig;
 }
 
-function pick(provider: "openrouter" | "vexcloud", modelId: string) {
+function pick(provider: "openrouter" | "vexcloud" | "openai-compatible", modelId: string) {
   return { provider, modelId, updatedAt: "2026-10-23T10:00:00.000Z" };
 }
 
@@ -324,5 +330,72 @@ describe("the runner entry points run on the session's model", () => {
       logScope: "test",
     });
     expect(loopConfig().model).toBe(PICKED_MODEL);
+  });
+});
+
+describe("on the user's own OpenAI-compatible key", () => {
+  const OWN_DEFAULT = "llama-3.3-70b-versatile";
+  const OWN_PICK = "llama-3.1-8b-instant";
+
+  /** The real provider for a Groq default key: a fake key, and no request is ever sent here. */
+  function groq(): OpenAICompatibleProvider {
+    vi.stubEnv("AGENT_PROVIDER", "openai-compatible");
+    vi.stubEnv("AGENT_PROVIDER_PRESET", "groq");
+    vi.stubEnv("AGENT_MODEL", OWN_DEFAULT);
+    vi.stubEnv("GROQ_API_KEY", "gsk_fake_test_key_0000000000");
+    return new OpenAICompatibleProvider(loadEnvConfig());
+  }
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("an interactive pick is persisted and the turn runs on the picked model", async () => {
+    mockResolveProvider.mockResolvedValue(groq());
+    await processAgentTurn("session-1", "hello", undefined, {
+      model: { provider: "openai-compatible", modelId: OWN_PICK },
+    });
+
+    expect(mockSetModel).toHaveBeenCalledWith("session-1", "openai-compatible", OWN_PICK);
+    expect(loopConfig()).toMatchObject({ provider: "openai-compatible", model: OWN_PICK });
+    expect(notices).toEqual([]);
+  });
+
+  it("a wake continuation runs on the persisted pick", async () => {
+    mockResolveProvider.mockResolvedValue(groq());
+    mockGetModel.mockResolvedValue(pick("openai-compatible", OWN_PICK));
+    await continueAgentSessionUnderLease(
+      "session-1",
+      fakeLeaseHandle({ ownerId: "wake-executor-wake-1", sessionId: "session-1" }),
+    );
+    expect(loopConfig()).toMatchObject({ provider: "openai-compatible", model: OWN_PICK });
+  });
+
+  it("a persisted pick the preset in effect does not know runs the default and says so", async () => {
+    // Picked on an OpenAI key; the default key is Groq's now.
+    mockGetModel.mockResolvedValue(pick("openai-compatible", "gpt-5.2"));
+    const out = await loadSessionInferenceConfig(groq(), "session-1");
+
+    expect(out.model).toBe(OWN_DEFAULT);
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: "session_model_fallback",
+        provider: "openai-compatible",
+        model: OWN_DEFAULT,
+        pickedProvider: "openai-compatible",
+        pickedModel: "gpt-5.2",
+      }),
+    ]);
+  });
+
+  it("a turn's own pick the preset in effect does not know is refused, never substituted", async () => {
+    mockResolveProvider.mockResolvedValue(groq());
+    await expect(
+      processAgentTurn("session-1", "hello", undefined, {
+        model: { provider: "openai-compatible", modelId: "gpt-5.2" },
+      }),
+    ).rejects.toMatchObject({ reason: "backend_changed", modelId: "gpt-5.2" });
+    expect(mockAppendMessage).not.toHaveBeenCalled();
+    expect(mockSetModel).not.toHaveBeenCalled();
   });
 });

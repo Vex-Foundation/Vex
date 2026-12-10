@@ -93,8 +93,10 @@ const noticeModelIdSchema = z
   .regex(/^[A-Za-z0-9][A-Za-z0-9._:/-]*$/);
 
 /**
- * F06: the session's own model was picked under the other inference backend,
- * so the turn ran on the default model. Backend names and model ids only.
+ * F06: the session's own model was picked under another inference backend,
+ * or on the user's own key before the default key moved to a provider that
+ * does not run it, so the turn ran on the default model. Backend names and
+ * model ids only.
  */
 const sessionModelFallbackNoticeSchema = z
   .object({
@@ -102,9 +104,9 @@ const sessionModelFallbackNoticeSchema = z
     kind: z.literal("session_model_fallback"),
     sessionId: z.string().min(1).max(128),
     missionRunId: z.null(),
-    provider: z.enum(["openrouter", "vexcloud"]),
+    provider: z.enum(["openrouter", "vexcloud", "openai-compatible"]),
     model: noticeModelIdSchema,
-    pickedProvider: z.enum(["openrouter", "vexcloud"]),
+    pickedProvider: z.enum(["openrouter", "vexcloud", "openai-compatible"]),
     pickedModel: noticeModelIdSchema,
     occurredAt: z.string().datetime({ offset: true }),
   })

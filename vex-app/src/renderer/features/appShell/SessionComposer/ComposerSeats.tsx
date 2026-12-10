@@ -4,7 +4,7 @@
  * desk keeps in its strip ("{model} HIGH"), and the legacy-plan chip.
  *
  * THE MODEL CELL is the model choice. In the box it holds the edged model
- * key: the provider's mark, the model id in mono and the chevron; the
+ * key: the model maker's mark, the id in mono and the chevron; the
  * picker's panel holds the levels (`ComposerModelMenu`). In a resolved agent
  * session the panel picks the session's model; on the welcome it lists them
  * and sets the level; in a mission session the key opens Settings, Models,
@@ -29,8 +29,6 @@ import { inferenceSettingsRoute } from "../../../stores/uiStore/shell-route.js";
 import { useSessionPlan } from "../../../lib/api/sessions.js";
 import { useAvailableModels } from "../../../lib/api/models.js";
 import { Tooltip } from "../../../components/ui/tooltip.js";
-import { PROVIDER_DISPLAY_NAME } from "../../../components/common/ProviderMark.js";
-import { providerNameSchema, type ProviderName } from "@shared/schemas/provider.js";
 import { modelDisplayName } from "./model-display-name.js";
 import {
   ComposerModelMenu,
@@ -38,7 +36,8 @@ import {
   ModelChipFace,
   type ComposerModelMenuProps,
 } from "./ComposerModelMenu.js";
-import { ComposerModelGlyph, MODEL_CELL_KEY_CLASS } from "./ComposerModelGlyph.js";
+import { MODEL_CELL_KEY_CLASS, ModelMakerGlyph } from "./ComposerModelGlyph.js";
+import { servedByName } from "./served-by.js";
 
 // Lazy: the plan modal pulls the markdown pipeline - a heavy graph the
 // composer must not pay for until the review actually opens.
@@ -54,13 +53,13 @@ export { modelDisplayName };
 
 /**
  * The catalogue's entry for the model: its name (else its id), the routing
- * prefix trimmed, and the provider that serves it (`providerId`, the same
- * `AGENT_PROVIDER` read the env state reports), or null when the catalogue
- * has not resolved or names a provider this build does not know.
+ * prefix trimmed, and who serves it in words (`servedByName`), or null when
+ * the catalogue has not resolved or names a provider this build does not
+ * know.
  */
 function useModelEntry(modelId: string): {
   readonly name: string;
-  readonly provider: ProviderName | null;
+  readonly servedName: string | null;
 } {
   const models = useAvailableModels();
   const entry =
@@ -71,10 +70,9 @@ function useModelEntry(modelId: string): {
     entry !== undefined && typeof entry.displayName === "string" && entry.displayName.length > 0
       ? entry.displayName
       : modelId;
-  const provider = providerNameSchema.safeParse(entry?.providerId);
   return {
     name: modelDisplayName(name),
-    provider: provider.success ? provider.data : null,
+    servedName: servedByName(entry),
   };
 }
 
@@ -91,11 +89,10 @@ function ModelSettingsKey({
   readonly face: "chip" | "cell";
 }): JSX.Element {
   const setShellRoute = useUiStore((s) => s.setShellRoute);
-  const { provider } = useModelEntry(modelId);
-  // The mark shows WHO serves the model (Vex Inference or OpenRouter); the
-  // accessible name and the tooltip say it in words. An unknown provider
-  // draws the line model glyph and claims nothing.
-  const served = provider === null ? "" : ` on ${PROVIDER_DISPLAY_NAME[provider]}`;
+  const { servedName } = useModelEntry(modelId);
+  // The mark is the model maker's; the accessible name and the tooltip say
+  // who serves the model in words. An unknown provider claims nothing.
+  const served = servedName === null ? "" : ` on ${servedName}`;
   return (
     <Tooltip label={`${modelId}${served} - change it in Settings`} side="top" delayMs={300}>
       <button
@@ -105,11 +102,7 @@ function ModelSettingsKey({
         className={face === "cell" ? MODEL_CELL_KEY_CLASS : MODEL_CHIP_CLASS}
         onClick={() => setShellRoute(inferenceSettingsRoute(null))}
       >
-        {face === "cell" ? (
-          <ComposerModelGlyph provider={provider} />
-        ) : (
-          <ModelChipFace modelId={modelId} provider={provider} chevron={false} />
-        )}
+        {face === "cell" ? <ModelMakerGlyph modelId={modelId} /> : <ModelChipFace modelId={modelId} chevron={false} />}
       </button>
     </Tooltip>
   );

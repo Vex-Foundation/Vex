@@ -25,6 +25,7 @@
 
 import type { JSX } from "react";
 import type { InferenceNoticeEvent, OWN_KEY_FALLBACK_REASONS } from "@shared/schemas/inference-notice.js";
+import type { ProviderName } from "@shared/schemas/provider.js";
 import { Button } from "../../components/ui/button.js";
 import { StateWord } from "../../components/ui/state-word.js";
 import { useInferenceNoticeStore } from "../../stores/inferenceNoticeStore.js";
@@ -52,6 +53,11 @@ const OWN_KEY_FALLBACK_WHY: Readonly<Record<OwnKeyFallbackReason, string>> = {
   unreachable: "could not reach its provider",
 };
 
+/** A backend's name inside a sentence: the user's own provider reads lower case. */
+function backendInSentence(provider: ProviderName): string {
+  return provider === "openai-compatible" ? "your own provider" : PROVIDER_DISPLAY_NAME[provider];
+}
+
 function noticeCopy(notice: InferenceNoticeEvent): NoticeCopy {
   if (notice.kind === "own_key_fallback") {
     const toVex = notice.servedProvider === "vexcloud";
@@ -63,25 +69,39 @@ function noticeCopy(notice: InferenceNoticeEvent): NoticeCopy {
         <>
           Your default key {OWN_KEY_FALLBACK_WHY[notice.reason]}, so nothing was charged there. This turn ran on{" "}
           <span className="vex-num">{modelDisplayName(notice.servedModel)}</span> with{" "}
-          {toVex ? "Vex Inference, paid from your VEX balance" : notice.servedProviderName.replace(/^Your /, "your ")}.
-          Check your keys in Settings, Models.
+          {toVex ? "Vex Inference, paid from your VEX balance" : notice.servedProviderName.replace(/^Your /, "your ")}
+          {notice.servedModel === notice.model ? null : (
+            // A backup never runs the default key's model (a pick included): it may not list it.
+            <>
+              , its own model, instead of <span className="vex-num">{modelDisplayName(notice.model)}</span>
+            </>
+          )}
+          . Check your keys in Settings, Models.
         </>
       ),
     };
   }
   if (notice.kind === "session_model_fallback") {
+    const picked = <span className="vex-num">{modelDisplayName(notice.pickedModel)}</span>;
+    const ran = <span className="vex-num">{modelDisplayName(notice.model)}</span>;
     return {
       word: "Ran on your default model",
       marker: "session_model_fallback",
       concerned: true,
-      sentence: (
-        <>
-          This session&apos;s model, <span className="vex-num">{modelDisplayName(notice.pickedModel)}</span>, was
-          picked for {PROVIDER_DISPLAY_NAME[notice.pickedProvider]}, so this turn ran on{" "}
-          <span className="vex-num">{modelDisplayName(notice.model)}</span>, your default for{" "}
-          {PROVIDER_DISPLAY_NAME[notice.provider]}. Pick a model in the composer to change it.
-        </>
-      ),
+      sentence:
+        notice.pickedProvider === notice.provider ? (
+          // Only the user's own key: the default key moved to a provider that does not run the pick.
+          <>
+            This session&apos;s model, {picked}, is not one your default key runs now, so this turn ran on {ran}, that
+            key&apos;s default. Pick a model in the composer to change it.
+          </>
+        ) : (
+          <>
+            This session&apos;s model, {picked}, was picked for {backendInSentence(notice.pickedProvider)}, so this
+            turn ran on {ran}, your default for {backendInSentence(notice.provider)}. Pick a model in the composer to
+            change it.
+          </>
+        ),
     };
   }
   if (notice.kind === "vex_inference_balance_low") {

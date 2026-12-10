@@ -16,6 +16,7 @@
 import { useCallback } from "react";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
 import type { ModelOptionDto, SessionModelPick } from "@shared/schemas/models.js";
+import { providerNameSchema } from "@shared/schemas/provider.js";
 import { useSessionModel } from "../../lib/api/sessions.js";
 import { useAvailableModels } from "../../lib/api/models.js";
 import { defaultModelOption, findModelOption } from "../../lib/model-options.js";
@@ -70,17 +71,15 @@ export function useComposerModel(
         clearSessionModelPick(sessionId);
         return;
       }
-      const parsed = parseBackend(next.providerId);
-      if (parsed === null) return;
-      setSessionModelPick(sessionId, { provider: parsed, modelId: next.modelId });
+      // Every backend the list can name is pickable (OpenRouter, Vex
+      // Inference, the user's own OpenAI-compatible key); main checks the
+      // pick against that backend's own list before the engine sees it.
+      const parsed = providerNameSchema.safeParse(next.providerId);
+      if (!parsed.success) return;
+      setSessionModelPick(sessionId, { provider: parsed.data, modelId: next.modelId });
     },
     [sessionId, sessionModelId, defaultOption, setSessionModelPick, clearSessionModelPick],
   );
 
   return { modelId, option, defaultOption, options, pendingPick, canPick, pick };
-}
-
-/** A row's backend as a pick names it; anything else is not pickable. */
-function parseBackend(providerId: string): SessionModelPick["provider"] | null {
-  return providerId === "openrouter" || providerId === "vexcloud" ? providerId : null;
 }

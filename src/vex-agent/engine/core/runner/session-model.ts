@@ -16,6 +16,11 @@
  *    global act that should not break every older session, so the turn runs
  *    on the default model and a `session_model_fallback` notice says so on
  *    the session's turn. Never silent.
+ *    On the user's own (OpenAI-compatible) key the same holds when the
+ *    default key moved to another provider: a persisted pick its preset does
+ *    not know (window and tools, the rule the pick check applies) runs the
+ *    default with the notice, so an id is never sent to a provider that may
+ *    not list it.
  *  - DELISTED. The active backend's own catalogue no longer lists the pick.
  *    The turn fails with {@link SessionModelUnavailableError} naming the
  *    model, exactly as a delisted `AGENT_MODEL` stops today (`loadConfig`
@@ -34,8 +39,12 @@ import * as sessionModelRepo from "@vex-agent/db/repos/session-model.js";
 import { emitSessionModelFallbackNotice } from "@vex-agent/inference/inference-notice-bus.js";
 import logger from "@utils/logger.js";
 
-/** All this module needs of a provider: which backend it is, and its configs. */
-export type SessionModelProvider = Pick<InferenceProvider, "id" | "loadConfig">;
+/**
+ * All this module needs of a provider: which backend it is, its configs, and
+ * (the user's own OpenAI-compatible key) what it knows of a model.
+ */
+export type SessionModelProvider = Pick<InferenceProvider, "id" | "loadConfig"> &
+  Partial<Pick<InferenceProvider, "describeModel">>;
 
 /** A model pick: the backend it was made under and the catalogue id. */
 export interface SessionModelChoice {
@@ -108,6 +117,22 @@ async function loadDefaultConfig(provider: SessionModelProvider): Promise<Infere
   return config;
 }
 
+/** The engine id of the user's own (OpenAI-compatible) provider. */
+const OWN_PROVIDER_ID = "openai-compatible";
+
+/**
+ * Whether the user's own provider may run `modelId` for a session: its
+ * default always; any other model only when the active preset's table knows
+ * its window and that it calls tools. Another backend answers `true`: its
+ * catalogue is asked by `loadConfig`.
+ */
+async function ownProviderRuns(provider: SessionModelProvider, modelId: string): Promise<boolean> {
+  if (provider.id !== OWN_PROVIDER_ID) return true;
+  if (modelId === (await loadDefaultConfig(provider)).model) return true;
+  const info = await provider.describeModel?.(modelId);
+  return info != null && info.contextWindow !== null && info.supportsTools === true;
+}
+
 /**
  * The config a session turn runs with. `override` is the turn's own pick
  * (an interactive chat turn); without one the session's persisted pick
@@ -132,7 +157,15 @@ export async function loadSessionInferenceConfig(
   const pick = override ?? (await readPersistedPick(sessionId, deps));
   if (pick === null) return loadDefaultConfig(provider);
 
-  if (pick.provider !== provider.id) {
+  // On the user's own key, a pick the active preset cannot run means the
+  // default key moved to another provider since the pick was made.
+  const keyMoved = pick.provider === provider.id && !(await ownProviderRuns(provider, pick.modelId));
+  if (keyMoved && override !== undefined) {
+    // The host checked this pick a moment ago: refuse it, never substitute.
+    throw new SessionModelUnavailableError(pick.modelId, provider.id, "backend_changed");
+  }
+
+  if (pick.provider !== provider.id || keyMoved) {
     const fallback = await loadDefaultConfig(provider);
     if (deps.quiet === true) return fallback;
     logger.info("engine.session_model.backend_fallback", {

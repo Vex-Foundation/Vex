@@ -3,12 +3,14 @@
  * 429 name the preset in effect, from REAL transport errors (a local HTTP
  * server answering the status), and never carry the key, the address or the
  * vendor's text. A session pick on this provider runs only for the
- * configured model or a model whose window the bundled table knows.
+ * configured model, or a model whose window the bundled table knows and the
+ * endpoint's own list names.
  */
 
 import { createServer, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import type { CheckModelPickDeps } from "../chat/model-pick.js";
 
 vi.mock("../../logger/index.js", () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
@@ -87,26 +89,102 @@ describe("chat errors on the user's own provider", () => {
 
 describe("a session pick on the user's own provider", () => {
   const signal = new AbortController().signal;
+  /** The endpoint's `/models`, faked: no test reaches a real endpoint. */
+  const listing = (...ids: string[]): CheckModelPickDeps => ({
+    loadEndpointCatalogue: async () => ({
+      models: ids.map((modelId) => ({
+        modelId,
+        contextLength: 131_072,
+        maxOutputTokens: null,
+        pricingInputPerMillion: null,
+        pricingOutputPerMillion: null,
+        toolSupport: "supported" as const,
+      })),
+      source: "endpoint" as const,
+      priceTableDate: "2026-01-01",
+    }),
+  });
 
-  it("runs the configured model and any model whose window and tools the table knows", async () => {
+  function onGroq(model: string): void {
     process.env.AGENT_PROVIDER = "openai-compatible";
     process.env.AGENT_PROVIDER_PRESET = "groq";
-    process.env.AGENT_MODEL = "my-finetune";
+    process.env.AGENT_MODEL = model;
+  }
+
+  it("runs the configured model without reading the endpoint's list", async () => {
+    onGroq("my-finetune");
+    const unread: CheckModelPickDeps = {
+      loadEndpointCatalogue: () => Promise.reject(new Error("must not be read")),
+    };
     await expect(
-      checkModelPick({ provider: "openai-compatible", modelId: "my-finetune" }, "c", signal),
-    ).resolves.toBeNull();
-    await expect(
-      checkModelPick({ provider: "openai-compatible", modelId: "llama-3.1-8b-instant" }, "c", signal),
+      checkModelPick({ provider: "openai-compatible", modelId: "my-finetune" }, "c", signal, unread),
     ).resolves.toBeNull();
   });
 
-  it("refuses an unknown model and a pick made for another backend, naming the preset", async () => {
-    process.env.AGENT_PROVIDER = "openai-compatible";
-    process.env.AGENT_PROVIDER_PRESET = "groq";
-    process.env.AGENT_MODEL = "llama-3.3-70b-versatile";
-    const unknown = await checkModelPick({ provider: "openai-compatible", modelId: "brand-new" }, "c", signal);
+  it("accepts a model the endpoint lists and the table knows", async () => {
+    onGroq("llama-3.3-70b-versatile");
+    await expect(
+      checkModelPick(
+        { provider: "openai-compatible", modelId: "llama-3.1-8b-instant" },
+        "c",
+        signal,
+        listing("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+      ),
+    ).resolves.toBeNull();
+  });
+
+  it("refuses a known model the endpoint does not list, naming the preset", async () => {
+    onGroq("llama-3.3-70b-versatile");
+    const refused = await checkModelPick(
+      { provider: "openai-compatible", modelId: "llama-3.1-8b-instant" },
+      "c",
+      signal,
+      listing("llama-3.3-70b-versatile"),
+    );
+    expect(refused?.code).toBe("validation.invalid_input");
+    expect(refused?.message).toBe("Groq does not offer llama-3.1-8b-instant. Pick another model, then send.");
+  });
+
+  it("answers an unreadable endpoint list as retryable, never as a pass", async () => {
+    onGroq("llama-3.3-70b-versatile");
+    const refused = await checkModelPick(
+      { provider: "openai-compatible", modelId: "llama-3.1-8b-instant" },
+      "c",
+      signal,
+      { loadEndpointCatalogue: () => Promise.reject(new Error("down")) },
+    );
+    expect(refused?.code).toBe("provider.unavailable");
+    expect(refused?.retryable).toBe(true);
+  });
+
+  it("refuses an unknown model before reading the list", async () => {
+    onGroq("llama-3.3-70b-versatile");
+    const unknown = await checkModelPick(
+      { provider: "openai-compatible", modelId: "brand-new" },
+      "c",
+      signal,
+      listing("brand-new"),
+    );
     expect(unknown?.message).toContain("context window of brand-new on Groq");
+  });
+
+  it("refuses a stale pick made for another backend, either way", async () => {
+    onGroq("llama-3.3-70b-versatile");
     const other = await checkModelPick({ provider: "openrouter", modelId: "openai/gpt-5" }, "c", signal);
-    expect(other?.message).toContain("Vex now runs on Groq");
+    expect(other?.message).toBe(
+      "openai/gpt-5 was picked for OpenRouter, but Vex now runs on Groq. Pick a model again, then send.",
+    );
+    process.env.AGENT_PROVIDER = "openrouter";
+    delete process.env.AGENT_PROVIDER_PRESET;
+    process.env.AGENT_MODEL = "openai/gpt-5";
+    const back = await checkModelPick(
+      { provider: "openai-compatible", modelId: "llama-3.1-8b-instant" },
+      "c",
+      signal,
+      listing("llama-3.1-8b-instant"),
+    );
+    expect(back?.message).toBe(
+      "llama-3.1-8b-instant was picked for your own provider, but Vex now runs on OpenRouter. Pick a model again, then send.",
+    );
   });
 });

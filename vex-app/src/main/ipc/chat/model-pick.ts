@@ -7,6 +7,11 @@
  * menu after a backend switch, or a hand-built IPC call, is refused here
  * with copy that names the model, before the engine writes anything.
  *
+ * On the user's own (OpenAI-compatible) provider the default model always
+ * runs; any other pick must be one the picker could offer: the table knows
+ * its window and tools AND the endpoint's own model list names it, so no id
+ * reaches an endpoint that does not list it.
+ *
  * NO NEW `VexErrorCode` (same rule as `engine-failure-copy.ts`): a refused
  * pick is `validation.invalid_input` with an actionable message; an
  * unreadable catalogue is the retryable `provider.unavailable`.
@@ -14,11 +19,14 @@
 
 import type { VexError } from "@shared/ipc/result.js";
 import type { SessionModelPick } from "@shared/schemas/models.js";
+import type { ProviderListOpenAICompatibleModelsResult } from "@shared/schemas/provider.js";
 import { log } from "../../logger/index.js";
 import {
   activeInferenceProviderMode,
+  activeOpenAICompatibleEndpoint,
   activeOpenAICompatiblePreset,
   activeProviderDisplayName,
+  type ActiveOpenAICompatibleEndpoint,
 } from "../../vex-cloud/active-mode.js";
 
 const BACKEND_NAME: Readonly<Record<SessionModelPick["provider"], string>> = {
@@ -55,11 +63,78 @@ function refusedPick(correlationId: string, message: string): VexError {
   };
 }
 
+function catalogueUnavailable(correlationId: string, backendName: string): VexError {
+  log.warn(`[ipc:vex:chat:submit] model catalogue unavailable correlationId=${correlationId}`);
+  return {
+    code: "provider.unavailable",
+    domain: "chat",
+    message: `Couldn't check the ${backendName} model list. Try again shortly.`,
+    retryable: true,
+    userActionable: true,
+    redacted: true,
+    correlationId,
+  };
+}
+
+/** Reads the endpoint's model list; injected in tests, so no test reaches a real endpoint. */
+export type EndpointCatalogueLoader = (
+  endpoint: ActiveOpenAICompatibleEndpoint,
+  signal: AbortSignal,
+) => Promise<ProviderListOpenAICompatibleModelsResult>;
+
+export interface CheckModelPickDeps {
+  readonly loadEndpointCatalogue?: EndpointCatalogueLoader;
+}
+
+async function defaultEndpointCatalogue(
+  endpoint: ActiveOpenAICompatibleEndpoint,
+  signal: AbortSignal,
+): Promise<ProviderListOpenAICompatibleModelsResult> {
+  const { loadOpenAICompatibleModelCatalog } = await import("../../onboarding/openai-compatible-model-catalog.js");
+  return loadOpenAICompatibleModelCatalog({ ...endpoint, signal });
+}
+
+/**
+ * A pick on the user's own provider: the default model runs; any other model
+ * only when the table knows it (else the window copy) AND the endpoint lists
+ * it, by the same rule the picker's list applies.
+ */
+async function checkOpenAICompatiblePick(
+  pick: SessionModelPick,
+  correlationId: string,
+  signal: AbortSignal,
+  backendName: string,
+  deps: CheckModelPickDeps,
+): Promise<VexError | null> {
+  if (pick.modelId === process.env.AGENT_MODEL?.trim()) return null;
+  if (!(await isRunnableOpenAICompatibleModel(pick.modelId))) {
+    return refusedPick(
+      correlationId,
+      `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Models (where you can enter its window), then send.`,
+    );
+  }
+  const endpoint = activeOpenAICompatibleEndpoint();
+  if (endpoint === null) return catalogueUnavailable(correlationId, backendName);
+  try {
+    const { isPickableEndpointRow } = await import("../../onboarding/openai-compatible-model-catalog.js");
+    const catalog = await (deps.loadEndpointCatalogue ?? defaultEndpointCatalogue)(endpoint, signal);
+    if (catalog.models.some((row) => row.modelId === pick.modelId && isPickableEndpointRow(row))) return null;
+  } catch (cause) {
+    if (cause instanceof Error && cause.name === "AbortError") throw cause;
+    return catalogueUnavailable(correlationId, backendName);
+  }
+  return refusedPick(
+    correlationId,
+    `${backendName} does not offer ${pick.modelId}. Pick another model, then send.`,
+  );
+}
+
 /** `null` when the pick may run; otherwise the error to return. */
 export async function checkModelPick(
   pick: SessionModelPick,
   correlationId: string,
   signal: AbortSignal,
+  deps: CheckModelPickDeps = {},
 ): Promise<VexError | null> {
   const backend = activeInferenceProviderMode();
   const backendName = activeProviderDisplayName();
@@ -70,11 +145,7 @@ export async function checkModelPick(
     );
   }
   if (backend === "openai-compatible") {
-    if (await isRunnableOpenAICompatibleModel(pick.modelId)) return null;
-    return refusedPick(
-      correlationId,
-      `Vex does not know the context window of ${pick.modelId} on ${backendName}. Make it the default model in Settings > Models (where you can enter its window), then send.`,
-    );
+    return checkOpenAICompatiblePick(pick, correlationId, signal, backendName, deps);
   }
   try {
     const { loadProviderModelCatalog } = await import("../../onboarding/provider-model-catalog.js");
@@ -82,16 +153,7 @@ export async function checkModelPick(
     if (catalog.models.some((row) => row.modelId === pick.modelId)) return null;
   } catch (cause) {
     if (cause instanceof Error && cause.name === "AbortError") throw cause;
-    log.warn(`[ipc:vex:chat:submit] model catalogue unavailable correlationId=${correlationId}`);
-    return {
-      code: "provider.unavailable",
-      domain: "chat",
-      message: `Couldn't check the ${backendName} model list. Try again shortly.`,
-      retryable: true,
-      userActionable: true,
-      redacted: true,
-      correlationId,
-    };
+    return catalogueUnavailable(correlationId, backendName);
   }
   return refusedPick(
     correlationId,

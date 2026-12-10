@@ -140,12 +140,13 @@ function panel(container: HTMLElement): HTMLElement | null {
 }
 
 describe("ComposerModelMenu", () => {
-  it("the key is an edged cell: the mark, the id in mono and the chevron, named with the level", () => {
+  it("the key is an edged cell: the maker's mark, the short id in mono and the chevron, named with the full id and the level", () => {
     const { container } = mount();
     const button = key(container);
     expect(button.className).toContain("vex-mpk-key");
-    expect(button.querySelector("[data-vex-provider-mark='openrouter']")).not.toBeNull();
-    expect(button.querySelector("[data-vex-model-id]")?.textContent).toBe("openai/gpt-6-luna");
+    // The maker's mark (the brand marks render nothing here); never the serving provider's.
+    expect(button.querySelector("[data-vex-provider-mark]")).toBeNull();
+    expect(button.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6-luna");
     expect(button.querySelector(".vex-mpk-key__chev")).not.toBeNull();
     expect(button.getAttribute("aria-label")).toBe(
       "Model: openai/gpt-6-luna on OpenRouter. Reasoning: Medium. Opens the model menu.",
@@ -159,6 +160,7 @@ describe("ComposerModelMenu", () => {
     const button = key(container);
     expect(button.className).toContain("vex-composer-model");
     expect(button.querySelector("[data-vex-model-id]")).toBeNull();
+    expect(button.querySelector("[data-vex-provider-mark]")).toBeNull();
   });
 
   it("rises into the composer's slot when it has one, framed on all four sides", () => {

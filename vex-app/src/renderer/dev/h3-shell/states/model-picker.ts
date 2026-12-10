@@ -10,7 +10,13 @@
  *   - `picker-keys`: the panel on the default own key (OpenRouter), with an
  *     OpenAI key standing in when it fails (Fallback's Vex Inference row
  *     follows it, under the fold of the list), and a Groq key whose check
- *     failed left out.
+ *     failed left out;
+ *   - `picker-own-provider`: the panel on a default own key from an
+ *     OpenAI-compatible provider (Groq), its endpoint's models listed and
+ *     pickable, the key named "on Groq".
+ *
+ * Every row shows its model's default level in REASONING, as Cloud's does;
+ * a model without levels (Claude Haiku, Grok here) shows none.
  *
  * Fake data only: key tails, never a key.
  */
@@ -53,8 +59,25 @@ function row(
   };
 }
 
+function capability(
+  supportedEfforts: ReasoningCapability["supportedEfforts"],
+  defaultEffort: ReasoningEffort,
+): ReasoningCapability {
+  return { supportedEfforts, defaultEffort, defaultEnabled: true, mandatory: true };
+}
+
+/** Each model's own levels, as the catalogue's capability map gives them. */
+const CATALOGUE_LEVELS: Readonly<Record<string, ReasoningCapability>> = {
+  "deepseek/deepseek-v4-flash": capability(["none", "high"], "high"),
+  "anthropic/claude-sonnet-5": capability(["low", "medium", "high"], "medium"),
+  "openai/gpt-5.2": capability(["minimal", "low", "medium", "high", "xhigh"], "medium"),
+  "openai/gpt-5.2-mini": capability(["low", "medium", "high"], "low"),
+  "google/gemini-3-pro": capability(["low", "high"], "high"),
+};
+
 function catalogue(providerId: string, levelsOn: string, short: boolean): ModelsListAvailableResult {
-  const levels = (modelId: string): ReasoningCapability | null => (modelId === levelsOn ? LEVELS : null);
+  const levels = (modelId: string): ReasoningCapability | null =>
+    modelId === levelsOn ? LEVELS : (CATALOGUE_LEVELS[modelId] ?? null);
   const models = [
     row(providerId, "deepseek/deepseek-v4-flash", "0.3", "1.2", {
       isDefault: true,
@@ -115,15 +138,55 @@ const OWN_KEYS: OwnKeysState = {
   fallback: { on: true, model: "deepseek/deepseek-v4-flash", blocked: null },
 };
 
+/** A Groq default key: the endpoint's ids carry no maker prefix but the one Groq gives. */
+const GROQ_CATALOGUE: ModelsListAvailableResult = {
+  source: "catalog",
+  models: [
+    row("openai-compatible", "llama-3.3-70b-versatile", "0.59", "0.79", {
+      brand: "groq",
+      isDefault: true,
+      contextLength: 131_072,
+    }),
+    row("openai-compatible", "llama-3.1-8b-instant", "0.05", "0.08", { brand: "groq", contextLength: 131_072 }),
+    row("openai-compatible", "openai/gpt-oss-120b", "0.15", "0.6", {
+      brand: "groq",
+      contextLength: 131_072,
+      reasoning: capability(["low", "medium", "high"], "medium"),
+    }),
+    row("openai-compatible", "qwen/qwen3-32b", "0.29", "0.59", { brand: "groq", contextLength: 131_072 }),
+  ],
+  fetchedAt: isoAt(-5 * MINUTE),
+};
+
+const GROQ_KEYS: OwnKeysState = {
+  keys: [
+    {
+      id: "k_fixture_4",
+      provider: "groq",
+      model: "llama-3.3-70b-versatile",
+      keyTail: "M7Q2",
+      host: null,
+      status: "verified",
+      failureCode: null,
+      checkedAt: NOW,
+      isDefault: true,
+    },
+  ],
+  defaultId: "k_fixture_4",
+  active: "own",
+  fallback: { on: false, model: null, blocked: null },
+};
+
 interface PickerSetup {
-  readonly providerId: "vexcloud" | "openrouter";
+  readonly providerId: "vexcloud" | "openrouter" | "openai-compatible";
   /** The session's model: the one the key names and the panel checks. */
   readonly modelId: string;
   readonly effort?: ReasoningEffort;
 }
 
 function pickerAnswers({ providerId, modelId }: PickerSetup): BridgeAnswers {
-  const models = catalogue(providerId, modelId, providerId === "openrouter");
+  const own = providerId === "openai-compatible";
+  const models = own ? GROQ_CATALOGUE : catalogue(providerId, modelId, providerId === "openrouter");
   const session = models.models.find((model) => model.modelId === modelId);
   return mergeAnswers(
     baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
@@ -132,13 +195,20 @@ function pickerAnswers({ providerId, modelId }: PickerSetup): BridgeAnswers {
     {
       models: {
         listAvailable: () => ok(models),
-        ownKeysList: () => ok(providerId === "vexcloud" ? { ...OWN_KEYS, active: "vex" as const } : OWN_KEYS),
+        ownKeysList: () =>
+          ok(own ? GROQ_KEYS : providerId === "vexcloud" ? { ...OWN_KEYS, active: "vex" as const } : OWN_KEYS),
       },
       onboarding: {
         getEnvState: () =>
           ok({
             ...ENV,
-            provider: { configured: true, name: providerId, modelLabel: modelId, endpointTag: null },
+            provider: {
+              configured: true,
+              name: providerId,
+              modelLabel: modelId,
+              endpointTag: null,
+              ...(own ? { preset: "groq" as const } : {}),
+            },
           }),
       },
       sessions: {
@@ -216,6 +286,15 @@ export const pickerKeys: HarnessState = {
   id: "picker-keys",
   title: "Model picker: own keys, the default first and what stands in for it",
   answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5" }),
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+export const pickerOwnProvider: HarnessState = {
+  id: "picker-own-provider",
+  title: "Model picker: a Groq default key, its endpoint's models pickable",
+  answers: () => pickerAnswers({ providerId: "openai-compatible", modelId: "llama-3.1-8b-instant" }),
   ui: UI,
   ready: READY,
   afterMount: openPicker(),
