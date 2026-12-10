@@ -3,13 +3,14 @@
  * two-day chat with a catalogue of several makers:
  *
  *   - `picker-closed`: the edged key, the model id in mono and the chevron;
- *   - `picker-open`: the panel on Vex Inference, the session's model one
- *     with no levels, so the foot holds PRICES AND LEVELS;
+ *   - `picker-open`: the panel on Vex Inference, the session's model
+ *     checked, its levels with the default chosen and PRICES AND LEVELS;
  *   - `picker-levels`: the panel on a model that offers LOW to MAX, XHIGH
  *     chosen, its default HIGH tagged;
  *   - `picker-keys`: the panel on the default own key (OpenRouter), with an
- *     OpenAI key and Vex Inference standing in when it fails, and a Groq
- *     key whose check failed left out.
+ *     OpenAI key standing in when it fails (Fallback's Vex Inference row
+ *     follows it, under the fold of the list), and a Groq key whose check
+ *     failed left out.
  *
  * Fake data only: key tails, never a key.
  */
@@ -195,7 +196,7 @@ export const pickerClosed: HarnessState = {
 
 export const pickerOpen: HarnessState = {
   id: "picker-open",
-  title: "Model picker: open on Vex Inference, a model with no levels",
+  title: "Model picker: open on Vex Inference, the session's model checked",
   answers: () => pickerAnswers({ providerId: "vexcloud", modelId: "anthropic/claude-sonnet-5" }),
   ui: UI,
   ready: READY,

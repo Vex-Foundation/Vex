@@ -80,11 +80,17 @@
 /* ---- the panel's seat: a slot on the composer's top edge ---- */
 .vex-mpk-slot {
   position: absolute;
-  right: -1px;
+  right: 0;
   bottom: 100%;
-  left: -1px;
+  left: 0;
   z-index: 30;
   height: 0;
+}
+/* The box's 1px frame lies outside its padding box: the slot sits on its outer edge. */
+.vex-composer-box > .vex-mpk-slot {
+  right: -1px;
+  bottom: calc(100% + 1px);
+  left: -1px;
 }
 .vex-mpk {
   display: flex;
