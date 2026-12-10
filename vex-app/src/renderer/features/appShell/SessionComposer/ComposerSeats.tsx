@@ -76,7 +76,7 @@ function useModelEntry(modelId: string): {
 /**
  * The display-only model key, in the model cell where the model cannot be
  * picked here (the welcome stage, a mission session): the glyph, and a press
- * opens Settings, Inference.
+ * opens Settings, Models.
  */
 function ModelSettingsKey({ modelId }: { readonly modelId: string }): JSX.Element {
   const setShellRoute = useUiStore((s) => s.setShellRoute);

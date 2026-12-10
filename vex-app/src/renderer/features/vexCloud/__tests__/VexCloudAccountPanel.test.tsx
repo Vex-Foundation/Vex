@@ -1,6 +1,6 @@
 /**
  * The Vex Cloud account panel (the provider step's Vex Inference choice, in
- * onboarding and in Settings, Inference), against a mocked `window.vex.vexCloud` bridge
+ * onboarding and in Settings, Models), against a mocked `window.vex.vexCloud` bridge
  * only. The user-facing name is "Vex Inference"; the panel's own copy never
  * says "Vex Cloud".
  *

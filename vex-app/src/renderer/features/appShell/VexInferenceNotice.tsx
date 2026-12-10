@@ -1,6 +1,6 @@
 /**
  * The welcome's Vex Inference notice: "AI is now paid in VEX", under the
- * greeting, with "Use Vex Inference" (opens Settings, Inference, on the Vex
+ * greeting, with "Use Vex Inference" (opens Settings, Models, on the Vex
  * Inference choice)
  * and "Not now" (dismisses it for good).
  *

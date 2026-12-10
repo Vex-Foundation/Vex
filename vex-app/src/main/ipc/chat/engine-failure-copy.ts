@@ -333,7 +333,7 @@ function ownProviderError(
       return {
         ...base,
         code: "provider.invalid_api_key",
-        message: `${providerName} rejected the API key. Check the key in your ${providerName} account, then update it in Settings > Inference.`,
+        message: `${providerName} rejected the API key. Check the key in your ${providerName} account, then update it in Settings > Models.`,
         retryable: false,
       };
     case "insufficient-funds":

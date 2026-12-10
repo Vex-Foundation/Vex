@@ -309,7 +309,7 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     );
   });
 
-  it("in an agent session the model key opens the model menu; its footer opens Settings, Inference", async () => {
+  it("in an agent session the model key opens the model menu; its footer opens Settings, Models", async () => {
     const { useUiStore } = await import("../../../../stores/uiStore.js");
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];
     const { container } = mountDocked();

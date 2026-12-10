@@ -4,7 +4,7 @@
  * The model is part of the contract: every model call of the run uses it, it
  * is frozen when the run starts, and changing it requires accepting the
  * contract again (the engine clears acceptance on a write). Unset means the
- * default model (Settings, Inference) at the moment the run starts. This card
+ * default model (Settings, Models) at the moment the run starts. This card
  * is the ONLY place it is set: the agent cannot choose the model of a run.
  *
  * The renderer only picks and sends. Main checks the model against the active
