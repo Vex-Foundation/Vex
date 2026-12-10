@@ -25,6 +25,7 @@ import { WalletRemovalSection } from "../../../wallets/WalletRemovalSection.js";
 import { ExportPrivateKeyModal } from "../../../wallets/ExportPrivateKeyModal.js";
 import { Button } from "../../../../components/ui/button.js";
 import { LighterSection } from "./LighterSection.js";
+import { ModelsSection } from "../../../models/ModelsSection.js";
 import { LocalRuntimeSection } from "./LocalRuntimeSection.js";
 import { SettingsHead } from "./SettingsHead.js";
 import { SettingsLockRow } from "./SettingsLockRow.js";
@@ -73,9 +74,9 @@ export function SettingsSectionView({
   readonly profile?: UserProfile | null;
   readonly completedSteps: ReadonlyArray<WizardStepId>;
   readonly onReturn: () => void;
-  /** Inference only: the provider choice to show (null: the active provider). */
+  /** Models only: the side a deep link names (null: the side chats run on). */
   readonly inferenceProvider?: ProviderName | null;
-  /** Inference only: the provider choice now in view. */
+  /** Models only: the side now in view, as the route's provider value. */
   readonly onInferenceChoiceChange?: (choice: ProviderName) => void;
 }): JSX.Element {
   const stepProps = {
@@ -92,7 +93,7 @@ export function SettingsSectionView({
     >
       {meta.id === "localRuntime" ? (
         <LocalRuntimeHead meta={meta} />
-      ) : meta.stepId === undefined ? (
+      ) : meta.id === "inference" ? null : meta.stepId === undefined ? (
         <SettingsHead
           title={meta.name}
           status={settingsSectionStatus(
@@ -106,7 +107,15 @@ export function SettingsSectionView({
           lead={meta.lead ?? meta.hint}
         />
       ) : null}
-      {renderSectionContent(meta, stepProps, inferenceProvider, onInferenceChoiceChange)}
+      {meta.id === "inference" ? (
+        <ModelsSection
+          env={env}
+          requested={inferenceProvider}
+          {...(onInferenceChoiceChange !== undefined && { onSideChange: onInferenceChoiceChange })}
+        />
+      ) : (
+        renderSectionContent(meta, stepProps)
+      )}
       {meta.id === "vault" ? <SettingsLockRow /> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
@@ -121,8 +130,6 @@ function renderSectionContent(
     readonly onAdvance: (next: WizardStepId) => void;
     readonly flowMode: "back-edit";
   },
-  inferenceProvider: ProviderName | null,
-  onInferenceChoiceChange: ((choice: ProviderName) => void) | undefined,
 ): JSX.Element | null {
   switch (meta.id) {
     case "profile":
@@ -150,13 +157,9 @@ function renderSectionContent(
     case "agentCore":
       return <AgentCoreStep {...props} />;
     case "provider":
-      return (
-        <ProviderStep
-          {...props}
-          requestedChoice={inferenceProvider}
-          {...(onInferenceChoiceChange !== undefined && { onChoiceChange: onInferenceChoiceChange })}
-        />
-      );
+      // Settings > Models draws its own page (`ModelsSection`); the provider
+      // step form remains the setup wizard's.
+      return <ProviderStep {...props} />;
   }
 }
 

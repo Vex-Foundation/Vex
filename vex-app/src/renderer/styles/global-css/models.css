@@ -1,0 +1,305 @@
+/*
+ * Settings > Models: the page head, the Vex Inference / Own key switch and
+ * the Own key side (keys list, Add key, Fallback). H3-DESKTOP.md section 4.9.
+ *
+ * VEX Cloud's `models.css` (`.vx-models-switch`, the keys ledger `.kr`, the
+ * add editor) in Desktop's aliases: rule frames on the card ground, radius 0,
+ * no shadow; caps 12 with the label tracking for the switch cells, the box
+ * titles and the field labels; the model and the key tail in mono. The one
+ * blue on the side is the primary key (Add key, Check key).
+ */
+
+/* ---- the page: head, switch, panel ---- */
+.vex-mdl {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 16px;
+}
+.vex-mdl-panel {
+  min-width: 0;
+}
+
+/* ---- the switch: two cells in one rule frame, the chosen one lifted ---- */
+.vex-mdl-switch {
+  display: grid;
+  max-width: 760px;
+  grid-template-columns: 1fr 1fr;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-card);
+}
+.vex-mdl-switch__tab {
+  display: inline-flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-mdl-switch__tab + .vex-mdl-switch__tab {
+  border-left: 1px solid var(--vex-alias-rule);
+}
+.vex-mdl-switch__tab:hover {
+  color: var(--vex-alias-label-primary);
+}
+.vex-mdl-switch__tab[aria-selected="true"] {
+  background: var(--vex-alias-fill-chosen);
+  box-shadow: inset 0 -2px 0 var(--vex-alias-rule-chosen);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mdl-switch__tab:focus-visible {
+  outline: 2px solid var(--vex-alias-rule-chosen);
+  outline-offset: -2px;
+}
+.vex-mdl-switch__tab .vex-tag {
+  text-transform: uppercase;
+}
+
+/* ---- marks ---- */
+.vex-mdl-mark {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+}
+
+/* ---- the Own key side: boxes 16 apart, at most 760 wide ---- */
+.vex-mdl-keys {
+  display: flex;
+  min-width: 0;
+  max-width: 760px;
+  flex-direction: column;
+  gap: 16px;
+}
+.vex-mdl-box {
+  min-width: 0;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-card);
+  color: var(--vex-alias-label-primary);
+}
+.vex-mdl-box__head {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 8px 0 16px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-mdl-box__title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mdl-box__lead {
+  margin: 0;
+  padding: 12px 16px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mdl-empty {
+  margin: 0;
+  padding: 16px;
+  border-top: 1px solid var(--vex-alias-rule);
+  font-size: 13px;
+  color: var(--vex-alias-label-tertiary);
+}
+
+/* ---- the keys ledger: the strong rule on top, a quiet rule under each row ---- */
+.vex-mdl-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--vex-alias-rule-ink);
+}
+.vex-mdl-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 8px 12px 16px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-mdl-row:last-child {
+  border-bottom: 0;
+}
+.vex-mdl-row__main {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.vex-mdl-row__name {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 15px;
+}
+.vex-mdl-row__meta {
+  font-size: 12px;
+  color: var(--vex-alias-label-secondary);
+  overflow-wrap: anywhere;
+}
+.vex-mdl-row__reason {
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mdl-row__side {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+}
+.vex-mdl-row__more {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vex-alias-rule);
+  background: transparent;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-mdl-row__more:hover {
+  color: var(--vex-alias-label-primary);
+}
+.vex-mdl-row__more:focus-visible {
+  outline: 2px solid var(--vex-alias-rule-chosen);
+  outline-offset: 1px;
+}
+
+/* ---- Add key: the editor under the list, fields 16 apart ---- */
+.vex-mdl-add {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+  border-top: 1px solid var(--vex-alias-rule-ink);
+}
+.vex-mdl-add__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.vex-mdl-add__foot {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.vex-mdl-field {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.vex-mdl-field__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.vex-mdl-label {
+  font-size: 12px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mdl-help {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mdl-error {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-primary);
+}
+.vex-mdl-add .vex-mdl-error {
+  padding: 0;
+}
+
+/* the provider select: a field-high key with the mark, the name and the chevron */
+.vex-mdl-select {
+  display: inline-flex;
+  width: 100%;
+  min-height: 40px;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-card);
+  font-family: var(--font-sans);
+  font-size: 14px;
+  text-align: left;
+  color: var(--vex-alias-label-primary);
+  cursor: pointer;
+}
+.vex-mdl-select__value {
+  flex: 1;
+  min-width: 0;
+}
+.vex-mdl-select[aria-expanded="true"],
+.vex-mdl-select:focus-visible {
+  outline: 2px solid var(--vex-alias-rule-chosen);
+  outline-offset: -2px;
+}
+.vex-mdl-field > span:has(> .vex-mdl-select) {
+  display: block;
+}
+.vex-mdl-provider-menu {
+  min-width: 260px;
+}
+
+/* ---- Use my keys for chats ---- */
+.vex-mdl-use {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 16px;
+  border-left: 2px solid var(--vex-alias-rule-ink);
+}
+
+/* ---- Fallback: the name and its sentence, the switch at the right ---- */
+.vex-mdl-fallback {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 16px;
+}
+.vex-mdl-fallback__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.vex-mdl-fallback__name {
+  font-size: 15px;
+}
+
+@media (forced-colors: active) {
+  .vex-mdl-switch__tab[aria-selected="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
