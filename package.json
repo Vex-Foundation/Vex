@@ -69,7 +69,9 @@
     "verify:toolchain": "node scripts/verify-runtime-toolchain.mjs"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.20.0",
     "@bufbuild/protobuf": "2.14.0",
+    "@google/genai": "3.9.0",
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/core": "2.3.1",
     "@modelcontextprotocol/server": "2.3.1",

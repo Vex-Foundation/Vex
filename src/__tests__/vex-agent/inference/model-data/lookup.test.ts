@@ -6,6 +6,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  knownModelIds,
   lookupModel,
   priceTableDate,
   type ModelsDevSnapshot,
@@ -31,6 +32,12 @@ const SNAPSHOT: ModelsDevSnapshot = {
       "priced-model": ROW,
       "half-priced": { ...ROW, outputPerM: null },
     },
+    google: {
+      "tiered-model": {
+        ...ROW,
+        longContext: { abovePromptTokens: 200_000, inputPerM: 1, outputPerM: 3, cacheReadPerM: 0.2, cacheWritePerM: null },
+      },
+    },
   },
 };
 
@@ -42,7 +49,21 @@ describe("models.dev lookup", () => {
       price: { currency: "USD", inputPerM: 0.5, outputPerM: 1.5, cacheReadPerM: 0.1, cacheWritePerM: null, reasoningPerM: null },
       supportsTools: true,
       supportsReasoning: false,
+      longContext: null,
     });
+  });
+
+  it("reads the long-context tier and the direct adapters' vendor tables", () => {
+    const known = lookupModel("gemini", "tiered-model", SNAPSHOT);
+    expect(known?.longContext).toEqual({
+      abovePromptTokens: 200_000,
+      price: { currency: "USD", inputPerM: 1, outputPerM: 3, cacheReadPerM: 0.2, cacheWritePerM: null, reasoningPerM: null },
+    });
+    expect(knownModelIds("gemini", SNAPSHOT)).toEqual(["tiered-model"]);
+    expect(knownModelIds("ollama", SNAPSHOT)).toEqual([]);
+    // The bundled table knows the Claude and Gemini rows the adapters price.
+    expect(lookupModel("anthropic", "claude-opus-5-5")?.price?.inputPerM).toBe(4);
+    expect(lookupModel("gemini", "gemini-2.5-pro")?.contextWindow).toBe(1_048_576);
   });
 
   it("a half price is no price", () => {
@@ -63,7 +84,13 @@ describe("models.dev lookup", () => {
     for (const table of Object.values(MODELS_DEV_SNAPSHOT.vendors)) {
       for (const [id, row] of Object.entries(table)) {
         expect(id).toMatch(/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/);
-        for (const value of Object.values(row)) {
+        for (const [key, value] of Object.entries(row)) {
+          if (key === "longContext" && typeof value === "object" && value !== null) {
+            for (const price of Object.values(value)) {
+              expect(price === null || typeof price === "number").toBe(true);
+            }
+            continue;
+          }
           expect(value === null || typeof value === "number" || typeof value === "boolean").toBe(true);
         }
       }
