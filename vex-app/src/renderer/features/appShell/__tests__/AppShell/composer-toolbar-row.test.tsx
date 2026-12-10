@@ -125,7 +125,9 @@ vi.mock("../../SessionExportDialog.js", () => ({
   SessionExportDialog: () => null,
 }));
 vi.mock("../../../wizard/steps/provider/ModelBrandIcon.js", () => ({
-  ModelBrandIcon: () => <svg data-testid="model-brand-icon" />,
+  ModelBrandIcon: ({ modelId }: { readonly modelId: string }) => (
+    <svg data-testid="model-brand-icon" data-maker={modelId.slice(0, Math.max(0, modelId.indexOf("/")))} />
+  ),
 }));
 
 const { SessionComposer } = await import("../../SessionComposer.js");
@@ -249,7 +251,7 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     const cell = container.querySelector('[data-vex-area="composer-model-group"]') as HTMLElement;
     expect(cell.closest('[data-vex-area="composer-row"]')).not.toBeNull();
     const key = cell.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    expect(key.querySelector("[data-vex-model-id]")?.textContent).toBe("anthropic/claude-sonnet-4");
+    expect(key.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-4");
     expect(key.querySelector(".vex-mpk-key__chev")).not.toBeNull();
     expect(key.getAttribute("aria-label")).toBe(
       "Model: anthropic/claude-sonnet-4. Reasoning: Medium. Opens the model menu.",
@@ -290,42 +292,37 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     useUiStore.setState({ shellRoute: { kind: "none" } });
   });
 
-  it("the key wears the vx disc when Vex Inference serves the model, and says so", () => {
-    models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "vexcloud" }];
+  it.each([
+    ["vexcloud", "Vex Inference"],
+    ["openrouter", "OpenRouter"],
+  ])("the key wears the maker's mark and the short id on %s; its name keeps the full id and who serves it", (providerId, served) => {
+    models = [{ modelId: "anthropic/claude-sonnet-5.5", reasoning: null, providerId }];
     const { container } = mountDocked();
     const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
     expect(chip.closest('[data-vex-area="composer-row"]')).not.toBeNull();
-    const disc = chip.querySelector('[data-vex-provider-mark="vexcloud"] [data-vex-vx-token] svg');
-    expect([disc?.getAttribute("width"), disc?.getAttribute("height")]).toEqual(["20", "20"]);
-    expect(disc?.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.firstElementChild?.getAttribute("data-vex-provider-mark")).toBe("vexcloud");
+    expect(chip.firstElementChild?.getAttribute("data-maker")).toBe("anthropic");
+    expect(chip.querySelector("[data-vex-provider-mark]")).toBeNull();
+    expect(chip.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-5.5");
     expect(chip.getAttribute("aria-label")).toBe(
-      "Model: openai/gpt-6-luna on Vex Inference. Opens the model menu.",
+      `Model: anthropic/claude-sonnet-5.5 on ${served}. Opens the model menu.`,
     );
-    fireEvent.click(chip);
+    expect(chip.getAttribute("title")).toBe(`Model: anthropic/claude-sonnet-5.5 on ${served}.`);
+  });
+
+  it("the panel's head names the source the key no longer marks", () => {
+    models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "vexcloud" }];
+    const { container } = mountDocked();
+    fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
     expect(container.querySelector("[data-vex-model-source-head]")?.textContent).toBe("Vex Inference Recommended");
   });
 
-  it("the key wears OpenRouter's one-ink mark when OpenRouter serves the model", () => {
-    models = [{ modelId: "deepseek/deepseek-v4-pro", reasoning: null, providerId: "openrouter" }];
+  it("an id with no maker prefix shows whole; an unknown provider is claimed in no words", () => {
+    models = [{ modelId: "my-finetune", reasoning: null, providerId: "somewhere-else" }];
     const { container } = mountDocked();
     const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    const mark = chip.querySelector('[data-vex-provider-mark="openrouter"] svg[data-vex-brand-mark="openrouter"]');
-    expect(mark?.getAttribute("fill")).toBe("currentColor");
-    expect(mark?.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.querySelector('[data-vex-provider-mark="vexcloud"]')).toBeNull();
-    expect(chip.getAttribute("aria-label")).toBe(
-      "Model: deepseek/deepseek-v4-pro on OpenRouter. Opens the model menu.",
-    );
-  });
-
-  it("an unknown provider draws the line model glyph and claims no provider", () => {
-    models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "somewhere-else" }];
-    const { container } = mountDocked();
-    const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    expect(chip.querySelector("[data-vex-provider-mark]")).toBeNull();
-    expect(chip.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.getAttribute("aria-label")).toBe("Model: openai/gpt-6-luna. Opens the model menu.");
+    expect(chip.querySelector("[data-vex-model-id]")?.textContent).toBe("my-finetune");
+    expect(chip.querySelector("svg")?.getAttribute("data-maker")).toBe("");
+    expect(chip.getAttribute("aria-label")).toBe("Model: my-finetune. Opens the model menu.");
   });
 
   it("F06: a model picked in the picker shows at once and rides the next send", async () => {
@@ -344,7 +341,7 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     fireEvent.click(
       container.querySelector('[data-vex-model-option="anthropic/claude-sonnet-4.5"]') as HTMLElement,
     );
-    expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("anthropic/claude-sonnet-4.5");
+    expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-4.5");
 
     const field = container.querySelector("textarea") as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "hello" } });

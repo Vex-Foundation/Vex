@@ -3,11 +3,12 @@
  * (docs/design/H3-DESKTOP.md section 1.8; Cloud's `InferenceModelPicker`
  * and `InferencePickerPanel`).
  *
- * THE KEY is an edged cell: the mark of who serves the model
- * (`ComposerModelGlyph`), the model id in mono and a chevron pointing up,
- * where the panel rises. Named "Model: {id} on {provider}. Reasoning:
- * {level}. Opens the model menu." The Lighter desk keeps its approved
- * mark-only cell (`face="cell"`, section 4.9).
+ * THE KEY is an edged cell: the model maker's mark (`ModelMakerGlyph`), the
+ * id without its maker prefix in mono and a chevron pointing up, where the
+ * panel rises, as VEX Cloud's key. Named with the full id and who serves it:
+ * "Model: {id} on {provider}. Reasoning: {level}. Opens the model menu."
+ * The Lighter desk keeps its approved mark-only cell (`face="cell"`,
+ * section 4.9), with the same maker mark.
  *
  * THE PANEL rises over the transcript across the composer's whole width
  * (into `panelHost`, a slot on the composer's top edge; without one it hangs
@@ -78,7 +79,12 @@ import {
   formatUsdPerMillion,
 } from "../../wizard/steps/provider/formatModelMeta.js";
 import { modelDisplayName } from "./model-display-name.js";
-import { ComposerModelGlyph, MODEL_CELL_KEY_CLASS } from "./ComposerModelGlyph.js";
+import {
+  ComposerModelGlyph,
+  MODEL_CELL_KEY_CLASS,
+  ModelMakerGlyph,
+  shortModelId,
+} from "./ComposerModelGlyph.js";
 import { servedByName } from "./served-by.js";
 
 /** The levels' words in the segment and the Reasoning column (caps by CSS). */
@@ -127,8 +133,7 @@ function vendorOf(option: ModelOptionDto): string {
 
 /** The id a row shows: without its vendor prefix, which its group names. */
 function rowId(option: ModelOptionDto): string {
-  const slash = option.modelId.indexOf("/");
-  return slash > 0 ? option.modelId.slice(slash + 1) : option.modelId;
+  return shortModelId(option.modelId);
 }
 
 function matches(option: ModelOptionDto, query: string): boolean {
@@ -256,11 +261,7 @@ export function ComposerModelMenu({
         onClick={toggle}
         className={face === "cell" ? MODEL_CELL_KEY_CLASS : MODEL_CHIP_CLASS}
       >
-        {face === "cell" ? (
-          <ComposerModelGlyph provider={provider} />
-        ) : (
-          <ModelChipFace modelId={modelId} provider={provider} chevron />
-        )}
+        {face === "cell" ? <ModelMakerGlyph modelId={modelId} /> : <ModelChipFace modelId={modelId} chevron />}
       </button>
       {panel !== null && panelHost !== null ? createPortal(panel, panelHost) : panel}
     </div>
@@ -271,21 +272,23 @@ export function ComposerModelMenu({
 export const MODEL_CHIP_CLASS =
   "vex-mpk-key focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-focus";
 
-/** The edged key's face: the mark, the id in mono, and the chevron where the panel rises. */
+/**
+ * The edged key's face: the maker's mark, the id without its maker prefix in
+ * mono (the full id is in the key's name), and the chevron where the panel
+ * rises.
+ */
 export function ModelChipFace({
   modelId,
-  provider,
   chevron,
 }: {
   readonly modelId: string;
-  readonly provider: ProviderName | null;
   readonly chevron: boolean;
 }): JSX.Element {
   return (
     <>
-      <ComposerModelGlyph provider={provider} />
+      <ModelMakerGlyph modelId={modelId} />
       <span data-vex-model-id className="vex-mpk-key__id">
-        {modelId}
+        {shortModelId(modelId)}
       </span>
       {chevron ? <LineIcon name="chevron-up" size={14} className="vex-mpk-key__chev" /> : null}
     </>

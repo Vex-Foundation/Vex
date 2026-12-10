@@ -2,13 +2,14 @@
  * The model cell's glyph and key frame (docs/design/H3-DESKTOP.md section
  * 1.8: the composer row's first cell, "the model's glyph: the model choice").
  *
- * H3 draws the model vendor's mark there. Desktop draws the mark of WHO
- * SERVES the model, the one it already wears wherever a provider is named
- * (`ProviderMark`: the vx disc for Vex Inference, OpenRouter's one-ink mark),
- * so the cell claims nothing the catalogue does not say. A provider this
- * build does not know draws the line model glyph and claims no provider.
- * Decoration either way: the key's accessible name says the model and its
- * provider in words.
+ * The keys draw the model MAKER's mark there (`ModelMakerGlyph`: Claude's
+ * for `anthropic/…`, OpenAI's for `openai/…`), as H3 and VEX Cloud's key do;
+ * a maker this build has no mark for draws the generic model glyph. Who
+ * SERVES the model (Vex Inference, OpenRouter, the user's own key) is said
+ * in words by the key's accessible name and shown in the panel's head.
+ * `ComposerModelGlyph` is the serving provider's mark, for a row that names
+ * a provider rather than a model (the panel's Vex Inference fallback row).
+ * Decoration either way.
  *
  * Both keys that can sit in the cell share its frame: the model menu in an
  * agent session (`ComposerModelMenu`) and the display-only key that opens
@@ -21,6 +22,7 @@ import type { JSX } from "react";
 import type { ProviderName } from "@shared/schemas/provider.js";
 import { ProviderMark } from "../../../components/common/ProviderMark.js";
 import { LineIcon } from "../../../components/icons/line/index.js";
+import { ModelBrandIcon } from "../../wizard/steps/provider/ModelBrandIcon.js";
 
 /** The glyph's box in the 75 x 72 cell. */
 export const MODEL_GLYPH_PX = 20;
@@ -39,4 +41,15 @@ export function ComposerModelGlyph({
   ) : (
     <ProviderMark provider={provider} size={MODEL_GLYPH_PX} />
   );
+}
+
+/** The model maker's mark, from the id's vendor prefix (decoration). */
+export function ModelMakerGlyph({ modelId }: { readonly modelId: string }): JSX.Element {
+  return <ModelBrandIcon modelId={modelId} size={MODEL_GLYPH_PX} />;
+}
+
+/** The id the key shows: without its maker prefix, which the mark names. */
+export function shortModelId(modelId: string): string {
+  const slash = modelId.indexOf("/");
+  return slash > 0 ? modelId.slice(slash + 1) : modelId;
 }
