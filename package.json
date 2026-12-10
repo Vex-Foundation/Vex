@@ -143,7 +143,9 @@
       "engine.io-client>ws": "8.23.0",
       "rpc-websockets>ws": "8.23.0",
       "cross-spawn@>=7.0.0 <7.1.1": "7.1.1",
-      "viem>ws": "8.23.0"
+      "viem>ws": "8.23.0",
+      "node-html-parser>css-select": "7.0.0",
+      "linkedom@>=0.18.12 <0.18.15": "0.18.15"
     }
   }
 }
