@@ -182,6 +182,13 @@ vi.mock("@vex-agent/engine/runtime/release-and-emit.js", () => ({
   releaseLeaseAndEmitControlState: vi.fn().mockResolvedValue(undefined),
 }));
 
+// Every turn's prompt stack reads the bridge capability snapshot, and a cold
+// snapshot refreshes itself from Khalani's live chain list. Pin the cold-start
+// view so no test here reaches the Khalani API.
+vi.mock("@vex-agent/tools/protocols/khalani/capability-snapshot.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@vex-agent/tools/protocols/khalani/capability-snapshot.js")>()),
+  getBridgeCapabilityView: async () => ({ kind: "unavailable" }),
+}));
 vi.mock("@vex-agent/engine/prompts/own-token-banner.js", () => ({
   buildOwnTokenBanner: vi.fn().mockResolvedValue(""),
 }));

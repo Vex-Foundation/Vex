@@ -16,9 +16,16 @@
  * every lifted value still faces the unchanged strict param gate.
  */
 
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import "./_dispatcher-test-mocks.js";
 import { makeTestContext } from "./_test-context.js";
+import { loadJsonFixture } from "../../dexscreener-site/_fixtures.js";
+import { DEXSCREENER_CHAINS_CATALOG_URL } from "@tools/dexscreener/endpoints/chains-catalog.js";
+import {
+  defaultPublicApiTransport,
+  registerDexScreenerTransport,
+  type DexScreenerTransport,
+} from "@tools/dexscreener/transport.js";
 
 import {
   resolveExecuteToolParams,
@@ -122,8 +129,30 @@ describe("resolveExecuteToolParams — the no-match branch names the real fix", 
   });
 });
 
+/**
+ * The headless default transport, except that the chains catalog (the one
+ * site read it makes over plain HTTP) is answered from its captured fixture
+ * instead of `dd.dexscreener.com`. Everything else goes to the real default
+ * transport, so the site channels still refuse exactly as they do headless.
+ */
+const CAPTURED_CATALOG = loadJsonFixture("chains-by-trending").bytes;
+const headlessWithCapturedCatalog: DexScreenerTransport = {
+  ...defaultPublicApiTransport,
+  httpGet: (url, options) =>
+    url === DEXSCREENER_CHAINS_CATALOG_URL
+      ? Promise.resolve({ url, status: 200, headers: new Map<string, string>(), body: CAPTURED_CATALOG })
+      : defaultPublicApiTransport.httpGet(url, options),
+};
+
 describe("execute_tool — the live failure, end to end through the dispatcher", () => {
   const context = makeTestContext();
+  let releaseTransport: () => void = () => {};
+  beforeAll(() => {
+    releaseTransport = registerDexScreenerTransport(headlessWithCapturedCatalog);
+  });
+  afterAll(() => {
+    releaseTransport();
+  });
 
   it("answers the live flat call in full instead of 'Missing required parameter \"query\"'", async () => {
     // The live args verbatim, and all three of their spelling mistakes are now

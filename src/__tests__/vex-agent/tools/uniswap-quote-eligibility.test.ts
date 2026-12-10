@@ -84,6 +84,11 @@ vi.mock("@tools/uniswap/safety.js", () => ({
   UNISWAP_MIN_LIQUIDITY_USD: 5000,
 }));
 vi.mock("@tools/dexscreener/price-read.js", () => ({ readTokenPools: vi.fn(async () => []), readTokensPairs: vi.fn(async () => []) }));
+// The Vex fee's honeypot/FoT check reads KyberSwap's token API. A clean token
+// charges the fee, which is also the fail-soft answer when the API is down.
+vi.mock("@tools/kyberswap/token-api/client.js", () => ({
+  getKyberTokenApiClient: () => ({ getHoneypotFotInfo: async () => ({ isHoneypot: false, isFOT: false, tax: 0 }) }),
+}));
 vi.mock("@tools/evm-chains/registry.js", () => ({ getLocalChain: vi.fn(() => ({ chainId: CHAIN_ID })) }));
 vi.mock("@vex-agent/tools/internal/wallet/resolve.js", () => ({
   resolveSelectedAddress: vi.fn(() => WALLET),
