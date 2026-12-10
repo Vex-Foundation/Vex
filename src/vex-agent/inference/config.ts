@@ -27,7 +27,7 @@ import {
   parseApprovalDispatchBackgroundEnv,
   type AgentStreamBounds,
 } from "../../lib/agent-config.js";
-import { OPENAI_COMPATIBLE_KEY_ENV } from "../../lib/secret-keys.js";
+import { NATIVE_PROVIDER_KEY_ENV, OPENAI_COMPATIBLE_KEY_ENV } from "../../lib/secret-keys.js";
 import logger from "@utils/logger.js";
 import { checkBaseUrl } from "./openai-compatible/base-url.js";
 import {
@@ -48,8 +48,19 @@ import {
  * OpenRouter-only levers (endpoint pins, failover candidates, balance).
  * `openai-compatible` is any Chat Completions endpoint, chosen by a preset
  * (`AGENT_PROVIDER_PRESET`) and, for Custom, a checked `AGENT_BASE_URL`.
+ * `anthropic` and `gemini` are the direct adapters: the vendor's own API
+ * through its official SDK, with the key from the vendor's own vault slot
+ * (`NATIVE_PROVIDER_KEY_ENV`).
  */
-export type ProviderType = "openrouter" | "vexcloud" | "openai-compatible";
+export type ProviderType = "openrouter" | "vexcloud" | "openai-compatible" | NativeProviderType;
+
+/** The direct adapters, each speaking its vendor's own API. */
+export const NATIVE_PROVIDER_TYPES = ["anthropic", "gemini"] as const;
+export type NativeProviderType = (typeof NATIVE_PROVIDER_TYPES)[number];
+
+export function isNativeProviderType(value: unknown): value is NativeProviderType {
+  return typeof value === "string" && (NATIVE_PROVIDER_TYPES as readonly string[]).includes(value);
+}
 
 export interface EnvConfig {
   /** Explicit provider choice — auto-detected if not set */
@@ -114,14 +125,21 @@ export interface EnvConfig {
    */
   openAICompatibleApiKey: string | null;
   /**
-   * The context window the user gave for a model the bundled price table does
-   * not know (`AGENT_MODEL_CONTEXT_WINDOW`). `null` when not set. Read only by
-   * the OpenAI-compatible provider.
+   * The context window the user gave, or the vendor's model list reported,
+   * for a model the bundled price table does not know
+   * (`AGENT_MODEL_CONTEXT_WINDOW`). `null` when not set. Read only by the
+   * OpenAI-compatible provider and the direct adapters.
    */
   modelContextWindow: number | null;
+  /**
+   * A direct adapter's model key, read from that vendor's own vault slot
+   * (`NATIVE_PROVIDER_KEY_ENV`). `null` unless the provider is `anthropic` or
+   * `gemini`. A SECRET: never logged, never in a URL.
+   */
+  nativeApiKey: string | null;
 }
 
-const VALID_PROVIDERS = new Set<string>(["openrouter", "vexcloud", "openai-compatible"]);
+const VALID_PROVIDERS = new Set<string>(["openrouter", "vexcloud", "openai-compatible", ...NATIVE_PROVIDER_TYPES]);
 
 /** Bounds for `AGENT_MODEL_CONTEXT_WINDOW`: the same as `AGENT_CONTEXT_LIMIT`. */
 const MODEL_CONTEXT_WINDOW_MIN = AGENT_CONTEXT_LIMIT.min;
@@ -169,6 +187,14 @@ export function openAICompatibleApiKey(
   return presentValue(env, OPENAI_COMPATIBLE_KEY_ENV[preset.id]);
 }
 
+/** A direct adapter's model key from its own vault slot, or `null`. */
+export function nativeProviderApiKey(
+  provider: NativeProviderType,
+  env: EnvReader = process.env,
+): string | null {
+  return presentValue(env, NATIVE_PROVIDER_KEY_ENV[provider]);
+}
+
 /**
  * Whether the OpenAI-compatible selection can run: a known preset, an
  * address (Custom's must pass the address rule) and, for a preset that needs
@@ -201,7 +227,9 @@ export function resolveInferenceMode(env: EnvReader = process.env): ProviderType
  *   - OpenRouter needs its key (`OPENROUTER_API_KEY`);
  *   - Vex Cloud needs a session bearer (`VEX_CLOUD_SESSION_TOKEN`);
  *   - OpenAI-compatible needs a known preset (`AGENT_PROVIDER_PRESET`), an
- *     acceptable address, and the preset's own key when the preset needs one.
+ *     acceptable address, and the preset's own key when the preset needs one;
+ *   - Anthropic and Gemini need their own key (`ANTHROPIC_API_KEY`,
+ *     `GEMINI_API_KEY`).
  *
  * Both credentials live in the vault and are mirrored into env only while it
  * is unlocked, so a locked vault answers `false` and the workers stay idle
@@ -210,13 +238,17 @@ export function resolveInferenceMode(env: EnvReader = process.env): ProviderType
  */
 export function isInferenceConfigured(env: EnvReader = process.env): boolean {
   if (presentValue(env, "AGENT_MODEL") === null) return false;
-  switch (resolveInferenceMode(env)) {
+  const mode = resolveInferenceMode(env);
+  switch (mode) {
     case "openrouter":
       return presentValue(env, "OPENROUTER_API_KEY") !== null;
     case "vexcloud":
       return presentValue(env, "VEX_CLOUD_SESSION_TOKEN") !== null;
     case "openai-compatible":
       return isOpenAICompatibleConfigured(env);
+    case "anthropic":
+    case "gemini":
+      return nativeProviderApiKey(mode, env) !== null;
     case null:
       return false;
   }
@@ -236,7 +268,10 @@ export function loadEnvConfig(): EnvConfig {
   let agentProvider: ProviderType | null = null;
   if (rawProvider !== null) {
     if (!VALID_PROVIDERS.has(rawProvider)) {
-      errors.push(`AGENT_PROVIDER="${rawProvider}" is invalid. Must be: openrouter, vexcloud or openai-compatible`);
+      errors.push(
+        `AGENT_PROVIDER="${rawProvider.slice(0, MAX_ECHOED_VALUE_CHARS)}" is invalid. ` +
+          "Must be: openrouter, vexcloud, openai-compatible, anthropic or gemini",
+      );
     } else {
       agentProvider = rawProvider as ProviderType;
     }
@@ -322,7 +357,13 @@ export function loadEnvConfig(): EnvConfig {
       }
       openAICompatibleKey = openAICompatibleApiKey(preset);
     }
+  }
 
+  // A direct adapter's key, from its vendor's own slot. Read only when that
+  // adapter is chosen.
+  const nativeApiKey = isNativeProviderType(agentProvider) ? nativeProviderApiKey(agentProvider) : null;
+
+  if (agentProvider === "openai-compatible" || isNativeProviderType(agentProvider)) {
     const rawWindow = process.env.AGENT_MODEL_CONTEXT_WINDOW?.trim() ?? "";
     if (rawWindow.length > 0) {
       const parsed = /^\d+$/.test(rawWindow) ? Number(rawWindow) : Number.NaN;
@@ -367,6 +408,7 @@ export function loadEnvConfig(): EnvConfig {
     baseUrl,
     openAICompatibleApiKey: openAICompatibleKey,
     modelContextWindow,
+    nativeApiKey,
   };
 }
 
