@@ -29,7 +29,11 @@ let turnGate: Promise<void> | null = null;
 vi.mock("@vex-agent/inference/registry.js", () => ({
   resolveProvider: async () => ({ id: "test", loadConfig: async () => ({ model: "m", contextLimit: 128_000 }) }),
 }));
+// The session's model, stood in: the continuation runs on the provider it is
+// handed (no chosen key) with a fixed config. `loadSessionInference` is what
+// the turn's entry points call since a chat can choose its key.
 vi.mock("@vex-agent/engine/core/runner/session-model.js", () => ({
+  loadSessionInference: async <P>(provider: P) => ({ provider, config: { model: "m", contextLimit: 128_000 } }),
   loadSessionInferenceConfig: async () => ({ model: "m", contextLimit: 128_000 }),
 }));
 
