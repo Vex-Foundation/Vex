@@ -53,7 +53,7 @@ async function resetDb(): Promise<void> {
   const rows = await query<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
       WHERE schemaname = 'public'
-        AND tablename NOT IN ('schema_version', 'lighter_schema_marker')`,
+        AND tablename NOT IN ('schema_version', 'lighter_schema_marker', 'audit_events')`,
   );
   if (rows.length === 0) return;
   const tables = rows.map(({ tablename }) => `"${tablename}"`).join(", ");

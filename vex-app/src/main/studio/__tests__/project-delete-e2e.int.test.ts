@@ -238,7 +238,7 @@ async function resetDatabase(): Promise<void> {
   const tables = await sql<{ tablename: string }>(
     `SELECT tablename FROM pg_tables
       WHERE schemaname = 'public'
-        AND tablename NOT IN ('schema_version', 'lighter_schema_marker')`,
+        AND tablename NOT IN ('schema_version', 'lighter_schema_marker', 'audit_events')`,
   );
   if (tables.length === 0) return;
   const list = tables.map((row) => `"${row.tablename}"`).join(", ");
