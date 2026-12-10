@@ -246,7 +246,7 @@ describe("PriceAlert", () => {
   it("cancels by id", async () => {
     mockCancel.mockResolvedValue({ ok: true, alert: { ...ALERT, status: "cancelled" } });
     const result = await handlePriceAlert({ action: "cancel", alertId: ALERT.id }, context);
-    expect(mockCancel).toHaveBeenCalledWith({ alertId: ALERT.id });
+    expect(mockCancel).toHaveBeenCalledWith({ alertId: ALERT.id, origin: "chat" });
     expect(result.success).toBe(true);
   });
 

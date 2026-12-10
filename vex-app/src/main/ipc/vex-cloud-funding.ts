@@ -56,6 +56,7 @@ import {
   vexCloudWithdrawalStatusResultSchema,
 } from "@shared/schemas/vex-cloud-funding.js";
 import { log } from "../logger/index.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { claimCashbackToBalance } from "../vex-cloud/funding/cashback.js";
 import {
   listDepositWallets,
@@ -189,7 +190,15 @@ export function registerVexCloudFundingHandlers(deps: VexCloudDeps): ReadonlyArr
       channel: CH.vexCloud.submitWithdrawal,
       inputSchema: vexCloudSubmitWithdrawalInputSchema,
       outputSchema: vexCloudSubmitWithdrawalResultSchema,
-      run: (input, ctx) => submitWithdrawal(withdraw, input, ctx.signal, ctx.requestId),
+      run: async (input, ctx) => {
+        const outcome = await submitWithdrawal(withdraw, input, ctx.signal, ctx.requestId);
+        if (outcome.ok && outcome.value.outcome === "accepted") {
+          const { withdrawal } = outcome.value;
+          recordAuditAfterCommit({ entityType: "withdrawal", entityId: withdrawal.id, action: "started", actor: "user",
+            details: { address: withdrawal.destination } });
+        }
+        return outcome;
+      },
       onThrow: "Vex lost track of this withdrawal while sending it. Check History before trying again.",
     }),
     mount({
@@ -205,7 +214,15 @@ export function registerVexCloudFundingHandlers(deps: VexCloudDeps): ReadonlyArr
       channel: CH.vexCloud.cancelWithdrawal,
       inputSchema: vexCloudCancelWithdrawalInputSchema,
       outputSchema: vexCloudCancelWithdrawalResultSchema,
-      run: (input, ctx) => cancelWithdrawal(cancel, input.withdrawalId, ctx.signal, ctx.requestId),
+      run: async (input, ctx) => {
+        const outcome = await cancelWithdrawal(cancel, input.withdrawalId, ctx.signal, ctx.requestId);
+        if (outcome.ok && outcome.value.outcome === "cancelled") {
+          const { withdrawal } = outcome.value;
+          recordAuditAfterCommit({ entityType: "withdrawal", entityId: withdrawal.id, action: "cancelled", actor: "user",
+            details: { address: withdrawal.destination } });
+        }
+        return outcome;
+      },
       // A THROW cannot prove whether the cancel landed; the withdrawal's status does.
       onThrow: "Vex lost track of this cancel. Check the withdrawal's status before cancelling again.",
     }),

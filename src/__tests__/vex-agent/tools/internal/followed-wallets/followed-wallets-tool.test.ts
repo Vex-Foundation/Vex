@@ -51,7 +51,7 @@ describe("FollowedWallets", () => {
   it("unfollows by chain and address", async () => {
     mockUnfollow.mockResolvedValue({ ok: true, wallet: { id: "w1" } });
     const result = await handleFollowedWallets({ action: "unfollow", chain: "solana", address: "abc" }, context);
-    expect(mockUnfollow).toHaveBeenCalledWith({ chain: "solana", address: "abc" });
+    expect(mockUnfollow).toHaveBeenCalledWith({ chain: "solana", address: "abc", origin: "chat" });
     expect(JSON.parse(result.output)).toEqual({ walletId: "w1" });
   });
 
