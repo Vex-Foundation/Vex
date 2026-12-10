@@ -60,6 +60,7 @@
   outline-offset: -2px;
 }
 .vex-mdl-switch__tab .vex-tag {
+  letter-spacing: var(--tracking-label);
   text-transform: uppercase;
 }
 

@@ -118,6 +118,13 @@ const STATES = [
   "lighter-zen-ask",
   // A position's PnL card over the desk, opened from its row's key.
   "lighter-pnl-card",
+  // Settings > Models (section 4.20): the Vex Inference side, the Own key
+  // side, Add key, its provider menu open, and Fallback on.
+  "models-vex",
+  "models-keys",
+  "models-add-key",
+  "models-provider-select",
+  "models-fallback",
 ] as const;
 
 /**

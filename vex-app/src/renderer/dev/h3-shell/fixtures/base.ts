@@ -108,7 +108,7 @@ const HEALTH: HealthReport = {
   overall: "ok",
 };
 
-const ENV: EnvState = {
+export const ENV: EnvState = {
   hasKeystorePassword: true,
   hasJupiterApiKey: false,
   apiKeys: {

@@ -29,6 +29,7 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
+import { modelsAddKey, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
@@ -79,6 +80,13 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZenFolded,
   lighterZenAsk,
   lighterPnlCard,
+  // Settings > Models (H3-DESKTOP.md section 4.20): both sides, Add key, its
+  // provider menu open, and Fallback on.
+  modelsVex,
+  modelsKeys,
+  modelsAddKey,
+  modelsProviderSelect,
+  modelsFallback,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,
