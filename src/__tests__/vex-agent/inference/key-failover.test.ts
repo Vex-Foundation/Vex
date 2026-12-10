@@ -211,6 +211,31 @@ describe("the key failover on a stream", () => {
     expect(primary.costs).toHaveLength(0);
   });
 
+  it("a model picked on an OpenAI-compatible default never reaches a backup: it runs its own, and the usage row says which", async () => {
+    // The default key is Groq's; the session picked another model Groq lists.
+    const primary = new FakeProvider("openai-compatible", "llama-3.3-70b-versatile", { kind: "fail", error: statusError(401) });
+    const backup = new FakeProvider("openrouter", "anthropic/claude-sonnet-4.5", { kind: "ok", text: "hello" });
+    const chain = new KeyFailoverProvider(primary, [member(backup, "Your OpenRouter key")]);
+    const picked = config("openai-compatible", "llama-3.1-8b-instant");
+
+    expect(await drain(chain.chatCompletionStream([{ role: "user", content: "hi" }], [], picked, undefined, SESSION))).toBe("hello");
+    expect(primary.lastConfig?.model).toBe("llama-3.1-8b-instant");
+    expect(backup.lastConfig?.model).toBe("anthropic/claude-sonnet-4.5");
+    expect(notices).toEqual([
+      expect.objectContaining({
+        kind: "own_key_fallback",
+        provider: "openai-compatible",
+        model: "llama-3.1-8b-instant",
+        servedProvider: "openrouter",
+        servedModel: "anthropic/claude-sonnet-4.5",
+        reason: "key_refused",
+      }),
+    ]);
+    // The turn's usage row is written from the served config.
+    const served = await resolveSessionConfig(chain, picked, "session-1");
+    expect([served.provider, served.model]).toEqual(["openrouter", "anthropic/claude-sonnet-4.5"]);
+  });
+
   it("a later turn the default serves is priced by the default again", async () => {
     let fail = true;
     const primary = new FakeProvider("openrouter", "m", { kind: "ok", text: "default" });
