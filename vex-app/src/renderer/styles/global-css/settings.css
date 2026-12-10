@@ -432,6 +432,16 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
 .vex-pref__ref {
   color: var(--vex-alias-label-tertiary);
 }
+/* Profile's picture row: the 64 circle, 16 before the name and its line. */
+.vex-pref__picture {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.vex-pref__picture .vex-mk__err {
+  margin-top: 3px;
+}
 /* A chord beside its key (the Vault section's Lock Vex row): mono 12 muted. */
 .vex-pref__chord {
   font-family: var(--font-mono);

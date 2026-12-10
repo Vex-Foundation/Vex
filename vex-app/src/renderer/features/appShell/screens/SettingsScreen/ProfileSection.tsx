@@ -1,5 +1,6 @@
 /**
- * The Profile section of the Settings page: the name Vex calls the user, and
+ * The Profile section of the Settings page: the member's own picture (first,
+ * as on VEX Cloud, `ProfilePictureRow.tsx`), the name Vex calls the user, and
  * the time zone Vex states local times in (or this device's zone).
  *
  * The same stored profile the "Personalize Vex" dialog edits
@@ -22,6 +23,7 @@ import { Button } from "../../../../components/ui/button.js";
 import { Input } from "../../../../components/ui/input.js";
 import { useSetUserProfile, useUserProfile } from "../../../../lib/api/user-profile.js";
 import { cn } from "../../../../lib/utils.js";
+import { ProfilePictureRow } from "./ProfilePictureRow.js";
 import { deviceTimeZone, listTimeZones, searchTimeZones, timeZoneLabel } from "./time-zones.js";
 
 export function ProfileSection(): JSX.Element {
@@ -31,6 +33,7 @@ export function ProfileSection(): JSX.Element {
 
   return (
     <div className="vex-prefs__list" data-vex-settings-profile>
+      <ProfilePictureRow />
       <NameRow storedName={loaded === null ? undefined : (loaded.displayName ?? null)} />
       <ZoneRow storedZone={loaded === null ? undefined : (loaded.timezone ?? null)} readFailed={loadFailed} />
       {loadFailed ? (

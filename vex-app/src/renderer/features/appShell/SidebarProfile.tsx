@@ -13,11 +13,12 @@
  * "Account and settings" on the rail. The runtime's state is the key's
  * description ("Runtime: Connected"), so the name says what the key opens.
  *
- * The disc is H3's person avatar (the transcript drew it beside the
- * person's messages until their row became the bubble alone): a circle on
- * the chosen rule with the person glyph in ink, drawn as SVG, since every
- * box is square (radius 0). Its fill is Cloud's avatar ground (#151618,
- * `--vex-alias-avatar`).
+ * The disc is H3's person avatar (`PersonAvatar`; the transcript drew it
+ * beside the person's messages until their row became the bubble alone): a
+ * circle on the chosen rule with the person glyph in ink, drawn as SVG, since
+ * every box is square (radius 0). Its fill is Cloud's avatar ground (#151618,
+ * `--vex-alias-avatar`). Once the member sets a picture in Settings > Profile
+ * (VEX Cloud's PLAN D47), the picture fills the circle instead of the glyph.
  *
  * Its portal Menu keeps every destination it had: Personalize, Memory,
  * Sessions, Agent Scan, How Vex works, Settings, Lock Vex, plus a read-only
@@ -68,10 +69,12 @@ import { Tooltip } from "../../components/ui/tooltip.js";
 import { useSystemHealth } from "../../lib/api/system.js";
 import { useMemoryFeatureEnabled } from "../../lib/api/capabilities.js";
 import { useUserProfile } from "../../lib/api/user-profile.js";
+import { profilePictureSrc, useProfilePicture } from "../../lib/api/profile-picture.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { LOCK_BUTTON } from "@shared/lock-button.js";
 import { LOCK_VEX_SHORTCUT, useLockVexControl } from "./LockVexControl.js";
 import { VexSetupDialog } from "./VexSetupDialog.js";
+import { PersonAvatar } from "./PersonAvatar.js";
 
 /** The full-app screens the profile menu can open (each a `ShellRoute` kind). */
 type ProfileMenuScreen = "memory" | "sessions" | "agentScan" | "howItWorks";
@@ -152,24 +155,6 @@ function entryIcon(Icon: LineIconComponent): ReactNode {
 }
 
 /**
- * The person's avatar disc (section 1.4): 36 across on the chosen rule, the
- * person glyph in ink. Decorative: the trigger's name says whose cell it is.
- */
-function AccountDisc(): JSX.Element {
-  return (
-    <span aria-hidden data-vex-account-disc="" className="vex-prof__av">
-      <svg width={34} height={34} viewBox="0 0 36 36" focusable="false">
-        <circle className="vex-prof__disc" cx="18" cy="18" r="17.5" strokeWidth="1" />
-        <g className="vex-prof__glyph">
-          <circle cx="18" cy="14.5" r="3.5" />
-          <path d="M11 25c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z" />
-        </g>
-      </svg>
-    </span>
-  );
-}
-
-/**
  * Profile panel geometry: opened upward from the account cell, the panel's
  * foot sits on the cell's top rule, a cell stacked on the cell that opened
  * it, from the column's left edge (the Menu keeps any list 12 in from the
@@ -195,6 +180,9 @@ export function SidebarProfile({
     result: healthQuery.data,
   });
   const profileQuery = useUserProfile();
+  // The member's picture, or null for the glyph; read like the name, so a
+  // failed or pending read draws the glyph.
+  const pictureSrc = profilePictureSrc(useProfilePicture().data);
   const nameLine = getNameLine({
     loading: profileQuery.isLoading,
     error: profileQuery.isError,
@@ -389,7 +377,7 @@ export function SidebarProfile({
         {`Runtime: ${runtime.label}`}
       </span>
       {/* The person's disc; the closed rail shows the disc alone. */}
-      <AccountDisc />
+      <PersonAvatar size={34} src={pictureSrc} />
       {sidebarOpen ? (
         <>
           <span className="vex-prof__name">

@@ -164,7 +164,8 @@ export interface BaseInputs {
 /** The answers every state shares, over the state's own chat list and pending approvals. */
 export function baseAnswers({ sessions, pendingAll }: BaseInputs): BridgeAnswers {
   return {
-    settings: { getUserProfile: () => ok(PROFILE) },
+    // No picture: the account cell draws the person glyph, as H3 does.
+    settings: { getUserProfile: () => ok(PROFILE), getProfilePicture: () => ok(null) },
     capabilities: { get: () => ok(CAPABILITIES) },
     system: { health: () => ok(HEALTH) },
     onboarding: { getEnvState: () => ok(ENV) },

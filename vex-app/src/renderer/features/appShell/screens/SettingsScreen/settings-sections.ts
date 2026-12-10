@@ -80,8 +80,8 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     group: "The agent",
     icon: "user",
     name: "Profile",
-    hint: "The name Vex calls you, and your time zone",
-    lead: "How Vex addresses you and the zone it states times in. Stored on this computer.",
+    hint: "Your picture, the name Vex calls you, and your time zone",
+    lead: "Your picture, how Vex addresses you and the zone it states times in. Stored on this computer.",
   },
   {
     id: "inference",

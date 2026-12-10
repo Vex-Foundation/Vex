@@ -67,8 +67,20 @@
 .vex-prof__av > svg {
   display: block;
 }
+/* Settings > Profile's circle (VEX Cloud's Avatar at 64). */
+.vex-prof__av[data-size="64"] {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+}
 .vex-prof__disc {
   fill: var(--vex-alias-avatar);
+  stroke: var(--vex-alias-rule-chosen);
+}
+/* The member's picture fills the circle; the chosen rule is drawn again over
+ * its edge (Cloud's 24% ring). */
+.vex-prof__ring {
+  fill: none;
   stroke: var(--vex-alias-rule-chosen);
 }
 .vex-prof__glyph {

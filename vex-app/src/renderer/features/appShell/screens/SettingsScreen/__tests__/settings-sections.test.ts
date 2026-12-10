@@ -124,7 +124,7 @@ describe("the Settings nav", () => {
       ["vault", "Vault", "The master password that encrypts everything on this machine"],
       ["wallets", "Wallets", "EVM and Solana wallets - add, remove, recover, back up, or export"],
       ["apiKeys", "API keys", "Jupiter, Tavily, Rettiwt, and chain endpoint overrides"],
-      ["profile", "Profile", "The name Vex calls you, and your time zone"],
+      ["profile", "Profile", "Your picture, the name Vex calls you, and your time zone"],
       ["inference", "Inference", "Vex Inference or OpenRouter, the default model for new sessions, and the model for background work"],
       ["memory", "Memory", "The embedding endpoint behind long-term recall"],
       ["tuning", "Tuning", "Context, output, and sampling limits"],

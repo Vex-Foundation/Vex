@@ -27,6 +27,7 @@ vi.mock("@shared/lock-button.js", () => ({ get LOCK_BUTTON() { return feature.en
 
 const healthMock = vi.fn();
 const profileMock = vi.fn();
+const pictureMock = vi.fn();
 
 vi.mock("../../../lib/api/system.js", () => ({
   useSystemHealth: () => healthMock(),
@@ -34,6 +35,10 @@ vi.mock("../../../lib/api/system.js", () => ({
 vi.mock("../../../lib/api/user-profile.js", () => ({
   useUserProfile: () => profileMock(),
 }));
+vi.mock("../../../lib/api/profile-picture.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../../lib/api/profile-picture.js")>();
+  return { ...actual, useProfilePicture: () => pictureMock() };
+});
 vi.mock("../../../lib/api/capabilities.js", () => ({
   useMemoryFeatureEnabled: () => true,
 }));
@@ -83,6 +88,7 @@ beforeEach(() => {
     isError: false,
     data: { ok: true, data: { displayName: "Kuba" } },
   });
+  pictureMock.mockReturnValue({ data: { ok: true, data: null } });
 });
 
 describe("getRuntimeStatus", () => {
@@ -288,6 +294,29 @@ describe("SidebarProfile foot", () => {
     expect(disc?.querySelector("circle.vex-prof__disc")?.getAttribute("r")).toBe("17.5");
     expect(disc?.querySelector(".vex-prof__glyph path")).not.toBeNull();
     expect(container.querySelector("img")).toBeNull();
+  });
+
+  it("draws the member's picture in the disc once one is set, clipped to the circle", () => {
+    const dataUrl = "data:image/jpeg;base64,/9j/4AAQ";
+    pictureMock.mockReturnValue({ data: { ok: true, data: { dataUrl } } });
+    const { container } = render(<SidebarProfile sidebarOpen={false} />);
+    const disc = container.querySelector("[data-vex-account-disc] svg");
+    expect(disc?.getAttribute("width")).toBe("34");
+    const image = disc?.querySelector("image");
+    expect(image?.getAttribute("href")).toBe(dataUrl);
+    const clip = image?.getAttribute("clip-path") ?? "";
+    expect(clip).toMatch(/^url\(#vex-avatar-clip-/);
+    expect(disc?.querySelector(`clipPath${clip.slice(4, -1)} circle`)?.getAttribute("r")).toBe("17.5");
+    expect(disc?.querySelector(".vex-prof__glyph")).toBeNull();
+    // Still decorative: the key's name says whose cell it is.
+    expect(container.querySelector("[data-vex-account-disc]")?.getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("draws the glyph while the picture cannot be read", () => {
+    pictureMock.mockReturnValue({ data: { ok: false, error: { code: "internal.unexpected" } } });
+    const { container } = render(<SidebarProfile sidebarOpen />);
+    expect(container.querySelector("[data-vex-account-disc] image")).toBeNull();
+    expect(container.querySelector("[data-vex-account-disc] .vex-prof__glyph path")).not.toBeNull();
   });
 
   it("opens upward as the flat profile panel, with the runtime row's fill and word", () => {
