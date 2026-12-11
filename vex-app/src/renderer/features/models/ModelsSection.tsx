@@ -3,7 +3,8 @@
  * how chats are paid for, on one page with two sides.
  *
  * ```
- * head          "Models", the status word, the lead
+ * head          "Models" and the lead (the switch names the side, so the head
+ *               draws no status word; the Settings nav row keeps it)
  * switch        VEX INFERENCE (RECOMMENDED tag) | OWN KEY (the default key's mark)
  * tabpanel      VexInferenceSide: the account, balance, Quick top-up, the sections
  *               OwnKeysSide: Your API keys, Add key, Fallback
@@ -26,7 +27,6 @@ import { ProviderMark } from "../../components/common/ProviderMark.js";
 import { Tag } from "../../components/ui/stamp.js";
 import { useOwnKeys } from "../../lib/api/own-keys.js";
 import { SettingsHead } from "../appShell/screens/SettingsScreen/SettingsHead.js";
-import { settingsSectionStatus } from "../appShell/screens/SettingsScreen/settings-sections.js";
 import { VexInferenceSide } from "../vexCloud/models/VexInferenceSide.js";
 import { OwnKeyMark } from "./OwnKeyMark.js";
 import { OwnKeysSide } from "./OwnKeysSide.js";
@@ -77,7 +77,7 @@ export function ModelsSection({
 
   return (
     <div className="vex-mdl" data-vex-models="" data-vex-models-side={side}>
-      <SettingsHead title="Models" status={settingsSectionStatus("inference", env)} lead={MODELS_LEAD} />
+      <SettingsHead title="Models" status={null} lead={MODELS_LEAD} />
       <div role="tablist" aria-label="Models source" className="vex-mdl-switch" onKeyDown={onKeyDown}>
         <button
           ref={(node) => {
@@ -95,7 +95,7 @@ export function ModelsSection({
         >
           <ProviderMark provider="vexcloud" size={16} />
           <span>Vex Inference</span>
-          <Tag>Recommended</Tag>
+          <Tag className="vex-mdl-tag">Recommended</Tag>
         </button>
         <button
           ref={(node) => {

@@ -18,50 +18,73 @@
 }
 .vex-mdl-panel {
   min-width: 0;
+  margin-top: 16px;
 }
 
-/* ---- the switch: two cells in one rule frame, the chosen one lifted ---- */
+/* ---- the switch (Cloud's segmented control, lighter): two 40 cells with no
+ * frame round them; the chosen one takes the chosen fill, the 1px chosen rule
+ * and ink, the other stays muted on the ground ---- */
 .vex-mdl-switch {
-  display: grid;
-  max-width: 760px;
-  grid-template-columns: 1fr 1fr;
-  border: 1px solid var(--vex-alias-rule);
-  background: var(--vex-alias-card);
+  display: inline-grid;
+  max-width: 100%;
+  justify-self: start;
+  align-self: flex-start;
+  grid-auto-columns: auto;
+  grid-auto-flow: column;
+  gap: 4px;
 }
 .vex-mdl-switch__tab {
   display: inline-flex;
-  min-height: 48px;
+  min-width: 0;
+  height: 40px;
   align-items: center;
   justify-content: center;
   gap: 8px;
-  padding: 0 16px;
+  padding: 0 18px;
   border: 0;
   background: transparent;
   font-family: var(--font-sans);
   font-size: 13px;
+  line-height: 1;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
-  color: var(--vex-alias-label-secondary);
+  white-space: nowrap;
+  color: var(--vex-alias-label-tertiary);
   cursor: pointer;
-}
-.vex-mdl-switch__tab + .vex-mdl-switch__tab {
-  border-left: 1px solid var(--vex-alias-rule);
+  transition: color var(--vex-duration-fast) var(--vex-ease-standard);
 }
 .vex-mdl-switch__tab:hover {
+  background: var(--vex-alias-interactive-hover);
   color: var(--vex-alias-label-primary);
 }
 .vex-mdl-switch__tab[aria-selected="true"] {
   background: var(--vex-alias-fill-chosen);
-  box-shadow: inset 0 -2px 0 var(--vex-alias-rule-chosen);
+  box-shadow: inset 0 0 0 1px var(--vex-alias-rule-chosen);
   color: var(--vex-alias-label-primary);
 }
 .vex-mdl-switch__tab:focus-visible {
-  outline: 2px solid var(--vex-alias-rule-chosen);
+  outline: 2px solid var(--vex-alias-focus);
   outline-offset: -2px;
 }
-.vex-mdl-switch__tab .vex-tag {
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
+.vex-mdl-switch__tab:not([aria-selected="true"]) > :is(.vex-mdl-mark, [data-vex-provider-mark]) {
+  opacity: 0.6;
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-mdl-switch__tab {
+    transition: none;
+  }
+}
+
+/* ---- the small tag (Cloud's `.vx-tag` neutral, at row size): RECOMMENDED
+ * and DEFAULT. 20 high, caps 11 at 400, the rule edge on the 12% tag ground,
+ * ink 2; never the ink-edged risk tag ---- */
+.vex-tag.vex-mdl-tag {
+  height: 20px;
+  padding: 0 6px;
+  border-color: var(--vex-alias-rule);
+  background: var(--vex-alias-tag);
+  font-weight: 400;
+  color: var(--vex-alias-label-secondary);
 }
 
 /* ---- marks ---- */
