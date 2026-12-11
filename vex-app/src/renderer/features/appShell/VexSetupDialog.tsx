@@ -21,6 +21,19 @@
  * a background refetch (e.g. the invalidation this dialog's own save
  * triggers) must not clobber what the user is mid-typing. Closing resets
  * both guards so the NEXT open always reflects the latest saved profile.
+ *
+ * The picture (docs/design/H3-DESKTOP.md section 4.18): the first row, above
+ * the name, built from `ProfilePictureField` as Settings > Profile's is. Unlike
+ * Settings, which writes on upload, the dialog STAGES: a chosen file is cut
+ * to its 256 square here and shown in the circle, and Remove stages a clear;
+ * nothing is written until Save. Save writes the profile first, then the
+ * staged picture through the same IPC Settings uses (main judges the bytes
+ * again). Cancel, Close, Escape, or any close drops what was staged, and a
+ * file still being cut when the dialog closes is ignored. If the picture
+ * write fails the dialog stays open with every field as typed and the
+ * picture still staged, and its alert says the name and preferences were
+ * saved but the picture was not, so Save can simply be pressed again. The
+ * picture never reaches a prompt.
  */
 
 import {
@@ -32,6 +45,8 @@ import {
   type FormEvent,
   type JSX,
 } from "react";
+import type { Result } from "@shared/ipc/result.js";
+import type { ProfilePictureView } from "@shared/schemas/profile-picture.js";
 import {
   CHARACTERISTICS,
   DISPLAY_NAME_RULE_MESSAGE,
@@ -59,7 +74,15 @@ import {
 } from "../../components/ui/select-menu.js";
 import { Swatch } from "../../components/ui/swatch.js";
 import { cn } from "../../lib/utils.js";
+import {
+  profilePictureSrc,
+  useClearProfilePicture,
+  useProfilePicture,
+  useSetProfilePicture,
+} from "../../lib/api/profile-picture.js";
 import { useSetUserProfile, useUserProfile } from "../../lib/api/user-profile.js";
+import { jpegDataUrl } from "../../lib/profile-picture/square-picture.js";
+import { PROFILE_PICTURE_WORDS, ProfilePictureField, usePicturePick } from "./ProfilePictureField.js";
 import {
   DIALOG_FIELD_CLASS,
   DIALOG_HINT_CLASS,
@@ -110,6 +133,32 @@ const WORK_OPTIONS: ReadonlyArray<SelectMenuOption> = [
   { value: "Exploring crypto", label: "Exploring crypto" },
 ];
 
+/**
+ * The picture as the dialog holds it until Save: as stored (`keep`), a cut
+ * square to store with its preview, or a clear.
+ */
+type StagedPicture =
+  | { readonly kind: "keep" }
+  | { readonly kind: "set"; readonly bytes: Uint8Array; readonly preview: string }
+  | { readonly kind: "clear" };
+
+const KEEP_PICTURE: StagedPicture = { kind: "keep" };
+
+/** Save's sentences: the profile failed, or it was saved and the picture was not. */
+export const SETUP_SAVE_WORDS = {
+  failed: "Could not save. Try again.",
+  restSaved: "Your name and preferences were saved.",
+} as const;
+
+/** What a picture write that did not land says, after `restSaved`. */
+function pictureWriteProblem(staged: StagedPicture, outcome: Result<ProfilePictureView> | null): string | null {
+  if (outcome !== null && outcome.ok) return null;
+  if (staged.kind === "clear") return PROFILE_PICTURE_WORDS.removeFailed;
+  return outcome !== null && !outcome.ok && outcome.error.code === "validation.invalid_input"
+    ? PROFILE_PICTURE_WORDS.refused
+    : PROFILE_PICTURE_WORDS.saveFailed;
+}
+
 interface VexSetupDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (next: boolean) => void;
@@ -123,6 +172,10 @@ export function VexSetupDialog({
   const setProfile = useSetUserProfile();
   const workLabelId = useId();
   const nameHintId = useId();
+  const pictureTitleId = useId();
+  const storedPicture = profilePictureSrc(useProfilePicture().data);
+  const setPicture = useSetProfilePicture();
+  const clearPicture = useClearProfilePicture();
 
   const [displayName, setDisplayName] = useState("");
   const [workDescription, setWorkDescription] = useState("");
@@ -131,13 +184,23 @@ export function VexSetupDialog({
   const [characteristics, setCharacteristics] = useState<readonly Characteristic[]>([]);
   const [riskAppetite, setRiskAppetite] = useState<RiskAppetite | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [stagedPicture, setStagedPicture] = useState<StagedPicture>(KEEP_PICTURE);
+  const [pictureProblem, setPictureProblem] = useState<string | null>(null);
 
+  // Each open is its own session: a file still being cut when the dialog
+  // closes belongs to the session it was chosen in, and is dropped.
+  const openSessionRef = useRef(0);
+  const pickSessionRef = useRef(0);
   const seededRef = useRef(false);
   const dirtyRef = useRef(false);
   useEffect(() => {
     if (!open) {
       seededRef.current = false;
       dirtyRef.current = false;
+      openSessionRef.current += 1;
+      setStagedPicture(KEEP_PICTURE);
+      setPictureProblem(null);
       return;
     }
     if (seededRef.current || dirtyRef.current || profileQuery.data === undefined) {
@@ -157,7 +220,33 @@ export function VexSetupDialog({
   const trimmedName = displayName.trim();
   const trimmedWork = workDescription.trim();
   const trimmedInstructions = instructionsMd.trim();
-  const saving = setProfile.isPending;
+  const saving = submitting || setProfile.isPending;
+
+  const pick = usePicturePick({
+    onStart: () => {
+      pickSessionRef.current = openSessionRef.current;
+      setPictureProblem(null);
+    },
+    onPicked: (square) => {
+      if (pickSessionRef.current !== openSessionRef.current) return;
+      if (square === null) {
+        setPictureProblem(PROFILE_PICTURE_WORDS.notAPicture);
+        return;
+      }
+      setStagedPicture({ kind: "set", bytes: square, preview: jpegDataUrl(square) });
+    },
+  });
+  // What the circle shows: the staged square, nothing for a staged clear, or
+  // the stored picture.
+  const shownPicture =
+    stagedPicture.kind === "set" ? stagedPicture.preview : stagedPicture.kind === "clear" ? null : storedPicture;
+  const pictureHeld = saving || pick.decoding;
+  // Remove takes away what the circle shows: with a picture stored it stages
+  // a clear; with none stored it drops the staged square.
+  const removePicture = useCallback((): void => {
+    setPictureProblem(null);
+    setStagedPicture(storedPicture !== null ? { kind: "clear" } : KEEP_PICTURE);
+  }, [storedPicture]);
   // The write schema refuses a multi-line or linked name; say so here and keep
   // Save off, rather than letting the save fail with a generic error.
   const nameRefused = trimmedName !== "" && !isPlainDisplayName(trimmedName);
@@ -191,6 +280,7 @@ export function VexSetupDialog({
       event.preventDefault();
       if (saving || nameRefused) return;
       setSubmitError(null);
+      setPictureProblem(null);
       const profile: UserProfile = {
         displayName: trimmedName === "" ? null : trimmedName,
         workDescription: trimmedWork === "" ? null : trimmedWork,
@@ -199,15 +289,35 @@ export function VexSetupDialog({
         characteristics: [...characteristics],
         riskAppetite,
       };
-      const outcome = await setProfile.mutateAsync(profile);
-      if (!outcome.ok) {
-        setSubmitError("Could not save. Try again.");
-        return;
+      const picture = stagedPicture;
+      setSubmitting(true);
+      try {
+        const outcome = await setProfile.mutateAsync(profile).catch(() => null);
+        if (outcome === null || !outcome.ok) {
+          setSubmitError(SETUP_SAVE_WORDS.failed);
+          return;
+        }
+        if (picture.kind !== "keep") {
+          const written = await (picture.kind === "set"
+            ? setPicture.mutateAsync(picture.bytes)
+            : clearPicture.mutateAsync()
+          ).catch(() => null);
+          const problem = pictureWriteProblem(picture, written);
+          if (problem !== null) {
+            setSubmitError(`${SETUP_SAVE_WORDS.restSaved} ${problem}`);
+            return;
+          }
+        }
+      } finally {
+        setSubmitting(false);
       }
       onOpenChange(false);
     },
     [
       saving,
+      stagedPicture,
+      setPicture,
+      clearPicture,
       nameRefused,
       setProfile,
       trimmedName,
@@ -233,6 +343,26 @@ export function VexSetupDialog({
           </DialogHeader>
 
           <DialogBody>
+            {/* The picture first, in the reading and Tab order; staged here,
+             * written on Save. */}
+            <ProfilePictureField
+              variant="dialog"
+              titleId={pictureTitleId}
+              src={shownPicture}
+              problem={pictureProblem}
+              input={pick.input}
+              upload={{
+                word: shownPicture === null ? PROFILE_PICTURE_WORDS.upload : PROFILE_PICTURE_WORDS.change,
+                disabled: pictureHeld,
+                onClick: pick.choose,
+              }}
+              remove={
+                shownPicture !== null
+                  ? { word: PROFILE_PICTURE_WORDS.remove, disabled: pictureHeld, onClick: removePicture }
+                  : null
+              }
+            />
+
             <div className="flex flex-col gap-1.5">
               <Label htmlFor="vex-setup-name" className={DIALOG_LABEL_CLASS}>
                 What should Vex call you?
