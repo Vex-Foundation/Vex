@@ -1,16 +1,19 @@
 /**
  * Settings > Models, the Own key side (VEX Cloud's keys view in Desktop's
- * kit): YOUR API KEYS as a ledger list, Add key, and Fallback.
+ * kit): YOUR API KEYS as one ruled list, Add key at its foot, and Fallback.
+ * Nothing here is boxed: each section is its label and lead on the page
+ * ground over its rows (H3-DESKTOP.md section 4.20).
  *
  * ```
- * section "Your API keys"   lead, then one row per key:
- *   mark, provider name, DEFAULT tag (the default only), state word
+ * section "Your API keys"   the label, its lead as muted text, then one row per key:
+ *   mark, provider name, DEFAULT tag (the default only)
  *   mono meta: model · ••••tail
- *   reason (a key that is not verified), then the row's ⋯ menu:
+ *   reason (a key that is not verified)
+ *   at the right: the state word with its square, then the row's ⋯ menu:
  *   Make default (verified, not default), Check again, Remove (asks first)
- * ADD KEY                   opens the form in place
+ * + Add key                 a bare key at the list's foot; opens the form in place
  * Use my keys for chats     only while chats run on Vex Inference
- * section "Fallback"        the switch, off by default
+ * section "Fallback"        one row with the switch, off by default
  * ```
  *
  * Every change answers with the whole list; the page never holds a key.
@@ -19,7 +22,7 @@
 import { useState, type JSX } from "react";
 import type { Result } from "@shared/ipc/result.js";
 import type { OwnKeyView, OwnKeysState } from "@shared/schemas/own-model-keys.js";
-import { LineMore } from "../../components/icons/line/index.js";
+import { LineMore, LinePlus } from "../../components/icons/line/index.js";
 import { Button } from "../../components/ui/button.js";
 import {
   Dialog,
@@ -31,11 +34,19 @@ import {
 } from "../../components/ui/dialog.js";
 import { Menu, type MenuEntry } from "../../components/ui/menu.js";
 import { Tag } from "../../components/ui/stamp.js";
+import { StatusMark, type StatusFamily } from "../appShell/screens/agent-scan/StatusMark.js";
 import { runOwnKeyAction, useApplyOwnKeysState, useOwnKeys, type OwnKeyAction } from "../../lib/api/own-keys.js";
 import { AddKeyForm } from "./AddKeyForm.js";
 import { FallbackRow } from "./FallbackRow.js";
 import { OwnKeyMark } from "./OwnKeyMark.js";
 import { canUseOwnKeys, failureReason, keyName, maskedKey, statusWord } from "./own-key-view.js";
+
+/** A key's state as a status word's drawing: Verified solid, Check failed the cross, Not checked the empty frame. */
+const KEY_STATUS_FAMILY: Readonly<Record<OwnKeyView["status"], StatusFamily>> = {
+  verified: "filled",
+  failed: "failed",
+  unchecked: "unknown",
+};
 
 function KeyRow({
   keyView,
@@ -71,7 +82,11 @@ function KeyRow({
         <span className="vex-mdl-row__name">
           <OwnKeyMark provider={keyView.provider} size={18} />
           <span>{name}</span>
-          {keyView.isDefault ? <Tag data-vex-models-default="">Default</Tag> : null}
+          {keyView.isDefault ? (
+            <Tag className="vex-mdl-tag" data-vex-models-default="">
+              Default
+            </Tag>
+          ) : null}
         </span>
         <span className="vex-mdl-row__meta font-mono vex-num" data-vex-models-key-meta="">
           {keyView.model} · {maskedKey(keyView)}
@@ -83,13 +98,12 @@ function KeyRow({
         )}
       </div>
       <div className="vex-mdl-row__side">
-        {keyView.status === "verified" ? (
-          <Tag data-vex-models-verified="">Verified</Tag>
-        ) : (
-          <Tag quiet data-vex-models-unverified="">
-            {statusWord(keyView)}
-          </Tag>
-        )}
+        <span
+          className="vex-mdl-row__state"
+          {...(keyView.status === "verified" ? { "data-vex-models-verified": "" } : { "data-vex-models-unverified": "" })}
+        >
+          <StatusMark status={KEY_STATUS_FAMILY[keyView.status]} word={statusWord(keyView)} />
+        </span>
         <Menu
           open={menuOpen}
           portal
@@ -143,7 +157,7 @@ function RemoveDialog({
           <Button type="button" variant="quiet" onClick={onCancel} disabled={busy}>
             Cancel
           </Button>
-          <Button type="button" onClick={onConfirm} disabled={busy} data-vex-models-remove-confirm="">
+          <Button type="button" variant="ink" onClick={onConfirm} disabled={busy} data-vex-models-remove-confirm="">
             {busy ? "Removing…" : "Remove"}
           </Button>
         </DialogFooter>
@@ -196,18 +210,11 @@ export function OwnKeysSide(): JSX.Element {
 
   return (
     <div className="vex-mdl-keys" data-vex-models-keys="" data-vex-models-keys-state="ready">
-      <section className="vex-mdl-box" aria-labelledby="vex-mdl-keys-title">
-        <header className="vex-mdl-box__head">
-          <h3 id="vex-mdl-keys-title" className="vex-mdl-box__title">
-            Your API keys
-          </h3>
-          {adding ? null : (
-            <Button type="button" size="sm" onClick={() => setAdding(true)} disabled={busy} data-vex-models-add="">
-              Add key
-            </Button>
-          )}
-        </header>
-        <p className="vex-mdl-box__lead">
+      <section className="vex-mdl-sec" aria-labelledby="vex-mdl-keys-title">
+        <h3 id="vex-mdl-keys-title" className="vex-mdl-sec__title">
+          Your API keys
+        </h3>
+        <p className="vex-mdl-sec__lead">
           With a verified key, chats run on your own provider account. The default key is used first.
         </p>
         {state.keys.length === 0 ? (
@@ -237,7 +244,22 @@ export function OwnKeysSide(): JSX.Element {
             }}
             onCancel={() => setAdding(false)}
           />
-        ) : null}
+        ) : (
+          <div className="vex-mdl-sec__foot">
+            <Button
+              type="button"
+              variant="bare"
+              size="sm"
+              className="vex-mdl-add-key"
+              onClick={() => setAdding(true)}
+              disabled={busy}
+              data-vex-models-add=""
+            >
+              <LinePlus size={14} />
+              Add key
+            </Button>
+          </div>
+        )}
         {message === null ? null : (
           <p className="vex-mdl-error" role="alert" data-vex-models-keys-error="">
             {message}
@@ -250,7 +272,13 @@ export function OwnKeysSide(): JSX.Element {
           <p className="vex-mdl-help">
             Chats run on Vex Inference now. Your default key is verified and ready.
           </p>
-          <Button type="button" size="sm" disabled={busy} onClick={() => void run({ kind: "use" })}>
+          <Button
+            type="button"
+            size="sm"
+            variant={adding ? "quiet" : "primary"}
+            disabled={busy}
+            onClick={() => void run({ kind: "use" })}
+          >
             Use my keys for chats
           </Button>
         </section>
