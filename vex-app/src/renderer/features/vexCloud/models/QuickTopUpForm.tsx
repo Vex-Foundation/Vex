@@ -320,7 +320,7 @@ export function QuickTopUpForm(props: QuickTopUpFormProps): JSX.Element {
       </figure>
 
       {props.message === null ? null : (
-        <p role="alert" className="m-0 px-4 pb-3 text-[13px] text-ink-primary" data-testid="deposit-message">
+        <p role="alert" className="m-0 pb-3 text-[13px] text-ink-primary" data-testid="deposit-message">
           {props.message}
         </p>
       )}
