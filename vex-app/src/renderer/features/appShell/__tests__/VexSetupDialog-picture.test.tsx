@@ -261,6 +261,24 @@ describe("VexSetupDialog: the picture row", () => {
     expect(within(row()).queryByRole("button", { name: "Remove picture" })).toBeNull();
   });
 
+  it("holds Save while a file is being cut, then Save writes it", async () => {
+    let release: () => void = () => undefined;
+    decoder.hold = new Promise((resolve) => {
+      release = resolve;
+    });
+    const { onOpenChange } = renderDialog();
+    await settled();
+    pick();
+    const saveKey = screen.getByRole("button", { name: /^Save$/i });
+    await waitFor(() => expect(saveKey.hasAttribute("disabled")).toBe(true));
+    release();
+    await waitFor(() => expect(circle().image).toBe(PREVIEW));
+    expect(saveKey.hasAttribute("disabled")).toBe(false);
+    save();
+    await waitFor(() => expect(onOpenChange).toHaveBeenCalledWith(false));
+    expect(setProfilePicture).toHaveBeenCalledTimes(1);
+  });
+
   it("Remove stages a clear: the glyph shows, nothing is cleared until Save", async () => {
     getProfilePicture.mockResolvedValue({ ok: true, data: { dataUrl: STORED } });
     const { onOpenChange } = renderDialog();

@@ -145,7 +145,7 @@ type StagedPicture =
 const KEEP_PICTURE: StagedPicture = { kind: "keep" };
 
 /** Save's sentences: the profile failed, or it was saved and the picture was not. */
-export const SETUP_SAVE_WORDS = {
+const SETUP_SAVE_WORDS = {
   failed: "Could not save. Try again.",
   restSaved: "Your name and preferences were saved.",
 } as const;
@@ -278,7 +278,8 @@ export function VexSetupDialog({
   const onSubmit = useCallback(
     async (event: FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault();
-      if (saving || nameRefused) return;
+      // A file still being cut would land after Save had closed the dialog.
+      if (saving || nameRefused || pick.decoding) return;
       setSubmitError(null);
       setPictureProblem(null);
       const profile: UserProfile = {
@@ -315,6 +316,7 @@ export function VexSetupDialog({
     },
     [
       saving,
+      pick.decoding,
       stagedPicture,
       setPicture,
       clearPicture,
@@ -507,7 +509,7 @@ export function VexSetupDialog({
             >
               Cancel
             </Button>
-            <Button type="submit" disabled={saving || nameRefused}>
+            <Button type="submit" disabled={saving || nameRefused || pick.decoding}>
               {saving ? "Saving…" : "Save"}
             </Button>
           </DialogFooter>
