@@ -138,7 +138,7 @@
   display: flex;
   margin-top: 8px;
 }
-/* Add key: the bare key, its word lined up with the rows' edge */
+/* Add key: the bare key, its plus glyph lined up with the rows' left edge */
 .vex-mdl-add-key {
   margin-left: -14px;
 }
