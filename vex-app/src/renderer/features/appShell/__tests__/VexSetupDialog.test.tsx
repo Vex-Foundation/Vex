@@ -29,6 +29,9 @@ beforeEach(() => {
       settings: {
         getUserProfile: getUserProfileMock,
         setUserProfile: setUserProfileMock,
+        // No picture stored; the picture row's own suite is
+        // VexSetupDialog-picture.test.tsx.
+        getProfilePicture: () => Promise.resolve({ ok: true, data: null }),
       },
     },
   });
