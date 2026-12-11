@@ -46,6 +46,7 @@ import {
 import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
+import { personalize, personalizePicture } from "./personalize.js";
 import { portfolio } from "./portfolio.js";
 import { settings } from "./settings.js";
 import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
@@ -67,6 +68,9 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   shell,
   newChat,
   accountPicture,
+  // The Personalize Vex dialog: its picture row with no picture, and with one.
+  personalize,
+  personalizePicture,
   thinking,
   thought,
   swapWaiting,
