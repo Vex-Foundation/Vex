@@ -7,7 +7,7 @@
  * div[data-vex-models-inference]
  *   signed out, expired, unreadable, loading   the sign-in consent (the account panel's logic)
  *   signed in
- *     section[data-vex-models-connected]   one line: CONNECTED, the wallet, Robinhood Chain, the session end, DISCONNECT
+ *     section[data-vex-models-connected]   one line: CONNECTED, the wallet, Robinhood Chain, DISCONNECT (desktop does not know the session's end, so it is not shown)
  *     section[data-vex-models-balance]     BALANCE with DEPOSIT and WITHDRAW keys, Spendable now, the rows, the rate line
  *     the Needs you line, withdrawal notices, the paused line
  *     tabs                                 Deposit (Quick top-up), Withdraw, Cashback, Auto top-up, History
@@ -272,7 +272,7 @@ function SignedInSide({
         </div>
         <div className="vex-minf-conn__foot">
           <span className="vex-minf-conn__said" data-vex-models-session-end="">
-            Robinhood Chain · session end {NOT_AVAILABLE}
+            Robinhood Chain
           </span>
           {unlinkedLocal.length > 0 ? (
             <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onLink}>

@@ -73,7 +73,7 @@ export function canUseOwnKeys(state: OwnKeysState): boolean {
 }
 
 export const FALLBACK_SIGNED_OUT = "Sign in to Vex Inference to use it.";
-export const FALLBACK_OFF = "Off. When every key fails, chats stop.";
+export const FALLBACK_OFF = "Off. Turn it on and, when every key fails, chats continue on Vex Inference, paid from your VEX balance.";
 export const FALLBACK_ON =
   "When every key fails, chats continue on Vex Inference, paid from your VEX balance. Missions never switch.";
 
