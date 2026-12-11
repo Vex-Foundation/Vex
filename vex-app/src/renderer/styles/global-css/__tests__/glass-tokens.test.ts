@@ -201,13 +201,18 @@ describe("the shape law", () => {
     expect(declarationValue(room, "--vex-radius-bubble-corner")).toBe("18px");
     expect(declarationValue(room, "--vex-radius-bubble-corner-speaker")).toBe("4px");
     // The profile's avatar is a circle drawn as SVG, never a CSS radius:
-    // the law leaves it whole, so it needs no exception. (The chat's own
-    // avatar left with Phase B: the person's message is the bubble alone.)
+    // the law leaves it whole, so it needs no exception. The member's
+    // picture is clipped to that circle by an SVG clip path, not rounded.
+    // (The chat's own avatar left with Phase B: the person's message is the
+    // bubble alone.)
     const sources = new Map(rendererSources());
-    const profile = path.join("features", "appShell", "SidebarProfile.tsx");
+    const profile = path.join("features", "appShell", "PersonAvatar.tsx");
     expect(sources.get(profile), profile).toMatch(/<circle className="vex-prof__disc"/);
+    expect(sources.get(profile), profile).toMatch(/<clipPath id=\{clipId\}>/);
+    expect(sources.get(path.join("features", "appShell", "SidebarProfile.tsx"))).toMatch(/<PersonAvatar size=\{34\}/);
     const message = path.join("features", "appShell", "TranscriptMessage.tsx");
     expect(sources.get(message), message).not.toMatch(/vex-you__disc/);
+    expect(sources.get(message), message).not.toMatch(/PersonAvatar|profile-picture/);
   });
 
   it("resets Tailwind's radius, shadow and blur scales, and zeroes the app's own names", () => {

@@ -7,7 +7,7 @@
  * Cashback, History).
  *
  * Drawn by the provider step's Vex Inference choice, in onboarding and in
- * Settings, Inference.
+ * Settings, Models.
  *
  * Deposit credit not final yet (`balances.provisional`): the backend's
  * provisional grants (VexVirtualsCompute plan 4.1). They are spendable for

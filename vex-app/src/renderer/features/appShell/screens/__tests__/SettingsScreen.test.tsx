@@ -6,7 +6,7 @@
  * Pins:
  *   - `shellRoute = { kind: "settings", section: null }` mounts the page
  *     through ShellScreens as a titled modal dialog ("Settings") with ONE nav:
- *     four groups (App, Security and wallets, The agent, Connections), eight
+ *     five groups (App, Security and wallets, The agent, Connections, Records), eight
  *     sections and Preferences (ONE Inference row; the separate Vex Inference row is gone), the
  *     page landing on Preferences,
  *   - status WORDS derive from envState (success / neutral / warning
@@ -110,6 +110,25 @@ function ProviderStepStub({
     </div>
   );
 }
+/** The Models page stub shows the side it was asked for and reports a side change. */
+function ModelsSectionStub({
+  requested,
+  onSideChange,
+}: {
+  readonly requested: string | null;
+  readonly onSideChange?: (provider: "vexcloud" | "openrouter") => void;
+}) {
+  return (
+    <div data-vex-models-stub="" data-vex-requested-choice={requested ?? "active"}>
+      <p>Models (stub)</p>
+      <button type="button" onClick={() => onSideChange?.("vexcloud")}>
+        Choose Vex Inference (stub)
+      </button>
+    </div>
+  );
+}
+vi.mock("../../../models/ModelsSection.js", () => ({ ModelsSection: ModelsSectionStub }));
+
 vi.mock("../../../wizard/index.js", () => ({
   KeystoreStep: stepStub("keystore"),
   WalletsStep: stepStub("wallets"),
@@ -297,7 +316,7 @@ function navRow(id: string): HTMLElement {
 }
 
 describe("SettingsScreen", () => {
-  it("mounts through ShellScreens as the Settings dialog with one nav of four groups and healthy status words", async () => {
+  it("mounts through ShellScreens as the Settings dialog with one nav of five groups and healthy status words", async () => {
     render(<ShellScreens />);
     openSettings();
 
@@ -308,13 +327,13 @@ describe("SettingsScreen", () => {
       within(nav)
         .getAllByRole("group")
         .map((group) => group.firstElementChild?.textContent),
-    ).toEqual(["App", "Security and wallets", "The agent", "Connections"]);
+    ).toEqual(["App", "Security and wallets", "The agent", "Connections", "Records"]);
     for (const name of [
       "Preferences",
       "Vault",
       "Wallets",
       "API keys",
-      "Inference",
+      "Models",
       "Memory",
       "Tuning",
       "Superboard key",
@@ -327,9 +346,9 @@ describe("SettingsScreen", () => {
     expect(within(navRow("wallets")).getByText("Both chains")).not.toBeNull();
     expect(within(navRow("apiKeys")).getByText("Configured")).not.toBeNull();
     expect(within(navRow("superboardKey")).getByText("Linked")).not.toBeNull();
-    // The Inference row's word is the active provider.
-    expect(within(navRow("inference")).getByText("OpenRouter")).not.toBeNull();
-    expect(within(nav).queryByRole("button", { name: /^Model/ })).toBeNull();
+    // The Models row's word is the side chats run on.
+    expect(within(navRow("inference")).getByText("Own key")).not.toBeNull();
+    expect(within(nav).getAllByRole("button", { name: /^Models/ })).toHaveLength(1);
     expect(within(nav).queryByRole("button", { name: /^Vex Inference/ })).toBeNull();
     expect(within(navRow("memory")).getByText("Reachable")).not.toBeNull();
     expect(within(navRow("tuning")).getByText("Saved")).not.toBeNull();
@@ -348,14 +367,15 @@ describe("SettingsScreen", () => {
       "superboardKey",
       "userMcp",
       "lighterPoints",
+      "auditLog",
     ]);
     // No numerals: a line icon per row (decorative), and a fill swatch beside
-    // every status word except Preferences, which has none.
+    // every status word except Preferences and the audit log, which have none.
     rows.forEach((row) => {
       expect(row.querySelector(".vex-reg__num")).toBeNull();
       expect(row.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
       const swatch = row.querySelector(".vex-set__word .vex-swatch");
-      if (row.getAttribute("data-vex-settings-row") === "preferences") {
+      if (["preferences", "auditLog"].includes(row.getAttribute("data-vex-settings-row") ?? "")) {
         expect(swatch).toBeNull();
         return;
       }
@@ -389,7 +409,7 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-vex-settings-preferences]")).not.toBeNull(),
     );
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
     expect(screen.queryByRole("region", { name: "Chain endpoints" })).toBeNull();
   });
 
@@ -625,7 +645,7 @@ describe("SettingsScreen", () => {
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
       "preferences", "vault", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
-      "superboardKey", "userMcp", "lighterPoints",
+      "superboardKey", "userMcp", "lighterPoints", "auditLog",
     ]);
     const localRuntime = rows.find(
       (row) => row.getAttribute("data-vex-settings-row") === "localRuntime",
@@ -644,17 +664,17 @@ describe("SettingsScreen", () => {
     await screen.findByRole("region", { name: "Settings" });
     expect(screen.queryByText("Local runtime (stub)")).toBeNull();
     // Preferences and the ten sections every runtime lists.
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(11);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
     expect(document.querySelector('[data-vex-settings-row="localRuntime"]')).toBeNull();
   });
 });
 
-describe("SettingsScreen - one Inference tab", () => {
+describe("SettingsScreen - one Models page", () => {
   function requestedChoice(): string | null {
-    return document.querySelector("[data-vex-step-stub=\"provider\"]")?.getAttribute("data-vex-requested-choice") ?? null;
+    return document.querySelector("[data-vex-models-stub]")?.getAttribute("data-vex-requested-choice") ?? null;
   }
 
-  it("lands every Vex Inference entry on Inference with Vex Inference shown", async () => {
+  it("lands every Vex Inference entry on Models with Vex Inference shown", async () => {
     const { inferenceSettingsRoute } = await import("../../../../stores/uiStore/shell-route.js");
     render(<ShellScreens />);
     act(() => {
@@ -666,10 +686,10 @@ describe("SettingsScreen - one Inference tab", () => {
     expect(requestedChoice()).toBe("vexcloud");
   });
 
-  it("opens Inference on the active provider when no choice is named", async () => {
+  it("opens Models on the side chats run on when no side is named", async () => {
     render(<ShellScreens />);
     openSettings("inference");
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     expect(requestedChoice()).toBe("active");
   });
 
@@ -678,7 +698,7 @@ describe("SettingsScreen - one Inference tab", () => {
     openSettings();
     await screen.findByRole("region", { name: "Settings" });
     fireEvent.click(navRow("inference"));
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     // The route follows the section, replacing in place.
     expect(useUiStore.getState().shellRoute).toMatchObject({ kind: "settings", section: "inference", inferenceProvider: null });
 
@@ -692,7 +712,7 @@ describe("SettingsScreen - one Inference tab", () => {
     });
     await screen.findByText("Funding page (stub)");
     fireEvent.keyDown(window, { key: "Escape" });
-    await screen.findByText("Save provider (stub)");
+    await screen.findByText("Models (stub)");
     expect(useUiStore.getState().shellRoute).toMatchObject({ kind: "settings", section: "inference", inferenceProvider: "vexcloud" });
     expect(requestedChoice()).toBe("vexcloud");
   });

@@ -32,6 +32,7 @@ import { ok, err, type Result } from "@shared/ipc/result.js";
 import type { MissionRunStatus } from "@shared/schemas/sessions.js";
 import { getActiveRunForSession } from "../../database/mission-runs-db.js";
 import { log } from "../../logger/index.js";
+import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
 import { controlFailedError } from "../runtime/_errors.js";
 import { ensureEngineDbUrl } from "../../database/engine-db-readiness.js";
 import { emitControlStateAfterChange } from "../runtime/_emit-control-state.js";
@@ -233,6 +234,7 @@ async function stopMissionRun(
       await emitControlStateAfterChange(sessionId, ctx.requestId);
       return ok({ outcome: "already_terminal", status: enqueued.runStatus });
     }
+    recordAuditAfterCommit({ entityType: "mission", entityId: missionRunId, action: "stopped", actor: "user" });
     await signalLocalAbortBestEffort(missionRunId, ctx);
     await emitControlStateAfterChange(sessionId, ctx.requestId);
     return ok({ outcome: "queued", requestId: enqueued.requestId });
@@ -254,6 +256,14 @@ async function stopMissionRun(
   if (aborted === null || !aborted.aborted) {
     return ok({ outcome: "no_active_run" });
   }
+  recordAuditAfterCommit({
+    entityType: "mission",
+    entityId: missionRunId,
+    action: "stopped",
+    from: status,
+    to: "cancelled",
+    actor: "user",
+  });
   return ok({ outcome: "stopped" });
 }
 

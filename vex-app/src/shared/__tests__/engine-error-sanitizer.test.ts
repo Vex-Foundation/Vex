@@ -63,6 +63,17 @@ describe("sanitizeEngineErrorDetail", () => {
     ).toBe("invalid key [key] supplied");
   });
 
+  it("Anthropic and Google (Gemini) keys never survive", () => {
+    const anthropic = `sk-ant-api03-${"x".repeat(40)}`;
+    const google = `AIza${"Q".repeat(35)}`;
+    expect(sanitizeEngineErrorDetail(`invalid key ${anthropic} supplied`)).toBe(
+      "invalid key [key] supplied",
+    );
+    expect(sanitizeEngineErrorDetail(`invalid key ${google} supplied`)).toBe(
+      "invalid key [key] supplied",
+    );
+  });
+
   it("hex seam: 15 hex digits stay data, 16 become [hex]", () => {
     // 15 digits: below the blob threshold, legitimate short id.
     const fifteen = hexOf(15, 7);

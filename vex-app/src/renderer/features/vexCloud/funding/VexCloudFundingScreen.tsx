@@ -142,7 +142,7 @@ export function VexCloudFundingPage(): JSX.Element {
       <EmptyBlock
         scope="Vex Inference"
         title="Sign in to Vex Inference first."
-        detail="Funding needs a signed-in Vex Inference account. Sign in with your in-app wallets in Settings, Inference."
+        detail="Funding needs a signed-in Vex Inference account. Sign in with your in-app wallets in Settings, Models."
         action={{ label: "Open Vex Inference settings", onClick: () => setShellRoute(inferenceSettingsRoute("vexcloud")) }}
         data-testid="funding-signed-out"
       />

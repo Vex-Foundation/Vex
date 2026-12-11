@@ -95,6 +95,16 @@ export default defineConfig({
       // The followed wallet repo: the limit under two concurrent follows, one
       // notice per wallet and newest transaction, and the cursor's compare-and-set.
       "src/__tests__/integration/repos/followed-wallets.int.test.ts",
+      // The member's own profile picture (190): one row at most, the type and
+      // size CHECKs, and the repo's store, replace, read back and clear.
+      "src/__tests__/integration/migrations/190-user-profile-picture.int.test.ts",
+      // The audit log (191): append-only by trigger (UPDATE, DELETE and
+      // TRUNCATE refused), every CHECK, and the writer's savepoint that never
+      // fails the change it records.
+      "src/__tests__/integration/migrations/191-audit-events.int.test.ts",
+      // The key a chat runs on (192): applied over a 191 schema with picks,
+      // idempotent, the CHECK's shapes, and the repo's round trip.
+      "src/__tests__/integration/migrations/192-sessions-model-source.int.test.ts",
       // The poller's tick: claim once, record the fire, announce once.
       "src/__tests__/integration/alerts/price-alert-executor.int.test.ts",
       // The wallet activity tick: a silent first read, one notice per count,

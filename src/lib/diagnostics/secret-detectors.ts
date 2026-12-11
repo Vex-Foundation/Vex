@@ -40,9 +40,12 @@ export const PRIVATE_KEY_LABELLED_RE =
 export const RAW_HEX_KEY_RE =
   /(private[_\s-]?key|seed[_\s-]?key)\s*[:=]\s*[a-fA-F0-9]{64}/gi;
 
-/** Known API key prefixes (OpenRouter, Anthropic, Stripe-shaped, etc.). */
+/**
+ * Known API key prefixes (OpenRouter, Anthropic, Stripe-shaped, Google
+ * `AIza` keys for Gemini, etc.).
+ */
 export const API_KEY_PREFIX_RE =
-  /\b(sk-[a-zA-Z0-9_-]{20,}|sk_live_[a-zA-Z0-9_-]{20,}|sk_test_[a-zA-Z0-9_-]{20,}|pk_live_[a-zA-Z0-9_-]{20,}|pk_test_[a-zA-Z0-9_-]{20,}|sk-or-[a-zA-Z0-9_-]{20,}|sk-ant-[a-zA-Z0-9_-]{20,})\b/g;
+  /\b(sk-[a-zA-Z0-9_-]{20,}|sk_live_[a-zA-Z0-9_-]{20,}|sk_test_[a-zA-Z0-9_-]{20,}|pk_live_[a-zA-Z0-9_-]{20,}|pk_test_[a-zA-Z0-9_-]{20,}|sk-or-[a-zA-Z0-9_-]{20,}|sk-ant-[a-zA-Z0-9_-]{20,}|AIza[a-zA-Z0-9_-]{30,})/g;
 
 /** JWT: three base64url segments separated by dots. */
 export const JWT_RE =

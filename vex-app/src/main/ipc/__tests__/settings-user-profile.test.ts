@@ -183,7 +183,8 @@ describe("settings.setUserProfile", () => {
       characteristics: [],
       riskAppetite: null,
     };
-    mocks.getUserProfile.mockResolvedValueOnce(persisted);
+    // The first read is the profile before the save (for the audit log).
+    mocks.getUserProfile.mockResolvedValueOnce(STORED_PROFILE).mockResolvedValueOnce(persisted);
 
     const result = await call(CH.settings.setUserProfile, {
       displayName: "  Kuba  ",
@@ -209,7 +210,8 @@ describe("settings.setUserProfile", () => {
       characteristics: [],
       riskAppetite: null,
     };
-    mocks.getUserProfile.mockResolvedValueOnce(persisted);
+    // The first read is the profile before the save (for the audit log).
+    mocks.getUserProfile.mockResolvedValueOnce(STORED_PROFILE).mockResolvedValueOnce(persisted);
 
     const result = await call(CH.settings.setUserProfile, {
       displayName: "Kuba",
@@ -229,7 +231,8 @@ describe("settings.setUserProfile", () => {
 
   it("a { timezone } write forwards only the zone, keeping the name and the instructions", async () => {
     const persisted: UserProfile = { ...STORED_PROFILE, instructionsMd: "Tone: concise.", timezone: "Africa/Lagos" };
-    mocks.getUserProfile.mockResolvedValueOnce(persisted);
+    // The first read is the profile before the save (for the audit log).
+    mocks.getUserProfile.mockResolvedValueOnce(STORED_PROFILE).mockResolvedValueOnce(persisted);
 
     const result = await call(CH.settings.setUserProfile, { timezone: "Africa/Lagos" });
 
@@ -277,7 +280,8 @@ describe("settings.setUserProfile", () => {
       characteristics: ["warm", "emoji"],
       riskAppetite: "balanced",
     };
-    mocks.getUserProfile.mockResolvedValueOnce(persisted);
+    // The first read is the profile before the save (for the audit log).
+    mocks.getUserProfile.mockResolvedValueOnce(STORED_PROFILE).mockResolvedValueOnce(persisted);
 
     const result = await call(CH.settings.setUserProfile, {
       displayName: "Kuba",

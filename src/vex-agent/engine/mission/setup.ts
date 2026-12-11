@@ -18,6 +18,7 @@ import * as missionsRepo from "@vex-agent/db/repos/missions.js";
 import type { Mission } from "@vex-agent/db/repos/missions.js";
 import { withTransaction } from "@vex-agent/db/client.js";
 import { emitMissionUpdate } from "../runtime/mission-bus.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 export interface SetupResult {
   missionId: string;
@@ -184,6 +185,20 @@ export async function applyMissionPatch(
         // so it must go back through Accept contract before it can start.
         if (locked.acceptedContractHash !== null) {
           await missionsRepo.clearAcceptance(client, missionId);
+          // The agent edited the contract; in this transaction (savepoint:
+          // never fails it).
+          await recordAuditEvent(
+            {
+              entityType: "mission",
+              entityId: missionId,
+              action: "revoked",
+              from: "accepted",
+              to: "draft",
+              actor: "agent",
+              details: { reason: "contract_edited" },
+            },
+            { tx: client },
+          );
         }
       });
     }

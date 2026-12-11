@@ -804,7 +804,7 @@ describe("contract-hash", () => {
 
     it("an unreadable stored model hashes as not set", () => {
       // A row written by another build: read back as untyped JSON.
-      const stored: unknown = { provider: "anthropic", modelId: "x/y" };
+      const stored: unknown = { provider: "mistral-direct", modelId: "x/y" };
       const bogus = stored as MissionDraft["model"];
       expect(computeContractHash(makeDraft({ model: bogus }))).toBe(computeContractHash(makeDraft()));
     });

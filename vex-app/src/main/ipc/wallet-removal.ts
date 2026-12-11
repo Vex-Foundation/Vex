@@ -17,6 +17,7 @@ import { commitWalletRemoval } from "../wallet/removal-service.js";
 import { registerHandler, type HandlerContext } from "./register-handler.js";
 import { criticalOpInFlight } from "../updates/critical-ops.js";
 import { isEngineErrorWithCode } from "./wallet-export/errors.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 
 function refusal(ctx: HandlerContext, message: string, code: VexError["code"] = "wallet.policy_blocked"): Result<never> {
   return err({ code, domain: "wallet", message, retryable: true, userActionable: true, redacted: true, correlationId: ctx.requestId });
@@ -70,11 +71,15 @@ async function runOwnerWalletOperation(input: WalletRecoveryInput, ctx: HandlerC
       if (!stillAuthorized()) return refusal(ctx, "Wallet confirmation expired. Try again.");
       if (restore && removed) {
         const restored = await restoreRemovedWallet(removed, input.password, stillAuthorized, input.recoveryPassword);
+        recordAuditAfterCommit({ entityType: "wallet", entityId: restored.id, action: "restored", actor: "user",
+          details: { chain: input.chain, address: restored.address, name: removed.entry.label } });
         return ok({ walletId: restored.id, address: restored.address, backupDir: recoveryDirectory(removed), affectedChats: 0, pausedMissions: 0 });
       }
       const record = await prepareWalletRemoval(input.chain, input.walletId, input.password);
       if (!stillAuthorized()) return refusal(ctx, "Wallet confirmation expired. Nothing was removed.");
       const completed = await commitWalletRemoval(record, false, stillAuthorized);
+      recordAuditAfterCommit({ entityType: "wallet", entityId: record.entry.id, action: "removed", actor: "user",
+        details: { chain: input.chain, address: record.entry.address, name: record.entry.label } });
       return ok({ walletId: record.entry.id, address: record.entry.address, backupDir: recoveryDirectory(record), affectedChats: completed.sessionIds.length, pausedMissions: completed.missionCount });
     } catch (cause) {
       if (cause instanceof LocalSecretVaultError && cause.code === "invalid_password") {

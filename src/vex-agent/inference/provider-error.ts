@@ -183,3 +183,36 @@ export function attachRequestMayHaveRun(target: Error): Error {
 export function requestMayHaveRun(err: unknown): boolean {
   return err instanceof Error && ownField(err, "requestMayHaveRun") === true;
 }
+
+/**
+ * Why a failed call provably charged nothing, as the key failover names it
+ * (`OwnKeyFallbackReason` in `inference-notice-bus.ts`; repeated here as a
+ * closed set so this module stays free of the notice bus).
+ */
+export const NO_CHARGE_REASONS = ["key_refused", "no_credit", "rate_limited", "unavailable", "unreachable"] as const;
+export type NoChargeReason = (typeof NO_CHARGE_REASONS)[number];
+
+/**
+ * Mark `target` as a failure the provider answered with an error status
+ * BEFORE any output streamed, for a vendor whose API does not bill such a
+ * call. Set only by a direct adapter that knows its vendor's billing (the
+ * Anthropic adapter on a 5xx before the stream opened); the key failover
+ * (`key-failover.ts` `noChargeFailure`) reads it before its own status table.
+ * Lean and non-enumerable, like the other signals.
+ */
+export function attachNoChargeReason(target: Error, reason: NoChargeReason): Error {
+  Object.defineProperty(target, "noChargeReason", {
+    value: reason,
+    enumerable: false,
+    writable: false,
+    configurable: true,
+  });
+  return target;
+}
+
+/** The {@link attachNoChargeReason} mark on `err`, or `null`. */
+export function noChargeReasonOf(err: unknown): NoChargeReason | null {
+  if (!(err instanceof Error)) return null;
+  const value = ownField(err, "noChargeReason");
+  return (NO_CHARGE_REASONS as readonly unknown[]).includes(value) ? (value as NoChargeReason) : null;
+}

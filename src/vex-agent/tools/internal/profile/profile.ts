@@ -107,5 +107,11 @@ export async function handleProfile(
 
   await setUserProfile(parsed);
   const saved = await getUserProfile();
+  // The audit log, after the save committed; the user approved the card.
+  const [{ recordAuditEvent }, { profileAuditEvents }] = await Promise.all([
+    import("@vex-agent/db/repos/audit-events.js"),
+    import("@vex-agent/db/repos/audit-events/profile.js"),
+  ]);
+  for (const event of profileAuditEvents(stored, saved, "agent")) await recordAuditEvent(event);
   return result(true, { status: "saved", displayName: saved.displayName, timezone: saved.timezone });
 }

@@ -91,12 +91,13 @@ describe("superboardRegisterStatus", () => {
 });
 
 describe("the Settings nav", () => {
-  it("has four groups in the design's order, App first", () => {
+  it("has five groups in the design's order, App first and Records last", () => {
     expect(SETTINGS_NAV.map((group) => group.name)).toEqual([
       "App",
       "Security and wallets",
       "The agent",
       "Connections",
+      "Records",
     ]);
   });
 
@@ -106,6 +107,7 @@ describe("the Settings nav", () => {
       ["vault", "wallets", "apiKeys"],
       ["profile", "inference", "memory", "tuning", "localRuntime"],
       ["superboardKey", "userMcp", "lighterPoints"],
+      ["auditLog"],
     ]);
     // Flattened, the sections keep the order the registry declares.
     expect(SETTINGS_NAV.flatMap((group) => group.items.map((item) => item.id)).slice(1)).toEqual(
@@ -124,8 +126,8 @@ describe("the Settings nav", () => {
       ["vault", "Vault", "The master password that encrypts everything on this machine"],
       ["wallets", "Wallets", "EVM and Solana wallets - add, remove, recover, back up, or export"],
       ["apiKeys", "API keys", "Jupiter, Tavily, Rettiwt, and chain endpoint overrides"],
-      ["profile", "Profile", "The name Vex calls you, and your time zone"],
-      ["inference", "Inference", "Vex Inference or OpenRouter, the default model for new sessions, and the model for background work"],
+      ["profile", "Profile", "Your picture, the name Vex calls you, and your time zone"],
+      ["inference", "Models", "Vex Inference or your own API keys, the default model, and Fallback"],
       ["memory", "Memory", "The embedding endpoint behind long-term recall"],
       ["tuning", "Tuning", "Context, output, and sampling limits"],
       ["localRuntime", "Local runtime", "The database and embeddings server running on this computer"],
@@ -136,6 +138,7 @@ describe("the Settings nav", () => {
         "Lighter",
         "Robinhood Chain points, and the trading setup the agent reads: capital share and leverage per market",
       ],
+      ["auditLog", "Audit log", "Every change to your wallets, keys, permissions and missions"],
     ]);
   });
 
@@ -146,19 +149,19 @@ describe("the Settings nav", () => {
   });
 });
 
-describe("the Inference status word", () => {
+describe("the Models status word", () => {
   function envWith(provider: EnvState["provider"]): EnvState {
     // Only `provider` is read for this section.
     return { provider } as EnvState;
   }
 
-  it("is the active provider, by its user-facing name", () => {
+  it("is the side chats run on", () => {
     expect(
       settingsSectionStatus("inference", envWith({ configured: true, name: "vexcloud", modelLabel: "a/b", endpointTag: null })),
     ).toEqual({ word: "Vex Inference", tone: "success" });
     expect(
       settingsSectionStatus("inference", envWith({ configured: true, name: "openrouter", modelLabel: "a/b", endpointTag: null })),
-    ).toEqual({ word: "OpenRouter", tone: "success" });
+    ).toEqual({ word: "Own key", tone: "success" });
     expect(
       settingsSectionStatus("inference", envWith({ configured: false, name: null, modelLabel: null, endpointTag: null })),
     ).toEqual({ word: "Not set", tone: "warning" });

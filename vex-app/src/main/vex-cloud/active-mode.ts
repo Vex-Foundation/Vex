@@ -4,6 +4,9 @@
  * main and the renderer show for a failure always names the backend that
  * actually failed. Read per call: a provider change applies at once.
  *
+ * For a direct provider (Anthropic, Google Gemini) it answers which, and its
+ * key while the vault is unlocked.
+ *
  * For the user's own (OpenAI-compatible) provider it also answers which
  * preset is in effect ("Groq", "Ollama"), so an error names the account to
  * check, and where its requests go, read the same way the engine reads it
@@ -20,11 +23,27 @@ import {
   isOpenAICompatiblePresetId,
   type OpenAICompatiblePreset,
 } from "@vex-agent/inference/openai-compatible/presets.js";
-import { OPENAI_COMPATIBLE_KEY_ENV } from "@vex-lib/secret-keys.js";
+import { NATIVE_PROVIDER_KEY_ENV, OPENAI_COMPATIBLE_KEY_ENV } from "@vex-lib/secret-keys.js";
 
 export function activeInferenceProviderMode(): InferenceProviderMode {
   const mode = resolveInferenceMode();
-  return mode === "vexcloud" || mode === "openai-compatible" ? mode : "openrouter";
+  return mode === "vexcloud" || mode === "openai-compatible" || mode === "anthropic" || mode === "gemini"
+    ? mode
+    : "openrouter";
+}
+
+/** The direct provider in effect (Anthropic, Google Gemini), or `null` for another backend. */
+export function activeNativeProvider(): "anthropic" | "gemini" | null {
+  const mode = activeInferenceProviderMode();
+  return mode === "anthropic" || mode === "gemini" ? mode : null;
+}
+
+/** The active direct provider's key, mirrored from the vault only while it is unlocked. A SECRET. */
+export function activeNativeApiKey(): string | null {
+  const native = activeNativeProvider();
+  if (native === null) return null;
+  const key = process.env[NATIVE_PROVIDER_KEY_ENV[native]]?.trim();
+  return key !== undefined && key.length > 0 ? key : null;
 }
 
 /** The OpenAI-compatible preset in effect, or `null` when none (or another backend). */
@@ -64,5 +83,9 @@ export function activeProviderDisplayName(): string {
       return activeOpenAICompatiblePreset()?.displayName ?? "your model provider";
     case "openrouter":
       return "OpenRouter";
+    case "anthropic":
+      return "Anthropic";
+    case "gemini":
+      return "Google Gemini";
   }
 }

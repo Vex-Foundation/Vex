@@ -15,19 +15,32 @@
  * ground, so nothing scrolled under it shows through. Closed to the
  * rail it is the disc alone, centred in its cell.
  *
- * The disc is the transcript's (chat-transcript.css, `.vex-you__disc`): the
- * circle on Cloud's avatar ground (--vx-avatar, #151618), on the chosen
- * rule (#3C3F3E measured), the person glyph in ink.
+ * The disc (`PersonAvatar`) is the transcript's old one: the circle on
+ * Cloud's avatar ground (--vx-avatar, #151618), on the chosen rule (#3C3F3E
+ * measured), the person glyph in ink. Once the member sets a picture
+ * (Settings > Profile, Cloud's PLAN D47) the picture fills the circle,
+ * clipped by SVG, and the rule is drawn again over its edge. Settings >
+ * Profile draws the same disc at 64.
  *
  * The menu is the Menu primitive's card (ui-primitives/menu.css); opened
- * upward from the cell it becomes the profile panel: 316 wide, 12 in from the
- * window's edge, its foot on the cell's top rule, the card ground (a menu
- * over the column, section 2.1) inside the 58% edge of a rising menu (all
- * four sides, Cloud's account menu), padding 6 0, rows of a
- * 20px icon column, a 14 title over a 12.5 muted line and a 12 muted
- * shortcut at the right. No shadow, no scale. It only fades, over the 150ms
- * base duration; the keyframe names stay because SidebarProfile closes the
- * menu on the exit's `animationend`. */
+ * upward from the cell it becomes the profile panel, laid out as VEX Cloud's
+ * account menu (`account-menu.tsx`; `ui/menu.tsx` `width="account"` and
+ * `ACCOUNT_OFFSET`; overlays.css `.vx-mn`): at least as wide as the cell
+ * less 12 on each side and 224, and wider only when a row needs it, as
+ * Cloud's w-max (SidebarProfile sets the floor from the cell, so it fits
+ * the chats column, the Lighter desk's rail foot and a standalone Studio
+ * sidebar alike; on the 76 rail it keeps the 224 floor and rises over the
+ * page beside it), 12 in from the cell's left edge, its foot 6 above the
+ * cell; the card ground (a menu over the column, section 2.1) inside the 58%
+ * edge of a rising menu (all four sides), padding 4 0. Rows are Cloud's
+ * rising rows: one line, 44 high, 16 in, an 18 icon column muted (ink on the
+ * hovered row), 12 to the label in 13 caps at the label tracking in ink 2,
+ * a shortcut as the kit's keycaps at the right, 12 clear of the label. The
+ * groups are split by full-width rules, 4 above and below. The runtime row
+ * stands behind the footer's rule: its fill in the icon column, RUNTIME, and
+ * the short word at the right, muted. No shadow, no scale. It only fades,
+ * over the 150ms base duration; the keyframe names stay because
+ * SidebarProfile closes the menu on the exit's `animationend`. */
 
 .vex-prof {
   --prof-sel: var(--vex-alias-row-selected), var(--vex-alias-sidebar-fill);
@@ -67,8 +80,20 @@
 .vex-prof__av > svg {
   display: block;
 }
+/* Settings > Profile's circle (VEX Cloud's Avatar at 64). */
+.vex-prof__av[data-size="64"] {
+  flex-shrink: 0;
+  width: 64px;
+  height: 64px;
+}
 .vex-prof__disc {
   fill: var(--vex-alias-avatar);
+  stroke: var(--vex-alias-rule-chosen);
+}
+/* The member's picture fills the circle; the chosen rule is drawn again over
+ * its edge (Cloud's 24% ring). */
+.vex-prof__ring {
+  fill: none;
   stroke: var(--vex-alias-rule-chosen);
 }
 .vex-prof__glyph {
@@ -131,67 +156,95 @@ html[data-still] .vex-prof__chev {
   }
 }
 
-/* The menu's two-line rows, in any placement. */
-.vex-profile-menu__t {
-  overflow: hidden;
-  font-size: 14px;
-  line-height: 1.3;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  color: var(--vex-alias-label-primary);
-}
-.vex-profile-menu__s {
-  font-size: 12.5px;
-  line-height: 1.35;
-  white-space: normal;
-  color: var(--vex-alias-label-tertiary);
-}
-.vex-profile-menu__rt {
+/* The menu's one-line rows, in any placement (Cloud's `.vx-mn-label`): the
+ * label in 13 caps at the label tracking, ink 2, ink on the hovered row. */
+.vex-profile-menu__row {
   display: flex;
   flex: 1;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  font-size: 12.5px;
+}
+.vex-profile-menu__t {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-label);
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-profile-menu .vex-menu-item:hover:not(:disabled) .vex-profile-menu__t {
+  color: var(--vex-alias-label-primary);
+}
+/* The runtime row: RUNTIME and the short word, muted, read only. */
+.vex-profile-menu__rt {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.vex-profile-menu__rt > .vex-profile-menu__t {
+  flex: 1;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-profile-menu__v {
+  flex: none;
+  font-size: 12px;
   color: var(--vex-alias-label-tertiary);
 }
 .vex-profile-menu .vex-menu-item:disabled .vex-profile-menu__rt {
   cursor: default;
 }
 
-/* The panel: opened upward from the account cell, a cell over the column,
- * 12 in from the window's edge (the Menu's margin), so its rows' icons stand
- * 12 further in, at 24, over the disc. */
+/* The panel: opened upward from the account cell, at least as wide as the
+ * cell less 12 a side (SidebarProfile sets that floor), as wide as its
+ * widest row past it (Lock Vex with its keycaps, 230), 12 in from the cell's edge, so
+ * its rows' 18 icons stand at 29 to 47, over the 34 disc at 24 to 58. */
 .vex-profile-menu--panel.vex-menu {
-  width: 316px;
+  width: max-content;
+  min-width: 224px;
   max-width: calc(100vw - 24px);
-  padding: 6px 0;
+  padding: 4px 0;
   border: 1px solid var(--vex-alias-edge-hover);
   background: var(--vex-alias-bg-overlay);
 }
 .vex-profile-menu--panel .vex-menu-item {
   gap: 12px;
-  min-height: 0;
-  padding: 8px 20px 8px 12px;
-  white-space: normal;
+  min-height: 44px;
+  padding: 0 16px;
 }
 .vex-profile-menu--panel .vex-menu-item-icon {
-  width: 20px;
-  height: 20px;
-  color: var(--vex-alias-label-secondary);
+  width: 18px;
+  height: 18px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-profile-menu--panel .vex-menu-item-icon > svg {
+  width: 18px;
+  height: 18px;
+}
+.vex-profile-menu--panel .vex-menu-item:hover:not(:disabled) .vex-menu-item-icon {
+  color: var(--vex-alias-label-primary);
 }
 .vex-profile-menu--panel .vex-menu-item:hover:not(:disabled) {
   background: var(--vex-alias-interactive-hover);
 }
+.vex-profile-menu--panel .vex-menu-shortcut {
+  display: inline-flex;
+  padding-left: 12px;
+}
+/* The groups: full-width rules, 4 above and below. */
 .vex-profile-menu--panel .vex-menu-separator {
-  margin: 6px 0;
+  margin: 4px 0;
+  background: var(--vex-alias-rule);
 }
 .vex-profile-menu--panel .vex-menu-footer {
-  margin-top: 6px;
-  padding-top: 0;
-}
-.vex-profile-menu--panel .vex-menu-footer .vex-menu-item {
-  padding: 8px 20px 6px 12px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top-color: var(--vex-alias-rule);
 }
 
 .vex-profile-menu {

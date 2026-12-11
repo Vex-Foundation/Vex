@@ -29,7 +29,13 @@ beforeEach(() => {
   getUserProfileMock.mockResolvedValue({ ok: true, data: STORED });
   Object.defineProperty(window, "vex", {
     configurable: true,
-    value: { settings: { getUserProfile: getUserProfileMock, setUserProfile: setUserProfileMock } },
+    value: {
+      settings: {
+        getUserProfile: getUserProfileMock,
+        setUserProfile: setUserProfileMock,
+        getProfilePicture: async () => ({ ok: true, data: null }),
+      },
+    },
   });
 });
 

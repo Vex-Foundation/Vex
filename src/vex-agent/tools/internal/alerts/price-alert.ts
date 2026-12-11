@@ -43,7 +43,7 @@ export async function handlePriceAlert(
   const args = parsed.data;
 
   if (args.action === "cancel") {
-    const cancelled = await cancelPriceAlert({ alertId: args.alertId });
+    const cancelled = await cancelPriceAlert({ alertId: args.alertId, origin: "chat" });
     return cancelled.ok ? ok({ alert: cancelled.alert }) : fail(refusalText("PriceAlert", cancelled));
   }
 

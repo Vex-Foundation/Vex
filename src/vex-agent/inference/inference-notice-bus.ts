@@ -2,14 +2,16 @@
  * In-process inference NOTICE bus: facts about a request that succeeded but
  * not quite as asked, which the user must be told about (never silently).
  *
- * Four kinds: Vex Cloud lowered `max_tokens` (owner decision D16, the
+ * Five kinds: Vex Cloud lowered `max_tokens` (owner decision D16, the
  * `x-vex-max-tokens` disclosure read in `openrouter/round-fetch.ts`), the
  * Vex Inference balance crossed below the user's alert percent (raised by the
  * main-process balance watch, `vex-app/src/main/vex-cloud/balance-watch.ts`),
  * a cooling withdrawal this app did not start is waiting (raised once per
  * withdrawal id by `vex-app/src/main/vex-cloud/funding/withdrawal-origins.ts`),
- * and a session's own model was picked under the other backend so the turn
- * ran on the default (F06, `engine/core/runner/session-model.ts`).
+ * a session's own model was picked under the other backend so the turn
+ * ran on the default (F06, `engine/core/runner/session-model.ts`), and a
+ * turn the default key could not serve was answered by another of the
+ * user's keys or by Vex Inference (`key-failover.ts`).
  * The main-side bridge (`vex-app/src/main/agent/inference-notice-bridge.ts`)
  * validates and broadcasts it; the renderer shows it on the session's turn.
  *
@@ -102,6 +104,46 @@ export interface SessionModelFallbackNotice {
   /** The backend and model the session's pick names. */
   readonly pickedProvider: string;
   readonly pickedModel: string;
+  /**
+   * The pick named a source of its own (a saved key, or Vex Inference) that
+   * cannot run it now, and why. Absent for a pick on the default.
+   */
+  readonly pickedSource?: {
+    readonly kind: "key" | "vex";
+    /** "Your Groq key", "Vex Inference"; `null` when the key is gone. */
+    readonly name: string | null;
+    readonly reason: StaleSourceReason;
+  };
+  readonly occurredAt: string;
+}
+
+/** Why a chat's chosen source cannot run its pick now. */
+export type StaleSourceReason = "key_removed" | "key_unverified" | "signed_out" | "model_unavailable";
+
+/** Why a turn left the default key: each one a refusal that charged nothing. */
+export type OwnKeyFallbackReason = "key_refused" | "no_credit" | "rate_limited" | "unavailable" | "unreachable";
+
+/**
+ * The default key could not serve this turn (a refusal that charged nothing),
+ * so another of the user's verified keys, or Vex Inference with Fallback on,
+ * answered it. Raised by the key failover (`key-failover.ts`) on every such
+ * turn; never for a mission, which never moves.
+ */
+export interface OwnKeyFallbackNotice {
+  readonly type: typeof INFERENCE_NOTICE_EVENT_TYPE;
+  readonly kind: "own_key_fallback";
+  readonly sessionId: string;
+  readonly missionRunId: null;
+  /** The default backend and the model the turn asked for. */
+  readonly provider: string;
+  readonly model: string;
+  /** The backend that answered, its name as the user reads it, and its model. */
+  readonly servedProvider: string;
+  readonly servedProviderName: string;
+  readonly servedModel: string;
+  readonly reason: OwnKeyFallbackReason;
+  /** The key that refused was the chat's chosen key, not the default. */
+  readonly fromChosenKey?: true;
   readonly occurredAt: string;
 }
 
@@ -109,7 +151,8 @@ export type InferenceNoticeEvent =
   | MaxTokensClampedNotice
   | VexInferenceBalanceLowNotice
   | VexInferenceForeignWithdrawalNotice
-  | SessionModelFallbackNotice;
+  | SessionModelFallbackNotice
+  | OwnKeyFallbackNotice;
 export type InferenceNoticeListener = (event: InferenceNoticeEvent) => void;
 
 export class InferenceNoticeBus {
@@ -187,7 +230,8 @@ export function emitMaxTokensClampNotice(
 
 /**
  * Emit the notice that a session's own model was picked under the other
- * backend and this turn ran on the default model. The runner logs the fact
+ * backend, or on a source (a saved key, Vex Inference) that cannot run it
+ * now, and this turn ran on the default model. The runner logs the fact
  * itself; this only reaches the session's turn.
  */
 export function emitSessionModelFallbackNotice(
@@ -197,6 +241,7 @@ export function emitSessionModelFallbackNotice(
     readonly model: string;
     readonly pickedProvider: string;
     readonly pickedModel: string;
+    readonly pickedSource?: SessionModelFallbackNotice["pickedSource"];
   },
   bus: InferenceNoticeBus = inferenceNoticeBus,
 ): void {
@@ -209,6 +254,39 @@ export function emitSessionModelFallbackNotice(
     model: input.model,
     pickedProvider: input.pickedProvider,
     pickedModel: input.pickedModel,
+    ...(input.pickedSource !== undefined && { pickedSource: input.pickedSource }),
+    occurredAt: new Date().toISOString(),
+  });
+}
+
+// ── A turn answered by a backup key or Vex Inference ───────────────────
+
+/** Emit the notice that a backup answered this turn. The failover logs the fact itself. */
+export function emitOwnKeyFallbackNotice(
+  input: {
+    readonly sessionId: string;
+    readonly provider: string;
+    readonly model: string;
+    readonly servedProvider: string;
+    readonly servedProviderName: string;
+    readonly servedModel: string;
+    readonly reason: OwnKeyFallbackReason;
+    readonly fromChosenKey?: boolean;
+  },
+  bus: InferenceNoticeBus = inferenceNoticeBus,
+): void {
+  bus.emit({
+    type: INFERENCE_NOTICE_EVENT_TYPE,
+    kind: "own_key_fallback",
+    sessionId: input.sessionId,
+    missionRunId: null,
+    provider: input.provider,
+    model: input.model,
+    servedProvider: input.servedProvider,
+    servedProviderName: input.servedProviderName,
+    servedModel: input.servedModel,
+    reason: input.reason,
+    ...(input.fromChosenKey === true && { fromChosenKey: true as const }),
     occurredAt: new Date().toISOString(),
   });
 }

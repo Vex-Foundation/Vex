@@ -25,7 +25,7 @@ describe("normaliseConstraints - mission model", () => {
   });
 
   it("drops a model on an unknown backend but keeps the sibling constraints", () => {
-    expect(normaliseConstraints({ model: { provider: "anthropic", modelId: "x/y" }, reasoningEffort: "high" })).toEqual({
+    expect(normaliseConstraints({ model: { provider: "cohere", modelId: "x/y" }, reasoningEffort: "high" })).toEqual({
       reasoningEffort: "high",
     });
   });

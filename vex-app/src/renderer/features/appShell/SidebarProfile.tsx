@@ -13,18 +13,26 @@
  * "Account and settings" on the rail. The runtime's state is the key's
  * description ("Runtime: Connected"), so the name says what the key opens.
  *
- * The disc is H3's person avatar (the transcript drew it beside the
- * person's messages until their row became the bubble alone): a circle on
- * the chosen rule with the person glyph in ink, drawn as SVG, since every
- * box is square (radius 0). Its fill is Cloud's avatar ground (#151618,
- * `--vex-alias-avatar`).
+ * The disc is H3's person avatar (`PersonAvatar`; the transcript drew it
+ * beside the person's messages until their row became the bubble alone): a
+ * circle on the chosen rule with the person glyph in ink, drawn as SVG, since
+ * every box is square (radius 0). Its fill is Cloud's avatar ground (#151618,
+ * `--vex-alias-avatar`). Once the member sets a picture in Settings > Profile
+ * (VEX Cloud's PLAN D47), the picture fills the circle instead of the glyph.
  *
  * Its portal Menu keeps every destination it had: Personalize, Memory,
  * Sessions, Agent Scan, How Vex works, Settings, Lock Vex, plus a read-only
  * runtime row pinned in the menu footer. Opened upward from the cell, the
- * menu is the profile panel: 316 wide, 12 in from the window's edge (the
- * Menu's margin), its foot on the cell's top rule, the card ground behind
- * the chosen rule, never a shadow.
+ * menu is the profile panel, laid out as VEX Cloud's account menu
+ * (`account-menu.tsx`, `MenuContent width="account"`): at least as wide as
+ * the cell less 12 on each side and 224, wider only when a row needs it
+ * (Lock Vex's keycaps take it to 230 in a 248 column), so it fits the column
+ * it rises from; 6 above the cell, so its own four edges show; one-line rows 44 high,
+ * the label in 13 caps after an 18 icon column that stands over the disc,
+ * Lock Vex's chord as the kit's keycaps at the right; groups split by
+ * full-width rules; the card ground in the rising edge, never a shadow. On
+ * the rail (the disc alone, 76 wide) the panel keeps Cloud's 224 floor and
+ * rises over the page beside the rail, 12 in from the window's edge.
  *
  * The name is the person's own "Vex setup" `displayName` once set, and "You"
  * before that (and while the profile loads or cannot be read): H3's word,
@@ -62,16 +70,19 @@ import type { HealthReport } from "@shared/schemas/system.js";
 import type { UserProfile } from "@shared/schemas/user-profile.js";
 import { cn } from "../../lib/utils.js";
 import { useReducedMotion } from "../../lib/motion/index.js";
+import { Keycaps } from "../../components/ui/keycaps.js";
 import { Menu, type MenuEntry } from "../../components/ui/menu.js";
 import { Swatch, type SwatchState } from "../../components/ui/swatch.js";
 import { Tooltip } from "../../components/ui/tooltip.js";
 import { useSystemHealth } from "../../lib/api/system.js";
 import { useMemoryFeatureEnabled } from "../../lib/api/capabilities.js";
 import { useUserProfile } from "../../lib/api/user-profile.js";
+import { profilePictureSrc, useProfilePicture } from "../../lib/api/profile-picture.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { LOCK_BUTTON } from "@shared/lock-button.js";
-import { LOCK_VEX_SHORTCUT, useLockVexControl } from "./LockVexControl.js";
+import { LOCK_VEX_CHORD, LOCK_VEX_KEYSHORTCUTS, useLockVexControl } from "./LockVexControl.js";
 import { VexSetupDialog } from "./VexSetupDialog.js";
+import { PersonAvatar } from "./PersonAvatar.js";
 
 /** The full-app screens the profile menu can open (each a `ShellRoute` kind). */
 type ProfileMenuScreen = "memory" | "sessions" | "agentScan" | "howItWorks";
@@ -128,20 +139,25 @@ const RUNTIME_FILLS: Readonly<Record<RuntimeStatusState, SwatchState>> = {
   not_ready: "concerned",
 };
 
-/** Two-line menu row body: the title at 14 over its 12.5 muted line. */
-function entryLabel(label: string, hint: string, attention = false): ReactNode {
+/**
+ * A one-line menu row (Cloud's `.vx-mn-label`): the label, set in 13 caps by
+ * the sheet. A row that asks for something (Personalize before the person
+ * names themselves) adds the attention mark, and says the ask to a screen
+ * reader, since the mark is a picture.
+ */
+function entryLabel(label: string, ask?: string): ReactNode {
   return (
-    <span className="flex min-w-0 flex-1 items-center gap-2">
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span className="vex-profile-menu__t">{label}</span>
-        <span className="vex-profile-menu__s">{hint}</span>
-      </span>
-      {attention ? (
-        <span
-          aria-hidden
-          data-vex-attention-dot
-          className="h-1.5 w-1.5 shrink-0 bg-accent-primary"
-        />
+    <span className="vex-profile-menu__row">
+      <span className="vex-profile-menu__t">{label}</span>
+      {ask !== undefined ? (
+        <>
+          <span className="sr-only">{`, ${ask}`}</span>
+          <span
+            aria-hidden
+            data-vex-attention-dot
+            className="h-1.5 w-1.5 shrink-0 bg-accent-primary"
+          />
+        </>
       ) : null}
     </span>
   );
@@ -152,32 +168,21 @@ function entryIcon(Icon: LineIconComponent): ReactNode {
 }
 
 /**
- * The person's avatar disc (section 1.4): 36 across on the chosen rule, the
- * person glyph in ink. Decorative: the trigger's name says whose cell it is.
+ * Profile panel geometry, VEX Cloud's account menu (`ui/menu.tsx`,
+ * `ACCOUNT_OFFSET` and `width="account"`): 12 in from the cell's left edge,
+ * at least as wide as the cell less 12 on each side and 224, its foot 6 above
+ * the cell's top edge.
  */
-function AccountDisc(): JSX.Element {
-  return (
-    <span aria-hidden data-vex-account-disc="" className="vex-prof__av">
-      <svg width={34} height={34} viewBox="0 0 36 36" focusable="false">
-        <circle className="vex-prof__disc" cx="18" cy="18" r="17.5" strokeWidth="1" />
-        <g className="vex-prof__glyph">
-          <circle cx="18" cy="14.5" r="3.5" />
-          <path d="M11 25c0-3.9 3.1-6.2 7-6.2s7 2.3 7 6.2z" />
-        </g>
-      </svg>
-    </span>
-  );
-}
-
-/**
- * Profile panel geometry: opened upward from the account cell, the panel's
- * foot sits on the cell's top rule, a cell stacked on the cell that opened
- * it, from the column's left edge (the Menu keeps any list 12 in from the
- * window's edge, so on screen it stands 12 in).
- */
-const PANEL_INSET_X = 0;
+const PANEL_INSET_X = 12;
+const PANEL_MIN_WIDTH = 224;
+const PANEL_RISE = 6;
 /** The Menu primitive's own gap between an upward list and its anchor. */
 const MENU_GAP = 4;
+
+/** The panel's least width for a cell `cellWidth` wide: the cell less 12 a side, at least 224. */
+export function profilePanelWidth(cellWidth: number): number {
+  return Math.max(PANEL_MIN_WIDTH, Math.round(cellWidth) - 2 * PANEL_INSET_X);
+}
 
 export function SidebarProfile({
   sidebarOpen,
@@ -195,6 +200,9 @@ export function SidebarProfile({
     result: healthQuery.data,
   });
   const profileQuery = useUserProfile();
+  // The member's picture, or null for the glyph; read like the name, so a
+  // failed or pending read draws the glyph.
+  const pictureSrc = profilePictureSrc(useProfilePicture().data);
   const nameLine = getNameLine({
     loading: profileQuery.isLoading,
     error: profileQuery.isError,
@@ -227,6 +235,18 @@ export function SidebarProfile({
   }, [reducedMotion, menuPhase]);
   const [setupOpen, setSetupOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  // The panel follows the cell's width: read when it opens and again while
+  // the window is resized with it open (the column's width moves with the
+  // window's tier).
+  const [cellWidth, setCellWidth] = useState(0);
+  const measureCell = useCallback((): void => {
+    setCellWidth(triggerRef.current?.getBoundingClientRect().width ?? 0);
+  }, []);
+  useEffect(() => {
+    if (!open) return;
+    window.addEventListener("resize", measureCell);
+    return () => window.removeEventListener("resize", measureCell);
+  }, [open, measureCell]);
 
   const items: MenuEntry[] = [
     {
@@ -234,10 +254,7 @@ export function SidebarProfile({
       icon: entryIcon(LineNewChat),
       label: entryLabel(
         "Personalize",
-        nameLine.asksToPersonalize
-          ? "You didn't set up your name"
-          : "Name, tone, instructions",
-        nameLine.asksToPersonalize,
+        nameLine.asksToPersonalize ? "You didn't set up your name" : undefined,
       ),
     },
     { type: "separator", id: "personalize-separator" },
@@ -246,53 +263,57 @@ export function SidebarProfile({
           {
             id: "memory",
             icon: entryIcon(LineMemory),
-            label: entryLabel("Memory", "What Vex has learned"),
+            label: entryLabel("Memory"),
           },
         ]
       : []),
     {
       id: "sessions",
       icon: entryIcon(LineChat),
-      label: entryLabel("Sessions", "Find any conversation"),
+      label: entryLabel("Sessions"),
     },
     {
       id: "agentScan",
       icon: entryIcon(LineScan),
-      label: entryLabel("Agent Scan", "Every move, verified on-chain"),
+      label: entryLabel("Agent Scan"),
     },
     {
       id: "howItWorks",
       icon: entryIcon(LineBook),
-      label: entryLabel("How Vex works", "Start here - the five-minute tour"),
+      label: entryLabel("How Vex works"),
     },
     {
       id: "settings",
       icon: entryIcon(LineSettings),
-      label: entryLabel("Settings", "Wallets, keys, model"),
+      label: entryLabel("Settings"),
     },
     ...(LOCK_BUTTON ? [
       { type: "separator" as const, id: "lock-separator" },
       {
         id: "lock-vex",
         icon: entryIcon(LineLock),
-        label: entryLabel(locking ? "Locking Vex..." : "Lock Vex", "Require your password to return"),
-        shortcut: LOCK_VEX_SHORTCUT,
+        label: entryLabel(locking ? "Locking Vex..." : "Lock Vex"),
+        // The kit's keycaps (the Vex key's), a picture of the chord; the row
+        // says it to a screen reader through `aria-keyshortcuts`.
+        shortcut: <Keycaps chord={LOCK_VEX_CHORD} decorative />,
+        keyshortcuts: LOCK_VEX_KEYSHORTCUTS,
         disabled: locking,
       },
     ] : []),
   ];
 
-  // The runtime row: read-only, pinned behind the footer hairline. The fill
-  // and the short word say the state; the sentence lives on the account row.
+  // The runtime row: read-only, pinned behind the footer rule. The fill
+  // stands in the icon column and the short word at the right say the
+  // state; the sentence lives on the account row.
   const footer: MenuEntry[] = [
     {
       id: "runtime-status",
       disabled: true,
+      icon: <Swatch state={RUNTIME_FILLS[runtime.state]} size={10} />,
       label: (
         <span className="vex-profile-menu__rt">
-          <Swatch state={RUNTIME_FILLS[runtime.state]} size={10} />
-          <span className="min-w-0 flex-1 truncate">Runtime</span>
-          <span className="shrink-0">{runtime.label}</span>
+          <span className="vex-profile-menu__t">Runtime</span>
+          <span className="vex-profile-menu__v">{runtime.label}</span>
         </span>
       ),
     },
@@ -358,16 +379,17 @@ export function SidebarProfile({
   );
 
   // Opened upward from the cell, the list is the profile panel: its left edge
-  // the trigger's (the trigger spans the cell, so the column's), its foot on
-  // the cell's top edge. The Menu places an upward list MENU_GAP above the
-  // rect it is handed, so the rect's top is set to land there.
+  // 12 in from the trigger's (the trigger spans the cell, so the column's),
+  // its foot 6 above the cell's top edge. The Menu places an upward list
+  // MENU_GAP above the rect it is handed, so the rect's top is set to land
+  // there.
   const panelAnchorRect = useCallback((): DOMRect | null => {
     const el = triggerRef.current;
     if (el === null) return null;
     const r = el.getBoundingClientRect();
     const left = r.left + PANEL_INSET_X;
-    const top = r.top + MENU_GAP;
-    const width = Math.max(0, r.width - PANEL_INSET_X);
+    const top = r.top + MENU_GAP - PANEL_RISE;
+    const width = profilePanelWidth(r.width);
     const rect = { x: left, y: top, left, top, width, height: 0, right: left + width, bottom: top };
     return { ...rect, toJSON: () => rect };
   }, []);
@@ -380,7 +402,14 @@ export function SidebarProfile({
       aria-expanded={open}
       aria-label={triggerName}
       aria-describedby={descriptionId}
-      onClick={() => open ? closeMenu() : setMenuPhase("open")}
+      onClick={() => {
+        if (open) {
+          closeMenu();
+          return;
+        }
+        measureCell();
+        setMenuPhase("open");
+      }}
       className="vex-prof"
       data-open={sidebarOpen || undefined}
     >
@@ -389,7 +418,7 @@ export function SidebarProfile({
         {`Runtime: ${runtime.label}`}
       </span>
       {/* The person's disc; the closed rail shows the disc alone. */}
-      <AccountDisc />
+      <PersonAvatar size={34} src={pictureSrc} />
       {sidebarOpen ? (
         <>
           <span className="vex-prof__name">
@@ -431,6 +460,9 @@ export function SidebarProfile({
         listPresentation={{
           state: menuPhase === "closing" && !reducedMotion ? "closing" : "open",
           className: cn("vex-profile-menu", menuSide === "top" && "vex-profile-menu--panel"),
+          // At least as wide as the cell less 12 a side (and 224), growing
+          // only if a row needs it (Cloud's `min-w-[max(...)]` and `w-max`).
+          style: menuSide === "top" && cellWidth > 0 ? { minWidth: profilePanelWidth(cellWidth) } : undefined,
           onAnimationEnd: (event) => {
             if (event.target !== event.currentTarget || event.animationName !== "vex-profile-menu-exit") return;
             // An interrupted exit must not close a menu the user reopened.

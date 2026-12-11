@@ -27,6 +27,20 @@ export const VAULT_SECRET_KEYS = [
   "OLLAMA_API_KEY",
   "LMSTUDIO_API_KEY",
   "CUSTOM_MODEL_API_KEY",
+  // Direct-adapter model keys (see `NATIVE_PROVIDER_KEY_ENV` below): a Claude
+  // key from Anthropic and a Gemini key from Google AI Studio, each in its own
+  // slot so neither is ever sent to the other vendor. Mirrored and scrubbed
+  // like the rest. The engine passes them to the SDKs explicitly; it never
+  // lets an SDK read them from the environment on its own.
+  "ANTHROPIC_API_KEY",
+  "GEMINI_API_KEY",
+  // The user's own model keys as ONE JSON entry (Settings > Models): every
+  // saved key with its provider, address, model and verified state, which one
+  // is the default, and whether Fallback to Vex Inference is on. Parsed by
+  // `vex-agent/inference/own-keys.ts`, written only by the app's own-keys
+  // store. The default key is ALSO kept in its own slot above, so everything
+  // that reads one provider keeps working. Mirrored and scrubbed like the rest.
+  "OWN_MODEL_KEYS",
   // Polymarket integration removed (Agent Scan §4.6): the 4 POLYMARKET_* keys
   // were dropped from this registry deliberately. Any already-vaulted values
   // are NOT migrated or purged here - the vault's `extraSecrets` retention
@@ -58,6 +72,15 @@ export const OPENAI_COMPATIBLE_KEY_ENV = {
   ollama: "OLLAMA_API_KEY",
   lmstudio: "LMSTUDIO_API_KEY",
   custom: "CUSTOM_MODEL_API_KEY",
+} as const satisfies Readonly<Record<string, VaultSecretKey>>;
+
+/**
+ * The vault key each direct adapter reads its model key from, keyed by the
+ * engine backend (`vex-agent/inference/config.ts` `ProviderType`).
+ */
+export const NATIVE_PROVIDER_KEY_ENV = {
+  anthropic: "ANTHROPIC_API_KEY",
+  gemini: "GEMINI_API_KEY",
 } as const satisfies Readonly<Record<string, VaultSecretKey>>;
 
 /**

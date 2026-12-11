@@ -37,6 +37,7 @@ import type {
   WalletImportSolanaResult,
 } from "@shared/schemas/wallets.js";
 import { log } from "../logger/index.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 
 // Engine VexError code constants (mirror src/errors.ts ErrorCodes). Inlined
 // rather than imported so the re-export surface stays narrow.
@@ -256,9 +257,34 @@ export function mapWalletEngineError(cause: unknown): Result<never, VexError> {
   });
 }
 
+/**
+ * The audit row for a wallet the user just made or brought in (after the
+ * keystore and config writes): its public address, chain family and label.
+ * The raw key never reaches it.
+ */
+function auditWallet(
+  action: "created" | "imported",
+  chain: "evm" | "solana",
+  address: string,
+  entry?: { readonly id: string; readonly label?: string | null },
+): void {
+  recordAuditAfterCommit({
+    entityType: "wallet",
+    entityId: entry?.id ?? address,
+    action,
+    actor: "user",
+    details: {
+      chain,
+      address,
+      ...(entry?.label ? { name: entry.label } : {}),
+    },
+  });
+}
+
 export async function generateEvmWallet(): Promise<Result<WalletGenerateEvmResult>> {
   try {
     const result = await createWallet();
+    auditWallet("created", "evm", result.address);
     return ok({ address: result.address });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -268,6 +294,7 @@ export async function generateEvmWallet(): Promise<Result<WalletGenerateEvmResul
 export async function generateSolanaWallet(): Promise<Result<WalletGenerateSolanaResult>> {
   try {
     const result = await createSolanaWallet();
+    auditWallet("created", "solana", result.address);
     return ok({ address: result.address });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -279,6 +306,7 @@ export async function importEvmWallet(
 ): Promise<Result<WalletImportEvmResult>> {
   try {
     const result = await importWallet(rawKey);
+    auditWallet("imported", "evm", result.address);
     return ok({ address: result.address });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -290,6 +318,7 @@ export async function importSolanaWalletRunner(
 ): Promise<Result<WalletImportSolanaResult>> {
   try {
     const result = await importSolanaWallet(rawKey);
+    auditWallet("imported", "solana", result.address);
     return ok({ address: result.address });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -303,6 +332,7 @@ export async function importSolanaWalletRunner(
 export async function addEvmWallet(label?: string): Promise<Result<WalletAddResult>> {
   try {
     const e = await createEvmWalletEntry({ label });
+    auditWallet("created", "evm", e.address, e);
     return ok({ id: e.id, address: e.address, label: e.label });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -315,6 +345,7 @@ export async function importEvmWalletInventory(
 ): Promise<Result<WalletAddResult>> {
   try {
     const e = await importEvmWalletEntry(rawKey, { label });
+    auditWallet("imported", "evm", e.address, e);
     return ok({ id: e.id, address: e.address, label: e.label });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -324,6 +355,7 @@ export async function importEvmWalletInventory(
 export async function addSolanaWallet(label?: string): Promise<Result<WalletAddResult>> {
   try {
     const e = await createSolanaWalletEntry({ label });
+    auditWallet("created", "solana", e.address, e);
     return ok({ id: e.id, address: e.address, label: e.label });
   } catch (cause) {
     return mapWalletEngineError(cause);
@@ -336,6 +368,7 @@ export async function importSolanaWalletInventory(
 ): Promise<Result<WalletAddResult>> {
   try {
     const e = await importSolanaWalletEntry(rawKey, { label });
+    auditWallet("imported", "solana", e.address, e);
     return ok({ id: e.id, address: e.address, label: e.label });
   } catch (cause) {
     return mapWalletEngineError(cause);

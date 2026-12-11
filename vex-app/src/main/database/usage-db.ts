@@ -127,10 +127,10 @@ interface UsageTotalsRow {
 }
 
 /**
- * The provider id usage rows of the user's own (OpenAI-compatible) provider
- * carry. Their costs come from the bundled, dated price table.
+ * The provider ids whose usage rows are priced from the bundled, dated price
+ * table: the user's own OpenAI-compatible provider and the direct providers.
  */
-const TABLE_PRICED_PROVIDER = "openai-compatible";
+const TABLE_PRICED_PROVIDERS = ["openai-compatible", "anthropic", "gemini"] as const;
 
 /** The price table's date when any counted row was priced from it. */
 function tableDateIf(count: number): string | null {
@@ -183,11 +183,11 @@ export async function getSessionTotals(
             COUNT(*)                             AS request_count,
             MAX(created_at)                      AS last_request_at,
             COUNT(*) FILTER (WHERE cost IS NULL) AS unpriced_count,
-            COUNT(*) FILTER (WHERE provider = $3) AS table_priced_count
+            COUNT(*) FILTER (WHERE provider = ANY($3::text[])) AS table_priced_count
            FROM usage_log
           WHERE session_id = $1
             AND currency = $2`,
-        [sessionId, currency, TABLE_PRICED_PROVIDER],
+        [sessionId, currency, [...TABLE_PRICED_PROVIDERS]],
       );
       const row = result.rows[0];
       if (!row) {
@@ -298,9 +298,9 @@ export async function getLastTurn(
             SUM(cached_savings)                     AS turn_cached_savings,
             COUNT(*)                                AS round_count,
             COUNT(*) FILTER (WHERE cost IS NULL)    AS unpriced_count,
-            COUNT(*) FILTER (WHERE provider = $3)   AS table_priced_count
+            COUNT(*) FILTER (WHERE provider = ANY($3::text[])) AS table_priced_count
            FROM turn_rows`,
-        [sessionId, currency, TABLE_PRICED_PROVIDER],
+        [sessionId, currency, [...TABLE_PRICED_PROVIDERS]],
       );
       const row = result.rows[0];
       // An aggregate always returns one row; an EMPTY window returns that row

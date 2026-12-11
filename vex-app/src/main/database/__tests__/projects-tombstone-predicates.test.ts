@@ -37,7 +37,8 @@ function read(file: string): string {
 describe("every active-only project read carries deleted_at IS NULL", () => {
   it.each([
     ["read.ts", 2],
-    ["scope.ts", 3],
+    // The fourth is the audit log's read of the permission an edit replaces.
+    ["scope.ts", 4],
     ["installer-provenance.ts", 2],
     ["render-scope.ts", 1],
     ["scope-snapshot-query.ts", 1],

@@ -41,6 +41,11 @@ describe("isInferenceConfigured", () => {
     ["Custom on http off this machine", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "http://localhost.evil.com/v1", AGENT_MODEL: MODEL }, false],
     ["Custom with a userinfo address", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_BASE_URL: "https://localhost@evil.com/v1", AGENT_MODEL: MODEL }, false],
     ["Custom with no address", { AGENT_PROVIDER: "openai-compatible", AGENT_PROVIDER_PRESET: "custom", AGENT_MODEL: MODEL }, false],
+    ["Anthropic with its key", { AGENT_PROVIDER: "anthropic", ANTHROPIC_API_KEY: "sk-ant-x", AGENT_MODEL: "claude-sonnet-5-5" }, true],
+    ["Anthropic with only an OpenRouter key", { AGENT_PROVIDER: "anthropic", OPENROUTER_API_KEY: "sk-or-x", AGENT_MODEL: "claude-sonnet-5-5" }, false],
+    ["Anthropic with only a Gemini key", { AGENT_PROVIDER: "anthropic", GEMINI_API_KEY: "AIza-x", AGENT_MODEL: "claude-sonnet-5-5" }, false],
+    ["Gemini with its key", { AGENT_PROVIDER: "gemini", GEMINI_API_KEY: "AIza-x", AGENT_MODEL: "gemini-2.5-pro" }, true],
+    ["Gemini with no key", { AGENT_PROVIDER: "gemini", AGENT_MODEL: "gemini-2.5-pro" }, false],
   ] as const)("%s -> %s", (_name, env, expected) => {
     expect(isInferenceConfigured(env)).toBe(expected);
   });
@@ -52,5 +57,7 @@ describe("resolveInferenceMode", () => {
     expect(resolveInferenceMode({ AGENT_PROVIDER: "vexcloud" })).toBe("vexcloud");
     expect(resolveInferenceMode({ AGENT_PROVIDER: "bogus" })).toBeNull();
     expect(resolveInferenceMode({ AGENT_PROVIDER: "openai-compatible" })).toBe("openai-compatible");
+    expect(resolveInferenceMode({ AGENT_PROVIDER: "Anthropic" })).toBe("anthropic");
+    expect(resolveInferenceMode({ AGENT_PROVIDER: "gemini" })).toBe("gemini");
   });
 });

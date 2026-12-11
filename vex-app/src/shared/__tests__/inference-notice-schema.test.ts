@@ -48,10 +48,57 @@ describe("the session model fallback notice on the wire (F06)", () => {
     expect(inferenceNoticeEventSchema.safeParse(FALLBACK).success).toBe(true);
   });
 
+  it("parses a pick made on the user's own provider", () => {
+    expect(
+      inferenceNoticeEventSchema.safeParse({ ...FALLBACK, provider: "openai-compatible", pickedProvider: "openai-compatible" })
+        .success,
+    ).toBe(true);
+  });
+
   it("refuses an extra field, an unknown backend and a malformed model id", () => {
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, prompt: "x" }).success).toBe(false);
-    expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedProvider: "anthropic" }).success).toBe(false);
+    expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedProvider: "cohere" }).success).toBe(false);
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, pickedModel: "-model with spaces" }).success).toBe(false);
     expect(inferenceNoticeEventSchema.safeParse({ ...FALLBACK, missionRunId: "run-1" }).success).toBe(false);
+  });
+});
+
+describe("a chat's chosen key on the wire (per-chat key)", () => {
+  it("parses a fallback whose pick named a key that cannot run now, and refuses a widened source", () => {
+    const stale = {
+      ...FALLBACK,
+      provider: "openai-compatible",
+      pickedProvider: "openai-compatible",
+      pickedSource: { kind: "key", name: "Your Groq key", reason: "key_unverified" },
+    };
+    expect(inferenceNoticeEventSchema.safeParse(stale).success).toBe(true);
+    expect(
+      inferenceNoticeEventSchema.safeParse({ ...stale, pickedSource: { kind: "vex", name: null, reason: "signed_out" } }).success,
+    ).toBe(true);
+    expect(
+      inferenceNoticeEventSchema.safeParse({ ...stale, pickedSource: { ...stale.pickedSource, keyId: "k_1" } }).success,
+    ).toBe(false);
+    expect(
+      inferenceNoticeEventSchema.safeParse({ ...stale, pickedSource: { ...stale.pickedSource, reason: "other" } }).success,
+    ).toBe(false);
+  });
+
+  it("parses a key fallback from the chat's chosen key, and only `true`", () => {
+    const moved = {
+      type: "engine.inference.notice",
+      kind: "own_key_fallback",
+      sessionId: "session-1",
+      missionRunId: null,
+      provider: "openai-compatible",
+      model: "llama-3.3-70b-versatile",
+      servedProvider: "openai-compatible",
+      servedProviderName: "Your OpenAI key",
+      servedModel: "gpt-5",
+      reason: "rate_limited",
+      fromChosenKey: true,
+      occurredAt: "2026-12-10T12:00:00.000Z",
+    } as const;
+    expect(inferenceNoticeEventSchema.safeParse(moved).success).toBe(true);
+    expect(inferenceNoticeEventSchema.safeParse({ ...moved, fromChosenKey: false }).success).toBe(false);
   });
 });

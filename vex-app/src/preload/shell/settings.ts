@@ -22,6 +22,14 @@ import {
   userProfilePatchSchema,
   type UserProfilePatch,
 } from "../../shared/schemas/user-profile.js";
+import {
+  emptyProfilePictureInputSchema,
+  profilePictureViewSchema,
+  setProfilePictureInputSchema,
+  type ProfilePictureView,
+  type SetProfilePictureInput,
+} from "../../shared/schemas/profile-picture.js";
+import { err, type Result } from "../../shared/ipc/result.js";
 import type { SettingsBridge } from "../../shared/types/bridge/shell/settings.js";
 import {
   forgetLighterCredentialConnectionInputSchema,
@@ -55,6 +63,26 @@ import {
   type SetNotificationPreferencesInput,
 } from "../../shared/schemas/preferences.js";
 import { abortableInvoke, invokeWithSchema } from "../_dispatch.js";
+
+/**
+ * The picture main answers with, checked again here: a `data:` URL of one of
+ * the three types whose bytes are that type, or null. Anything else never
+ * reaches the renderer.
+ */
+function checkedProfilePicture(result: Result<ProfilePictureView>): Result<ProfilePictureView> {
+  if (!result.ok) return result;
+  const parsed = profilePictureViewSchema.safeParse(result.data);
+  if (parsed.success) return { ...result, data: parsed.data };
+  return err({
+    code: "validation.invalid_input",
+    domain: "preload",
+    message: "The stored picture could not be read.",
+    retryable: false,
+    userActionable: false,
+    redacted: true,
+    correlationId: crypto.randomUUID(),
+  });
+}
 
 const setTelemetryConsentInputSchema = z
   .object({ enabled: z.boolean() })
@@ -208,6 +236,24 @@ export const settings = {
   },
   setUserProfile(patch: UserProfilePatch) {
     return invokeWithSchema(CH.settings.setUserProfile, patch, userProfilePatchSchema);
+  },
+  // The member's own picture: the bytes are judged by content here, with the
+  // same strict schema main parses them with, before anything crosses, and
+  // the answer is checked on its way back.
+  async getProfilePicture() {
+    return checkedProfilePicture(
+      await invokeWithSchema<ProfilePictureView>(CH.settings.getProfilePicture, {}, emptyProfilePictureInputSchema),
+    );
+  },
+  async setProfilePicture(input: SetProfilePictureInput) {
+    return checkedProfilePicture(
+      await invokeWithSchema<ProfilePictureView>(CH.settings.setProfilePicture, input, setProfilePictureInputSchema),
+    );
+  },
+  async clearProfilePicture() {
+    return checkedProfilePicture(
+      await invokeWithSchema<ProfilePictureView>(CH.settings.clearProfilePicture, {}, emptyProfilePictureInputSchema),
+    );
   },
   getSuperboardKey() {
     return invokeWithSchema(CH.settings.getSuperboardKey, {});

@@ -25,7 +25,7 @@ import { replayDetailsOf, replayFromCompleteDetails } from "./reasoning-replay.j
 
 // ── Message mapping ──────────────────────────────────────────────
 
-const TOOL_RESULT_PLACEHOLDER_CONTENT =
+export const TOOL_RESULT_PLACEHOLDER_CONTENT =
   "[Engine: tool execution did not complete — placeholder]";
 
 /**

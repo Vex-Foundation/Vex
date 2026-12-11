@@ -55,6 +55,7 @@ import {
 } from "@shared/vex-cloud-money.js";
 import type { WalletInventoryEntry } from "@vex-lib/wallet.js";
 import { log } from "../../logger/index.js";
+import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
 import type { VexCloudAccountResponse, VexCloudApi } from "../api-client.js";
 import { refused, type VexCloudOutcome } from "../outcome.js";
 import { backendRefusal, requireBearer, type SessionPort } from "../funding/backend-call.js";
@@ -332,6 +333,15 @@ function boundsEqual(a: VexCloudAutoTopUpBounds, b: VexCloudAutoTopUpBounds): bo
   );
 }
 
+/** The audit log's word for each rule change the user approved. */
+const AUDIT_ACTIONS = {
+  create: "created",
+  edit: "changed",
+  pause: "paused",
+  resume: "resumed",
+  revoke: "revoked",
+} as const satisfies Record<VexCloudSubmitAutoTopUpInput["action"], string>;
+
 export async function submitAutoTopUp(
   deps: RuleOwnerDeps,
   input: VexCloudSubmitAutoTopUpInput,
@@ -343,6 +353,16 @@ export async function submitAutoTopUp(
   try {
     const outcome = await runSubmit(deps, input, signal);
     decided = outcome.ok ? `applied:${outcome.value.rule.state}` : `refused:${outcome.refusal.kind}`;
+    if (outcome.ok) {
+      // After the rule's own write committed (each is one statement).
+      recordAuditAfterCommit({
+        entityType: "auto_top_up_rule",
+        entityId: outcome.value.rule.ruleId,
+        action: AUDIT_ACTIONS[input.action],
+        actor: "user",
+        details: { address: outcome.value.rule.sourceWallet },
+      });
+    }
     return outcome;
   } finally {
     log.info(`[vex-cloud:auto-top-up] rule decided outcome=${decided} correlationId=${correlationId}`);

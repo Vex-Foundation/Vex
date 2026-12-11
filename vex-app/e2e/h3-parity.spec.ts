@@ -72,6 +72,9 @@ const SIZES = [
 /** Every state but the bare shell, in the harness's own order (`states/index.ts`). */
 const STATES = [
   "new-chat",
+  // The member's picture in the account cell's disc (Settings > Profile,
+  // Cloud's PLAN D47); on the rail, the disc alone.
+  "account-picture",
   "thinking",
   "thought",
   "swap-waiting",
@@ -118,6 +121,35 @@ const STATES = [
   "lighter-zen-ask",
   // A position's PnL card over the desk, opened from its row's key.
   "lighter-pnl-card",
+  // Settings > Records > Audit log (section 4.21): a week of rows, a new
+  // install's empty log, and the Show filter open over the rows.
+  "audit-log",
+  "audit-log-empty",
+  "audit-log-show",
+  // Settings > Models (section 4.20): the Vex Inference side, the Own key
+  // side, Add key, its provider menu open, Add key on Anthropic with Claude's
+  // models loaded, and Fallback on.
+  "models-vex",
+  "models-keys",
+  "models-add-key",
+  "models-provider-select",
+  "models-add-key-anthropic",
+  "models-fallback",
+  // The composer's model picker (section 1.8): closed, open on Vex
+  // Inference, a model's levels, own keys, and an OpenAI-compatible default;
+  // then what a chat runs on: the source switch open, a chat on a key that
+  // is not the default, and a chat whose saved key can no longer run; then a
+  // default Anthropic key, and the source switch with an Anthropic key listed.
+  "picker-closed",
+  "picker-open",
+  "picker-levels",
+  "picker-keys",
+  "picker-own-provider",
+  "picker-source-switch",
+  "picker-chosen-key",
+  "picker-stale-key",
+  "picker-anthropic",
+  "picker-source-anthropic",
 ] as const;
 
 /**
@@ -216,7 +248,12 @@ test.describe("H3 parity captures", () => {
             // A menu whose key the frame folds away at this size is not taken.
             if (!(await trigger.isVisible())) continue;
             await trigger.click();
-            await page.locator(menu.open).first().waitFor({ state: "visible" });
+            const list = page.locator(menu.open).first();
+            await list.waitFor({ state: "visible" });
+            // A portal list is measured hidden, then placed; its rows inherit
+            // the hidden and come back on reduced motion's 0.01ms transition,
+            // so the capture waits for a row itself to show.
+            await list.locator("button").first().waitFor({ state: "visible" });
             await capture(page, size, `${state}--${menu.name}`);
           }
           return;

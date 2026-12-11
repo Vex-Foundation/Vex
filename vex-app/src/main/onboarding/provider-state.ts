@@ -15,6 +15,8 @@
  *     address (the preset's own, or a Custom AGENT_BASE_URL that passes the
  *     address rule) and, for a preset that needs one, the preset's key in
  *     the vault. The key is reported only as present or not.
+ *   - anthropic / gemini (a direct provider): its own key in the vault and
+ *     AGENT_MODEL.
  *
  * `modelLabel`:
  *   - openrouter → AGENT_MODEL value (or null if missing). Capped at 200
@@ -25,6 +27,7 @@ import { readEnvValue } from "./env-state.js";
 import {
   MODEL_CONTEXT_WINDOW_MAX,
   MODEL_CONTEXT_WINDOW_MIN,
+  NATIVE_PROVIDER_KEY_NAMES,
   OPENAI_COMPATIBLE_KEY_NAMES,
   OPENAI_COMPATIBLE_PRESETS,
   PROVIDER_ENDPOINT_TAG_ENV_KEY,
@@ -128,6 +131,17 @@ export async function probeProvider(envPath: string): Promise<ProviderState> {
     }
     if (agentProvider === "openai-compatible") {
       return probeOpenAICompatible(envPath, modelValue, secretPresence.secrets);
+    }
+    if (agentProvider === "anthropic" || agentProvider === "gemini") {
+      const keyStored = secretPresence.secrets[NATIVE_PROVIDER_KEY_NAMES[agentProvider]] === true;
+      return {
+        configured: keyStored && modelValue !== null,
+        name: agentProvider,
+        modelLabel: capLabel(modelValue),
+        endpointTag: null,
+        contextWindow: parseContextWindow(await readEnvValue(envPath, "AGENT_MODEL_CONTEXT_WINDOW")),
+        keyStored,
+      };
     }
     if (agentProvider === "openrouter") {
       const openrouterReady = hasOpenRouterKey && modelValue !== null;

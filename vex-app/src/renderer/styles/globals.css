@@ -29,9 +29,11 @@
 @import "./global-css/vex-console.css";
 @import "./global-css/overlay.css";
 @import "./global-css/settings.css";
+@import "./global-css/audit-log.css";
 @import "./global-css/needs-band.css";
 @import "./global-css/wizard.css";
 @import "./global-css/console.css";
+@import "./global-css/model-picker.css";
 @import "./global-css/chronos-gate.css";
 @import "./global-css/stage.css";
 @import "./global-css/lighter-tokens.css";
@@ -51,3 +53,5 @@
 @import "./global-css/left-sidebar.css";
 @import "./global-css/update-card.css";
 @import "./global-css/memory.css";
+@import "./global-css/models.css";
+@import "./global-css/models-inference.css";

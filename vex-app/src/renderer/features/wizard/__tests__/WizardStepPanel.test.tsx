@@ -297,7 +297,7 @@ describe("settingsStatusForStep", () => {
     expect(settingsStatusForStep("keystore", env)?.word).toBe("Protected");
     expect(settingsStatusForStep("wallets", env)?.word).toBe("EVM only");
     expect(settingsStatusForStep("apikeys", env)?.word).toBe("Configured");
-    expect(settingsStatusForStep("provider", env)?.word).toBe("OpenRouter");
+    expect(settingsStatusForStep("provider", env)?.word).toBe("Own key");
     expect(settingsStatusForStep("embedding", env)?.word).toBe("Reachable");
     expect(settingsStatusForStep("agentcore", env)?.word).toBe("Saved");
     expect(settingsStatusForStep("review", env)).toBeNull();

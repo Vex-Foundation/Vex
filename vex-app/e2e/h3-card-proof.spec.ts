@@ -1011,6 +1011,48 @@ test.describe("D2 card proof: the composer is a framed box on the column, and th
   }
 });
 
+/**
+ * THE MODEL PICKER (docs/design/H3-DESKTOP.md section 1.8): its panel rises
+ * 8 over the composer's top edge across the composer's width and moves
+ * nothing; while a money card waits the band holds the composer's seat, so
+ * the picker's key is gone and no panel stands anywhere.
+ */
+test.describe("Card proof: the model picker never covers or moves a waiting money card", () => {
+  test("the panel rises over the composer without moving it; a waiting card leaves no key and no panel", async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (error) => errors.push(error.message));
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const read = async (selector: string): Promise<Box> => {
+      const box = await page.locator(selector).first().boundingBox();
+      expect(box, selector).not.toBeNull();
+      return box as Box;
+    };
+    const near = (a: number, b: number): boolean => Math.abs(a - b) <= 0.5;
+
+    await openHarness(page, "/?state=picker-closed", 30_000);
+    const before = await read('[data-vex-area="chat-composer"]');
+    await page.locator('[data-vex-area="composer-model-chip"]').click();
+    const panel = await read('[data-vex-area="composer-model-menu"]');
+    const after = await read('[data-vex-area="chat-composer"]');
+    expect(after).toEqual(before);
+    // Across the composer's width, its foot 8 over the composer's top edge.
+    expect(near(panel.x, before.x) && near(panel.width, before.width), `panel ${JSON.stringify(panel)}`).toBe(true);
+    expect(near(panel.y + panel.height, before.y - 8), `panel foot ${String(panel.y + panel.height)}`).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(page.locator('[data-vex-area="composer-model-menu"]')).toHaveCount(0);
+
+    await openHarness(page, "/?state=swap-waiting&vex=open", 30_000);
+    const card = await cardBox(page);
+    const band = await read('[data-vex-area="approval-dock"] [data-vex-area="approval-foot"]');
+    await expect(page.locator('[data-vex-area="composer-model-chip"]')).toBeHidden();
+    await expect(page.locator('[data-vex-area="composer-model-menu"]')).toHaveCount(0);
+    // Nothing the picker could draw stands over the card or the band.
+    expect(await cardBox(page)).toEqual(card);
+    expect(await read('[data-vex-area="approval-dock"] [data-vex-area="approval-foot"]')).toEqual(band);
+    expect(errors).toEqual([]);
+  });
+});
+
 test.describe.configure({ mode: "serial" });
 
 test.describe("D2 card proof: a waiting money card never moves when Vex hides or shows", () => {

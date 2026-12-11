@@ -44,6 +44,7 @@ import {
 } from "../../../secrets/session.js";
 import { SECRETS_VAULT_FILE } from "../../../paths/config-dir.js";
 import { log } from "../../../logger/index.js";
+import { recordAuditAfterCommit } from "../../../audit-log/record-after-commit.js";
 import { registerHandler } from "../../register-handler.js";
 import { truncateAddress } from "./dialogs.js";
 import {
@@ -159,6 +160,13 @@ export function registerRestoreHandlers(handlers: Array<() => void>): void {
           });
           if (isPasswordSetupError(outcome)) return outcome;
           if (outcome.ok) {
+            recordAuditAfterCommit({
+              entityType: "wallet",
+              entityId: outcome.data.address,
+              action: "restored",
+              actor: "user",
+              details: { chain: outcome.data.chain, address: outcome.data.address },
+            });
             log.info(
               `[ipc:vex:onboarding:walletRestoreFromBackup] ` +
                 `chain=${outcome.data.chain} ` +
@@ -303,6 +311,20 @@ export function registerRestoreHandlers(handlers: Array<() => void>): void {
             "@vex-agent/inference/registry.js"
           );
           resetProvider();
+
+          for (const wallet of result.walletsRestored) {
+            recordAuditAfterCommit({
+              entityType: "wallet",
+              entityId: wallet.id,
+              action: "restored",
+              actor: "user",
+              details: {
+                chain: wallet.address.startsWith("0x") ? "evm" : "solana",
+                address: wallet.address,
+                name: wallet.label,
+              },
+            });
+          }
 
           log.info(
             `[ipc:vex:onboarding:walletRestoreArchive] ` +

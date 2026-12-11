@@ -243,6 +243,19 @@ export const CH = {
   // `/models` catalogue fetch could enrich the option metadata.
   models: {
     listAvailable: "vex:models:listAvailable",
+    // Settings > Models, the Own key side: the user's own API keys, the
+    // default, and Fallback to Vex Inference. A key crosses IPC only into
+    // `ownKeysAdd`; every answer carries the last four characters at most.
+    ownKeysList: "vex:models:ownKeysList",
+    ownKeysAdd: "vex:models:ownKeysAdd",
+    ownKeysCheck: "vex:models:ownKeysCheck",
+    ownKeysMakeDefault: "vex:models:ownKeysMakeDefault",
+    ownKeysRemove: "vex:models:ownKeysRemove",
+    ownKeysSetFallback: "vex:models:ownKeysSetFallback",
+    ownKeysUse: "vex:models:ownKeysUse",
+    // Add key's Load models for a direct provider (Anthropic, Google Gemini).
+    // A key typed in the form (not yet saved) rides this one call to main.
+    ownKeysListModels: "vex:models:ownKeysListModels",
   },
 
   // Usage - last-turn + session totals from `usage_log`. Currency
@@ -368,6 +381,12 @@ export const CH = {
   // transact; nothing here signs, sends or creates an approval. Main waits for
   // the engine database, then calls the one engine service the chat tool also
   // uses. A refusal is a value the page shows by name, never an IPC error.
+  // The audit log (Settings > Records > Audit log). Read-only: no channel
+  // writes, edits or deletes a row, and the agent never reads it.
+  auditLog: {
+    list: "vex:auditLog:list",
+  },
+
   followedWallets: {
     list: "vex:followedWallets:list",
     follow: "vex:followedWallets:follow",
@@ -464,6 +483,12 @@ export const CH = {
     // description) - DB-backed (soul singleton), replaces persona.md.
     getUserProfile: "vex:settings:getUserProfile",
     setUserProfile: "vex:settings:setUserProfile",
+    // The member's own picture (Settings > Profile > Picture, migration 190):
+    // read as a `data:` URL, set from bytes judged by content in the preload
+    // and again in main, cleared. Local only; never in a prompt.
+    getProfilePicture: "vex:settings:getProfilePicture",
+    setProfilePicture: "vex:settings:setProfilePicture",
+    clearProfilePicture: "vex:settings:clearProfilePicture",
     getSuperboardKey: "vex:settings:getSuperboardKey",
     generateSuperboardKey: "vex:settings:generateSuperboardKey",
     rotateSuperboardKey: "vex:settings:rotateSuperboardKey",

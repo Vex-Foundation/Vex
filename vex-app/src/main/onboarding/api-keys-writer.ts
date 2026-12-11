@@ -24,6 +24,7 @@ import {
   type LighterTradingCredentialVaultReference,
 } from "@tools/lighter/trading-credentials.js";
 import { log } from "../logger/index.js";
+import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { writeUnlockedSecrets } from "../secrets/session.js";
 import {
   deleteUnlockedLighterTradingApiPrivateKey,
@@ -185,6 +186,7 @@ export async function writeApiKeys(
   }
 
   for (const action of tradingActions) {
+    const removed = action.privateKey === null;
     if (action.privateKey === null) {
       await deleteUnlockedLighterTradingApiPrivateKey(action.reference);
     } else {
@@ -194,6 +196,15 @@ export async function writeApiKeys(
       );
     }
     fieldsWritten.push(action.field);
+    // Where the key sits (network, account, index), never the key itself.
+    const { environment, accountIndex, apiKeyIndex } = action.reference;
+    recordAuditAfterCommit({
+      entityType: "exchange_key",
+      entityId: `lighter:${environment}:${String(accountIndex)}:${String(apiKeyIndex)}`,
+      action: removed ? "removed" : "added",
+      actor: "user",
+      details: { venue: "lighter", network: environment },
+    });
   }
 
   log.info(

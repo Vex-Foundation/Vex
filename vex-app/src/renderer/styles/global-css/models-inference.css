@@ -1,0 +1,552 @@
+/*
+ * Settings > Models, the Vex Inference side: the connected bar, the balance
+ * card, Quick top-up and the account sections under it. H3-DESKTOP.md 4.9.
+ *
+ * VEX Cloud's `inference.css` sections 3 to 6 (`.vx-conn`, `.vx-acct-bal`,
+ * `.vx-qtop`, `.vx-tflow`) in Desktop's aliases: one rule frame on the card
+ * ground per box, radius 0, no shadow; caps 12 with the label tracking;
+ * figures in mono with tabular digits. The TOP UP key is the one blue on the
+ * side; the presets and the balance cells never are.
+ */
+
+/* ---- the side: boxes 16 apart, at most 760 wide ---- */
+.vex-minf {
+  display: flex;
+  min-width: 0;
+  max-width: 760px;
+  flex-direction: column;
+  gap: 16px;
+}
+.vex-minf-box {
+  min-width: 0;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-card);
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf__msg,
+.vex-minf__note {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf__note {
+  padding-left: 12px;
+  border-left: 2px solid var(--vex-alias-rule-ink);
+}
+.vex-minf__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  font-size: 13px;
+  color: var(--vex-alias-label-secondary);
+}
+
+/* ---- the connection: the state and the wallet, then the chain and the session end with the keys at the end ---- */
+.vex-minf-conn__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 14px 16px;
+  text-transform: uppercase;
+  letter-spacing: var(--tracking-label);
+  font-size: 12px;
+}
+.vex-minf-conn__addr {
+  font-size: 13px;
+  text-transform: none;
+  letter-spacing: 0;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-minf-conn__line {
+  margin: 0;
+  padding: 0 16px 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-minf-conn__wallets {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-conn__wallets > li {
+  padding: 10px 16px;
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.vex-minf-conn__wallets > li + li {
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-conn__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-conn__said {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--vex-alias-label-tertiary);
+}
+
+/* ---- the balance card: a 44 head with the two cells, Spendable now, the rows, the rate line ---- */
+.vex-minf-bal__h {
+  display: flex;
+  min-height: 44px;
+  align-items: stretch;
+  justify-content: space-between;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-bal__t {
+  display: flex;
+  align-items: center;
+  margin: 0;
+  padding: 0 16px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf-bal__keys {
+  display: flex;
+  align-items: stretch;
+}
+.vex-minf-key {
+  display: inline-flex;
+  min-width: 112px;
+  align-items: center;
+  justify-content: center;
+  padding: 0 18px;
+  border: 0;
+  border-left: 1px solid var(--vex-alias-rule);
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-minf-key:hover {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf-key:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-minf-bal__spend {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+}
+.vex-minf-bal__k,
+.vex-minf-row__k {
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-minf-bal__fig {
+  font-family: var(--font-mono);
+  font-size: 28px;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf-bal__note {
+  font-size: 13px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-minf-rows {
+  margin: 0;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 16px;
+}
+.vex-minf-row + .vex-minf-row {
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-row > dt {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.vex-minf-row__more {
+  font-size: 12px;
+  line-height: 1.4;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-minf-row > dd {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 2px;
+  margin: 0;
+}
+.vex-minf-row__v {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vex-alias-label-primary);
+}
+.vex-minf-row__usd {
+  font-size: 12px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-minf-bal__rate {
+  margin: 0;
+  padding: 10px 16px 12px;
+  border-top: 1px solid var(--vex-alias-rule);
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-tertiary);
+}
+
+/* ---- the funds tabs: the cells row, then the chosen panel framed on the card ground ---- */
+.vex-minf-forms {
+  min-width: 0;
+}
+.vex-minf-panel {
+  padding: 20px;
+  border: 1px solid var(--vex-alias-rule);
+  border-top: 0;
+  background: var(--vex-alias-card);
+}
+/* Quick top-up draws its own rules edge to edge: the panel adds no inset */
+.vex-minf-panel:has(> .vex-qtop) {
+  padding: 0;
+}
+
+/* ---- Quick top-up (Cloud's `.vx-qtop`) ---- */
+.vex-qtop {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.vex-qtop__h {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 14px 16px;
+}
+.vex-qtop__t {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__lead {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-qtop__cap {
+  font-size: 12px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-qtop__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  row-gap: 10px;
+  padding: 12px 16px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-qtop__from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  min-width: 0;
+}
+.vex-qtop__who {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-qtop__name {
+  font-size: 15px;
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__held {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__muted {
+  flex: 1;
+  font-size: 13px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-qtop__choice {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 16px 12px;
+}
+.vex-qtop__amt {
+  min-width: 0;
+}
+/* the presets: one rule frame, cells 56 tall, the figure over its VEX; the chosen cell lifted, never blue */
+.vex-qtop__presets {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+  border: 1px solid var(--vex-alias-rule);
+}
+.vex-qtop__preset {
+  display: flex;
+  min-width: 0;
+  min-height: 56px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 6px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-qtop__preset + .vex-qtop__preset {
+  border-left: 1px solid var(--vex-alias-rule);
+}
+.vex-qtop__preset:hover:enabled {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__preset[data-selected] {
+  background: var(--vex-alias-fill-chosen);
+  box-shadow: inset 0 -2px 0 var(--vex-alias-rule-ink);
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__preset:disabled {
+  cursor: not-allowed;
+  color: var(--vex-alias-label-dimmed);
+}
+.vex-qtop__preset:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-qtop__preset-l {
+  font-family: var(--font-mono);
+  font-size: 15px;
+  line-height: 1;
+}
+.vex-qtop__preset-s {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-qtop__other {
+  display: flex;
+  align-items: stretch;
+  margin-top: 10px;
+  border: 1px solid var(--vex-alias-rule-control);
+}
+.vex-qtop__other:focus-within {
+  border-color: var(--vex-alias-focus);
+}
+.vex-qtop__input {
+  height: 44px;
+  min-width: 0;
+  flex: 1;
+  padding: 0 12px;
+  border: 0;
+  background: var(--vex-alias-field);
+  font-family: var(--font-mono);
+  font-size: 18px;
+  color: var(--vex-alias-label-primary);
+  outline: none;
+}
+.vex-qtop__unit {
+  display: flex;
+  align-items: center;
+  padding: 0 12px;
+  border-left: 1px solid var(--vex-alias-rule);
+  font-size: 13px;
+  color: var(--vex-alias-label-primary);
+}
+.vex-qtop__line {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-qtop__line:empty {
+  display: none;
+}
+.vex-qtop__err {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--vex-alias-label-primary);
+}
+/* the foot: what the wallet will ask, then the one blue key at its end */
+.vex-qtop__go {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-height: 56px;
+  padding: 8px 8px 8px 16px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-qtop__asks {
+  flex: 1;
+  min-width: 0;
+  font-size: 13px;
+  color: var(--vex-alias-label-secondary);
+}
+
+/* ---- the progress line (Cloud's `.vx-tflow`): Already linked, Send, Credit, Finalize ---- */
+.vex-tflow {
+  margin: 0;
+  padding: 16px 16px 18px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-tflow__ends {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-tflow__steps {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vex-tflow__step {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+  padding: 20px 16px 0 0;
+}
+.vex-tflow__line {
+  position: absolute;
+  top: 4px;
+  right: 0;
+  left: 0;
+  height: 1px;
+  background: var(--vex-alias-rule-chosen);
+}
+.vex-tflow__step[data-state="done"] > .vex-tflow__line {
+  background: var(--vex-alias-label-secondary);
+}
+.vex-tflow__step > .vex-swatch {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+.vex-tflow__word {
+  font-size: 14px;
+  line-height: 1.3;
+  color: var(--vex-alias-label-primary);
+}
+.vex-tflow__step[data-state="idle"] > .vex-tflow__word {
+  color: var(--vex-alias-label-secondary);
+}
+.vex-tflow__detail {
+  min-width: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-tertiary);
+}
+
+/* ---- which provider runs chats ---- */
+.vex-minf-chats__h {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-chats__b {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px 16px 16px;
+}
+.vex-minf-chats__line {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-minf-chats__form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.vex-minf-chats__keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+/* ---- a narrow pane: the progress line and the presets wrap ---- */
+@media (max-width: 640px) {
+  .vex-tflow__steps {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    row-gap: 14px;
+  }
+  .vex-qtop__presets {
+    grid-auto-flow: row;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .vex-qtop__preset:nth-child(4) {
+    border-left: 0;
+  }
+  .vex-qtop__preset:nth-child(n + 4) {
+    border-top: 1px solid var(--vex-alias-rule);
+  }
+}
+
+/* ---- forced colours: the chosen preset keeps a visible edge ---- */
+@media (forced-colors: active) {
+  .vex-qtop__preset[data-selected] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}

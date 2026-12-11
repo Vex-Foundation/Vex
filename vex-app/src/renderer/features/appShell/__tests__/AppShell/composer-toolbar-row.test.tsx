@@ -30,6 +30,7 @@
  *    emptiness read.
  */
 
+import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
@@ -54,22 +55,29 @@ vi.mock("../../../../lib/api/runtime.js", () => ({
 }));
 // Reconfigurable: `undefined` is the cold-start case (the REASON control is a
 // quiet placeholder); a resolved model mounts the model chip.
-let models: ReadonlyArray<{
+type ModelRows = ReadonlyArray<{
   modelId: string;
   reasoning: ReasoningCapability | null;
   providerId?: string;
+  brand?: string;
   isDefault?: boolean;
-}> | null = null;
+}>;
+let models: ModelRows | null = null;
+/** A chosen source's list (per-chat key), by `key:{id}` or `vex`; the default's is `models`. */
+const sourceModels = new Map<string, ModelRows>();
 vi.mock("../../../../lib/api/models.js", () => ({
-  useAvailableModels: () => ({
+  useAvailableModels: (source: { kind: "vex" } | { kind: "key"; keyId: string } | null = null) => {
+    const rows =
+      source === null ? models : (sourceModels.get(source.kind === "vex" ? "vex" : `key:${source.keyId}`) ?? null);
+    return {
     data:
-      models === null
+      rows === null
         ? undefined
         : {
             ok: true,
             data: {
               // The DTO fields this suite does not vary, as the real list carries them.
-              models: models.map((m) => ({
+              models: rows.map((m) => ({
                 isDefault: true,
                 displayName: m.modelId,
                 brand: "vendor",
@@ -80,7 +88,8 @@ vi.mock("../../../../lib/api/models.js", () => ({
               })),
             },
           },
-  }),
+    };
+  },
 }));
 
 let contextWindow: {
@@ -116,12 +125,18 @@ vi.mock("../../../../lib/api/sessions.js", () => ({
   useSessionPlan: () => ({ data: { ok: true, data: null } }),
   useExportSessionMarkdown: () => ({ isPending: false, mutate: vi.fn() }),
 }));
+let ownKeysState: OwnKeysState | null = null;
+vi.mock("../../../../lib/api/own-keys.js", () => ({
+  useOwnKeys: () => ({ data: ownKeysState === null ? undefined : { ok: true, data: ownKeysState } }),
+}));
 vi.mock("../../PlanDisplayModal.js", () => ({ PlanDisplayModal: () => null }));
 vi.mock("../../SessionExportDialog.js", () => ({
   SessionExportDialog: () => null,
 }));
 vi.mock("../../../wizard/steps/provider/ModelBrandIcon.js", () => ({
-  ModelBrandIcon: () => <svg data-testid="model-brand-icon" />,
+  ModelBrandIcon: ({ modelId }: { readonly modelId: string }) => (
+    <svg data-testid="model-brand-icon" data-maker={modelId.slice(0, Math.max(0, modelId.indexOf("/")))} />
+  ),
 }));
 
 const { SessionComposer } = await import("../../SessionComposer.js");
@@ -218,42 +233,18 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
       { modelId: "anthropic/claude-opus-4-1-20250805-extended", reasoning: null },
     ];
     const { container } = mountDocked();
-    const label = container.querySelector("[data-vex-model-label]") as HTMLElement | null;
-    expect(label).not.toBeNull();
-    const name = label as HTMLElement;
-    // The name MAY shrink: `min-w-0`, and no `shrink-0` pinning it.
-    expect(name.className).toContain("min-w-0");
-    expect(name.className).not.toContain("shrink-0");
-    // Its frame and its cell are the shrinkable ones (the model cell, D2).
-    const frame = name.parentElement as HTMLElement;
-    expect(frame.className).toContain("min-w-0");
-    expect((frame.parentElement as HTMLElement).className).toContain("vex-composer-modelcell");
+    const id = container.querySelector("[data-vex-model-id]") as HTMLElement | null;
+    expect(id).not.toBeNull();
+    const name = id as HTMLElement;
+    // The id owns the ellipsis (model-picker.css: min-width 0, ellipsis).
+    expect(name.className).toBe("vex-mpk-key__id");
+    // The key and its cell are the shrinkable ones (the model cell, D2).
+    const key = name.closest('[data-vex-area="composer-model-chip"]') as HTMLElement;
+    expect(key.className).toContain("vex-mpk-key");
+    expect(key.closest(".vex-composer-modelcell")).not.toBeNull();
   });
 
-  it("labels own the ellipsis, on the options control the bar draws", () => {
-    models = [
-      { modelId: "anthropic/claude-opus-4-1-20250805-extended", reasoning: null },
-    ];
-    const { container } = mountDocked();
-    const label = container.querySelector(
-      "[data-vex-model-label]",
-    ) as HTMLElement;
-    expect(label.className).toContain("truncate");
-    expect(label.className).toContain("min-w-0");
-    // The model's name is a sans word inside the one options frame - no
-    // glyph beside it (the glyph is the model cell's), so the label is the
-    // only thing that concedes.
-    expect(label.className).toContain("vex-composer-options__model");
-    expect(label.className).toContain("font-sans");
-    expect(label.className).not.toContain("font-mono");
-    expect(label.closest('[data-vex-area="composer-options"]')?.className).toContain(
-      "vex-composer-options",
-    );
-    expect(label.querySelector("svg")).toBeNull();
-    expect(container.querySelector('[data-testid="model-brand-icon"]')).toBeNull();
-  });
-
-  it("the model cell reads the name over \"Reasoning: High\", the effort key after the words", () => {
+  it("section 1.8: the box's model cell is one edged key, the id in mono and the chevron, no effort key of its own", () => {
     models = [
       {
         modelId: "anthropic/claude-sonnet-4",
@@ -266,50 +257,33 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
       },
     ];
     const { container } = mountDocked();
-    const frame = container.querySelector(
-      '[data-vex-area="composer-options"]',
-    ) as HTMLElement;
-    expect(frame).not.toBeNull();
-    expect(frame.textContent).toContain("claude-sonnet-4");
-    expect(frame.textContent).not.toContain("·");
-    const effort = frame.querySelector('[role="combobox"][aria-label="Reasoning effort"]');
-    expect(effort).not.toBeNull();
-    // "Reasoning:" stands before the effort key, under the name (D2,
-    // section 6.5); the words are a picture, the key keeps its own name.
-    const line = frame.querySelector(".vex-composer-options__reasoning");
-    expect(line?.querySelector(".vex-composer-options__prefix")?.textContent).toBe("Reasoning:");
-    expect(line?.querySelector(".vex-composer-options__prefix")?.getAttribute("aria-hidden")).toBe("true");
-    expect(line?.contains(effort)).toBe(true);
-    expect(frame.querySelector("[data-vex-model-label]")?.compareDocumentPosition(line as Node)).toBe(
-      Node.DOCUMENT_POSITION_FOLLOWING,
+    const cell = container.querySelector('[data-vex-area="composer-model-group"]') as HTMLElement;
+    expect(cell.closest('[data-vex-area="composer-row"]')).not.toBeNull();
+    const key = cell.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
+    expect(key.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-4");
+    expect(key.querySelector(".vex-mpk-key__chev")).not.toBeNull();
+    expect(key.getAttribute("aria-label")).toBe(
+      "Model: anthropic/claude-sonnet-4. Reasoning: Medium. Opens the model menu.",
     );
-    // In the bottom row's model cell, beside the model key, not the strip.
-    const cell = frame.closest('[data-vex-area="composer-model-group"]');
-    expect(cell?.closest('[data-vex-area="composer-row"]')).not.toBeNull();
-    expect(cell?.querySelector(".vex-composer-model")).not.toBeNull();
-    expect(frame.closest('[data-vex-area="composer-strip"]')).toBeNull();
+    // The levels live in the panel: no effort key and no options control in the row.
+    expect(container.querySelector('[role="combobox"][aria-label="Reasoning effort"]')).toBeNull();
+    expect(container.querySelector('[data-vex-area="composer-options"]')).toBeNull();
+    fireEvent.click(key);
+    const levels = screen.getByRole("radiogroup", { name: "Reasoning for anthropic/claude-sonnet-4" });
+    expect(levels.textContent).toContain("Medium Default");
   });
 
-  it("the chip shows the bare model name; the full routed id stays the accessible name", () => {
-    // Display-only trim (owner QA round 3 follow-up): `deepseek/deepseek-v4-pro`
-    // reads as `deepseek-v4-pro` on the chip, the way the field draws it. The
-    // FULL id must survive everywhere the identity matters: here, the
-    // aria-label.
-    models = [{ modelId: "deepseek/deepseek-v4-pro", reasoning: null }];
+  it("the panel rises from the composer's top edge, across its width", () => {
+    models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];
     const { container } = mountDocked();
-    const label = container.querySelector(
-      "[data-vex-model-label]",
-    ) as HTMLElement;
-    expect(label.textContent).toBe("deepseek-v4-pro");
-    const chip = container.querySelector(
-      '[data-vex-area="composer-model-chip"]',
-    ) as HTMLElement;
-    expect(chip.getAttribute("aria-label")).toContain(
-      "deepseek/deepseek-v4-pro",
-    );
+    const slot = container.querySelector('[data-vex-area="composer-model-slot"]') as HTMLElement;
+    expect(slot.className).toBe("vex-mpk-slot");
+    expect(slot.parentElement?.getAttribute("data-vex-area")).toBe("chat-composer");
+    fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
+    expect(slot.querySelector('[data-vex-area="composer-model-menu"]')).not.toBeNull();
   });
 
-  it("in an agent session the model key opens the model menu; its footer opens Settings, Inference", async () => {
+  it("in an agent session the key opens the picker; MANAGE KEYS opens Settings, Models on the Own key side", async () => {
     const { useUiStore } = await import("../../../../stores/uiStore.js");
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];
     const { container } = mountDocked();
@@ -317,60 +291,50 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     expect(chip.getAttribute("aria-label")).toBe("Model: openai/gpt-6-luna. Opens the model menu.");
     fireEvent.click(chip);
     expect(container.querySelector('[data-vex-area="composer-model-menu"]')).not.toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: "Default model and key in Settings" }));
+    fireEvent.click(screen.getByRole("button", { name: "Manage keys" }));
     expect(useUiStore.getState().shellRoute).toEqual({
       kind: "settings",
       origin: null,
       section: "inference",
-      inferenceProvider: null,
+      inferenceProvider: "openrouter",
     });
     useUiStore.setState({ shellRoute: { kind: "none" } });
   });
 
-  it("the model cell wears the vx disc when Vex Inference serves the model, and says so", () => {
+  it.each([
+    ["vexcloud", "Vex Inference"],
+    ["openrouter", "OpenRouter"],
+  ])("the key wears the maker's mark and the short id on %s; its name keeps the full id and who serves it", (providerId, served) => {
+    models = [{ modelId: "anthropic/claude-sonnet-5.5", reasoning: null, providerId }];
+    const { container } = mountDocked();
+    const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
+    expect(chip.closest('[data-vex-area="composer-row"]')).not.toBeNull();
+    expect(chip.firstElementChild?.getAttribute("data-maker")).toBe("anthropic");
+    expect(chip.querySelector("[data-vex-provider-mark]")).toBeNull();
+    expect(chip.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-5.5");
+    expect(chip.getAttribute("aria-label")).toBe(
+      `Model: anthropic/claude-sonnet-5.5 on ${served}. Opens the model menu.`,
+    );
+    expect(chip.getAttribute("title")).toBe(`Model: anthropic/claude-sonnet-5.5 on ${served}.`);
+  });
+
+  it("the panel's head names the source the key no longer marks", () => {
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "vexcloud" }];
     const { container } = mountDocked();
-    const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    // The key is the row's model cell (docs/design/H3-DESKTOP.md section 1.8).
-    expect(chip.className).toContain("vex-composer-model");
-    expect(chip.closest('[data-vex-area="composer-row"]')).not.toBeNull();
-    const disc = chip.querySelector('[data-vex-provider-mark="vexcloud"] [data-vex-vx-token] svg');
-    expect([disc?.getAttribute("width"), disc?.getAttribute("height")]).toEqual(["20", "20"]);
-    expect(disc?.getAttribute("aria-hidden")).toBe("true");
-    // The glyph is the cell's one child; the words carry the model and the
-    // provider, and the name reads in the options over the row.
-    expect(chip.children).toHaveLength(1);
-    expect(chip.firstElementChild?.getAttribute("data-vex-provider-mark")).toBe("vexcloud");
-    expect(chip.getAttribute("aria-label")).toBe(
-      "Model: openai/gpt-6-luna on Vex Inference. Opens the model menu.",
-    );
-    expect(chip.querySelector("[data-vex-model-label]")).toBeNull();
-    expect(container.querySelector("[data-vex-model-label]")?.textContent).toBe("gpt-6-luna");
+    fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
+    expect(container.querySelector("[data-vex-model-source-head]")?.textContent).toBe("Vex Inference Recommended");
   });
 
-  it("the model key wears OpenRouter's one-ink mark when OpenRouter serves the model", () => {
-    models = [{ modelId: "deepseek/deepseek-v4-pro", reasoning: null, providerId: "openrouter" }];
+  it("an id with no maker prefix shows whole; an unknown provider is claimed in no words", () => {
+    models = [{ modelId: "my-finetune", reasoning: null, providerId: "somewhere-else" }];
     const { container } = mountDocked();
     const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    const mark = chip.querySelector('[data-vex-provider-mark="openrouter"] svg[data-vex-brand-mark="openrouter"]');
-    expect(mark?.getAttribute("fill")).toBe("currentColor");
-    expect(mark?.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.querySelector('[data-vex-provider-mark="vexcloud"]')).toBeNull();
-    expect(chip.getAttribute("aria-label")).toBe(
-      "Model: deepseek/deepseek-v4-pro on OpenRouter. Opens the model menu.",
-    );
+    expect(chip.querySelector("[data-vex-model-id]")?.textContent).toBe("my-finetune");
+    expect(chip.querySelector("svg")?.getAttribute("data-maker")).toBe("");
+    expect(chip.getAttribute("aria-label")).toBe("Model: my-finetune. Opens the model menu.");
   });
 
-  it("an unknown provider draws the line model glyph and claims no provider", () => {
-    models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "somewhere-else" }];
-    const { container } = mountDocked();
-    const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
-    expect(chip.querySelector("[data-vex-provider-mark]")).toBeNull();
-    expect(chip.querySelector("svg")?.getAttribute("aria-hidden")).toBe("true");
-    expect(chip.getAttribute("aria-label")).toBe("Model: openai/gpt-6-luna. Opens the model menu.");
-  });
-
-  it("F06: a model picked in the menu shows at once and rides the next send", async () => {
+  it("F06: a model picked in the picker shows at once and rides the next send", async () => {
     const { useUiStore } = await import("../../../../stores/uiStore.js");
     submitMock.mockResolvedValue({
       ok: true,
@@ -386,7 +350,7 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     fireEvent.click(
       container.querySelector('[data-vex-model-option="anthropic/claude-sonnet-4.5"]') as HTMLElement,
     );
-    expect(container.querySelector("[data-vex-model-label]")?.textContent).toBe("claude-sonnet-4.5");
+    expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("claude-sonnet-4.5");
 
     const field = container.querySelector("textarea") as HTMLTextAreaElement;
     fireEvent.change(field, { target: { value: "hello" } });
@@ -403,31 +367,109 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     useUiStore.setState({ modelPickBySession: {} });
   });
 
-  it("an unrouted model id passes through the display trim untouched", () => {
-    // Only the FIRST provider segment is cut; a bare id has nothing to cut,
-    // and a variant suffix after the model name must survive.
-    models = [{ modelId: "vex-local-model", reasoning: null }];
-    const { container } = mountDocked();
-    expect(
-      container.querySelector("[data-vex-model-label]")?.textContent,
-    ).toBe("vex-local-model");
+  it.each([
+    ["groq", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "Groq"],
+    ["custom", "my-finetune", "my-finetune-large", "your custom endpoint"],
+  ])(
+    "a pick on an OpenAI-compatible default key (%s) rides the next send, naming its provider",
+    async (preset, first, picked, served) => {
+      const { useUiStore } = await import("../../../../stores/uiStore.js");
+      submitMock.mockResolvedValue({
+        ok: true,
+        data: { text: "ok", toolCallsMade: 0, pendingApprovals: [], stopReason: null, missionStatus: null, treatedAsInitialGoal: false },
+      });
+      models = [
+        { modelId: first, reasoning: null, providerId: "openai-compatible", brand: preset },
+        { modelId: picked, reasoning: null, providerId: "openai-compatible", brand: preset, isDefault: false },
+      ];
+      const { container } = mountDocked();
+      const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
+      expect(chip.getAttribute("aria-label")).toBe(`Model: ${first} on ${served}. Opens the model menu.`);
+      fireEvent.click(chip);
+      fireEvent.click(container.querySelector(`[data-vex-model-option="${picked}"]`) as HTMLElement);
+      expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
+        provider: "openai-compatible",
+        modelId: picked,
+      });
+
+      const field = container.querySelector("textarea") as HTMLTextAreaElement;
+      fireEvent.change(field, { target: { value: "hello" } });
+      fireEvent.submit(field.closest("form") as HTMLFormElement);
+      await vi.waitFor(() => expect(submitMock).toHaveBeenCalled());
+      expect(submitMock.mock.calls[0]?.[0]).toMatchObject({
+        sessionId: SESSION,
+        message: "hello",
+        model: { provider: "openai-compatible", modelId: picked },
+      });
+      submitMock.mockReset();
+      useUiStore.setState({ modelPickBySession: {} });
+    },
+  );
+
+  it("per-chat key: choosing another saved key moves the chat to its own model, and the send carries the key", async () => {
+    const { useUiStore } = await import("../../../../stores/uiStore.js");
+    submitMock.mockResolvedValue({
+      ok: true,
+      data: { text: "ok", toolCallsMade: 0, pendingApprovals: [], stopReason: null, missionStatus: null, treatedAsInitialGoal: false },
+    });
+    models = [{ modelId: "anthropic/claude-sonnet-4.5", reasoning: null, providerId: "openrouter" }];
+    sourceModels.set("key:k_openai", [
+      { modelId: "gpt-6", reasoning: null, providerId: "openai-compatible", brand: "openai" },
+      { modelId: "gpt-6-mini", reasoning: null, providerId: "openai-compatible", brand: "openai", isDefault: false },
+    ]);
+    const view = (id: string, provider: "openrouter" | "openai", model: string, isDefault: boolean) => ({
+      id,
+      provider,
+      model,
+      keyTail: "AB12",
+      host: null,
+      status: "verified" as const,
+      failureCode: null,
+      checkedAt: null,
+      isDefault,
+    });
+    ownKeysState = {
+      keys: [view("k_router", "openrouter", "anthropic/claude-sonnet-4.5", true), view("k_openai", "openai", "gpt-6", false)],
+      defaultId: "k_router",
+      active: "own",
+      fallback: { on: false, model: null, blocked: null },
+    };
+    try {
+      const { container } = mountDocked();
+      fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
+      fireEvent.click(container.querySelector("[data-vex-model-source-head]") as HTMLElement);
+      fireEvent.click(container.querySelector('[data-vex-model-source-option="k_openai"]') as HTMLElement);
+      await vi.waitFor(() =>
+        expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
+          provider: "openai-compatible",
+          modelId: "gpt-6",
+          source: { kind: "key", keyId: "k_openai" },
+        }),
+      );
+      expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6");
+
+      const field = container.querySelector("textarea") as HTMLTextAreaElement;
+      fireEvent.change(field, { target: { value: "hello" } });
+      fireEvent.submit(field.closest("form") as HTMLFormElement);
+      await vi.waitFor(() => expect(submitMock).toHaveBeenCalled());
+      expect(submitMock.mock.calls[0]?.[0]).toMatchObject({
+        model: { provider: "openai-compatible", modelId: "gpt-6", source: { kind: "key", keyId: "k_openai" } },
+      });
+    } finally {
+      submitMock.mockReset();
+      useUiStore.setState({ modelPickBySession: {} });
+      ownKeysState = null;
+      sourceModels.clear();
+    }
   });
 
-  it("the reasoning placeholder carries no width FLOOR that the row cannot reclaim", () => {
-    const { container } = mountDocked();
-    const placeholder = container.querySelector(
-      "[data-vex-reasoning-placeholder]",
-    ) as HTMLElement;
-    // A preferred width inside the options frame, not a min-width the row
-    // must honour.
-    expect(placeholder.className).toContain("w-16");
-    expect(placeholder.className).toContain("min-w-0");
-    expect(placeholder.className).not.toMatch(/min-w-\[|min-w-16/);
-    expect(placeholder.className).not.toContain("shrink-0");
-    // No "Reasoning:" before a value nobody has read yet.
-    expect(
-      container.querySelector('[data-vex-area="composer-options"]')?.textContent,
-    ).not.toContain("Reasoning:");
+  it("a mission session's key has no chevron and opens Settings, Models", () => {
+    models = [{ modelId: "openai/gpt-6-luna", reasoning: null }];
+    const { container } = mountDocked({ mode: "mission" });
+    const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement;
+    expect(chip.getAttribute("aria-label")).toBe("Model: openai/gpt-6-luna. Opens Settings, Models.");
+    expect(chip.querySelector(".vex-mpk-key__chev")).toBeNull();
+    expect(chip.getAttribute("aria-haspopup")).toBeNull();
   });
 
   it("the trailing cluster is protected: it never concedes", () => {

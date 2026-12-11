@@ -1,5 +1,6 @@
 /**
- * Model facts for OpenAI-compatible presets, from the bundled, dated
+ * Model facts for OpenAI-compatible presets and the direct adapters
+ * (Anthropic, Google Gemini), from the bundled, dated
  * models.dev snapshot (`models-dev-snapshot.generated.ts`, made by
  * `scripts/snapshot-models-dev.ts`). No network: refreshing the table at
  * runtime is an owner decision.
@@ -23,6 +24,16 @@ export interface ModelsDevSnapshotModel {
   readonly cacheWritePerM: number | null;
   readonly supportsTools: boolean | null;
   readonly supportsReasoning: boolean | null;
+  /** The first context tier, where the vendor charges more above a prompt size. */
+  readonly longContext?: ModelsDevLongContextTier;
+}
+
+export interface ModelsDevLongContextTier {
+  readonly abovePromptTokens: number;
+  readonly inputPerM: number;
+  readonly outputPerM: number;
+  readonly cacheReadPerM: number | null;
+  readonly cacheWritePerM: number | null;
 }
 
 export interface ModelsDevSnapshot {
@@ -39,15 +50,26 @@ export interface KnownModel {
   readonly price: ModelPrice | null;
   readonly supportsTools: boolean | null;
   readonly supportsReasoning: boolean | null;
+  /**
+   * The price above a prompt size, when the vendor charges more for long
+   * prompts (Gemini Pro above 200K tokens, Claude Haiku 5.5 above 100K).
+   * `null` when the table lists no such tier.
+   */
+  readonly longContext: { readonly abovePromptTokens: number; readonly price: ModelPrice } | null;
 }
 
-/** models.dev vendor table for each preset that has one. */
+/**
+ * models.dev vendor table for each provider that has one: the hosted
+ * OpenAI-compatible presets and the two direct adapters.
+ */
 const PRESET_VENDOR: Readonly<Record<string, string>> = {
   openai: "openai",
   deepseek: "deepseek",
   groq: "groq",
   mistral: "mistral",
   xai: "xai",
+  anthropic: "anthropic",
+  gemini: "google",
 };
 
 /** The date of the bundled price table. */
@@ -78,11 +100,36 @@ export function lookupModel(
           reasoningPerM: null,
         }
       : null;
+  const tier = row.longContext;
   return {
     contextWindow: row.contextWindow,
     maxOutputTokens: row.maxOutputTokens,
     price,
     supportsTools: row.supportsTools,
     supportsReasoning: row.supportsReasoning,
+    longContext:
+      price !== null && tier !== undefined
+        ? {
+            abovePromptTokens: tier.abovePromptTokens,
+            price: {
+              currency: "USD",
+              inputPerM: tier.inputPerM,
+              outputPerM: tier.outputPerM,
+              cacheReadPerM: tier.cacheReadPerM,
+              cacheWritePerM: tier.cacheWritePerM,
+              reasoningPerM: null,
+            },
+          }
+        : null,
   };
+}
+
+/** The ids the snapshot lists under `presetId`'s vendor table (empty when it has none). */
+export function knownModelIds(
+  presetId: string,
+  snapshot: ModelsDevSnapshot = MODELS_DEV_SNAPSHOT,
+): readonly string[] {
+  const vendor = Object.prototype.hasOwnProperty.call(PRESET_VENDOR, presetId) ? PRESET_VENDOR[presetId] : undefined;
+  const table = vendor === undefined ? undefined : snapshot.vendors[vendor];
+  return table === undefined ? [] : Object.keys(table);
 }

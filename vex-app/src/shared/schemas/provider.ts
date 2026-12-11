@@ -30,9 +30,11 @@ import { USD_DECIMAL_PATTERN } from "../usd-per-million.js";
  * the session `vexCloud.signIn` stores, never a key typed here;
  * `openai-compatible` is any Chat Completions endpoint the user picks by
  * preset (OpenAI, DeepSeek, Groq, Mistral, xAI, Ollama, LM Studio) or by a
- * custom address, with its own key in the vault.
+ * custom address, with its own key in the vault; `anthropic` and `gemini` are
+ * the direct providers, each with its own key in the vault, added from
+ * Settings > Models.
  */
-export const providerNameSchema = z.enum(["openrouter", "vexcloud", "openai-compatible"]);
+export const providerNameSchema = z.enum(["openrouter", "vexcloud", "openai-compatible", "anthropic", "gemini"]);
 export type ProviderName = z.infer<typeof providerNameSchema>;
 
 const trimmedSecret = z.string().trim().min(1).max(200);
@@ -386,6 +388,31 @@ export const OPENAI_COMPATIBLE_KEY_NAMES = {
   custom: "CUSTOM_MODEL_API_KEY",
 } as const satisfies Readonly<Record<OpenAICompatiblePresetId, string>>;
 
+/**
+ * The vault key each direct provider's model key is stored under (the
+ * engine's `NATIVE_PROVIDER_KEY_ENV`; a main-side parity test pins them).
+ */
+export const NATIVE_PROVIDER_KEY_NAMES = {
+  anthropic: "ANTHROPIC_API_KEY",
+  gemini: "GEMINI_API_KEY",
+} as const;
+export type NativeProviderName = keyof typeof NATIVE_PROVIDER_KEY_NAMES;
+
+/**
+ * A direct provider selection (Anthropic, Google Gemini), written by Settings >
+ * Models when such a key becomes the default. Main only: it never crosses IPC
+ * in this shape (Add key's own input does), and the setup step does not offer
+ * these providers. The key goes to the vault under the provider's own name;
+ * `contextWindow` is saved as `AGENT_MODEL_CONTEXT_WINDOW` when the price
+ * table does not know the model.
+ */
+export interface NativeProviderWriteInput {
+  readonly provider: NativeProviderName;
+  readonly model: string;
+  readonly apiKey: string;
+  readonly contextWindow?: number;
+}
+
 /** The non-secret `.env` names an OpenAI-compatible save writes. */
 export const OPENAI_COMPATIBLE_ENV_KEYS = [
   "AGENT_PROVIDER_PRESET",
@@ -397,6 +424,7 @@ export const providerPersistFieldNameSchema = z.enum([
   ...PROVIDER_PERSIST_CANONICAL_ORDER,
   PROVIDER_ENDPOINT_TAG_ENV_KEY,
   ...Object.values(OPENAI_COMPATIBLE_KEY_NAMES),
+  ...Object.values(NATIVE_PROVIDER_KEY_NAMES),
   ...OPENAI_COMPATIBLE_ENV_KEYS,
 ]);
 

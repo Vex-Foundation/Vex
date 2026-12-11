@@ -26,6 +26,7 @@ import {
   resolveWatchChain,
 } from "../engine/wake/watch/token-price/chain-domain.js";
 import * as alertRepo from "../db/repos/price-alerts.js";
+import { recordAuditEvent, type AuditEvent } from "../db/repos/audit-events.js";
 import type { AlertAssetKind, PriceAlertOrigin, PriceAlertRow, WatchlistItemRow } from "../db/repos/price-alerts.js";
 import {
   alertLevel,
@@ -158,6 +159,8 @@ export interface AlertServiceDeps {
     options?: LighterCatalogueOptions,
   ) => ReturnType<typeof resolveLighterMarket>;
   readonly now: () => Date;
+  /** The audit log's writer (never throws); absent, nothing is recorded. */
+  readonly recordAudit?: (event: AuditEvent) => Promise<unknown>;
 }
 
 const DEFAULT_DEPS: AlertServiceDeps = {
@@ -165,7 +168,32 @@ const DEFAULT_DEPS: AlertServiceDeps = {
   priceAssets: (assets, options) => readPrices(assets, options),
   resolveLighterMarket,
   now: () => new Date(),
+  recordAudit: (event) => recordAuditEvent(event),
 };
+
+/** The audit row for an alert set or cancelled, after its write committed. */
+async function auditAlert(
+  deps: AlertServiceDeps,
+  alert: PriceAlertRow,
+  action: "set" | "cancelled",
+  origin: PriceAlertOrigin,
+): Promise<void> {
+  await deps.recordAudit?.({
+    entityType: "price_alert",
+    entityId: alert.id,
+    action,
+    // The chat tool is the agent; the Watchlist page is the person.
+    actor: origin === "chat" ? "agent" : "user",
+    details: {
+      market: alert.label,
+      condition:
+        alert.condition === "rises_pct" || alert.condition === "falls_pct"
+          ? `${alert.condition === "rises_pct" ? "rises" : "falls"} ${alert.value}%`
+          : `${alert.condition} ${alert.value}`,
+      ...(alert.assetKind === "token" ? { chain: alert.chain } : { venue: "lighter" }),
+    },
+  });
+}
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -543,6 +571,7 @@ export async function setPriceAlert(
   if (!created.ok) {
     return refuse("too_many_alerts", `At most ${ACTIVE_ALERT_LIMIT} alerts can wait at once. Cancel one first.`);
   }
+  if (created.created) await auditAlert(deps, created.alert, "set", input.origin);
   return {
     ok: true,
     status: created.created ? "created" : "already_set",
@@ -557,15 +586,16 @@ export type CancelPriceAlertResult = { readonly ok: true; readonly alert: PriceA
 
 /** Cancel a waiting alert. A fired, cancelled or unknown id is `not_found`. */
 export async function cancelPriceAlert(
-  input: { readonly alertId: string },
+  /** `origin`: who asked, for the audit log (the chat tool, or the page by default). */
+  input: { readonly alertId: string; readonly origin?: PriceAlertOrigin },
   deps: AlertServiceDeps = DEFAULT_DEPS,
 ): Promise<CancelPriceAlertResult> {
   const id = input.alertId.trim();
   if (!UUID_PATTERN.test(id)) return refuse("not_found", "No waiting alert has that id.");
   const cancelled = await deps.repo.cancelAlert(id);
-  return cancelled === null
-    ? refuse("not_found", "No waiting alert has that id.")
-    : { ok: true, alert: alertView(cancelled) };
+  if (cancelled === null) return refuse("not_found", "No waiting alert has that id.");
+  await auditAlert(deps, cancelled, "cancelled", input.origin ?? "app");
+  return { ok: true, alert: alertView(cancelled) };
 }
 
 export interface AcknowledgeFiredInput {

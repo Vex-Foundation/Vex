@@ -24,6 +24,7 @@ import { withTransaction } from "@vex-agent/db/client.js";
 import * as missionsRepo from "@vex-agent/db/repos/missions.js";
 import type { MissionReasoningEffort } from "../types.js";
 import { isMissionReasoningEffort } from "./reasoning-effort.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 export interface SetMissionReasoningEffortInput {
   readonly sessionId: string;
@@ -68,6 +69,19 @@ export async function setMissionReasoningEffort(
     const acceptanceCleared = mission.acceptedContractHash !== null;
     if (acceptanceCleared) {
       await missionsRepo.clearAcceptance(client, input.missionId);
+      // In this transaction (savepoint: never fails it).
+      await recordAuditEvent(
+        {
+          entityType: "mission",
+          entityId: input.missionId,
+          action: "revoked",
+          from: "accepted",
+          to: "draft",
+          actor: "user",
+          details: { reason: "reasoning_effort_changed" },
+        },
+        { tx: client },
+      );
     }
 
     return { outcome: "updated", reasoningEffort: input.reasoningEffort, acceptanceCleared };

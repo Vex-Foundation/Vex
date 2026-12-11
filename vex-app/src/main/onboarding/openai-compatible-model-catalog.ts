@@ -80,6 +80,16 @@ export function modelOption(presetId: string, modelId: string): OpenAICompatible
   };
 }
 
+/**
+ * Whether a session may pick this row: the table knows BOTH its window and
+ * that it calls tools, so no session runs on a guessed window. The picker's
+ * list (`models.listAvailable`) and the pick check (`chat.submit`) read this
+ * one rule.
+ */
+export function isPickableEndpointRow(row: OpenAICompatibleModelOption): boolean {
+  return row.contextLength !== null && row.toolSupport === "supported";
+}
+
 /** The preset's suggestions first, then the rest alphabetically. */
 function ordered(preset: OpenAICompatiblePreset, ids: readonly string[]): string[] {
   const suggested = preset.suggestedModels.filter((id) => ids.includes(id));

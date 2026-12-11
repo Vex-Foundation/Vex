@@ -5,7 +5,8 @@
  * catalogue, the configured default first and marked `isDefault`),
  * `"global_default"` (the catalogue was unreadable: the single env-derived
  * option) or `"unconfigured"` (empty list). Main reads the keyless
- * catalogue; the renderer never calls a provider.
+ * catalogue, or a chosen key's own list (per-chat key); the renderer never
+ * calls a provider.
  */
 
 import {
@@ -14,21 +15,31 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
-import type { ModelsListAvailableResult } from "@shared/schemas/models.js";
+import type { ModelSource, ModelsListAvailableResult } from "@shared/schemas/models.js";
 import { modelsKeys } from "./queryKeys.js";
 
 const STALE_MS = 60_000;
 
-function availableOptions() {
+/** A source's cache name: `key:{id}` or `vex`. */
+function sourceKey(source: ModelSource): string {
+  return source.kind === "vex" ? "vex" : `key:${source.keyId}`;
+}
+
+function availableOptions(source: ModelSource | null) {
   return queryOptions({
-    queryKey: modelsKeys.available(),
-    queryFn: () => window.vex.models.listAvailable({}),
+    queryKey: source === null ? modelsKeys.available() : modelsKeys.availableFor(sourceKey(source)),
+    queryFn: () => window.vex.models.listAvailable(source === null ? {} : { source }),
     staleTime: STALE_MS,
   });
 }
 
-export function useAvailableModels(): UseQueryResult<
+/**
+ * The list a chat can pick from: the account's default source's without a
+ * `source`, else that source's own (a saved key's, or Vex Inference's; a key
+ * that cannot run answers with an error naming why).
+ */
+export function useAvailableModels(source: ModelSource | null = null): UseQueryResult<
   Result<ModelsListAvailableResult>
 > {
-  return useQuery(availableOptions());
+  return useQuery(availableOptions(source));
 }

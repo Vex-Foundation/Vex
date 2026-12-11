@@ -259,7 +259,7 @@ describe("usage-db mapper", () => {
     expect(sql).toContain("source = 'user'");
     expect(sql).toContain("messages_archive");
     expect(sql).toContain("created_at >= COALESCE");
-    expect(params).toEqual([SESSION, "USD", "openai-compatible"]);
+    expect(params).toEqual([SESSION, "USD", ["openai-compatible", "anthropic", "gemini"]]);
   });
 
   it("getLastTurn counts unpriced rounds and dates a table-priced turn", async () => {

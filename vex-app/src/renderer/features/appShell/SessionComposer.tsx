@@ -53,6 +53,7 @@ import { useComposerReasoningEffort } from "./composer-reasoning.js";
 import { useComposerModel } from "./composer-model.js";
 import { useContextWindow } from "../../lib/api/usage.js";
 import { inferenceSettingsRoute } from "../../stores/uiStore/shell-route.js";
+import { sideRoute } from "../models/own-key-view.js";
 import { useComposerSubmit } from "./composer-submit.js";
 import { ComposerField } from "./ComposerField.js";
 import { ComposerQuickActions } from "./ComposerQuickActions.js";
@@ -345,8 +346,9 @@ export function SessionComposer({
     Array.from(event.dataTransfer.types).includes("Files");
 
   // The effort key (its menu, or its quiet placeholder while the catalogue
-  // loads), and the model cell's key: D2's model cell holds both (section
-  // 6.5); the desk keeps the effort in its strip.
+  // loads) stands in the desk's strip (section 4.9). In the box the levels
+  // live in the model picker's panel (section 1.8), so the row has no effort
+  // key of its own.
   const effortReady =
     reasoningCapability !== null && reasoningStageIsAgent && effectiveReasoningEffort !== null;
   const effortKey =
@@ -359,17 +361,31 @@ export function SessionComposer({
     ) : reasoningStageIsAgent && !modelsResolved ? (
       <ReasoningEffortPlaceholder />
     ) : null;
+  // The picker's panel rises from the composer's top edge, across its width.
+  const [pickerSlot, setPickerSlot] = useState<HTMLDivElement | null>(null);
+  // An agent session picks its model; the welcome lists them and sets the
+  // level (a new chat starts on the default); a mission session's key opens
+  // Settings.
+  const pickerOpens = composerModel.canPick || (sessionId === null && composerModel.options.length > 0);
   const modelCell = (
     <ComposerModelCell
       modelId={composerModel.modelId}
-      {...(composerModel.canPick && {
+      face={onLighterDesk ? "cell" : "chip"}
+      {...(pickerOpens && {
         menu: {
           options: composerModel.options,
-          onPick: composerModel.pick,
-          // Never changes under a running turn.
-          disabled: submitPending,
+          onPick: composerModel.canPick ? composerModel.pick : null,
+          source: composerModel.source,
+          staleSource: composerModel.pendingPick === null ? composerModel.staleSource : null,
+          // Never changes under a running turn, and never stands over a
+          // waiting decision.
+          disabled: submitPending || awaitingApproval,
           conversationTokens,
-          onOpenSettings: () => setShellRoute(inferenceSettingsRoute(null)),
+          onOpenSettings: (side) => setShellRoute(inferenceSettingsRoute(sideRoute(side))),
+          reasoning: effortReady
+            ? { capability: reasoningCapability, value: effectiveReasoningEffort, onChange: handleReasoningPick }
+            : null,
+          panelHost: pickerSlot,
         },
       })}
     />
@@ -625,6 +641,8 @@ export function SessionComposer({
             showToast("Attachments aren't supported yet.");
           }}
         >
+          {/* The model picker's seat on the composer's top edge. */}
+          <div ref={setPickerSlot} data-vex-area="composer-model-slot" className="vex-mpk-slot" />
           <ComposerCommandMenu
             open={slashMenu.open}
             items={slashMenu.items}
@@ -653,17 +671,10 @@ export function SessionComposer({
             <>
               {field}
               <div data-vex-area="composer-row" className="vex-composer-row">
-                {/* THE MODEL CELL (D2, section 6.5): the provider's mark (the
-                    model menu, or the key to Settings), then the model's name
-                    over "Reasoning: High" and the effort key's chevron. Two
-                    keys in one cell, each with its own name. */}
+                {/* THE MODEL CELL (D2, section 6.5; section 1.8): the
+                    edged model key, its panel holding the levels. */}
                 <div data-vex-area="composer-model-group" className="vex-composer-modelcell">
                   {modelCell}
-                  <ComposerOptions
-                    modelId={composerModel.modelId}
-                    reasoning={effortReady}
-                    effort={effortKey}
-                  />
                 </div>
                 {strip}
                 {sendControl}

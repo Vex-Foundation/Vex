@@ -95,6 +95,11 @@ export type VexDomain =
    */
   | "followedWallets"
   /**
+   * The audit log (`auditLog.*`). A routing label only: a read-only page whose
+   * DB unavailability maps to `internal.unexpected`.
+   */
+  | "auditLog"
+  /**
    * B0 - read-only Vex Studio MCP host status (`studio.hostStatus`). Main's
    * host owns the listener and publishes every lifecycle transition on
    * `EV.studio.hostStatus`; the handler only reads the in-memory cache, so

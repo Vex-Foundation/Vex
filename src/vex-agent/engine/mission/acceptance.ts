@@ -46,6 +46,7 @@ import {
   computeContractHash,
 } from "./contract-hash.js";
 import { extractLegacyHyperliquidRiskV2, missionToDraft } from "./mapper.js";
+import { recordAuditEvent } from "../../db/repos/audit-events.js";
 
 const ACCEPTABLE_MISSION_STATUSES = new Set<string>(["draft", "ready"]);
 /**
@@ -328,6 +329,18 @@ export async function acceptContract(
         "acceptContract: acceptance row vanished or wrote NULL despite a successful UPDATE",
       );
     }
+
+    // 9. The audit log, in this transaction (savepoint: never fails it).
+    await recordAuditEvent(
+      {
+        entityType: "mission",
+        entityId: input.missionId,
+        action: "accepted",
+        actor: "user",
+        ...(mission.title === null ? {} : { details: { name: mission.title } }),
+      },
+      { tx: client },
+    );
 
     return {
       outcome: "accepted",

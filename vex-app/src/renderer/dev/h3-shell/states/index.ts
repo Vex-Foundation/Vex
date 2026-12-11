@@ -9,9 +9,11 @@
  */
 
 import { baseAnswers } from "../fixtures/base.js";
+import { accountPicture } from "./account-picture.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
+import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
 import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
@@ -29,6 +31,19 @@ import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
+import {
+  pickerAnthropic,
+  pickerChosenKey,
+  pickerClosed,
+  pickerKeys,
+  pickerLevels,
+  pickerOpen,
+  pickerOwnProvider,
+  pickerSourceAnthropic,
+  pickerSourceSwitch,
+  pickerStaleKey,
+} from "./model-picker.js";
+import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
 import { portfolio } from "./portfolio.js";
@@ -51,6 +66,7 @@ const shell: HarnessState = {
 export const HARNESS_STATES: readonly HarnessState[] = [
   shell,
   newChat,
+  accountPicture,
   thinking,
   thought,
   swapWaiting,
@@ -79,6 +95,33 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZenFolded,
   lighterZenAsk,
   lighterPnlCard,
+  // Settings > Records > Audit log (section 4.21): its rows, empty, and the
+  // Show filter open.
+  auditLog,
+  auditLogEmpty,
+  auditLogShow,
+  // Settings > Models (H3-DESKTOP.md section 4.20): both sides, Add key, its
+  // provider menu open, and Fallback on.
+  modelsVex,
+  modelsKeys,
+  modelsAddKey,
+  modelsProviderSelect,
+  modelsAddKeyAnthropic,
+  modelsFallback,
+  // The composer's model picker (section 1.8): closed, open, a model's
+  // levels, own keys with what stands in for the default, and a default
+  // key on an OpenAI-compatible provider; then what a chat runs on: the
+  // source switch open, a chat on another key, a chat whose key went stale.
+  pickerClosed,
+  pickerOpen,
+  pickerLevels,
+  pickerKeys,
+  pickerOwnProvider,
+  pickerSourceSwitch,
+  pickerChosenKey,
+  pickerStaleKey,
+  pickerAnthropic,
+  pickerSourceAnthropic,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

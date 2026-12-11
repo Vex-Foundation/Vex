@@ -198,7 +198,7 @@ describe("page states", () => {
     renderPage();
     expect(await screen.findByText("Sign in to Vex Inference first.")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Open Vex Inference settings" }));
-    // Settings, Inference, with the Vex Inference account shown.
+    // Settings, Models, with the Vex Inference account shown.
     expect(useUiStore.getState().shellRoute).toEqual({
       kind: "settings",
       origin: null,

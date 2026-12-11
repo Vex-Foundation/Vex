@@ -22,6 +22,7 @@ import { globalCleanup } from "../lifecycle/cleanup-registry.js";
 import { registerAlertsHandlers } from "./alerts.js";
 import { registerAskUserHandlers } from "./ask-user.js";
 import { registerFollowedWalletsHandlers } from "./followed-wallets.js";
+import { registerAuditLogHandlers } from "./audit-log.js";
 import { registerApprovalsHandlers } from "./approvals.js";
 import { registerCancelHandler } from "./cancel.js";
 import { registerCapabilitiesHandler } from "./capabilities.js";
@@ -46,6 +47,7 @@ import { registerMemoryInspectorHandlers } from "./memory-inspector.js";
 import { registerMessagesHandlers } from "./messages.js";
 import { registerMissionHandlers } from "./mission.js";
 import { registerModelsHandlers } from "./models.js";
+import { registerOwnKeysHandlers } from "./own-keys.js";
 import { registerOnboardingHandlers } from "./onboarding.js";
 import { registerBoardIconHandlers } from "./board-icons.js";
 import { registerBoardLiveHandlers } from "./board-live.js";
@@ -156,6 +158,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   // Followed wallets: the page's channels over the one engine service the chat
   // tool shares. Local rows only; nothing signs or sends.
   teardowns.push(...registerFollowedWalletsHandlers());
+  teardowns.push(...registerAuditLogHandlers());
   teardowns.push(...registerImagesHandlers());
   teardowns.push(...registerBoardIconHandlers());
   // T4: the board's LIVE lease. Unlike every other push channel here, its
@@ -244,6 +247,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   teardowns.push(...registerApprovalsHandlers());
   teardowns.push(...registerWalletsSessionHandlers());
   teardowns.push(...registerModelsHandlers());
+  teardowns.push(...registerOwnKeysHandlers());
   teardowns.push(registerSessionsGetModelHandler());
   teardowns.push(registerChatSubmitHandler());
   teardowns.push(registerChatSteerHandler());

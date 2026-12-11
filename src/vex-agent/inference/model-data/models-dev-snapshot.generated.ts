@@ -5,7 +5,7 @@
 import type { ModelsDevSnapshot } from "./lookup.js";
 
 export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
-  "takenOn": "2026-12-07",
+  "takenOn": "2026-12-10",
   "vendors": {
     "openai": {
       "gpt-4.1": {
@@ -156,7 +156,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.25,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 5,
+          "outputPerM": 22.5,
+          "cacheReadPerM": 0.5,
+          "cacheWritePerM": null
+        }
       },
       "gpt-5.4-mini": {
         "contextWindow": 400000,
@@ -186,7 +193,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": null,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 60,
+          "outputPerM": 270,
+          "cacheReadPerM": null,
+          "cacheWritePerM": null
+        }
       },
       "gpt-5.5": {
         "contextWindow": 1050000,
@@ -196,7 +210,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 10,
+          "outputPerM": 45,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": null
+        }
       },
       "gpt-5.5-pro": {
         "contextWindow": 1050000,
@@ -206,7 +227,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": null,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 60,
+          "outputPerM": 270,
+          "cacheReadPerM": null,
+          "cacheWritePerM": null
+        }
       },
       "gpt-5.6": {
         "contextWindow": 1050000,
@@ -216,7 +244,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": 6.25,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 10,
+          "outputPerM": 45,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": 12.5
+        }
       },
       "gpt-5.6-luna": {
         "contextWindow": 1050000,
@@ -226,7 +261,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.02,
         "cacheWritePerM": 0.25,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 0.4,
+          "outputPerM": 1.8,
+          "cacheReadPerM": 0.04,
+          "cacheWritePerM": 0.5
+        }
       },
       "gpt-5.6-sol": {
         "contextWindow": 1050000,
@@ -236,7 +278,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": 6.25,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 10,
+          "outputPerM": 45,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": 12.5
+        }
       },
       "gpt-5.6-terra": {
         "contextWindow": 1050000,
@@ -246,7 +295,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": 2.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": 5
+        }
       },
       "gpt-6-astra": {
         "contextWindow": 1050000,
@@ -256,7 +312,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 1,
         "cacheWritePerM": 12.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 20,
+          "outputPerM": 75,
+          "cacheReadPerM": 2,
+          "cacheWritePerM": 25
+        }
       },
       "gpt-6-astra-healthcare": {
         "contextWindow": 1050000,
@@ -266,7 +329,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 1,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 20,
+          "outputPerM": 75,
+          "cacheReadPerM": 2,
+          "cacheWritePerM": null
+        }
       },
       "gpt-6-luna": {
         "contextWindow": 1050000,
@@ -276,7 +346,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.01,
         "cacheWritePerM": 0.125,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 0.2,
+          "outputPerM": 0.75,
+          "cacheReadPerM": 0.02,
+          "cacheWritePerM": 0.25
+        }
       },
       "gpt-6-sol": {
         "contextWindow": 1050000,
@@ -286,7 +363,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": 2.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": 5
+        }
       },
       "gpt-6.1-sol": {
         "contextWindow": 1050000,
@@ -296,7 +380,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.1,
         "cacheWritePerM": 2.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15,
+          "cacheReadPerM": 0.2,
+          "cacheWritePerM": 5
+        }
       },
       "gpt-6.1-sol-healthcare": {
         "contextWindow": 1050000,
@@ -306,7 +397,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.1,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15,
+          "cacheReadPerM": 0.2,
+          "cacheWritePerM": null
+        }
       },
       "gpt-6.1-terra": {
         "contextWindow": 1050000,
@@ -316,7 +414,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.05,
         "cacheWritePerM": 1.25,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 2,
+          "outputPerM": 7.5,
+          "cacheReadPerM": 0.1,
+          "cacheWritePerM": 2.5
+        }
       },
       "gpt-6.2-astra": {
         "contextWindow": 1050000,
@@ -326,7 +431,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.4,
         "cacheWritePerM": 10,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 16,
+          "outputPerM": 60,
+          "cacheReadPerM": 0.8,
+          "cacheWritePerM": 20
+        }
       },
       "gpt-6.2-astra-healthcare": {
         "contextWindow": 1050000,
@@ -336,7 +448,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.4,
         "cacheWritePerM": 10,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 16,
+          "outputPerM": 60,
+          "cacheReadPerM": 0.8,
+          "cacheWritePerM": 20
+        }
       },
       "gpt-6.2-sol": {
         "contextWindow": 1050000,
@@ -346,7 +465,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.1,
         "cacheWritePerM": 2.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15,
+          "cacheReadPerM": 0.2,
+          "cacheWritePerM": 5
+        }
       },
       "gpt-6.2-sol-healthcare": {
         "contextWindow": 1050000,
@@ -356,7 +482,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.1,
         "cacheWritePerM": 2.5,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 4,
+          "outputPerM": 15,
+          "cacheReadPerM": 0.2,
+          "cacheWritePerM": 5
+        }
       },
       "gpt-daybreak-blue-latest": {
         "contextWindow": 1050000,
@@ -366,7 +499,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": 6.25,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 272000,
+          "inputPerM": 10,
+          "outputPerM": 45,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": 12.5
+        }
       },
       "gpt-daybreak-red-latest": {
         "contextWindow": 400000,
@@ -764,7 +904,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": false
+        "supportsReasoning": false,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 2.5,
+          "outputPerM": 5,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.20-0309-reasoning": {
         "contextWindow": 1000000,
@@ -774,7 +921,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 2.5,
+          "outputPerM": 5,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.20-multi-agent-0309": {
         "contextWindow": 1000000,
@@ -784,7 +938,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": null,
         "supportsTools": false,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 2.5,
+          "outputPerM": 5,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.3": {
         "contextWindow": 1000000,
@@ -794,7 +955,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.2,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 2.5,
+          "outputPerM": 5,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.5": {
         "contextWindow": 500000,
@@ -804,7 +972,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.3,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 12,
+          "cacheReadPerM": 0.6,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.6": {
         "contextWindow": 500000,
@@ -814,7 +989,14 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": null,
         "supportsTools": true,
-        "supportsReasoning": true
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 12,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": null
+        }
       },
       "grok-4.7": {
         "contextWindow": 500000,
@@ -824,7 +1006,470 @@ export const MODELS_DEV_SNAPSHOT: ModelsDevSnapshot = {
         "cacheReadPerM": 0.5,
         "cacheWritePerM": null,
         "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 12,
+          "cacheReadPerM": 1,
+          "cacheWritePerM": null
+        }
+      }
+    },
+    "anthropic": {
+      "claude-fable-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 10,
+        "outputPerM": 50,
+        "cacheReadPerM": 1,
+        "cacheWritePerM": 12.5,
+        "supportsTools": true,
         "supportsReasoning": true
+      },
+      "claude-fable-5-1": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 10,
+        "outputPerM": 50,
+        "cacheReadPerM": 0.25,
+        "cacheWritePerM": 12.5,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-fable-5-2": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 8,
+        "outputPerM": 40,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": 10,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-haiku-4-5": {
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "inputPerM": 1,
+        "outputPerM": 5,
+        "cacheReadPerM": 0.1,
+        "cacheWritePerM": 1.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-haiku-4-5-20251001": {
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "inputPerM": 1,
+        "outputPerM": 5,
+        "cacheReadPerM": 0.1,
+        "cacheWritePerM": 1.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-haiku-5-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 0.1,
+        "outputPerM": 0.5,
+        "cacheReadPerM": 0.01,
+        "cacheWritePerM": 0.125,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 100000,
+          "inputPerM": 0.5,
+          "outputPerM": 2.5,
+          "cacheReadPerM": 0.05,
+          "cacheWritePerM": 0.625
+        }
+      },
+      "claude-opus-4-5": {
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-4-5-20251101": {
+        "contextWindow": 200000,
+        "maxOutputTokens": 64000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-4-6": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-4-7": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-4-8": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 5,
+        "outputPerM": 25,
+        "cacheReadPerM": 0.5,
+        "cacheWritePerM": 6.25,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-opus-5-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": 5,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-sonnet-4-6": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 3,
+        "outputPerM": 15,
+        "cacheReadPerM": 0.3,
+        "cacheWritePerM": 3.75,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-sonnet-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": 2.5,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "claude-sonnet-5-5": {
+        "contextWindow": 1000000,
+        "maxOutputTokens": 128000,
+        "inputPerM": 2,
+        "outputPerM": 10,
+        "cacheReadPerM": 0.1,
+        "cacheWritePerM": 2.5,
+        "supportsTools": true,
+        "supportsReasoning": true
+      }
+    },
+    "google": {
+      "deep-research-max-preview-04-2026": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
+      },
+      "deep-research-preview-04-2026": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
+      },
+      "gemini-2.5-flash": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.3,
+        "outputPerM": 2.5,
+        "cacheReadPerM": 0.03,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-2.5-flash-lite": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.1,
+        "outputPerM": 0.4,
+        "cacheReadPerM": 0.01,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-2.5-pro": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3-flash-preview": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.5,
+        "outputPerM": 3,
+        "cacheReadPerM": 0.05,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.1-flash-lite": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.25,
+        "outputPerM": 1.5,
+        "cacheReadPerM": 0.025,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.1-pro-preview": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
+      },
+      "gemini-3.1-pro-preview-customtools": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
+      },
+      "gemini-3.5-flash": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 1.5,
+        "outputPerM": 9,
+        "cacheReadPerM": 0.15,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.5-flash-lite": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.3,
+        "outputPerM": 2.5,
+        "cacheReadPerM": 0.03,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.6-flash": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.7-flash": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-3.8-flash": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-4-argon": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 32768,
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-4-carbon": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 32768,
+        "inputPerM": 4,
+        "outputPerM": 20,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-4-hydrogen": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 1.5,
+        "outputPerM": 7.5,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-4-neon": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 3,
+        "outputPerM": 15,
+        "cacheReadPerM": 0.15,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-flash-latest": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.75,
+        "outputPerM": 3.75,
+        "cacheReadPerM": 0.075,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-flash-lite-latest": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 0.3,
+        "outputPerM": 2.5,
+        "cacheReadPerM": 0.03,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemini-pro-latest": {
+        "contextWindow": 1048576,
+        "maxOutputTokens": 65536,
+        "inputPerM": 2,
+        "outputPerM": 12,
+        "cacheReadPerM": 0.2,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true,
+        "longContext": {
+          "abovePromptTokens": 200000,
+          "inputPerM": 4,
+          "outputPerM": 18,
+          "cacheReadPerM": 0.4,
+          "cacheWritePerM": null
+        }
+      },
+      "gemma-4-26b-a4b-it": {
+        "contextWindow": 262144,
+        "maxOutputTokens": 32768,
+        "inputPerM": 0,
+        "outputPerM": 0,
+        "cacheReadPerM": null,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "gemma-4-31b-it": {
+        "contextWindow": 262144,
+        "maxOutputTokens": 32768,
+        "inputPerM": 0,
+        "outputPerM": 0,
+        "cacheReadPerM": null,
+        "cacheWritePerM": null,
+        "supportsTools": true,
+        "supportsReasoning": true
+      },
+      "lyria-3-clip-preview": {
+        "contextWindow": 131072,
+        "maxOutputTokens": 65536,
+        "inputPerM": null,
+        "outputPerM": null,
+        "cacheReadPerM": null,
+        "cacheWritePerM": null,
+        "supportsTools": false,
+        "supportsReasoning": false
+      },
+      "lyria-3-pro-preview": {
+        "contextWindow": 131072,
+        "maxOutputTokens": 65536,
+        "inputPerM": null,
+        "outputPerM": null,
+        "cacheReadPerM": null,
+        "cacheWritePerM": null,
+        "supportsTools": false,
+        "supportsReasoning": false
       }
     }
   }
