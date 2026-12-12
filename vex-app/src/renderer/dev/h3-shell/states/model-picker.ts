@@ -32,7 +32,12 @@
  *   - `picker-welcome`: the welcome with the panel open: it picks like a
  *     chat, the pick riding the new chat's first turn;
  *   - `picker-signed-out`: Vex Inference without a sign-in, greyed first in
- *     NOT SET UP with Sign in.
+ *     NOT SET UP with Sign in;
+ *   - `picker-owner`: the owner's own setup (2026-12-12): an OpenRouter
+ *     default key with a catalogue of 160 rows, an Anthropic key, the chat on
+ *     the Anthropic key's claude-opus-5-5, Vex Inference signed out. The
+ *     chat's source first with its row checked, then the OpenRouter default
+ *     cut to eight rows and "Show all", then NOT SET UP.
  *
  * Every row shows its model's default level in REASONING, as Cloud's does;
  * a model without levels (Claude Haiku, Grok here) shows none.
@@ -598,4 +603,96 @@ export const pickerClaudeKey: HarnessState = {
   ui: UI,
   ready: READY,
   afterMount: openClaudeGroup,
+};
+
+/** The owner's OpenRouter catalogue: the default, the newest few, then 151 more, 160 in all (newest first, as main sorts it). */
+function ownerCatalogue(): ModelsListAvailableResult {
+  const head = [
+    row("openrouter", "deepseek/deepseek-v4.1-flash", "0.3", "1.2", {
+      isDefault: true,
+      contextLength: 128_000,
+      reasoning: capability(["none", "high"], "high"),
+    }),
+    row("openrouter", "openai/gpt-6.3-astra", "5", "40", { contextLength: 400_000 }),
+    row("openrouter", "openai/gpt-6.2-astra-pro", "15", "120", { contextLength: 400_000 }),
+    row("openrouter", "google/gemini-4-argon", "2.5", "15", { contextLength: 1_048_576 }),
+    row("openrouter", "anthropic/claude-opus-5.5", "4", "20", { contextLength: 1_000_000 }),
+    row("openrouter", "x-ai/grok-4.7", "3", "15", { contextLength: 256_000 }),
+    row("openrouter", "qwen/qwen4-max", "1.2", "6", { contextLength: 262_144 }),
+    row("openrouter", "mistralai/mistral-large-4", "2", "6", { contextLength: 256_000 }),
+    row("openrouter", "meta-llama/llama-5-405b", "0.9", "0.9", { contextLength: 131_072 }),
+  ];
+  const makers = ["openai", "google", "anthropic", "x-ai", "qwen", "mistralai", "meta-llama", "deepseek", "cohere", "nvidia"];
+  const tail = Array.from({ length: 151 }, (_, index) => {
+    const maker = makers[index % makers.length] ?? "openai";
+    return row("openrouter", `${maker}/model-${String(151 - index)}`, "1", "4", { contextLength: 128_000 });
+  });
+  return { source: "catalog", models: [...head, ...tail], fetchedAt: isoAt(-5 * MINUTE) };
+}
+
+/** The owner's Anthropic key: its own model, claude-opus-5-5, leads its list. */
+const OWNER_CLAUDE: ModelsListAvailableResult = {
+  ...ANTHROPIC_CATALOGUE,
+  models: ANTHROPIC_CATALOGUE.models.map((model) => ({ ...model, isDefault: model.modelId === "claude-opus-5-5" })),
+};
+
+const OWNER_KEYS: OwnKeysState = {
+  keys: [
+    { ...(OWN_KEYS.keys[0] ?? CLAUDE_KEY), model: "deepseek/deepseek-v4.1-flash" },
+    { ...CLAUDE_KEY, model: "claude-opus-5-5", isDefault: false },
+  ],
+  defaultId: "k_fixture_1",
+  active: "own",
+  fallback: { on: false, model: null, blocked: "vex_signed_out" },
+};
+
+function ownerAnswers(): BridgeAnswers {
+  const catalogue = ownerCatalogue();
+  return mergeAnswers(
+    baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
+    { sessions: { get: ({ id }) => ok(chatById(id)) } },
+    twoDayChatAnswers(),
+    {
+      models: {
+        listAvailable: (input) =>
+          ok(input?.source?.kind === "key" && input.source.keyId === CLAUDE_KEY.id ? OWNER_CLAUDE : catalogue),
+        listSetup: () => ok(SETUP),
+        ownKeysList: () => ok(OWNER_KEYS),
+      },
+      onboarding: {
+        getEnvState: () =>
+          ok({
+            ...ENV,
+            provider: {
+              configured: true,
+              name: "openrouter" as const,
+              modelLabel: "deepseek/deepseek-v4.1-flash",
+              endpointTag: null,
+            },
+          }),
+      },
+      sessions: {
+        getModel: () =>
+          ok({
+            sessionId: FUNDING_CHAT.id,
+            provider: "anthropic" as const,
+            modelId: "claude-opus-5-5",
+            source: "session" as const,
+            updatedAt: NOW,
+            supportsReasoning: true,
+            reasoning: OWNER_CLAUDE.models.find((model) => model.modelId === "claude-opus-5-5")?.reasoning ?? null,
+            pickSource: { kind: "key" as const, keyId: CLAUDE_KEY.id },
+          }),
+      },
+    },
+  );
+}
+
+export const pickerOwner: HarnessState = {
+  id: "picker-owner",
+  title: "Model picker: the owner's setup, the chat on its Anthropic key first, OpenRouter's 160 rows cut to eight",
+  answers: ownerAnswers,
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
 };

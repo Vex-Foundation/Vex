@@ -156,6 +156,7 @@ const STATES = [
   "picker-stale-key",
   "picker-anthropic",
   "picker-claude-key",
+  "picker-owner",
 ] as const;
 
 /**
