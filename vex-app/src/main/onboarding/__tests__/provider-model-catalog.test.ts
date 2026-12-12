@@ -478,8 +478,10 @@ describe("getModelReasoningCapability (D1a read API)", () => {
         mandatory: false,
       },
       supportsReasoningParameter: true,
+      // The fixture rows read and write text alone.
+      textChat: true,
     });
-    expect(entryB).toEqual({ reasoning: null, supportsReasoningParameter: false });
+    expect(entryB).toEqual({ reasoning: null, supportsReasoningParameter: false, textChat: true });
     // Both lookups shared the ONE fetch that populated the map.
     expect(fetcher).toHaveBeenCalledTimes(1);
   });
