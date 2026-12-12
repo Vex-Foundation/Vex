@@ -169,7 +169,7 @@ export function baseAnswers({ sessions, pendingAll }: BaseInputs): BridgeAnswers
     capabilities: { get: () => ok(CAPABILITIES) },
     system: { health: () => ok(HEALTH) },
     onboarding: { getEnvState: () => ok(ENV) },
-    models: { listAvailable: () => ok(MODELS) },
+    models: { listAvailable: () => ok(MODELS), listSetup: () => ok({ providers: [] }) },
     wallets: { listAvailable: () => ok(WALLETS) },
     alerts: { getWatchlist: () => ok(WATCHLIST) },
     // The ask-user dock and the followed-wallet notices read these on start.

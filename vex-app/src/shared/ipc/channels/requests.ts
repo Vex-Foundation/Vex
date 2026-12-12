@@ -243,6 +243,9 @@ export const CH = {
   // `/models` catalogue fetch could enrich the option metadata.
   models: {
     listAvailable: "vex:models:listAvailable",
+    // The picker's NOT SET UP rows: each hosted provider's short list from
+    // the bundled snapshot, read without a network call.
+    listSetup: "vex:models:listSetup",
     // Settings > Models, the Own key side: the user's own API keys, the
     // default, and Fallback to Vex Inference. A key crosses IPC only into
     // `ownKeysAdd`; every answer carries the last four characters at most.

@@ -199,6 +199,8 @@ export const modelsKeys = {
   availableFor: (source: string) => ["models", "available", source] as const,
   /** Settings > Models: the user's own keys (a view, never a key). */
   ownKeys: () => ["models", "ownKeys"] as const,
+  /** The picker's NOT SET UP rows, from the bundled snapshot. */
+  setup: () => ["models", "setup"] as const,
 };
 
 export const sessionModelKeys = {

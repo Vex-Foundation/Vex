@@ -1,5 +1,5 @@
 import { CH } from "../../shared/ipc/channels.js";
-import { modelsListAvailableInputSchema } from "../../shared/schemas/models.js";
+import { modelsListAvailableInputSchema, modelsSetupListInputSchema } from "../../shared/schemas/models.js";
 import type { ModelsListAvailableInput } from "../../shared/schemas/models.js";
 import {
   ownKeyIdInputSchema,
@@ -23,6 +23,9 @@ export const models = {
       input,
       modelsListAvailableInputSchema
     );
+  },
+  listSetup() {
+    return invokeWithSchema(CH.models.listSetup, {}, modelsSetupListInputSchema);
   },
   ownKeysList() {
     return invokeWithSchema(CH.models.ownKeysList, {}, ownKeysListInputSchema);

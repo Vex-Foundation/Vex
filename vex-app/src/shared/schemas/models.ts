@@ -21,6 +21,7 @@ import { reasoningCapabilitySchema } from "./reasoning.js";
 import { providerNameSchema } from "./provider.js";
 import { USD_DECIMAL_PATTERN } from "../usd-per-million.js";
 import { modelSourceSchema, type ModelSource } from "./model-source.js";
+import { ownKeyProviderIdSchema } from "./own-model-keys.js";
 
 /**
  * A catalogue model id as a pick may carry it: the shape the catalogues
@@ -143,3 +144,31 @@ export const modelsListAvailableResultSchema = z
 export type ModelsListAvailableResult = z.infer<
   typeof modelsListAvailableResultSchema
 >;
+
+/** At most this many NOT SET UP rows per provider in the picker. */
+export const SETUP_MODELS_PER_PROVIDER = 5;
+
+/**
+ * The picker's NOT SET UP rows (`main/models/setup-models.ts`): for each
+ * hosted provider Add key offers, a short list of its models from the
+ * bundled models.dev snapshot, newest first. Read without a network call;
+ * shown greyed, never pickable.
+ */
+export const modelsSetupListInputSchema = z.object({}).strict();
+export type ModelsSetupListInput = z.infer<typeof modelsSetupListInputSchema>;
+
+export const modelsSetupListResultSchema = z
+  .object({
+    providers: z
+      .array(
+        z
+          .object({
+            provider: ownKeyProviderIdSchema,
+            models: z.array(modelOptionDtoSchema).max(SETUP_MODELS_PER_PROVIDER),
+          })
+          .strict(),
+      )
+      .max(16),
+  })
+  .strict();
+export type ModelsSetupListResult = z.infer<typeof modelsSetupListResultSchema>;
