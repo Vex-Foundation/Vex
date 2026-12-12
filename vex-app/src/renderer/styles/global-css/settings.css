@@ -424,6 +424,7 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
   color: var(--vex-alias-label-primary);
 }
 .vex-pref__alert {
+  max-width: 520px;
   margin: 6px 0 0;
   font-size: 12px;
   line-height: 18px;
