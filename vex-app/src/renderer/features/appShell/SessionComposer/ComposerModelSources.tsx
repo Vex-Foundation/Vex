@@ -1,15 +1,22 @@
 /**
- * The model picker's source switch (VEX Cloud's per-chat key; H3-DESKTOP.md
- * section 1.8): what a chat may run on, read from the key list
- * (`keys.list`, a view, never a key).
+ * The model picker's sources (VEX Cloud's per-chat key; H3-DESKTOP.md
+ * section 1.8): what a chat may run on and what it could run on once a key
+ * is set up, read from the key list (`keys.list`, a view, never a key).
  *
- * THE SOURCES, in order: the default first, tagged DEFAULT (the default key
- * while chats run on own keys, Vex Inference while they run there), then
- * every other saved key in the order Settings, Models lists them, then Vex
- * Inference when chats run on own keys. A verified key can be chosen; a key
- * whose check failed, or that was never checked, shows with the reason and
- * cannot be; Vex Inference without a sign-in likewise. Choosing the default
- * is a pick without a source.
+ * ONE LIST, RUNNABLE FIRST. The panel lists every source that can run now,
+ * each under its own head, then what cannot, greyed:
+ *   1. the default (the default key while chats run on own keys, Vex
+ *      Inference while they run there), tagged DEFAULT;
+ *   2. every other VERIFIED key, in the order Settings, Models lists them;
+ *   3. Vex Inference while chats run on own keys and it has a sign-in;
+ *   then NOT SET UP, greyed and never pickable:
+ *   4. Vex Inference without a sign-in ("Sign in");
+ *   5. every saved key that is not verified now, its state word ("Check
+ *      failed", "Not checked") and a way to Settings;
+ *   6. every hosted provider with no key at all, in Add key's order ("Add
+ *      key"), with a short list of its models from the bundled snapshot.
+ * Picking a row of a source sets the chat's source and model in one step, so
+ * no separate source switch is needed.
  *
  * WHAT STANDS IN when the chosen key refuses a turn before any charge
  * (`inference/own-key-members.ts`, Cloud's fallback order): the default key,
@@ -21,22 +28,46 @@
 
 import type { JSX } from "react";
 import type { ModelSource } from "@shared/schemas/models.js";
-import { sameModelSource } from "@shared/schemas/models.js";
-import type { OwnKeysState, OwnKeyView } from "@shared/schemas/own-model-keys.js";
-import { Tag } from "../../../components/ui/stamp.js";
+import {
+  HOSTED_KEY_PROVIDERS,
+  ownKeyProviderInfo,
+  type OwnKeyProviderId,
+  type OwnKeysState,
+  type OwnKeyView,
+} from "@shared/schemas/own-model-keys.js";
 import { OwnKeyMark } from "../../models/OwnKeyMark.js";
-import { keyName, maskedKey } from "../../models/own-key-view.js";
+import { keyName } from "../../models/own-key-view.js";
 import { ComposerModelGlyph } from "./ComposerModelGlyph.js";
 
-export interface ChatSourceRow {
+/** A source that can run a chat now. */
+export interface RunnableSource {
+  /** `default`, `vex` or `key:{id}`: stable across renders. */
+  readonly id: string;
   /** `null`: the default. */
   readonly source: ModelSource | null;
   readonly name: string;
-  /** The saved key the row names; `null` for Vex Inference. */
+  /** The saved key the source is; `null` for Vex Inference. */
   readonly key: OwnKeyView | null;
   readonly isDefault: boolean;
-  /** Why it cannot be chosen now; `null` when it can. */
-  readonly blocked: string | null;
+}
+
+/** Why a source cannot run now. */
+export type UnsetReason = "not_set" | "check_failed" | "not_checked" | "signed_out";
+
+/** A source shown greyed under NOT SET UP. */
+export interface UnsetSource {
+  readonly id: string;
+  readonly name: string;
+  /** The provider its rows and mark come from; `null` for Vex Inference. */
+  readonly provider: OwnKeyProviderId | null;
+  /** The saved key it is, for a key that is not verified now. */
+  readonly key: OwnKeyView | null;
+  readonly reason: UnsetReason;
+}
+
+export interface PickerSources {
+  readonly runnable: readonly RunnableSource[];
+  readonly unset: readonly UnsetSource[];
 }
 
 /** "Your Groq key". */
@@ -44,42 +75,90 @@ export function keySourceName(key: OwnKeyView): string {
   return `Your ${keyName(key)} key`;
 }
 
-function keyBlocked(key: OwnKeyView): string | null {
-  if (key.status === "verified") return null;
-  return key.status === "failed"
-    ? "Its last check failed. Check it in Settings, Models."
-    : "Not checked yet. Check it in Settings, Models.";
+/** A source's stable id. */
+export function sourceId(source: ModelSource | null): string {
+  return source === null ? "default" : source.kind === "vex" ? "vex" : `key:${source.keyId}`;
 }
 
-const VEX_SIGNED_OUT = "Sign in on the Vex Inference side of Settings, Models.";
+function keySource(key: OwnKeyView, isDefault: boolean): RunnableSource {
+  const source: ModelSource | null = isDefault ? null : { kind: "key", keyId: key.id };
+  return { id: sourceId(source), source, name: keySourceName(key), key, isDefault };
+}
 
-/** Every source a chat may run on, the default first; empty when nothing is set up. */
-export function chatSourceRows(keys: OwnKeysState | null): readonly ChatSourceRow[] {
-  if (keys === null || keys.active === "none") return [];
+const VEX_DEFAULT: RunnableSource = { id: "default", source: null, name: "Vex Inference", key: null, isDefault: true };
+const VEX_CHOSEN: RunnableSource = { id: "vex", source: { kind: "vex" }, name: "Vex Inference", key: null, isDefault: false };
+
+/**
+ * Every source in the panel's order: what can run now, then what cannot.
+ * Empty while the key list is unread or nothing is set up (the panel then
+ * shows the default's list alone).
+ */
+export function pickerSources(keys: OwnKeysState | null): PickerSources {
+  if (keys === null || keys.active === "none") return { runnable: [], unset: [] };
   const signedIn = keys.fallback.blocked !== "vex_signed_out";
-  const vexRow = (isDefault: boolean): ChatSourceRow => ({
-    source: isDefault ? null : { kind: "vex" },
-    name: "Vex Inference",
-    key: null,
-    isDefault,
-    blocked: isDefault || signedIn ? null : VEX_SIGNED_OUT,
-  });
-  const keyRow = (key: OwnKeyView, isDefault: boolean): ChatSourceRow => ({
-    source: isDefault ? null : { kind: "key", keyId: key.id },
-    name: keySourceName(key),
-    key,
-    isDefault,
-    blocked: isDefault ? null : keyBlocked(key),
-  });
-  if (keys.active === "vex") return [vexRow(true), ...keys.keys.map((key) => keyRow(key, false))];
-  const defaultKey = keys.keys.find((key) => key.id === keys.defaultId) ?? null;
-  const others = keys.keys.filter((key) => key !== defaultKey).map((key) => keyRow(key, false));
-  return [...(defaultKey === null ? [] : [keyRow(defaultKey, true)]), ...others, vexRow(false)];
+  const defaultKey = keys.active === "own" ? (keys.keys.find((key) => key.id === keys.defaultId) ?? null) : null;
+  const others = keys.keys.filter((key) => key !== defaultKey);
+  const runnable: RunnableSource[] = [
+    ...(keys.active === "vex" ? [VEX_DEFAULT] : defaultKey === null ? [] : [keySource(defaultKey, true)]),
+    ...others.filter((key) => key.status === "verified").map((key) => keySource(key, false)),
+    ...(keys.active === "own" && signedIn ? [VEX_CHOSEN] : []),
+  ];
+  const unset: UnsetSource[] = [
+    ...(keys.active === "own" && !signedIn
+      ? [{ id: "unset:vex", name: "Vex Inference", provider: null, key: null, reason: "signed_out" as const }]
+      : []),
+    ...others
+      .filter((key) => key.status !== "verified")
+      .map((key) => ({
+        id: `unset:key:${key.id}`,
+        name: keySourceName(key),
+        provider: key.provider,
+        key,
+        reason: key.status === "failed" ? ("check_failed" as const) : ("not_checked" as const),
+      })),
+    ...HOSTED_KEY_PROVIDERS.filter((provider) => !keys.keys.some((key) => key.provider === provider)).map((provider) => ({
+      id: `unset:${provider}`,
+      name: ownKeyProviderInfo(provider).name,
+      provider,
+      key: null,
+      reason: "not_set" as const,
+    })),
+  ];
+  return { runnable, unset };
 }
 
-/** The row a source names; the default row for `null`. */
-export function sourceRow(rows: readonly ChatSourceRow[], source: ModelSource | null): ChatSourceRow | null {
-  return rows.find((row) => sameModelSource(row.source, source)) ?? null;
+/** The words a greyed source's head says about its state; `null` for a provider with no key. */
+export function unsetStateWord(reason: UnsetReason): string | null {
+  switch (reason) {
+    case "check_failed":
+      return "Check failed";
+    case "not_checked":
+      return "Not checked";
+    case "signed_out":
+      return "Signed out";
+    case "not_set":
+      return null;
+  }
+}
+
+/** The link a greyed source's head offers, and the Settings side it opens. */
+export function unsetAction(reason: UnsetReason): { readonly label: string; readonly side: "vex" | "keys" } {
+  switch (reason) {
+    case "signed_out":
+      return { label: "Sign in", side: "vex" };
+    case "check_failed":
+    case "not_checked":
+      return { label: "Check in Settings", side: "keys" };
+    case "not_set":
+      return { label: "Add key", side: "keys" };
+  }
+}
+
+/** The line under a greyed source that has no rows to show. */
+export function unsetNote(source: UnsetSource): string | null {
+  if (source.reason === "signed_out") return "Sign in to run chats on Vex Inference, paid from your VEX balance.";
+  if (source.provider === "openrouter" && source.reason === "not_set") return "Every maker's models on one key.";
+  return null;
 }
 
 function sameAccount(a: OwnKeyView, b: OwnKeyView): boolean {
@@ -94,7 +173,7 @@ export interface Backups {
   readonly fallback: string | null;
 }
 
-/** What answers a turn the viewed source refuses before any charge, in order; `null` when nothing does. */
+/** What answers a turn the chat's source refuses before any charge, in order; `null` when nothing does. */
 export function backupsFor(keys: OwnKeysState | null, view: ModelSource | null): Backups | null {
   if (keys === null) return null;
   const fallback = keys.fallback.on && keys.fallback.model !== null ? keys.fallback.model : null;
@@ -114,57 +193,9 @@ export function backupsFor(keys: OwnKeysState | null, view: ModelSource | null):
   return ordered.length > 0 || fallback !== null ? { title: "When this key fails", keys: ordered, fallback } : null;
 }
 
-/** The mark a source row and the head show. */
-export function SourceMark({ row }: { readonly row: ChatSourceRow }): JSX.Element {
-  return row.key === null ? <ComposerModelGlyph provider="vexcloud" /> : <OwnKeyMark provider={row.key.provider} size={14} />;
-}
-
-/**
- * The switch's list: one radio per source, the viewed one checked; a source
- * that cannot be chosen is disabled and says why.
- */
-export function SourceSwitchList({
-  rows,
-  view,
-  onChoose,
-}: {
-  readonly rows: readonly ChatSourceRow[];
-  readonly view: ModelSource | null;
-  readonly onChoose: (source: ModelSource | null) => void;
-}): JSX.Element {
-  return (
-    <div role="radiogroup" aria-label="Run this chat on" data-vex-model-sources className="vex-mpk__sources">
-      <p className="vex-mpk__group">Run this chat on</p>
-      {rows.map((row) => {
-        const checked = sameModelSource(row.source, view);
-        return (
-          <button
-            key={row.source === null ? "default" : row.source.kind === "vex" ? "vex" : row.source.keyId}
-            type="button"
-            role="radio"
-            aria-checked={checked}
-            disabled={row.blocked !== null}
-            data-vex-model-source-option={row.key?.id ?? "vex"}
-            onClick={() => onChoose(row.source)}
-            className="vex-mpk__srcrow vex-mpk__grid"
-          >
-            <span className="vex-mpk__name">
-              <SourceMark row={row} />
-              <span>{row.name}</span>
-              {row.key !== null ? (
-                <span className="vex-mpk__cap">
-                  {row.key.model} · {maskedKey(row.key)}
-                </span>
-              ) : null}
-              {row.isDefault ? <Tag quiet>Default</Tag> : null}
-              {row.blocked !== null ? <span className="vex-mpk__whynot">{row.blocked}</span> : null}
-            </span>
-            <span className="vex-mpk__own">{row.key === null ? "Vex" : "Your key"}</span>
-          </button>
-        );
-      })}
-    </div>
-  );
+/** The mark a source's head shows: the key's provider, or Vex Inference's. */
+export function SourceMark({ provider }: { readonly provider: OwnKeyProviderId | null }): JSX.Element {
+  return provider === null ? <ComposerModelGlyph provider="vexcloud" /> : <OwnKeyMark provider={provider} size={14} />;
 }
 
 /** Why the session's saved source no longer runs, as the panel says it. */

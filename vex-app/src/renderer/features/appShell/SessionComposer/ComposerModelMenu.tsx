@@ -13,24 +13,31 @@
  * THE PANEL rises over the transcript across the composer's whole width
  * (into `panelHost`, a slot on the composer's top edge; without one it hangs
  * from the key). Top to bottom:
- *   - the search field ("Search models");
- *   - the head row: the source the list is of (VEX INFERENCE with its
- *     Recommended tag, or the own key's provider with "Billed by your
- *     provider, not in VEX"), then INPUT per 1M, OUTPUT per 1M and
- *     REASONING. In a chat, the source is the switch (VEX Cloud's per-chat
- *     key, `ComposerModelSources.tsx`): pressed, "Run this chat on" lists
- *     the default, the other saved keys and Vex Inference, those that
- *     cannot run now disabled with the reason. Choosing one shows its own
- *     models and moves the chat to its default row at once (the key's own
- *     model); a row then picks another of its models;
+ *   - the search field ("Search models"), over every group below;
+ *   - the head row: MODEL, INPUT per 1M, OUTPUT per 1M and REASONING, and
+ *     "Your keys are billed by your provider, not in VEX." while a key is
+ *     listed;
  *   - when the chat's saved source cannot run now, a line saying so: the
  *     chat runs on the default until a pick replaces it;
- *   - the list, the only part that scrolls: the Default group first, then a
- *     group per maker under its mark and caps name; each row the model id,
- *     its window, the two prices in mono, the model's default level and the
- *     check on the session's model, the chosen-row fill;
+ *   - the list, the only part that scrolls, ONE LIST of every source that can
+ *     run now (`ComposerModelSources.tsx`): the default first under its head
+ *     (its mark, "Your OpenRouter key" and DEFAULT, or Vex Inference and
+ *     RECOMMENDED), its Default group then a group per maker; then each other
+ *     verified key in Settings order, then Vex Inference with a sign-in, each
+ *     under its head, its rows grouped by maker when it lists several. Each
+ *     row the model id, its window, the two prices in mono, the model's
+ *     default level and the check on the session's model, the chosen-row
+ *     fill. Picking a row of any source sets the chat's source and model in
+ *     one step (VEX Cloud's per-chat key), so there is no source switch. A
+ *     source's list is read when the panel opens; while it reads its group
+ *     says "Loading models…", and a list that fails says "Could not load
+ *     models." in its own group alone;
+ *   - NOT SET UP, greyed and never pickable: Vex Inference without a sign-in
+ *     (Sign in), a saved key whose check failed (Check failed, and a way to
+ *     Settings), and each hosted provider with no key (Add key), with a short
+ *     list of its models from the bundled snapshot (`models.listSetup`);
  *   - with several own keys, the other keys in the order they stand in for
- *     the source shown ("When the default key fails", or "When this key
+ *     the chat's source ("When the default key fails", or "When this key
  *     fails" for a chosen key: the default key first), then Vex Inference
  *     when Fallback is on. A chat on Vex Inference runs alone;
  *   - the reasoning block of the session's model: "Reasoning for {model}",
@@ -39,22 +46,24 @@
  *     AND LEVELS (Settings, Models) for Vex Inference;
  *   - the foot: MANAGE KEYS, Settings, Models on the Own key side.
  *
- * A pick is LOCAL until the next send (`uiStore.modelPickBySession`), like
- * the level; the send carries it and main checks it. Picking keeps the panel
+ * A pick is LOCAL until the next send (`uiStore.modelPickBySession`, or the
+ * welcome's `welcomeModelPick` until the new chat's first turn), like the
+ * level; the send carries it and main checks it. Picking keeps the panel
  * open so the level can follow (Cloud's rule); Escape and a press outside
  * close it. The panel is closed and the key disabled while a turn runs or a
  * decision waits, so a pick never changes under a running turn and the panel
- * never stands over a waiting money card. On the welcome (`onPick` null) the
- * list shows what a chat can run on but picks nothing: a chat starts on the
- * default.
- *
+ * never stands over a waiting money card.
+
  * Shrink warning: a model whose window is below what the conversation
  * already holds says so on its row; the engine compacts before the next
  * reply, so nothing else changes.
  *
  * ARIA as `SelectMenu`: the search is a combobox over the listbox, focus on
- * it, the active row by `aria-activedescendant`, arrows, Enter and Escape.
- * The levels are a radio group. No inline styles (CSP `style-src 'self'`).
+ * it, the active row by `aria-activedescendant`, arrows, Enter and Escape;
+ * the arrows and Enter reach only the runnable rows. A greyed row is an
+ * `aria-disabled` option in its provider's own listbox, with no hover and no
+ * press. The levels are a radio group. No inline styles (CSP `style-src
+ * 'self'`).
  */
 
 import {
@@ -67,8 +76,13 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import { sameModelSource, type ModelOptionDto, type ModelSource } from "@shared/schemas/models.js";
-import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import {
+  sameModelSource,
+  SETUP_MODELS_PER_PROVIDER,
+  type ModelOptionDto,
+  type ModelSource,
+  type ModelsSetupListResult,
+} from "@shared/schemas/models.js";
 import { ownKeyProviderInfo } from "@shared/schemas/own-model-keys.js";
 import { providerNameSchema, type ProviderName } from "@shared/schemas/provider.js";
 import {
@@ -78,7 +92,7 @@ import {
 } from "@shared/schemas/reasoning.js";
 import { cn } from "../../../lib/utils.js";
 import { useOwnKeys } from "../../../lib/api/own-keys.js";
-import { useAvailableModels } from "../../../lib/api/models.js";
+import { useAvailableModelsFor, useSetupModels } from "../../../lib/api/models.js";
 import { Tag } from "../../../components/ui/stamp.js";
 import { LineIcon } from "../../../components/icons/line/index.js";
 import { ModelBrandIcon } from "../../wizard/steps/provider/ModelBrandIcon.js";
@@ -86,12 +100,16 @@ import { OwnKeyMark } from "../../models/OwnKeyMark.js";
 import { keyName, maskedKey, type ModelsSide } from "../../models/own-key-view.js";
 import {
   backupsFor,
-  chatSourceRows,
+  keySourceName,
+  pickerSources,
   SourceMark,
-  sourceRow,
-  SourceSwitchList,
+  sourceId,
   staleSourceText,
-  type ChatSourceRow,
+  unsetAction,
+  unsetNote,
+  unsetStateWord,
+  type RunnableSource,
+  type UnsetSource,
 } from "./ComposerModelSources.js";
 import {
   formatContextLength,
@@ -129,8 +147,8 @@ export interface ComposerModelMenuProps {
   readonly modelId: string;
   /** The rows of `source`'s list. */
   readonly options: readonly ModelOptionDto[];
-  /** Picks a row of a source's list; `null` lists the rows without picking (the welcome). */
-  readonly onPick: ((option: ModelOptionDto, source: ModelSource | null) => void) | null;
+  /** Picks a row of a source's list, with the source it runs on (`null`: the default). */
+  readonly onPick: (option: ModelOptionDto, source: ModelSource | null) => void;
   /** What the chat runs on (`null`: the default). */
   readonly source?: ModelSource | null;
   /** The chat's saved source cannot run now, and why. */
@@ -174,11 +192,14 @@ interface Group {
   readonly rows: readonly ModelOptionDto[];
 }
 
-/** Default first (its own group), then vendors in first-seen order. */
-function groupRows(rows: readonly ModelOptionDto[]): readonly Group[] {
+/**
+ * The rows' groups in a source: makers in first-seen order. In the default's
+ * source the default model leads in its own group (`""`, drawn "Default").
+ */
+function groupRows(rows: readonly ModelOptionDto[], splitDefault: boolean): readonly Group[] {
   const groups = new Map<string, ModelOptionDto[]>();
   for (const row of rows) {
-    const key = row.isDefault ? "" : vendorOf(row);
+    const key = splitDefault && row.isDefault ? "" : vendorOf(row);
     const list = groups.get(key);
     if (list === undefined) groups.set(key, [row]);
     else list.push(row);
@@ -256,7 +277,7 @@ export function ComposerModelMenu({
   };
 
   const panel = open ? (
-    <ModelPanelSource
+    <ModelPanel
       panelRef={panelRef}
       hosted={panelHost !== null}
       modelId={modelId}
@@ -329,7 +350,7 @@ interface PanelProps {
   readonly modelId: string;
   readonly provider: ProviderName | null;
   readonly options: readonly ModelOptionDto[];
-  readonly onPick: ((option: ModelOptionDto, source: ModelSource | null) => void) | null;
+  readonly onPick: (option: ModelOptionDto, source: ModelSource | null) => void;
   readonly source: ModelSource | null;
   readonly staleSource: ComposerModelMenuProps["staleSource"];
   readonly conversationTokens: number | null;
@@ -338,65 +359,59 @@ interface PanelProps {
   readonly onOpenSettings: (side: ModelsSide) => void;
 }
 
-interface ViewProps {
-  readonly keys: OwnKeysState | null;
-  /** The source whose list the panel shows (`null`: the default). */
-  readonly view: ModelSource | null;
-  readonly onView: (source: ModelSource | null) => void;
-  /** Why the viewed source's list cannot be shown; `null` when it can. */
-  readonly listError: string | null;
+/** One runnable source's rows, as far as its list has answered. */
+interface SourceRows {
+  readonly entry: RunnableSource;
+  readonly rows: readonly ModelOptionDto[];
+  readonly status: "ready" | "loading" | "failed";
+}
+
+type ListQuery = ReturnType<typeof useAvailableModelsFor>[number];
+
+/** A source's list as the panel shows it: its rows, still loading, or failed. */
+function rowsOf(query: ListQuery | undefined): Pick<SourceRows, "rows" | "status"> {
+  const data = query?.data;
+  if (data === undefined) return { rows: [], status: query?.isError === true ? "failed" : "loading" };
+  return data.ok ? { rows: data.data.models, status: "ready" } : { rows: [], status: "failed" };
+}
+
+/** A row the keyboard can reach: a runnable source's model. */
+interface Reachable {
+  readonly key: string;
+  readonly source: ModelSource | null;
+  readonly option: ModelOptionDto;
+}
+
+function rowKey(sectionId: string, modelId: string): string {
+  return `${sectionId}|${modelId}`;
+}
+
+/** A greyed source's rows: a failed key's own model first, then its provider's short list. */
+function unsetRows(source: UnsetSource, setup: ModelsSetupListResult | null): readonly ModelOptionDto[] {
+  const listed = setup?.providers.find((entry) => entry.provider === source.provider)?.models ?? [];
+  if (source.key === null) return listed;
+  const own: ModelOptionDto = {
+    providerId: source.key.provider,
+    modelId: source.key.model,
+    displayName: source.key.model,
+    brand: source.key.provider,
+    contextLength: null,
+    pricingInputPerMillion: null,
+    pricingOutputPerMillion: null,
+    reasoning: null,
+    isDefault: false,
+  };
+  return [own, ...listed.filter((row) => row.modelId !== own.modelId)].slice(0, SETUP_MODELS_PER_PROVIDER);
 }
 
 /**
- * The key list is read while the panel is open; the switch moves the panel
- * to another source's list, read from main (`ViewedSourcePanel`), and the
- * chat to its default row once that list is in.
+ * The panel: every source that can run now, the default first, each under
+ * its head; then NOT SET UP, greyed. The default's list is the one the
+ * composer already holds; every other source's list is read when the panel
+ * opens, each on its own, and cached for a minute, so a slow or failing
+ * source never holds the others. Picking a row of any runnable source sets
+ * the chat's source and model in one step.
  */
-function ModelPanelSource(props: PanelProps): JSX.Element {
-  const query = useOwnKeys();
-  const keys = query.data?.ok === true ? query.data.data : null;
-  const [view, setView] = useState<ModelSource | null>(props.source);
-  const [movePending, setMovePending] = useState(false);
-  // The chat moved (a pick landed, a send cleared it): the panel follows.
-  // Keyed by the source's name, so a refetch of the same source keeps the view.
-  const current = props.source;
-  const currentName = current === null ? "default" : current.kind === "vex" ? "vex" : `key:${current.keyId}`;
-  useEffect(() => {
-    setView(current);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the name, not the object
-  }, [currentName]);
-  const onView = (next: ModelSource | null): void => {
-    setView(next);
-    setMovePending(props.onPick !== null && !sameModelSource(next, props.source));
-  };
-  const common = { ...props, keys, view, onView };
-  return sameModelSource(view, props.source) ? (
-    <ModelPanel {...common} listError={null} />
-  ) : (
-    <ViewedSourcePanel {...common} movePending={movePending} onMoved={() => setMovePending(false)} />
-  );
-}
-
-/** Another source's list, read from main; the chat moves to its default row once it is in. */
-function ViewedSourcePanel({
-  movePending,
-  onMoved,
-  ...props
-}: PanelProps & Omit<ViewProps, "listError"> & { readonly movePending: boolean; readonly onMoved: () => void }): JSX.Element {
-  const query = useAvailableModels(props.view);
-  const result = query.data;
-  const rows = result?.ok === true ? result.data.models : null;
-  const { onPick, view } = props;
-  useEffect(() => {
-    if (!movePending || rows === null || onPick === null) return;
-    const first = rows.find((row) => row.isDefault) ?? rows[0];
-    onMoved();
-    if (first !== undefined) onPick(first, view);
-  }, [movePending, rows, onPick, view, onMoved]);
-  const listError = result === undefined ? null : result.ok ? null : result.error.message;
-  return <ModelPanel {...props} options={rows ?? []} listError={listError} />;
-}
-
 function ModelPanel({
   panelRef,
   hosted,
@@ -404,88 +419,98 @@ function ModelPanel({
   provider,
   options,
   onPick,
+  source,
+  staleSource,
   conversationTokens,
   reasoning,
   onClose,
   onOpenSettings,
-  keys,
-  view,
-  onView,
-  listError,
-  staleSource,
-}: PanelProps & ViewProps): JSX.Element {
+}: PanelProps): JSX.Element {
   const listboxId = useId();
-  const [switching, setSwitching] = useState(false);
   const searchRef = useRef<HTMLInputElement | null>(null);
   const [query, setQuery] = useState("");
-  const [activeIndex, setActiveIndex] = useState(() => {
-    const at = groupRows(options)
-      .flatMap((group) => group.rows)
-      .findIndex((option) => option.modelId === modelId);
-    return at < 0 ? 0 : at;
+  const keysQuery = useOwnKeys();
+  const keys = keysQuery.data?.ok === true ? keysQuery.data.data : null;
+  const setupQuery = useSetupModels(true);
+  const setup = setupQuery.data?.ok === true ? setupQuery.data.data : null;
+
+  // What the chat runs on now: a saved source that cannot run reads as the default.
+  const runsOn = staleSource !== null && staleSource !== undefined && sameModelSource(staleSource.source, source) ? null : source;
+  const vex = runsOn?.kind === "vex" || (runsOn === null && (keys === null ? provider === "vexcloud" : keys.active === "vex"));
+  const { runnable, unset } = useMemo(() => pickerSources(keys), [keys]);
+  // Without the key list, the chat's own list alone, under the head it names.
+  const entries: readonly RunnableSource[] =
+    runnable.length > 0
+      ? runnable
+      : [{ id: sourceId(runsOn), source: runsOn, name: vex ? "Vex Inference" : "Your key", key: null, isDefault: runsOn === null }];
+  const lists = useAvailableModelsFor(entries.map((entry) => entry.source));
+  const sources: readonly SourceRows[] = entries.map((entry, index) => {
+    const read = rowsOf(lists[index]);
+    // The default's list is the composer's own until its query answers here.
+    if (read.status !== "ready" && entry.source === null && runsOn === null && options.length > 0) {
+      return { entry, rows: options, status: "ready" };
+    }
+    return { entry, ...read };
   });
 
-  const visible = useMemo(() => options.filter((option) => matches(option, query.trim())), [options, query]);
-  const groups = useMemo(() => groupRows(visible), [visible]);
-  // Flat order for keyboard travel, the same order the groups draw.
-  const flat = useMemo(() => groups.flatMap((group) => group.rows), [groups]);
+  const needle = query.trim();
+  const drawn = sources
+    .map((section) => {
+      const visible = section.rows.filter((option) => matches(option, needle));
+      return { ...section, groups: groupRows(visible, section.entry.source === null) };
+    })
+    .filter((section) => needle.length === 0 || section.groups.length > 0);
+  const greyed = unset
+    .map((entry) => ({ entry, rows: unsetRows(entry, setup).filter((option) => matches(option, needle)) }))
+    .filter((section) => needle.length === 0 || section.rows.length > 0);
+
+  // Keyboard travel: the runnable rows, in the order they draw.
+  const flat: readonly Reachable[] = drawn.flatMap((section) =>
+    section.groups.flatMap((group) =>
+      group.rows.map((option) => ({ key: rowKey(section.entry.id, option.modelId), source: section.entry.source, option })),
+    ),
+  );
+  const [activeKey, setActiveKey] = useState<string | null>(() => rowKey(sourceId(runsOn), modelId));
+  const found = activeKey === null ? -1 : flat.findIndex((row) => row.key === activeKey);
+  const activeIndex = found < 0 ? 0 : found;
+  const optionId = (index: number): string => `${listboxId}-option-${index}`;
 
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
+  // The active row stays in view while the arrows move it.
+  useEffect(() => {
+    document.getElementById(optionId(activeIndex))?.scrollIntoView?.({ block: "nearest" });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the active row only
+  }, [activeIndex]);
 
-  const sources = chatSourceRows(keys);
-  // The switch is a chat's: the welcome starts on the default.
-  const canSwitch = onPick !== null && sources.length > 1;
-  const shown: ChatSourceRow | null = sourceRow(sources, view);
-  const vex = view === null ? (keys === null ? provider === "vexcloud" : keys.active === "vex") : view.kind === "vex";
-  const defaultKey = keys?.keys.find((key) => key.id === keys.defaultId) ?? null;
-  const backups = backupsFor(keys, view);
   const staleName =
     staleSource?.source.kind === "key"
-      ? (sources.find((row) => row.key?.id === (staleSource.source.kind === "key" ? staleSource.source.keyId : ""))?.name ?? null)
+      ? (() => {
+          const keyId = staleSource.source.keyId;
+          const key = keys?.keys.find((entry) => entry.id === keyId);
+          return key === undefined ? null : keySourceName(key);
+        })()
       : null;
+  const backups = backupsFor(keys, runsOn);
+  const anyKey = entries.some((entry) => entry.name !== "Vex Inference");
 
-  const choose = (option: ModelOptionDto | undefined): void => {
-    if (option === undefined || onPick === null) return;
-    onPick(option, view);
+  const choose = (row: Reachable | undefined): void => {
+    if (row === undefined) return;
+    setActiveKey(row.key);
+    onPick(row.option, row.source);
   };
-
-  const sourceHead =
-    shown !== null && (view !== null || !vex) ? (
-      <>
-        <SourceMark row={shown} />
-        {shown.name}
-        {shown.isDefault ? (
-          <>
-            {" "}
-            <Tag quiet>Default</Tag>
-          </>
-        ) : null}
-      </>
-    ) : vex ? (
-      <>
-        Vex Inference <Tag>Recommended</Tag>
-      </>
-    ) : defaultKey !== null ? (
-      <>
-        <OwnKeyMark provider={defaultKey.provider} size={14} />
-        Your {keyName(defaultKey)} key <Tag quiet>Default</Tag>
-      </>
-    ) : (
-      <>Your key</>
-    );
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {
     const count = flat.length;
     switch (event.key) {
       case "ArrowDown":
         event.preventDefault();
-        if (count > 0) setActiveIndex((i) => (i + 1) % count);
+        if (count > 0) setActiveKey(flat[(activeIndex + 1) % count]?.key ?? null);
         break;
       case "ArrowUp":
         event.preventDefault();
-        if (count > 0) setActiveIndex((i) => (i - 1 + count) % count);
+        if (count > 0) setActiveKey(flat[(activeIndex - 1 + count) % count]?.key ?? null);
         break;
       case "Enter":
         // Never submits the composer form around it.
@@ -501,15 +526,42 @@ function ModelPanel({
     }
   };
 
-  const optionId = (index: number): string => `${listboxId}-option-${index}`;
   let flatIndex = -1;
+  const rowCells = (option: ModelOptionDto, lead: boolean, selected: boolean, live: boolean): JSX.Element => {
+    const shrinks =
+      live && conversationTokens !== null && option.contextLength !== null && option.contextLength < conversationTokens;
+    const rowLevel = live ? defaultLevel(option.reasoning) : null;
+    return (
+      <>
+        <span className="vex-mpk__name">
+          {lead ? <ModelBrandIcon modelId={option.modelId} size={14} /> : null}
+          <span className="vex-mpk__id">{rowId(option)}</span>
+          {option.contextLength !== null ? (
+            <span className="vex-mpk__cap">{formatContextLength(option.contextLength)}</span>
+          ) : null}
+          {option.isDefault && live ? <span className="sr-only">Default</span> : null}
+          {shrinks ? (
+            <span data-vex-model-shrink className="vex-mpk__shrink">
+              This conversation is longer than this model holds. Vex compacts it before the next reply.
+            </span>
+          ) : null}
+        </span>
+        <Price label="Input" value={option.pricingInputPerMillion} />
+        <Price label="Output" value={option.pricingOutputPerMillion} />
+        <span className="vex-mpk__eff">{rowLevel === null ? "" : LEVEL_LABEL[rowLevel]}</span>
+        <span aria-hidden="true" className="vex-mpk__check">
+          {selected ? <LineIcon name="check" size={14} /> : null}
+        </span>
+      </>
+    );
+  };
 
   return (
     <div
       ref={panelRef}
       data-vex-area="composer-model-menu"
       data-vex-model-source={vex ? "vex" : "keys"}
-      data-vex-model-view={view === null ? "default" : view.kind === "vex" ? "vex" : view.keyId}
+      data-vex-model-view={sourceId(runsOn)}
       // Escape anywhere in the panel closes it, the level segment included.
       onKeyDown={(event) => {
         if (event.key === "Escape") {
@@ -533,131 +585,96 @@ function ModelPanel({
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
-          setActiveIndex(0);
+          setActiveKey(null);
         }}
         onKeyDown={onSearchKeyDown}
         className="vex-mpk__search"
       />
 
-      <div className="vex-mpk__heads vex-mpk__grid">
-        {canSwitch ? (
-          <button
-            type="button"
-            data-vex-model-source-head
-            aria-expanded={switching}
-            aria-label={`Runs on ${shown?.name ?? "the default"}. Change what this chat runs on.`}
-            onClick={() => setSwitching((was) => !was)}
-            className="vex-mpk__source vex-mpk__source--switch"
-          >
-            {sourceHead}
-            <LineIcon name={switching ? "chevron-up" : "chevron-down"} size={14} className="vex-mpk__source-chev" />
-          </button>
-        ) : (
-          <span data-vex-model-source-head aria-hidden="true" className="vex-mpk__source">
-            {sourceHead}
-          </span>
-        )}
-        <span data-col="in" aria-hidden="true">
+      <div aria-hidden="true" className="vex-mpk__heads vex-mpk__grid">
+        <span data-col="model">Model</span>
+        <span data-col="in">
           Input<small>per 1M</small>
         </span>
-        <span data-col="out" aria-hidden="true">
+        <span data-col="out">
           Output<small>per 1M</small>
         </span>
-        <span data-col="eff" aria-hidden="true">
-          Reasoning
-        </span>
+        <span data-col="eff">Reasoning</span>
         <span />
       </div>
-      {vex ? null : <p className="vex-mpk__sub">Billed by your provider, not in VEX.</p>}
-      {onPick === null ? (
-        <p data-vex-model-welcome className="vex-mpk__sub">
-          A new chat starts on the default. Pick another model once the chat has started.
-        </p>
-      ) : null}
-      {staleSource !== null && staleSource !== undefined && onPick !== null ? (
+      {anyKey ? <p className="vex-mpk__sub">Your keys are billed by your provider, not in VEX.</p> : null}
+      {staleSource !== null && staleSource !== undefined ? (
         <p data-vex-model-stale role="status" className="vex-mpk__sub vex-mpk__stale">
           {staleSourceText(staleSource.reason, staleName)}
         </p>
       ) : null}
 
       <div className="vex-mpk__scroll vex-scroll-elevated">
-        {switching ? (
-          <SourceSwitchList
-            rows={sources}
-            view={view}
-            onChoose={(next) => {
-              setSwitching(false);
-              onView(next);
-              searchRef.current?.focus();
-            }}
-          />
-        ) : null}
-        <ul id={listboxId} role="listbox" aria-label="Models" hidden={switching} className="vex-mpk__list">
-          {listError !== null ? (
-            <li role="presentation" data-vex-model-list-error className="vex-mpk__none">
-              {listError}
-            </li>
-          ) : flat.length === 0 ? (
+        <ul id={listboxId} role="listbox" aria-label="Models" className="vex-mpk__list">
+          {needle.length > 0 && flat.length === 0 ? (
             <li role="presentation" className="vex-mpk__none">
-              {options.length === 0 ? "Reading this source's models." : "No model matches."}
+              No model matches.
             </li>
           ) : null}
-          {groups.map((group) => {
-            const label = group.vendor === "" ? "Default" : group.vendor;
+          {drawn.map((section) => {
+            const { entry } = section;
+            const single = section.entry.source !== null && section.groups.length === 1;
             return (
-              <li key={group.vendor === "" ? "default" : group.vendor} role="presentation">
-                <div role="presentation" className="vex-mpk__group">
-                  {group.vendor === "" ? null : (
-                    <ModelBrandIcon modelId={group.rows[0]?.modelId ?? ""} size={14} />
-                  )}
-                  {label}
+              <li key={entry.id} role="presentation" data-vex-model-section={entry.id} className="vex-mpk__section">
+                <div role="presentation" className="vex-mpk__srchead">
+                  <SourceHeadMark entry={entry} />
+                  <span>{entry.name}</span>
+                  {entry.key !== null && !entry.isDefault ? <span className="vex-mpk__cap">{maskedKey(entry.key)}</span> : null}
+                  {entry.key === null && entry.name === "Vex Inference" ? (
+                    <Tag>Recommended</Tag>
+                  ) : entry.isDefault ? (
+                    <Tag quiet>Default</Tag>
+                  ) : null}
                 </div>
-                <ul role="group" aria-label={label}>
-                  {group.rows.map((option) => {
-                    flatIndex += 1;
-                    const index = flatIndex;
-                    const active = index === activeIndex;
-                    const selected = option.modelId === modelId;
-                    const shrinks =
-                      conversationTokens !== null &&
-                      option.contextLength !== null &&
-                      option.contextLength < conversationTokens;
-                    const rowLevel = defaultLevel(option.reasoning);
-                    return (
-                      <li
-                        key={option.modelId}
-                        id={optionId(index)}
-                        role="option"
-                        aria-selected={selected}
-                        aria-disabled={onPick === null ? true : undefined}
-                        data-vex-model-option={option.modelId}
-                        data-active={active ? "" : undefined}
-                        onMouseEnter={() => setActiveIndex(index)}
-                        onMouseDown={(event) => event.preventDefault()}
-                        onClick={() => choose(option)}
-                        className="vex-mpk__row vex-mpk__grid"
-                      >
-                        <span className="vex-mpk__name">
-                          {group.vendor === "" ? <ModelBrandIcon modelId={option.modelId} size={14} /> : null}
-                          <span className="vex-mpk__id">{rowId(option)}</span>
-                          {option.contextLength !== null ? (
-                            <span className="vex-mpk__cap">{formatContextLength(option.contextLength)}</span>
-                          ) : null}
-                          {option.isDefault ? <span className="sr-only">Default</span> : null}
-                          {shrinks ? (
-                            <span data-vex-model-shrink className="vex-mpk__shrink">
-                              This conversation is longer than this model holds. Vex compacts it before the next reply.
-                            </span>
-                          ) : null}
-                        </span>
-                        <Price label="Input" value={option.pricingInputPerMillion} />
-                        <Price label="Output" value={option.pricingOutputPerMillion} />
-                        <span className="vex-mpk__eff">{rowLevel === null ? "" : LEVEL_LABEL[rowLevel]}</span>
-                        <span aria-hidden="true" className="vex-mpk__check">
-                          {selected ? <LineIcon name="check" size={14} /> : null}
-                        </span>
-                      </li>
-                    );
+                <ul role="group" aria-label={entry.name} className="vex-mpk__list">
+                  {section.status === "loading" && section.rows.length === 0 ? (
+                    <li role="presentation" data-vex-model-section-loading className="vex-mpk__none vex-mpk__none--row">
+                      Loading models…
+                    </li>
+                  ) : null}
+                  {section.status === "failed" ? (
+                    <li role="presentation" data-vex-model-section-error className="vex-mpk__none vex-mpk__none--row">
+                      Could not load models.
+                    </li>
+                  ) : null}
+                  {section.groups.map((group) => {
+                    const label = group.vendor === "" ? "Default" : group.vendor;
+                    return [
+                      single ? null : (
+                        <li key={`${entry.id}:head:${label}`} role="presentation" className="vex-mpk__group">
+                          {group.vendor === "" ? null : <ModelBrandIcon modelId={group.rows[0]?.modelId ?? ""} size={14} />}
+                          {label}
+                        </li>
+                      ),
+                      ...group.rows.map((option) => {
+                        flatIndex += 1;
+                        const index = flatIndex;
+                        const reach = flat[index];
+                        const selected = option.modelId === modelId && sameModelSource(entry.source, runsOn);
+                        return (
+                          <li
+                            key={`${entry.id}:${option.modelId}`}
+                            id={optionId(index)}
+                            role="option"
+                            aria-selected={selected}
+                            data-vex-model-option={option.modelId}
+                            data-vex-model-option-source={entry.id}
+                            data-active={index === activeIndex ? "" : undefined}
+                            onMouseEnter={() => setActiveKey(reach?.key ?? null)}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => choose(reach)}
+                            className="vex-mpk__row vex-mpk__grid"
+                          >
+                            {rowCells(option, group.vendor === "" || single, selected, true)}
+                          </li>
+                        );
+                      }),
+                    ];
                   })}
                 </ul>
               </li>
@@ -665,11 +682,56 @@ function ModelPanel({
           })}
         </ul>
 
-        {backups !== null && !switching ? (
+        {greyed.length > 0 ? (
+          <div data-vex-model-unset className="vex-mpk__unset">
+            <p className="vex-mpk__unset-head">Not set up</p>
+            {greyed.map(({ entry, rows }) => {
+              const action = unsetAction(entry.reason);
+              const word = unsetStateWord(entry.reason);
+              const note = rows.length === 0 ? unsetNote(entry) : null;
+              return (
+                <div key={entry.id} data-vex-model-unset-source={entry.id} className="vex-mpk__section">
+                  <div className="vex-mpk__srchead vex-mpk__srchead--off">
+                    <SourceMark provider={entry.provider} />
+                    <span>{entry.name}</span>
+                    {word === null ? null : <span className="vex-mpk__offword">{word}</span>}
+                    <button
+                      type="button"
+                      aria-label={`${action.label}: ${entry.name}`}
+                      className="vex-mpk__link vex-mpk__srclink"
+                      onClick={() => onOpenSettings(action.side)}
+                    >
+                      {action.label}
+                    </button>
+                  </div>
+                  {note === null ? null : <p className="vex-mpk__sub vex-mpk__offnote">{note}</p>}
+                  {rows.length > 0 ? (
+                    <ul role="listbox" aria-label={`${entry.name}, not set up`} aria-disabled="true" className="vex-mpk__list">
+                      {rows.map((option) => (
+                        <li
+                          key={option.modelId}
+                          role="option"
+                          aria-selected={false}
+                          aria-disabled="true"
+                          data-vex-model-option-off={option.modelId}
+                          className="vex-mpk__row vex-mpk__grid"
+                        >
+                          {rowCells(option, false, false, false)}
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        ) : null}
+
+        {backups !== null ? (
           <div data-vex-model-backups className="vex-mpk__backups">
             <p className="vex-mpk__group">{backups.title}</p>
             <p className="vex-mpk__sub">
-              {view === null
+              {runsOn === null
                 ? "Tried in this order, only when the default refused the turn before any charge."
                 : "Tried in this order, only when this key refused the turn before any charge."}
             </p>
@@ -721,6 +783,12 @@ function ModelPanel({
       </div>
     </div>
   );
+}
+
+/** A runnable source's mark: its key's provider, Vex Inference's, or none for an unread key. */
+function SourceHeadMark({ entry }: { readonly entry: RunnableSource }): JSX.Element | null {
+  if (entry.key !== null) return <SourceMark provider={entry.key.provider} />;
+  return entry.name === "Vex Inference" ? <SourceMark provider={null} /> : null;
 }
 
 /** One price column: the screen reader's word, then the figure in mono. */

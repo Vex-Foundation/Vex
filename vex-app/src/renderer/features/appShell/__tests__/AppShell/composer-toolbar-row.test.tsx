@@ -65,11 +65,11 @@ type ModelRows = ReadonlyArray<{
 let models: ModelRows | null = null;
 /** A chosen source's list (per-chat key), by `key:{id}` or `vex`; the default's is `models`. */
 const sourceModels = new Map<string, ModelRows>();
-vi.mock("../../../../lib/api/models.js", () => ({
-  useAvailableModels: (source: { kind: "vex" } | { kind: "key"; keyId: string } | null = null) => {
-    const rows =
-      source === null ? models : (sourceModels.get(source.kind === "vex" ? "vex" : `key:${source.keyId}`) ?? null);
-    return {
+type ListSource = { kind: "vex" } | { kind: "key"; keyId: string } | null;
+function listOf(source: ListSource = null) {
+  const rows =
+    source === null ? models : (sourceModels.get(source.kind === "vex" ? "vex" : `key:${source.keyId}`) ?? null);
+  return {
     data:
       rows === null
         ? undefined
@@ -88,8 +88,13 @@ vi.mock("../../../../lib/api/models.js", () => ({
               })),
             },
           },
-    };
-  },
+  };
+}
+vi.mock("../../../../lib/api/models.js", () => ({
+  useAvailableModels: (source: ListSource = null) => listOf(source),
+  useAvailableModelsFor: (sources: readonly ListSource[]) => sources.map((source) => listOf(source)),
+  // The NOT SET UP rows are the picker's own tests' (ComposerModelMenu.test.tsx).
+  useSetupModels: () => ({ data: undefined }),
 }));
 
 let contextWindow: {
@@ -318,11 +323,13 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     expect(chip.getAttribute("title")).toBe(`Model: anthropic/claude-sonnet-5.5 on ${served}.`);
   });
 
-  it("the panel's head names the source the key no longer marks", () => {
+  it("the panel's source head names the source the key no longer marks", () => {
     models = [{ modelId: "openai/gpt-6-luna", reasoning: null, providerId: "vexcloud" }];
     const { container } = mountDocked();
     fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
-    expect(container.querySelector("[data-vex-model-source-head]")?.textContent).toBe("Vex Inference Recommended");
+    expect(container.querySelector('[data-vex-model-section="default"] .vex-mpk__srchead')?.textContent).toBe(
+      "Vex InferenceRecommended",
+    );
   });
 
   it("an id with no maker prefix shows whole; an unknown provider is claimed in no words", () => {
@@ -367,6 +374,71 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     useUiStore.setState({ modelPickBySession: {} });
   });
 
+  it("an OpenRouter default key: in an existing chat a press and Enter both set the pick, the key shows it, the send carries it", async () => {
+    const { useUiStore } = await import("../../../../stores/uiStore.js");
+    submitMock.mockResolvedValue({
+      ok: true,
+      data: { text: "ok", toolCallsMade: 0, pendingApprovals: [], stopReason: null, missionStatus: null, treatedAsInitialGoal: false },
+    });
+    // The owner's list: the DeepSeek default, then OpenAI's group.
+    models = [
+      { modelId: "deepseek/deepseek-v4.1-flash", reasoning: null, providerId: "openrouter", brand: "deepseek" },
+      { modelId: "openai/gpt-6.3-astra", reasoning: null, providerId: "openrouter", brand: "openai", isDefault: false },
+      { modelId: "openai/gpt-6.2-sol", reasoning: null, providerId: "openrouter", brand: "openai", isDefault: false },
+    ];
+    ownKeysState = {
+      keys: [
+        {
+          id: "k_router",
+          provider: "openrouter",
+          model: "deepseek/deepseek-v4.1-flash",
+          keyTail: "_QAA",
+          host: null,
+          status: "verified",
+          failureCode: null,
+          checkedAt: null,
+          isDefault: true,
+        },
+      ],
+      defaultId: "k_router",
+      active: "own",
+      fallback: { on: false, model: null, blocked: "vex_signed_out" },
+    };
+    try {
+      const { container } = mountDocked();
+      const chip = container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLButtonElement;
+      expect(chip.disabled).toBe(false);
+      fireEvent.click(chip);
+      const row = container.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]') as HTMLElement;
+      expect(row.getAttribute("aria-disabled")).toBeNull();
+      fireEvent.click(row);
+      expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({ provider: "openrouter", modelId: "openai/gpt-6.3-astra" });
+      expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6.3-astra");
+      expect(row.getAttribute("aria-selected")).toBe("true");
+
+      // Enter picks the active row the same way.
+      const search = screen.getByRole("combobox", { name: "Search models" });
+      fireEvent.keyDown(search, { key: "ArrowDown" });
+      fireEvent.keyDown(search, { key: "Enter" });
+      expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({ provider: "openrouter", modelId: "openai/gpt-6.2-sol" });
+      expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6.2-sol");
+
+      const field = container.querySelector("textarea") as HTMLTextAreaElement;
+      fireEvent.change(field, { target: { value: "hello" } });
+      fireEvent.submit(field.closest("form") as HTMLFormElement);
+      await vi.waitFor(() => expect(submitMock).toHaveBeenCalled());
+      expect(submitMock.mock.calls[0]?.[0]).toMatchObject({
+        sessionId: SESSION,
+        message: "hello",
+        model: { provider: "openrouter", modelId: "openai/gpt-6.2-sol" },
+      });
+    } finally {
+      submitMock.mockReset();
+      useUiStore.setState({ modelPickBySession: {} });
+      ownKeysState = null;
+    }
+  });
+
   it.each([
     ["groq", "llama-3.3-70b-versatile", "llama-3.1-8b-instant", "Groq"],
     ["custom", "my-finetune", "my-finetune-large", "your custom endpoint"],
@@ -406,7 +478,7 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     },
   );
 
-  it("per-chat key: choosing another saved key moves the chat to its own model, and the send carries the key", async () => {
+  it("per-chat key: a row of another saved key moves the chat to it in one step, and the send carries the key", async () => {
     const { useUiStore } = await import("../../../../stores/uiStore.js");
     submitMock.mockResolvedValue({
       ok: true,
@@ -437,15 +509,14 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
     try {
       const { container } = mountDocked();
       fireEvent.click(container.querySelector('[data-vex-area="composer-model-chip"]') as HTMLElement);
-      fireEvent.click(container.querySelector("[data-vex-model-source-head]") as HTMLElement);
-      fireEvent.click(container.querySelector('[data-vex-model-source-option="k_openai"]') as HTMLElement);
-      await vi.waitFor(() =>
-        expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
-          provider: "openai-compatible",
-          modelId: "gpt-6",
-          source: { kind: "key", keyId: "k_openai" },
-        }),
+      fireEvent.click(
+        container.querySelector('[data-vex-model-option-source="key:k_openai"][data-vex-model-option="gpt-6"]') as HTMLElement,
       );
+      expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({
+        provider: "openai-compatible",
+        modelId: "gpt-6",
+        source: { kind: "key", keyId: "k_openai" },
+      });
       expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6");
 
       const field = container.querySelector("textarea") as HTMLTextAreaElement;

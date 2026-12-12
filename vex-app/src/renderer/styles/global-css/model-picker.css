@@ -164,18 +164,6 @@
   letter-spacing: 0.04em;
   text-transform: none;
 }
-.vex-mpk__source {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--vex-alias-label-secondary);
-  white-space: nowrap;
-}
-.vex-mpk__source .vex-tag {
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
 .vex-mpk__sub {
   flex: none;
   margin: 0;
@@ -292,70 +280,70 @@
   font-size: 13.5px;
 }
 
-/* ---- the source switch (a chat's key, VEX Cloud's per-chat key) ---- */
-.vex-mpk__source--switch {
-  height: 32px;
-  margin-left: -8px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
+/* ---- one list: a head per source, runnable first (VEX Cloud's per-chat key) ---- */
+.vex-mpk__section + .vex-mpk__section {
+  margin-top: 4px;
+  border-top: 1px solid var(--vex-alias-rule);
 }
-.vex-mpk__source--switch:hover,
-.vex-mpk__source--switch[aria-expanded="true"] {
-  border-color: var(--vex-alias-edge);
-  background: var(--vex-alias-interactive-hover);
-  color: var(--vex-alias-label-primary);
-}
-.vex-mpk__source--switch:focus-visible {
-  outline: 2px solid var(--vex-alias-focus);
-  outline-offset: -2px;
-}
-.vex-mpk__source-chev {
-  flex: none;
-  color: var(--vex-alias-label-tertiary);
-}
-.vex-mpk__sources {
-  padding-bottom: 8px;
-}
-.vex-mpk__srcrow {
-  width: 100%;
-  min-height: 40px;
-  padding-block: 6px;
-  border: 0;
-  background: transparent;
+.vex-mpk__srchead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 10px 24px 2px;
   color: var(--vex-alias-label-secondary);
-  font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.25;
-  text-align: left;
-  cursor: pointer;
 }
-.vex-mpk__srcrow:hover:not(:disabled) {
-  background: var(--vex-alias-interactive-hover);
-  color: var(--vex-alias-label-primary);
+.vex-mpk__srchead .vex-tag {
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
-.vex-mpk__srcrow[aria-checked="true"] {
-  background: var(--vex-alias-row-selected);
-  box-shadow: var(--vex-alias-chosen-bar);
-  color: var(--vex-alias-label-primary);
+.vex-mpk__none--row {
+  padding: 8px 24px;
+  font-size: 13px;
 }
-.vex-mpk__srcrow:disabled {
+
+/* ---- NOT SET UP: greyed, never pickable, no hover ---- */
+.vex-mpk__unset {
+  margin-top: 8px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-mpk__unset-head {
+  margin: 0;
+  padding: 12px 24px 0;
   color: var(--vex-alias-label-tertiary);
-  cursor: default;
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
-.vex-mpk__srcrow:focus-visible {
-  outline: 2px solid var(--vex-alias-focus);
-  outline-offset: -2px;
-}
-.vex-mpk__whynot {
-  flex-basis: 100%;
+.vex-mpk__srchead--off {
   color: var(--vex-alias-label-tertiary);
-  font-size: 12px;
 }
+.vex-mpk__srchead--off > svg,
+.vex-mpk__srchead--off > span:first-child {
+  opacity: 0.6;
+}
+.vex-mpk__offword {
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__srclink {
+  margin-left: auto;
+}
+.vex-mpk__offnote {
+  padding-top: 0;
+  padding-bottom: 6px;
+}
+.vex-mpk__row[aria-disabled="true"],
+.vex-mpk__row[aria-disabled="true"] .vex-mpk__cap {
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-mpk__row[aria-disabled="true"]:hover {
+  background: transparent;
+}
+
 .vex-mpk__stale {
   color: var(--vex-alias-label-secondary);
 }
