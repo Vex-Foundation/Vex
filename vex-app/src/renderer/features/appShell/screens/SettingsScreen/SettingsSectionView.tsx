@@ -9,6 +9,7 @@
 
 import { useState, type JSX } from "react";
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import type { WalletChain } from "@shared/schemas/wallets.js";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
@@ -64,6 +65,7 @@ export function SettingsSectionView({
   completedSteps,
   onReturn,
   inferenceProvider = null,
+  addKey = null,
   onInferenceChoiceChange,
 }: {
   readonly meta: SectionMeta;
@@ -77,6 +79,8 @@ export function SettingsSectionView({
   readonly onReturn: () => void;
   /** Models only: the side a deep link names (null: the side chats run on). */
   readonly inferenceProvider?: ProviderName | null;
+  /** Models only: Add key open on this provider (the picker's Connect). */
+  readonly addKey?: OwnKeyProviderId | null;
   /** Models only: the side now in view, as the route's provider value. */
   readonly onInferenceChoiceChange?: (choice: ProviderName) => void;
 }): JSX.Element {
@@ -112,6 +116,7 @@ export function SettingsSectionView({
         <ModelsSection
           env={env}
           requested={inferenceProvider}
+          addKey={addKey}
           {...(onInferenceChoiceChange !== undefined && { onSideChange: onInferenceChoiceChange })}
         />
       ) : (

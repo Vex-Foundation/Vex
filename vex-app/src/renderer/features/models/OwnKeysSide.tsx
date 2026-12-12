@@ -21,7 +21,7 @@
 
 import { useState, type JSX } from "react";
 import type { Result } from "@shared/ipc/result.js";
-import type { OwnKeyView, OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import type { OwnKeyProviderId, OwnKeyView, OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import { LineMore, LinePlus } from "../../components/icons/line/index.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -166,10 +166,17 @@ function RemoveDialog({
   );
 }
 
-export function OwnKeysSide(): JSX.Element {
+export function OwnKeysSide({
+  addKey = null,
+}: {
+  /** Opens Add key on this provider at once (the picker's Connect). */
+  readonly addKey?: OwnKeyProviderId | null;
+} = {}): JSX.Element {
   const query = useOwnKeys();
   const applyState = useApplyOwnKeysState();
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState(addKey !== null);
+  // The provider Add key opens on: the one Connect named, the first time only.
+  const [preset, setPreset] = useState<OwnKeyProviderId | null>(addKey);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [removing, setRemoving] = useState<OwnKeyView | null>(null);
@@ -238,11 +245,16 @@ export function OwnKeysSide(): JSX.Element {
         )}
         {adding ? (
           <AddKeyForm
+            {...(preset !== null && { initialProvider: preset })}
             onAdded={(next) => {
               applyState(next);
               setAdding(false);
+              setPreset(null);
             }}
-            onCancel={() => setAdding(false)}
+            onCancel={() => {
+              setAdding(false);
+              setPreset(null);
+            }}
           />
         ) : (
           <div className="vex-mdl-sec__foot">

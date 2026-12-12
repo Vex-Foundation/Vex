@@ -380,7 +380,7 @@ export function SessionComposer({
           // waiting decision.
           disabled: submitPending || awaitingApproval,
           conversationTokens,
-          onOpenSettings: (side) => setShellRoute(inferenceSettingsRoute(sideRoute(side))),
+          onOpenSettings: (side, addKey) => setShellRoute(inferenceSettingsRoute(sideRoute(side), addKey ?? null)),
           reasoning: effortReady
             ? { capability: reasoningCapability, value: effectiveReasoningEffort, onChange: handleReasoningPick }
             : null,

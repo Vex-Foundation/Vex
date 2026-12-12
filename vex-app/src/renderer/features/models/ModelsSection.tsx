@@ -23,6 +23,7 @@
 import { useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import { ProviderMark } from "../../components/common/ProviderMark.js";
 import { Tag } from "../../components/ui/stamp.js";
 import { useOwnKeys } from "../../lib/api/own-keys.js";
@@ -39,15 +40,18 @@ const SIDES: readonly ModelsSide[] = ["vex", "keys"];
 export function ModelsSection({
   env,
   requested,
+  addKey = null,
   onSideChange,
 }: {
   readonly env: EnvState | null;
   /** The provider a deep link named; `null` opens the side chats run on. */
   readonly requested: ProviderName | null;
+  /** Opens Add key on this provider (the picker's Connect), on the Own key side. */
+  readonly addKey?: OwnKeyProviderId | null;
   readonly onSideChange?: (provider: ProviderName) => void;
 }): JSX.Element {
   const active = env?.provider.configured === true ? env.provider.name : null;
-  const [side, setSide] = useState<ModelsSide>(() => initialSide(requested, active));
+  const [side, setSide] = useState<ModelsSide>(() => (addKey !== null ? "keys" : initialSide(requested, active)));
   const ownKeys = useOwnKeys();
   const defaultKey = ownKeys.data?.ok === true ? ownKeys.data.data.keys.find((key) => key.isDefault) : undefined;
   const baseId = useId();
@@ -116,7 +120,7 @@ export function ModelsSection({
         </button>
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={tabId(side)} className="vex-mdl-panel">
-        {side === "vex" ? <VexInferenceSide /> : <OwnKeysSide />}
+        {side === "vex" ? <VexInferenceSide /> : <OwnKeysSide addKey={addKey} />}
       </div>
     </div>
   );

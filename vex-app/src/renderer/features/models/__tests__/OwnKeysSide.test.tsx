@@ -9,7 +9,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { err as errResult, ok as okResult, type Result } from "@shared/ipc/result.js";
-import type { OwnKeyView, OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import type { OwnKeyProviderId, OwnKeyView, OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import { OwnKeysSide } from "../OwnKeysSide.js";
 import {
   FALLBACK_OFF,
@@ -77,11 +77,11 @@ const onboarding = {
 
 const ok = (data: OwnKeysState): Result<OwnKeysState> => okResult(data);
 
-function renderSide(): void {
+function renderSide(addKey: OwnKeyProviderId | null = null): void {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={client}>
-      <OwnKeysSide />
+      <OwnKeysSide addKey={addKey} />
     </QueryClientProvider>,
   );
 }
@@ -276,6 +276,17 @@ describe("the Own key side", () => {
     expect(document.querySelectorAll("[data-vex-own-key-mark]").length).toBeGreaterThanOrEqual(10);
     fireEvent.click(screen.getByRole("menuitem", { name: "Custom" }));
     expect(await screen.findByText("Address")).not.toBeNull();
+  });
+
+  it("the picker's Connect opens Add key at once on the provider it named; a later Add key starts on OpenRouter", async () => {
+    models.ownKeysList.mockResolvedValue(ok(state()));
+    renderSide("anthropic");
+    const form = requireValue(await waitFor(() => requireValue(document.querySelector("[data-vex-models-add-key]"))));
+    expect(form.textContent).toContain("A Claude API key from console.anthropic.com");
+    expect(document.querySelector("[data-vex-models-provider-select]")?.textContent).toContain("Anthropic");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Add key" }));
+    expect(document.querySelector("[data-vex-models-provider-select]")?.textContent).toContain("OpenRouter");
   });
 
   it("Add key for Anthropic says where the key comes from, loads Claude's models with the typed key, and sends the listed window", async () => {
