@@ -282,19 +282,14 @@
   margin-top: 4px;
   border-top: 1px solid var(--vex-alias-rule);
 }
-/* A source's head stays at the list's top while its rows scroll under it,
- * so a scrolled list always says whose rows it shows (a lone Show all
- * never reads as detached from its source). */
+/* A source's head scrolls with its rows: never sticky, so it never stands
+ * over a row (a sticky head drew over the rows under it, 2026-12-12). */
 .vex-mpk__srchead {
-  position: sticky;
-  top: 0;
-  z-index: 1;
   display: flex;
   align-items: center;
   gap: 8px;
   min-height: 36px;
   padding: 10px 24px 2px;
-  background: var(--vex-alias-field);
   color: var(--vex-alias-label-secondary);
   font-size: 13px;
   line-height: 1.25;
@@ -326,7 +321,7 @@
   color: var(--vex-alias-label-primary);
 }
 
-/* ---- NOT SET UP: one muted line per provider, no models, a quiet link ---- */
+/* ---- NEEDS A CHECK, ADD A DIRECT KEY: one muted line per source, a quiet link ---- */
 .vex-mpk__unset {
   margin-top: 8px;
   border-top: 1px solid var(--vex-alias-rule);

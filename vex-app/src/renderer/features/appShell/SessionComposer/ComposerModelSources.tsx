@@ -9,7 +9,8 @@
  *      Inference while they run there), tagged DEFAULT;
  *   2. every other VERIFIED key, in the order Settings, Models lists them;
  *   3. Vex Inference while chats run on own keys and it has a sign-in;
- *   then NOT SET UP, one muted line each, no models and never pickable:
+ *   then the rest, one muted line each, no models and never pickable (the
+ *   panel draws 5 under NEEDS A CHECK, then 4 and 6 under ADD A DIRECT KEY):
  *   4. Vex Inference without a sign-in ("Connect", to its sign-in);
  *   5. every saved key that is not verified now, "{Provider} key" and its
  *      state word ("Check failed", "Not checked"), with "Check";
@@ -54,7 +55,7 @@ export interface RunnableSource {
 /** Why a source cannot run now. */
 export type UnsetReason = "not_set" | "check_failed" | "not_checked" | "signed_out";
 
-/** A source shown greyed under NOT SET UP. */
+/** A source the panel shows as a line: to check, or to set up. */
 export interface UnsetSource {
   readonly id: string;
   readonly name: string;

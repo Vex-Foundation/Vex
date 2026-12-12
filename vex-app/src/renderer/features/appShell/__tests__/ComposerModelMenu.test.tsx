@@ -19,9 +19,13 @@ import type { ModelOptionDto } from "@shared/schemas/models.js";
 import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import type { ReasoningCapability } from "@shared/schemas/reasoning.js";
 
+// Each mark an empty span that keeps which maker it names.
 vi.mock("@thesvg/react", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@thesvg/react")>();
-  return Object.fromEntries(Object.keys(actual).map((name) => [name, () => null]));
+  const { createElement } = await import("react");
+  const mark = (props: { readonly "data-vex-brand-mark"?: string }) =>
+    createElement("span", { "data-vex-brand-mark": props["data-vex-brand-mark"] });
+  return Object.fromEntries(Object.keys(actual).map((name) => [name, mark]));
 });
 
 const ownKeys: { state: OwnKeysState | null } = { state: null };
@@ -220,7 +224,7 @@ describe("ComposerModelMenu", () => {
     expect(container.querySelector("[data-vex-model-backups]")).toBeNull();
   });
 
-  it("lists the Default group first, then makers under their caps name, with prices in mono and the default level", () => {
+  it("a source is one group of its rows, the default first, each led by its maker's mark, no maker heads", () => {
     const { container } = mount();
     fireEvent.click(key(container));
     const rows = screen.getAllByRole("option").map((row) => row.getAttribute("data-vex-model-option"));
@@ -230,9 +234,13 @@ describe("ComposerModelMenu", () => {
       "google/gemini-3.8-flash",
       "anthropic/claude-sonnet-5.5",
     ]);
-    // One group per source; the Default model and each maker under their heads.
-    const groupHeads = [...container.querySelectorAll('[data-vex-model-section="default"] .vex-mpk__group')].map((n) => n.textContent);
-    expect(groupHeads).toEqual(["Default", "openai", "google", "anthropic"]);
+    // No maker heads and no Default sub-head: the rows alone, each with its maker's mark.
+    expect(container.querySelectorAll('[data-vex-model-section="default"] .vex-mpk__group')).toHaveLength(0);
+    expect(
+      [...container.querySelectorAll('[data-vex-model-section="default"] [role="option"]')].map(
+        (row) => row.querySelector("[data-vex-brand-mark]")?.getAttribute("data-vex-brand-mark") ?? null,
+      ),
+    ).toEqual(["anthropic", "openai", "google", "anthropic"]);
     const gemini = container.querySelector('[data-vex-model-option="google/gemini-3.8-flash"]');
     expect(gemini?.querySelector(".vex-mpk__id")?.textContent).toBe("gemini-3.8-flash");
     expect([...(gemini?.querySelectorAll(".vex-mpk__px [aria-hidden]") ?? [])].map((n) => n.textContent)).toEqual([
@@ -461,14 +469,14 @@ describe("ComposerModelMenu: one list, runnable first, then a line per provider 
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "gpt-6" }), { kind: "key", keyId: "k2" });
   });
 
-  it("NOT SET UP is one muted line per source, no models, outside the listbox, never reached by the arrows", () => {
+  it("ADD A DIRECT KEY is one muted line per source, no models, outside the listbox, never reached by the arrows", () => {
     ownKeys.state = KEYS;
     const { container, onPick } = mount();
     fireEvent.click(key(container));
-    const block = container.querySelector("[data-vex-model-unset]") as HTMLElement;
+    const block = container.querySelector('[data-vex-model-unset="add"]') as HTMLElement;
     expect(block.querySelector('[role="option"], [role="listbox"]')).toBeNull();
     expect(block.closest('[role="listbox"]')).toBeNull();
-    expect(within(block).getByRole("list", { name: "Not set up" })).toBeTruthy();
+    expect(within(block).getByRole("list", { name: "Add a direct key" })).toBeTruthy();
     // One line each: its name and the link, no model rows.
     const anthropic = block.querySelector('[data-vex-model-unset-source="unset:anthropic"]') as HTMLElement;
     expect(anthropic.textContent).toBe("AnthropicConnect");
@@ -494,22 +502,30 @@ describe("ComposerModelMenu: one list, runnable first, then a line per provider 
     expect(panel(container)).toBeNull();
   });
 
-  it("a key whose check failed reads \"{Provider} key, Check failed\" with Check, to the saved keys", () => {
+  it("a key whose check failed stands under NEEDS A CHECK, above the keys to add: \"Groq key, Check failed\", Check", () => {
     ownKeys.state = KEYS;
     const { container, onOpenSettings } = mount();
     fireEvent.click(key(container));
+    const blocks = [...container.querySelectorAll("[data-vex-model-unset]")].map((n) => n.getAttribute("data-vex-model-unset"));
+    expect(blocks).toEqual(["check", "add"]);
+    const check = container.querySelector('[data-vex-model-unset="check"]') as HTMLElement;
+    expect(within(check).getByRole("list", { name: "Needs a check" })).toBeTruthy();
+    expect([...check.querySelectorAll("[data-vex-model-unset-source]")].map((n) => n.getAttribute("data-vex-model-unset-source"))).toEqual([
+      "unset:key:k3",
+    ]);
     const groq = container.querySelector('[data-vex-model-unset-source="unset:key:k3"]') as HTMLElement;
     expect(groq.textContent).toBe("Groq keyCheck failedCheck");
     fireEvent.click(within(groq).getByRole("button", { name: "Check: Groq key" }));
     expect(onOpenSettings).toHaveBeenCalledWith("keys", null);
   });
 
-  it("Vex Inference without a sign-in is a line first in NOT SET UP, its Connect opening its sign-in", () => {
+  it("Vex Inference without a sign-in is the first line to add, its Connect opening its sign-in", () => {
     ownKeys.state = { ...KEYS, fallback: { on: false, model: null, blocked: "vex_signed_out" } };
     const { container, onOpenSettings } = mount();
     fireEvent.click(key(container));
     expect(sections(container)).not.toContain("vex");
-    expect(unsetSources(container)[0]).toBe("unset:vex");
+    const add = container.querySelector('[data-vex-model-unset="add"]') as HTMLElement;
+    expect(add.querySelector("[data-vex-model-unset-source]")?.getAttribute("data-vex-model-unset-source")).toBe("unset:vex");
     const vex = container.querySelector('[data-vex-model-unset-source="unset:vex"]') as HTMLElement;
     expect(vex.textContent).toBe("Vex InferenceConnect");
     fireEvent.click(within(vex).getByRole("button", { name: "Connect: Vex Inference" }));
@@ -607,18 +623,37 @@ describe("ComposerModelMenu: one list, runnable first, then a line per provider 
 });
 
 describe("ComposerModelMenu: the owner's setup, the chat's source first and a long list cut short", () => {
-  // An OpenRouter default (deepseek) with 160 rows, an Anthropic key, Vex Inference signed out.
-  const ROUTER: readonly ModelOptionDto[] = [
+  // An OpenRouter default (deepseek) with 160 rows, an Anthropic key of 13, Vex Inference signed out.
+  const MAJOR: readonly ModelOptionDto[] = [
     option("deepseek/deepseek-v4.1-flash", { isDefault: true }),
-    option("openai/gpt-6.3-astra"),
-    option("openai/gpt-6.2-astra-pro"),
-    option("google/gemini-4-argon"),
-    ...Array.from({ length: 156 }, (_, index) => option(`${["openai", "google", "qwen", "x-ai"][index % 4] ?? "openai"}/model-${String(156 - index)}`)),
+    // The newest rows, which the old cut showed: free, an image model.
+    option("muse/muse-ember-1.1:free", { pricingOutputPerMillion: "0" }),
+    option("google/gemini-nano-banana-3", { textChat: false }),
+    option("flint/flint-v1.1:free", { pricingOutputPerMillion: "0" }),
+    option("openai/gpt-6.3-astra", { pricingOutputPerMillion: "20" }),
+    option("openai/gpt-6.3-astra-mini", { pricingOutputPerMillion: "2" }),
+    option("openai/gpt-6.2-astra-pro", { pricingOutputPerMillion: "60" }),
+    option("google/gemini-4-argon", { pricingOutputPerMillion: "12" }),
+    option("anthropic/claude-opus-5-5", { pricingOutputPerMillion: "25" }),
+    option("anthropic/claude-sonnet-5-5", { pricingOutputPerMillion: "15" }),
+    option("x-ai/grok-5", { pricingOutputPerMillion: "15" }),
+    option("deepseek/deepseek-v4.1", { pricingOutputPerMillion: "2" }),
+    option("qwen/qwen4-max", { pricingOutputPerMillion: "6" }),
+    option("meta-llama/llama-4-maverick", { pricingOutputPerMillion: "0.6" }),
+    option("mistralai/mistral-large-4", { pricingOutputPerMillion: "6" }),
+  ];
+  const ROUTER: readonly ModelOptionDto[] = [
+    ...MAJOR,
+    // Older, smaller rows: sizes, no versions.
+    ...Array.from({ length: 160 - MAJOR.length }, (_, index) =>
+      option(`${["openai", "google", "qwen", "x-ai"][index % 4] ?? "openai"}/older-${String(index + 1)}b`),
+    ),
   ];
   const CLAUDE: readonly ModelOptionDto[] = [
     option("claude-opus-5-5", { providerId: "anthropic", brand: "anthropic", isDefault: true }),
-    option("claude-sonnet-5-5", { providerId: "anthropic", brand: "anthropic" }),
-    option("claude-haiku-5-5", { providerId: "anthropic", brand: "anthropic" }),
+    ...["sonnet-5-5", "haiku-5-5", "opus-5", "sonnet-5", "fable-5-2", "fable-5-1", "fable-5", "opus-4-7", "sonnet-4-7", "haiku-4-7", "opus-4-6", "sonnet-4-6"].map(
+      (name) => option(`claude-${name}`, { providerId: "anthropic", brand: "anthropic" }),
+    ),
   ];
   const OWNER: OwnKeysState = {
     keys: [
@@ -680,18 +715,34 @@ describe("ComposerModelMenu: the owner's setup, the chat's source first and a lo
     expect(sectionIds(container)).toEqual(["default", "key:k4"]);
   });
 
-  it("OpenRouter's 160 rows are cut to eight, the default first, then Show all; its rows say who bills them", () => {
+  it("the Anthropic key's 13 models all show: no cut at 30 rows or fewer, and no maker heads", () => {
     const { container } = owner();
-    const rows = rowsOf(container, "default");
-    expect(rows).toHaveLength(8);
-    expect(rows[0]).toBe("deepseek/deepseek-v4.1-flash");
-    expect(rows).toContain("openai/gpt-6.3-astra");
+    expect(rowsOf(container, "key:k4")).toEqual(CLAUDE.map((row) => row.modelId));
+    expect(container.querySelector('[data-vex-model-more="key:k4"]')).toBeNull();
+    expect(container.querySelectorAll(".vex-mpk__list .vex-mpk__group")).toHaveLength(0);
+  });
+
+  it("OpenRouter's 160 rows show the default, then one top model per major maker, Claude kept, then Show all", () => {
+    const { container } = owner();
+    expect(rowsOf(container, "default")).toEqual([
+      "deepseek/deepseek-v4.1-flash",
+      "anthropic/claude-opus-5-5",
+      "openai/gpt-6.3-astra",
+      "google/gemini-4-argon",
+      "x-ai/grok-5",
+      "deepseek/deepseek-v4.1",
+      "qwen/qwen4-max",
+      "meta-llama/llama-4-maverick",
+      "mistralai/mistral-large-4",
+    ]);
     const more = container.querySelector('[data-vex-model-more="default"]');
     expect(more?.textContent).toBe("Show all 160 models from OpenRouter");
     expect(more?.getAttribute("role")).toBe("option");
     expect(more?.getAttribute("aria-disabled")).toBe("true");
-    expect(container.querySelector('[data-vex-model-section="default"] .vex-mpk__srcsub')?.textContent).toBe(
-      "Every maker's models, billed by OpenRouter",
+    // Show all is the group's last row.
+    expect(more?.parentElement?.lastElementChild).toBe(more);
+    expect(container.querySelector('[data-vex-model-section="default"] [data-vex-model-makers]')?.textContent).toBe(
+      "Includes OpenAI, Anthropic, Google, Meta and more",
     );
     // OpenAI's and Google's rows on the OpenRouter key run: they are options, not greyed.
     const openai = container.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]');
@@ -708,8 +759,8 @@ describe("ComposerModelMenu: the owner's setup, the chat's source first and a lo
 
     const again = owner();
     const search = screen.getByRole("combobox", { name: "Search models" });
-    // Active on the checked Claude row: three Claude rows, then eight OpenRouter rows, then Show all.
-    for (let i = 0; i < 11; i += 1) fireEvent.keyDown(search, { key: "ArrowDown" });
+    // Active on the checked Claude row: thirteen Claude rows, then nine OpenRouter rows, then Show all.
+    for (let i = 0; i < 22; i += 1) fireEvent.keyDown(search, { key: "ArrowDown" });
     expect(document.getElementById(search.getAttribute("aria-activedescendant") ?? "")?.getAttribute("data-vex-model-more")).toBe(
       "default",
     );
@@ -724,16 +775,16 @@ describe("ComposerModelMenu: the owner's setup, the chat's source first and a lo
 
   it("a search covers every row, those past the cut included", () => {
     const { container, onPick } = owner();
-    expect(container.querySelector('[data-vex-model-option="qwen/model-2"]')).toBeNull();
+    expect(container.querySelector('[data-vex-model-option="qwen/older-3b"]')).toBeNull();
     const search = screen.getByRole("combobox", { name: "Search models" });
-    fireEvent.change(search, { target: { value: "qwen/model-2" } });
-    expect(rowsOf(container, "default")).toContain("qwen/model-2");
+    fireEvent.change(search, { target: { value: "qwen/older-3b" } });
+    expect(rowsOf(container, "default")).toEqual(["qwen/older-3b"]);
     expect(container.querySelector("[data-vex-model-more]")).toBeNull();
-    fireEvent.click(container.querySelector('[data-vex-model-option="qwen/model-2"]') as HTMLElement);
-    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "qwen/model-2" }), null);
+    fireEvent.click(container.querySelector('[data-vex-model-option="qwen/older-3b"]') as HTMLElement);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "qwen/older-3b" }), null);
   });
 
-  it("NOT SET UP follows the runnable groups: Vex Inference to connect, then every provider with no key", () => {
+  it("ADD A DIRECT KEY follows the runnable groups: Vex Inference to connect, then every provider with no key", () => {
     const { container } = owner();
     expect([...container.querySelectorAll("[data-vex-model-unset-source]")].map((n) => n.getAttribute("data-vex-model-unset-source"))).toEqual([
       "unset:vex",
@@ -750,6 +801,33 @@ describe("ComposerModelMenu: the owner's setup, the chat's source first and a lo
     const scroll = container.querySelector(".vex-mpk__scroll") as HTMLElement;
     const children = [...scroll.children];
     const listbox = children.findIndex((node) => node.getAttribute("role") === "listbox");
-    expect(children[listbox + 1]?.hasAttribute("data-vex-model-unset")).toBe(true);
+    expect(children[listbox + 1]?.getAttribute("data-vex-model-unset")).toBe("add");
+  });
+
+  it("nothing but the search and the column heads stands over the scrolling list: no sticky head, the notes scroll too", () => {
+    const { container } = owner();
+    const scroll = container.querySelector(".vex-mpk__scroll") as HTMLElement;
+    // The panel's own children above the list: the search and the heads, nothing else.
+    const panel = scroll.parentElement as HTMLElement;
+    const above = [...panel.children].slice(0, [...panel.children].indexOf(scroll));
+    expect(above.map((node) => node.className)).toEqual(["vex-mpk__search", "vex-mpk__heads vex-mpk__grid"]);
+    expect(scroll.querySelector(".vex-mpk__sub")?.textContent).toBe("Your keys are billed by your provider, not in VEX.");
+  });
+
+  it("a row the pointer makes active never scrolls the list; the arrows do", () => {
+    const { container } = owner();
+    const scroll = container.querySelector(".vex-mpk__scroll") as HTMLElement;
+    // A list 100px tall, every row drawn below it.
+    const box = { top: 0, bottom: 100, left: 0, right: 0, width: 0, height: 100, x: 0, y: 0, toJSON: () => ({}) };
+    const below = { ...box, top: 300, bottom: 336, height: 36 };
+    const rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function (this: HTMLElement) {
+      return this === scroll ? box : below;
+    });
+    scroll.scrollTop = 0;
+    fireEvent.mouseEnter(container.querySelector('[data-vex-model-option="claude-sonnet-5-5"]') as HTMLElement);
+    expect(scroll.scrollTop).toBe(0);
+    fireEvent.keyDown(screen.getByRole("combobox", { name: "Search models" }), { key: "ArrowDown" });
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+    rect.mockRestore();
   });
 });
