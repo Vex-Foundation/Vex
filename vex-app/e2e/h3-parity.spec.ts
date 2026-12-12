@@ -158,6 +158,7 @@ const STATES = [
   "picker-claude-key",
   "picker-owner",
   "picker-owner-scrolled",
+  "picker-owner-midscroll",
 ] as const;
 
 /**

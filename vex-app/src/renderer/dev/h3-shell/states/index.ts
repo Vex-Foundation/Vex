@@ -42,6 +42,7 @@ import {
   pickerClaudeKey,
   pickerOwner,
   pickerOwnerScrolled,
+  pickerOwnerMidscroll,
   pickerSignedOut,
   pickerUnset,
   pickerWelcome,
@@ -118,9 +119,10 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsFallback,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
-  // key on an OpenAI-compatible provider; then the one list's NOT SET UP
-  // (greyed), Vex signed out, the welcome picking, a chat on another key, a
-  // chat whose key went stale, and a direct Anthropic key's own group.
+  // key on an OpenAI-compatible provider; then the one list's lines to check
+  // or add, Vex signed out, the welcome picking, a chat on another key, a
+  // chat whose key went stale, a direct Anthropic key's own group, and the
+  // owner's setup, opened, scrolled and scrolled mid-group.
   pickerClosed,
   pickerOpen,
   pickerLevels,
@@ -135,6 +137,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   pickerClaudeKey,
   pickerOwner,
   pickerOwnerScrolled,
+  pickerOwnerMidscroll,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,
