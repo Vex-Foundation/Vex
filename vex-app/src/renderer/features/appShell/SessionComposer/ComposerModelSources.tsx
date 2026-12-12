@@ -92,16 +92,25 @@ const VEX_CHOSEN: RunnableSource = { id: "vex", source: { kind: "vex" }, name: "
  * Every source in the panel's order: what can run now, then what cannot.
  * Empty while the key list is unread or nothing is set up (the panel then
  * shows the default's list alone).
+ *
+ * What can run: the source the chat runs on now first (`current`, `null` for
+ * the default and on the welcome), then the default when it is another
+ * source, then the other verified keys in Settings order, then Vex Inference.
  */
-export function pickerSources(keys: OwnKeysState | null): PickerSources {
+export function pickerSources(keys: OwnKeysState | null, current: ModelSource | null = null): PickerSources {
   if (keys === null || keys.active === "none") return { runnable: [], unset: [] };
   const signedIn = keys.fallback.blocked !== "vex_signed_out";
   const defaultKey = keys.active === "own" ? (keys.keys.find((key) => key.id === keys.defaultId) ?? null) : null;
   const others = keys.keys.filter((key) => key !== defaultKey);
-  const runnable: RunnableSource[] = [
+  const listed: RunnableSource[] = [
     ...(keys.active === "vex" ? [VEX_DEFAULT] : defaultKey === null ? [] : [keySource(defaultKey, true)]),
     ...others.filter((key) => key.status === "verified").map((key) => keySource(key, false)),
     ...(keys.active === "own" && signedIn ? [VEX_CHOSEN] : []),
+  ];
+  const currentId = sourceId(current);
+  const runnable = [
+    ...listed.filter((entry) => entry.id === currentId),
+    ...listed.filter((entry) => entry.id !== currentId),
   ];
   const unset: UnsetSource[] = [
     ...(keys.active === "own" && !signedIn

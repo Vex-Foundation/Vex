@@ -20,11 +20,17 @@
  *   - when the chat's saved source cannot run now, a line saying so: the
  *     chat runs on the default until a pick replaces it;
  *   - the list, the only part that scrolls, ONE LIST of every source that can
- *     run now (`ComposerModelSources.tsx`): the default first under its head
- *     (its mark, "Your OpenRouter key" and DEFAULT, or Vex Inference and
- *     RECOMMENDED), its Default group then a group per maker; then each other
- *     verified key in Settings order, then Vex Inference with a sign-in, each
- *     under its head, its rows grouped by maker when it lists several. Each
+ *     run now (`ComposerModelSources.tsx`): the source the chat runs on first,
+ *     its row checked and in view, then the default when it is another
+ *     source (on the welcome, the default first), each under its head (its
+ *     mark, "Your OpenRouter key" and DEFAULT, or Vex Inference and
+ *     RECOMMENDED; an OpenRouter key adds "Every maker's models, billed by
+ *     OpenRouter"); the default's Default group then a group per maker; then
+ *     each other verified key in Settings order, then Vex Inference with a
+ *     sign-in, its rows grouped by maker when it lists several. A source of
+ *     more than eight rows shows a short list (its default and the picked
+ *     row, then the newest, eight in all) and "Show all N models from X",
+ *     which expands it in place; a search covers every row regardless. Each
  *     row the model id, its window, the two prices in mono, the model's
  *     default level and the check on the session's model, the chosen-row
  *     fill. Picking a row of any source sets the chat's source and model in
@@ -60,7 +66,11 @@
  *
  * ARIA as `SelectMenu`: the search is a combobox over the listbox, focus on
  * it, the active row by `aria-activedescendant`, arrows, Enter and Escape;
- * the arrows and Enter reach only the runnable rows. A greyed row is an
+ * the arrows and Enter reach the runnable rows and "Show all", an
+ * `aria-disabled` option (it never becomes the pick) whose press and Enter
+ * expand its source: a button could not be the search's active descendant,
+ * which must stand in the listbox it controls, and a listbox holds only
+ * options and groups. A greyed row is an
  * `aria-disabled` option in its provider's own listbox, with no hover and no
  * press. The levels are a radio group. No inline styles (CSP `style-src
  * 'self'`).
@@ -375,12 +385,34 @@ function rowsOf(query: ListQuery | undefined): Pick<SourceRows, "rows" | "status
   return data.ok ? { rows: data.data.models, status: "ready" } : { rows: [], status: "failed" };
 }
 
-/** A row the keyboard can reach: a runnable source's model. */
-interface Reachable {
-  readonly key: string;
-  readonly source: ModelSource | null;
-  readonly option: ModelOptionDto;
+/**
+ * A source with more rows than this shows a short list and "Show all": a
+ * catalogue of hundreds never buries the sources and NOT SET UP below it.
+ */
+const SHORT_LIST = 8;
+
+/**
+ * A long list's short form: the default row and the picked one, then the
+ * list's own order (an OpenRouter catalogue is newest first) up to
+ * `SHORT_LIST` rows; the maker groups are drawn from what is kept.
+ */
+function shortList(rows: readonly ModelOptionDto[], picked: (option: ModelOptionDto) => boolean): readonly ModelOptionDto[] {
+  if (rows.length <= SHORT_LIST) return rows;
+  const kept = new Set(rows.filter((row) => row.isDefault || picked(row)).slice(0, SHORT_LIST));
+  for (const row of rows) {
+    if (kept.size >= SHORT_LIST) break;
+    kept.add(row);
+  }
+  return rows.filter((row) => kept.has(row));
 }
+
+/**
+ * What the keyboard can reach: a runnable source's model, or a long
+ * source's "Show all", which expands that source in place.
+ */
+type Reachable =
+  | { readonly kind: "row"; readonly key: string; readonly source: ModelSource | null; readonly option: ModelOptionDto }
+  | { readonly kind: "more"; readonly key: string; readonly sectionId: string; readonly reveals: string | null };
 
 function rowKey(sectionId: string, modelId: string): string {
   return `${sectionId}|${modelId}`;
@@ -437,7 +469,7 @@ function ModelPanel({
   // What the chat runs on now: a saved source that cannot run reads as the default.
   const runsOn = staleSource !== null && staleSource !== undefined && sameModelSource(staleSource.source, source) ? null : source;
   const vex = runsOn?.kind === "vex" || (runsOn === null && (keys === null ? provider === "vexcloud" : keys.active === "vex"));
-  const { runnable, unset } = useMemo(() => pickerSources(keys), [keys]);
+  const { runnable, unset } = useMemo(() => pickerSources(keys, runsOn), [keys, runsOn]);
   // Without the key list, the chat's own list alone, under the head it names.
   const entries: readonly RunnableSource[] =
     runnable.length > 0
@@ -454,10 +486,18 @@ function ModelPanel({
   });
 
   const needle = query.trim();
+  // Sources expanded past their short list, for this open of the panel.
+  const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => new Set());
   const drawn = sources
     .map((section) => {
       const visible = section.rows.filter((option) => matches(option, needle));
-      return { ...section, groups: groupRows(visible, section.entry.source === null) };
+      // A search covers every row; only the untouched list is shortened.
+      const capped = needle.length === 0 && !expanded.has(section.entry.id) && visible.length > SHORT_LIST;
+      const shown = capped
+        ? shortList(visible, (option) => option.modelId === modelId && sameModelSource(section.entry.source, runsOn))
+        : visible;
+      const reveals = capped ? (visible.find((option) => !shown.includes(option))?.modelId ?? null) : null;
+      return { ...section, groups: groupRows(shown, section.entry.source === null), capped, total: visible.length, reveals };
     })
     .filter((section) => needle.length === 0 || section.groups.length > 0);
   const greyed = unset
@@ -465,22 +505,41 @@ function ModelPanel({
     .filter((section) => needle.length === 0 || section.rows.length > 0);
 
   // Keyboard travel: the runnable rows, in the order they draw.
-  const flat: readonly Reachable[] = drawn.flatMap((section) =>
-    section.groups.flatMap((group) =>
-      group.rows.map((option) => ({ key: rowKey(section.entry.id, option.modelId), source: section.entry.source, option })),
+  const flat: readonly Reachable[] = drawn.flatMap((section): Reachable[] => [
+    ...section.groups.flatMap((group) =>
+      group.rows.map(
+        (option): Reachable => ({
+          kind: "row",
+          key: rowKey(section.entry.id, option.modelId),
+          source: section.entry.source,
+          option,
+        }),
+      ),
     ),
-  );
+    ...(section.capped
+      ? [{ kind: "more" as const, key: rowKey(section.entry.id, "|more"), sectionId: section.entry.id, reveals: section.reveals }]
+      : []),
+  ]);
   const [activeKey, setActiveKey] = useState<string | null>(() => rowKey(sourceId(runsOn), modelId));
   const found = activeKey === null ? -1 : flat.findIndex((row) => row.key === activeKey);
   const activeIndex = found < 0 ? 0 : found;
   const optionId = (index: number): string => `${listboxId}-option-${index}`;
 
+  const scrollRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
     searchRef.current?.focus();
   }, []);
-  // The active row stays in view while the arrows move it.
+  // The active row stays in view while the arrows move it, and the chat's
+  // own row is in view when the panel opens. Only the panel's list scrolls,
+  // never the chat behind it.
   useEffect(() => {
-    document.getElementById(optionId(activeIndex))?.scrollIntoView?.({ block: "nearest" });
+    const box = scrollRef.current;
+    const row = document.getElementById(optionId(activeIndex));
+    if (box === null || row === null) return;
+    const edge = box.getBoundingClientRect();
+    const rect = row.getBoundingClientRect();
+    if (rect.top < edge.top) box.scrollTop -= edge.top - rect.top;
+    else if (rect.bottom > edge.bottom) box.scrollTop += rect.bottom - edge.bottom;
     // eslint-disable-next-line react-hooks/exhaustive-deps -- follows the active row only
   }, [activeIndex]);
 
@@ -497,6 +556,12 @@ function ModelPanel({
 
   const choose = (row: Reachable | undefined): void => {
     if (row === undefined) return;
+    if (row.kind === "more") {
+      // Expands the source in place; the first row it hid becomes active.
+      setExpanded((was) => new Set([...was, row.sectionId]));
+      setActiveKey(row.reveals === null ? null : rowKey(row.sectionId, row.reveals));
+      return;
+    }
     setActiveKey(row.key);
     onPick(row.option, row.source);
   };
@@ -609,7 +674,7 @@ function ModelPanel({
         </p>
       ) : null}
 
-      <div className="vex-mpk__scroll vex-scroll-elevated">
+      <div ref={scrollRef} className="vex-mpk__scroll vex-scroll-elevated">
         <ul id={listboxId} role="listbox" aria-label="Models" className="vex-mpk__list">
           {needle.length > 0 && flat.length === 0 ? (
             <li role="presentation" className="vex-mpk__none">
@@ -631,6 +696,11 @@ function ModelPanel({
                     <Tag quiet>Default</Tag>
                   ) : null}
                 </div>
+                {entry.key?.provider === "openrouter" ? (
+                  <div role="presentation" className="vex-mpk__sub vex-mpk__srcsub">
+                    Every maker's models, billed by OpenRouter
+                  </div>
+                ) : null}
                 <ul role="group" aria-label={entry.name} className="vex-mpk__list">
                   {section.status === "loading" && section.rows.length === 0 ? (
                     <li role="presentation" data-vex-model-section-loading className="vex-mpk__none vex-mpk__none--row">
@@ -676,6 +746,37 @@ function ModelPanel({
                       }),
                     ];
                   })}
+                  {section.capped
+                    ? (() => {
+                        flatIndex += 1;
+                        const index = flatIndex;
+                        const reach = flat[index];
+                        const from = entry.key === null ? "Vex Inference" : keyName(entry.key);
+                        // An option, not a button: the search keeps focus and
+                        // walks the list by aria-activedescendant, which may
+                        // only name a node of the listbox it controls, and a
+                        // listbox holds options and groups alone. Disabled
+                        // because it never becomes the pick; its press and
+                        // Enter expand the source instead.
+                        return (
+                          <li
+                            key={`${entry.id}:more`}
+                            id={optionId(index)}
+                            role="option"
+                            aria-selected={false}
+                            aria-disabled="true"
+                            data-vex-model-more={entry.id}
+                            data-active={index === activeIndex ? "" : undefined}
+                            onMouseEnter={() => setActiveKey(reach?.key ?? null)}
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => choose(reach)}
+                            className="vex-mpk__more"
+                          >
+                            Show all {section.total} models from {from}
+                          </li>
+                        );
+                      })()
+                    : null}
                 </ul>
               </li>
             );

@@ -626,3 +626,154 @@ describe("ComposerModelMenu: one list, runnable first, unset providers greyed", 
     expect(checked.map((n) => n.getAttribute("data-vex-model-option-source"))).toEqual(["default"]);
   });
 });
+
+describe("ComposerModelMenu: the owner's setup, the chat's source first and a long list cut short", () => {
+  // An OpenRouter default (deepseek) with 160 rows, an Anthropic key, Vex Inference signed out.
+  const ROUTER: readonly ModelOptionDto[] = [
+    option("deepseek/deepseek-v4.1-flash", { isDefault: true }),
+    option("openai/gpt-6.3-astra"),
+    option("openai/gpt-6.2-astra-pro"),
+    option("google/gemini-4-argon"),
+    ...Array.from({ length: 156 }, (_, index) => option(`${["openai", "google", "qwen", "x-ai"][index % 4] ?? "openai"}/model-${String(156 - index)}`)),
+  ];
+  const CLAUDE: readonly ModelOptionDto[] = [
+    option("claude-opus-5-5", { providerId: "anthropic", brand: "anthropic", isDefault: true }),
+    option("claude-sonnet-5-5", { providerId: "anthropic", brand: "anthropic" }),
+    option("claude-haiku-5-5", { providerId: "anthropic", brand: "anthropic" }),
+  ];
+  const OWNER: OwnKeysState = {
+    keys: [
+      { ...(KEYS.keys[0] as OwnKeysState["keys"][number]), model: "deepseek/deepseek-v4.1-flash" },
+      {
+        id: "k4",
+        provider: "anthropic",
+        model: "claude-opus-5-5",
+        keyTail: "CLDE",
+        host: null,
+        status: "verified",
+        failureCode: null,
+        checkedAt: null,
+        isDefault: false,
+      },
+    ],
+    defaultId: "k1",
+    active: "own",
+    fallback: { on: false, model: null, blocked: "vex_signed_out" },
+  };
+  const SETUP = {
+    providers: ["openrouter", "anthropic", "gemini", "openai", "deepseek", "groq", "mistral", "xai"].map((provider) => ({
+      provider,
+      models: provider === "openrouter" ? [] : [option(`${provider}-top`, { providerId: "openai-compatible", brand: provider })],
+    })),
+  };
+
+  function owner(over: Partial<Props> = {}) {
+    ownKeys.state = OWNER;
+    setup.state = SETUP;
+    lists.set("default", { ok: true, data: { source: "catalog", models: ROUTER, fetchedAt: null } });
+    lists.set("key:k4", { ok: true, data: { source: "catalog", models: CLAUDE, fetchedAt: null } });
+    const view = mount({
+      modelId: "claude-opus-5-5",
+      options: CLAUDE,
+      source: { kind: "key", keyId: "k4" },
+      reasoning: null,
+      ...over,
+    });
+    fireEvent.click(key(view.container));
+    return view;
+  }
+  function sectionIds(container: HTMLElement): (string | null)[] {
+    return [...container.querySelectorAll("[data-vex-model-section]")].map((n) => n.getAttribute("data-vex-model-section"));
+  }
+  function rowsOf(container: HTMLElement, section: string): (string | null)[] {
+    return [...container.querySelectorAll(`[data-vex-model-section="${section}"] [data-vex-model-option]`)].map((n) =>
+      n.getAttribute("data-vex-model-option"),
+    );
+  }
+
+  it("the source the chat runs on comes first, its row checked and active; then the default", () => {
+    const { container } = owner();
+    expect(sectionIds(container)).toEqual(["key:k4", "default"]);
+    const first = container.querySelector("[data-vex-model-section]");
+    expect(first?.querySelector(".vex-mpk__srchead")?.textContent).toBe("Your Anthropic key••••CLDE");
+    const checked = [...container.querySelectorAll('[role="option"][aria-selected="true"]')];
+    expect(checked.map((n) => `${n.getAttribute("data-vex-model-option-source") ?? ""} ${n.getAttribute("data-vex-model-option") ?? ""}`)).toEqual([
+      "key:k4 claude-opus-5-5",
+    ]);
+    const search = screen.getByRole("combobox", { name: "Search models" });
+    expect(document.getElementById(search.getAttribute("aria-activedescendant") ?? "")).toBe(checked[0]);
+  });
+
+  it("on the welcome the default comes first", () => {
+    const { container } = owner({ modelId: "deepseek/deepseek-v4.1-flash", options: ROUTER, source: null });
+    expect(sectionIds(container)).toEqual(["default", "key:k4"]);
+  });
+
+  it("OpenRouter's 160 rows are cut to eight, the default first, then Show all; its rows say who bills them", () => {
+    const { container } = owner();
+    const rows = rowsOf(container, "default");
+    expect(rows).toHaveLength(8);
+    expect(rows[0]).toBe("deepseek/deepseek-v4.1-flash");
+    expect(rows).toContain("openai/gpt-6.3-astra");
+    const more = container.querySelector('[data-vex-model-more="default"]');
+    expect(more?.textContent).toBe("Show all 160 models from OpenRouter");
+    expect(more?.getAttribute("role")).toBe("option");
+    expect(more?.getAttribute("aria-disabled")).toBe("true");
+    expect(container.querySelector('[data-vex-model-section="default"] .vex-mpk__srcsub')?.textContent).toBe(
+      "Every maker's models, billed by OpenRouter",
+    );
+    // OpenAI's and Google's rows on the OpenRouter key run: they are options, not greyed.
+    const openai = container.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]');
+    expect(openai?.getAttribute("aria-disabled")).toBeNull();
+  });
+
+  it("Show all expands the source in place, by press or by Enter, and never picks", () => {
+    const { container, onPick } = owner();
+    fireEvent.click(container.querySelector('[data-vex-model-more="default"]') as HTMLElement);
+    expect(rowsOf(container, "default")).toHaveLength(160);
+    expect(container.querySelector('[data-vex-model-more="default"]')).toBeNull();
+    expect(onPick).not.toHaveBeenCalled();
+    cleanup();
+
+    const again = owner();
+    const search = screen.getByRole("combobox", { name: "Search models" });
+    // Active on the checked Claude row: three Claude rows, then eight OpenRouter rows, then Show all.
+    for (let i = 0; i < 11; i += 1) fireEvent.keyDown(search, { key: "ArrowDown" });
+    expect(document.getElementById(search.getAttribute("aria-activedescendant") ?? "")?.getAttribute("data-vex-model-more")).toBe(
+      "default",
+    );
+    fireEvent.keyDown(search, { key: "Enter" });
+    expect(rowsOf(again.container, "default")).toHaveLength(160);
+    expect(again.onPick).not.toHaveBeenCalled();
+    // The first row it revealed is the active one.
+    const active = document.getElementById(search.getAttribute("aria-activedescendant") ?? "");
+    expect(active?.getAttribute("data-vex-model-option-source")).toBe("default");
+    expect(rowsOf(again.container, "default").indexOf(active?.getAttribute("data-vex-model-option") ?? "")).toBeGreaterThan(0);
+  });
+
+  it("a search covers every row, those past the cut included", () => {
+    const { container, onPick } = owner();
+    expect(container.querySelector('[data-vex-model-option="qwen/model-2"]')).toBeNull();
+    const search = screen.getByRole("combobox", { name: "Search models" });
+    fireEvent.change(search, { target: { value: "qwen/model-2" } });
+    expect(rowsOf(container, "default")).toContain("qwen/model-2");
+    expect(container.querySelector("[data-vex-model-more]")).toBeNull();
+    fireEvent.click(container.querySelector('[data-vex-model-option="qwen/model-2"]') as HTMLElement);
+    expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "qwen/model-2" }), null);
+  });
+
+  it("NOT SET UP follows: Vex Inference to sign in, then every provider with no key", () => {
+    const { container } = owner();
+    expect([...container.querySelectorAll("[data-vex-model-unset-source]")].map((n) => n.getAttribute("data-vex-model-unset-source"))).toEqual([
+      "unset:vex",
+      "unset:gemini",
+      "unset:openai",
+      "unset:deepseek",
+      "unset:groq",
+      "unset:mistral",
+      "unset:xai",
+    ]);
+    expect(within(container.querySelector('[data-vex-model-unset-source="unset:vex"]') as HTMLElement).getByRole("button", { name: "Sign in: Vex Inference" })).toBeTruthy();
+    expect(within(container.querySelector('[data-vex-model-unset-source="unset:gemini"]') as HTMLElement).getByRole("button", { name: "Add key: Google Gemini" })).toBeTruthy();
+  });
+});

@@ -304,6 +304,23 @@
   font-size: 13px;
 }
 
+.vex-mpk__srcsub {
+  padding-top: 0;
+}
+/* A long source's quiet "Show all N models from ...": it expands in place. */
+.vex-mpk__more {
+  min-height: 36px;
+  padding: 9px 24px;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+.vex-mpk__more[data-active] {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+
 /* ---- NOT SET UP: greyed, never pickable, no hover ---- */
 .vex-mpk__unset {
   margin-top: 8px;
