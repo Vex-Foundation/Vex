@@ -56,6 +56,7 @@ import {
   vexCloudWithdrawalStatusResultSchema,
 } from "@shared/schemas/vex-cloud-funding.js";
 import { log } from "../logger/index.js";
+import { recordWithdrawalNoticesRead } from "../notifications/needs-you-withdrawals.js";
 import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { claimCashbackToBalance } from "../vex-cloud/funding/cashback.js";
 import {
@@ -231,7 +232,12 @@ export function registerVexCloudFundingHandlers(deps: VexCloudDeps): ReadonlyArr
       channel: CH.vexCloud.withdrawalNotices,
       inputSchema: vexCloudWithdrawalNoticesInputSchema,
       outputSchema: vexCloudWithdrawalNoticesResultSchema,
-      run: (_input, ctx) => readWithdrawalNotices(notices, ctx.signal),
+      run: async (_input, ctx) => {
+        const outcome = await readWithdrawalNotices(notices, ctx.signal);
+        // The Needs you notifier counts what this read found; it reads nothing itself.
+        recordWithdrawalNoticesRead(outcome);
+        return outcome;
+      },
       onThrow: "Vex could not check for withdrawals you did not start. Try again in a moment.",
     }),
     mount({

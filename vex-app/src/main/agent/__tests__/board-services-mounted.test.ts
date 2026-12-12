@@ -96,6 +96,7 @@ vi.mock("../activity-progress-bridge.js", () => ({
 vi.mock("../studio-settlement-bridge.js", () => ({
   setupStudioSettlementBridge: noopTeardown,
 }));
+vi.mock("../needs-you-bridge.js", () => ({ setupNeedsYouBridge: noopTeardown }));
 vi.mock("../../support/agent-bug-report-sink.js", () => ({
   createAgentBugReportSink: () => ({ report: vi.fn() }),
 }));
