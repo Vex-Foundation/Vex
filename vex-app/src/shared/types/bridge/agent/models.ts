@@ -2,7 +2,6 @@ import type { Result } from "../../../ipc/result.js";
 import type {
   ModelsListAvailableInput,
   ModelsListAvailableResult,
-  ModelsSetupListResult,
 } from "../../../schemas/models.js";
 import type {
   OwnKeyIdInput,
@@ -25,8 +24,6 @@ export interface ModelsBridge {
   readonly listAvailable: (
     input: ModelsListAvailableInput
   ) => Promise<Result<ModelsListAvailableResult>>;
-  /** The picker's NOT SET UP rows, from the bundled snapshot (no network). */
-  readonly listSetup: () => Promise<Result<ModelsSetupListResult>>;
   readonly ownKeysList: () => Promise<Result<OwnKeysState>>;
   readonly ownKeysAdd: (input: OwnKeysAddInput) => Promise<Result<OwnKeysState>>;
   readonly ownKeysCheck: (input: OwnKeyIdInput) => Promise<Result<OwnKeysState>>;

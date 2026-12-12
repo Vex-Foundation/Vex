@@ -28,10 +28,6 @@
  * Settings > Models uses for Fallback). A key that is gone or not verified,
  * or Vex Inference without a sign-in, is refused by name: the picker shows
  * it but cannot choose it. Reading a list never changes anything.
- *
- * THE PICKER'S NOT SET UP ROWS (`listSetup`): each hosted provider's short
- * list from the bundled models.dev snapshot (`models/setup-models.ts`), for
- * the greyed rows under the runnable ones. No network and no key.
  */
 
 import { CH } from "@shared/ipc/channels.js";
@@ -39,15 +35,12 @@ import { err, ok, type Result } from "@shared/ipc/result.js";
 import {
   modelsListAvailableInputSchema,
   modelsListAvailableResultSchema,
-  modelsSetupListInputSchema,
-  modelsSetupListResultSchema,
   type ModelOptionDto,
   type ModelSource,
   type ModelsListAvailableResult,
 } from "@shared/schemas/models.js";
 import { backendOfOwnKey, ownModelKeysFromEnv, type OwnModelKey } from "@vex-agent/inference/own-keys.js";
 import { chatSourceState, endpointOfKey } from "../models/chat-source.js";
-import { setupModels } from "../models/setup-models.js";
 import type { ProviderModelOption } from "@shared/schemas/provider.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
@@ -419,14 +412,6 @@ export function registerModelsHandlers(): ReadonlyArray<() => void> {
         );
         return outcome;
       },
-    }),
-    // The picker's NOT SET UP rows: the bundled snapshot, no network, no key.
-    registerHandler({
-      channel: CH.models.listSetup,
-      domain: "models",
-      inputSchema: modelsSetupListInputSchema,
-      outputSchema: modelsSetupListResultSchema,
-      handle: async () => ok(setupModels()),
     }),
   ];
 }
