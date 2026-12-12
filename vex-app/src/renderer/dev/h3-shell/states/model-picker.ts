@@ -14,9 +14,9 @@
  *   - `picker-own-provider`: the panel on a default own key from an
  *     OpenAI-compatible provider (Groq), its endpoint's models listed and
  *     pickable, the key named "on Groq";
- *   - `picker-unset`: the same list scrolled to NOT SET UP: the Groq key
- *     whose check failed (Check in Settings), then every hosted provider with
- *     no key, greyed with Add key and a short list from the bundled snapshot;
+ *   - `picker-unset`: the same list scrolled to NOT SET UP, one muted line
+ *     each: the Groq key whose check failed (Check), then every hosted
+ *     provider with no key (Connect);
  *   - `picker-chosen-key`: a chat on the OpenAI key, not the default: the
  *     head names it, its own models listed, the default key standing in
  *     first when it fails;
@@ -31,13 +31,15 @@
  *     one step, and Anthropic gone from NOT SET UP;
  *   - `picker-welcome`: the welcome with the panel open: it picks like a
  *     chat, the pick riding the new chat's first turn;
- *   - `picker-signed-out`: Vex Inference without a sign-in, greyed first in
- *     NOT SET UP with Sign in;
+ *   - `picker-signed-out`: Vex Inference without a sign-in, first in NOT SET
+ *     UP with Connect;
  *   - `picker-owner`: the owner's own setup (2026-12-12): an OpenRouter
  *     default key with a catalogue of 160 rows, an Anthropic key, the chat on
  *     the Anthropic key's claude-opus-5-5, Vex Inference signed out. The
  *     chat's source first with its row checked, then the OpenRouter default
- *     cut to eight rows and "Show all", then NOT SET UP.
+ *     cut to eight rows and "Show all", then NOT SET UP's lines;
+ *   - `picker-owner-scrolled`: the same, its list scrolled so OpenRouter's
+ *     head stands over its last rows and Show all, then NOT SET UP.
  *
  * Every row shows its model's default level in REASONING, as Cloud's does;
  * a model without levels (Claude Haiku, Grok here) shows none.
@@ -45,7 +47,7 @@
  * Fake data only: key tails, never a key.
  */
 
-import type { ModelOptionDto, ModelsListAvailableResult, ModelsSetupListResult } from "@shared/schemas/models.js";
+import type { ModelOptionDto, ModelsListAvailableResult } from "@shared/schemas/models.js";
 import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
 import type { ReasoningCapability, ReasoningEffort } from "@shared/schemas/reasoning.js";
 import { mergeAnswers, ok, type BridgeAnswers } from "../bridge.js";
@@ -289,54 +291,6 @@ const KEYS_WITH_CLAUDE: OwnKeysState = {
   keys: [...OWN_KEYS.keys.slice(0, 2), { ...CLAUDE_KEY, isDefault: false }, ...OWN_KEYS.keys.slice(2)],
 };
 
-/** NOT SET UP's rows, as main reads them from the bundled models.dev snapshot (five a provider at most). */
-const SETUP: ModelsSetupListResult = {
-  providers: [
-    { provider: "openrouter", models: [] },
-    {
-      provider: "anthropic",
-      models: [
-        row("anthropic", "claude-opus-5-5", "4", "20", { brand: "anthropic", contextLength: 1_000_000 }),
-        row("anthropic", "claude-sonnet-5-5", "2", "10", { brand: "anthropic", contextLength: 1_000_000 }),
-        row("anthropic", "claude-haiku-5-5", "0.1", "0.5", { brand: "anthropic", contextLength: 1_000_000 }),
-      ],
-    },
-    {
-      provider: "gemini",
-      models: [
-        row("gemini", "gemini-4-argon", "2.5", "15", { brand: "gemini", contextLength: 1_048_576 }),
-        row("gemini", "gemini-3.8-flash", "0.3", "2.5", { brand: "gemini", contextLength: 1_048_576 }),
-      ],
-    },
-    {
-      provider: "openai",
-      models: [row("openai-compatible", "gpt-6.2-astra", "5", "40", { brand: "openai", contextLength: 400_000 })],
-    },
-    {
-      provider: "deepseek",
-      models: [
-        row("openai-compatible", "deepseek-v4-pro", "0.55", "2.2", { brand: "deepseek", contextLength: 128_000 }),
-        row("openai-compatible", "deepseek-v4-flash", "0.3", "1.2", { brand: "deepseek", contextLength: 128_000 }),
-      ],
-    },
-    {
-      provider: "groq",
-      models: [row("openai-compatible", "llama-3.3-70b-versatile", "0.59", "0.79", { brand: "groq", contextLength: 131_072 })],
-    },
-    {
-      provider: "mistral",
-      models: [row("openai-compatible", "mistral-large-4", "2", "6", { brand: "mistral", contextLength: 256_000 })],
-    },
-    {
-      provider: "xai",
-      models: [
-        row("openai-compatible", "grok-4.7", "3", "15", { brand: "xai", contextLength: 256_000 }),
-        row("openai-compatible", "grok-4.6", "3", "15", { brand: "xai", contextLength: 256_000 }),
-      ],
-    },
-  ],
-};
-
 interface PickerSetup {
   readonly providerId: "vexcloud" | "openrouter" | "openai-compatible" | "anthropic";
   /** A direct Claude key saved beside the OpenRouter default (its own group in the list). */
@@ -378,7 +332,6 @@ function pickerAnswers({ providerId, modelId, chosen, claudeKey = false, signedO
                   ? catalogue("vexcloud", modelId, true)
                   : models,
           ),
-        listSetup: () => ok(SETUP),
         ownKeysList: () =>
           ok(
             own
@@ -521,7 +474,7 @@ function scrollListTo(target: Element | null): void {
 /** Opens the panel, then scrolls its list to NOT SET UP. */
 async function openUnset(): Promise<void> {
   await openPicker()();
-  scrollListTo((await waitFor("[data-vex-model-unset] [data-vex-model-option-off]")).closest("[data-vex-model-unset]"));
+  scrollListTo(await waitFor("[data-vex-model-unset]"));
   await settle();
 }
 
@@ -630,10 +583,15 @@ function ownerCatalogue(): ModelsListAvailableResult {
   return { source: "catalog", models: [...head, ...tail], fetchedAt: isoAt(-5 * MINUTE) };
 }
 
-/** The owner's Anthropic key: its own model, claude-opus-5-5, leads its list. */
+/** The owner's Anthropic key: seven models, its own model claude-opus-5-5 the key's default. */
 const OWNER_CLAUDE: ModelsListAvailableResult = {
   ...ANTHROPIC_CATALOGUE,
-  models: ANTHROPIC_CATALOGUE.models.map((model) => ({ ...model, isDefault: model.modelId === "claude-opus-5-5" })),
+  models: [
+    ...ANTHROPIC_CATALOGUE.models.map((model) => ({ ...model, isDefault: model.modelId === "claude-opus-5-5" })),
+    row("anthropic", "claude-fable-5-2", "1", "5", { brand: "anthropic", displayName: "Claude Fable 5.2", contextLength: 1_000_000 }),
+    row("anthropic", "claude-fable-5-1", "1", "5", { brand: "anthropic", displayName: "Claude Fable 5.1", contextLength: 1_000_000 }),
+    row("anthropic", "claude-opus-5", "5", "25", { brand: "anthropic", displayName: "Claude Opus 5", contextLength: 200_000 }),
+  ],
 };
 
 const OWNER_KEYS: OwnKeysState = {
@@ -656,7 +614,6 @@ function ownerAnswers(): BridgeAnswers {
       models: {
         listAvailable: (input) =>
           ok(input?.source?.kind === "key" && input.source.keyId === CLAUDE_KEY.id ? OWNER_CLAUDE : catalogue),
-        listSetup: () => ok(SETUP),
         ownKeysList: () => ok(OWNER_KEYS),
       },
       onboarding: {
@@ -695,4 +652,25 @@ export const pickerOwner: HarnessState = {
   ui: UI,
   ready: READY,
   afterMount: openPicker(),
+};
+
+/** Opens the panel, then scrolls its list to the OpenRouter default's Show all. */
+async function openOwnerScrolled(): Promise<void> {
+  await openPicker()();
+  const more = await waitFor('[data-vex-model-more="default"]');
+  const list = document.querySelector('[data-vex-area="composer-model-menu"] .vex-mpk__scroll');
+  if (list !== null) {
+    // Show all stands a little under the list's top, under the sticky head.
+    list.scrollTop += more.getBoundingClientRect().top - list.getBoundingClientRect().top - 160;
+  }
+  await settle();
+}
+
+export const pickerOwnerScrolled: HarnessState = {
+  id: "picker-owner-scrolled",
+  title: "Model picker: the owner's setup scrolled, OpenRouter's head over its Show all, then NOT SET UP",
+  answers: ownerAnswers,
+  ui: UI,
+  ready: READY,
+  afterMount: openOwnerScrolled,
 };
