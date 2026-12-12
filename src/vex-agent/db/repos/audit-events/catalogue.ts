@@ -16,6 +16,8 @@ export const AUDIT_ENTITY_TYPES = [
   "model_key",
   "profile",
   "time_zone",
+  /** The master password that seals the vault and every wallet keystore (never its value). */
+  "vault_password",
   // Permissions and trading settings
   /** A Studio project's Restricted or Full access (a chat's is fixed at creation). */
   "ai_permission",
@@ -129,7 +131,7 @@ export type AuditDetails = Readonly<Partial<Record<AuditDetailKey, string>>>;
 
 /** The Show filter's groups, each a set of entity types. */
 export const AUDIT_GROUPS = {
-  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone"],
+  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password"],
   controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage"],
   missions: ["mission"],
   approvals: ["approval"],

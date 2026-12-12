@@ -121,6 +121,10 @@ export const EXECUTION_GATED_CHANNELS: ReadonlySet<string> = new Set<string>([
   CH.lighterTrading.prepareDeskAction,
   CH.lighterTrading.settleAgentSetup,
   CH.settings.confirmLighterLeverage,
+  // The master-password change re-seals every wallet keystore. Before the
+  // runtime is up it cannot prove that no recovered mission or turn is about
+  // to sign, so it waits for the gate like the signers it excludes.
+  CH.secrets.changePassword,
 ]);
 
 /**

@@ -50,6 +50,7 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   model_key: "Model key",
   profile: "Profile name",
   time_zone: "Time zone",
+  vault_password: "Password",
   ai_permission: "AI permission",
   risk_appetite: "Risk appetite",
   lighter_trading: "Lighter trading",

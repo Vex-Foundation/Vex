@@ -14,6 +14,9 @@ import {
   resetToFreshVaultInputSchema,
   resetToFreshVaultResultSchema,
   type ResetToFreshVaultResult,
+  secretsChangePasswordInputSchema,
+  secretsChangePasswordResultSchema,
+  type SecretsChangePasswordResult,
 } from "@shared/schemas/secrets.js";
 import {
   getSecretSessionStatus,
@@ -29,6 +32,7 @@ import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
 import { writeVaultResetJournal } from "../secrets/vault-reset-journal.js";
 import { guardUserLock } from "../secrets/signing-lock.js";
+import { changeMasterPassword } from "../secrets/password-change.js";
 
 let resetRequestFlight: Promise<Result<ResetToFreshVaultResult>> | null = null;
 
@@ -206,6 +210,15 @@ export function registerSecretsHandlers(): Array<() => void> {
         }
         return resetRequestFlight;
       },
+    }),
+    registerHandler({
+      channel: CH.secrets.changePassword,
+      domain: "wallet",
+      inputSchema: secretsChangePasswordInputSchema,
+      outputSchema: secretsChangePasswordResultSchema,
+      // Settings > Vault. Order, gates and recovery: `secrets/password-change.ts`.
+      handle: (input, ctx): Promise<Result<SecretsChangePasswordResult>> =>
+        changeMasterPassword(input, ctx.requestId),
     }),
   ];
 }
