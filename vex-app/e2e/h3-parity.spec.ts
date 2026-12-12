@@ -149,11 +149,13 @@ const STATES = [
   "picker-levels",
   "picker-keys",
   "picker-own-provider",
-  "picker-source-switch",
+  "picker-unset",
+  "picker-signed-out",
+  "picker-welcome",
   "picker-chosen-key",
   "picker-stale-key",
   "picker-anthropic",
-  "picker-source-anthropic",
+  "picker-claude-key",
 ] as const;
 
 /**

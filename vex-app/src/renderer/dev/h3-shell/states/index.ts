@@ -39,8 +39,10 @@ import {
   pickerLevels,
   pickerOpen,
   pickerOwnProvider,
-  pickerSourceAnthropic,
-  pickerSourceSwitch,
+  pickerClaudeKey,
+  pickerSignedOut,
+  pickerUnset,
+  pickerWelcome,
   pickerStaleKey,
 } from "./model-picker.js";
 import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
@@ -114,18 +116,21 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsFallback,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
-  // key on an OpenAI-compatible provider; then what a chat runs on: the
-  // source switch open, a chat on another key, a chat whose key went stale.
+  // key on an OpenAI-compatible provider; then the one list's NOT SET UP
+  // (greyed), Vex signed out, the welcome picking, a chat on another key, a
+  // chat whose key went stale, and a direct Anthropic key's own group.
   pickerClosed,
   pickerOpen,
   pickerLevels,
   pickerKeys,
   pickerOwnProvider,
-  pickerSourceSwitch,
+  pickerUnset,
+  pickerSignedOut,
+  pickerWelcome,
   pickerChosenKey,
   pickerStaleKey,
   pickerAnthropic,
-  pickerSourceAnthropic,
+  pickerClaudeKey,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,
