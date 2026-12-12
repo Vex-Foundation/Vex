@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { HTTPClient } from "@vex-lib/openrouter-client.js";
 import {
   buildReasoningCapabilityMap,
+  textChatOf,
   createReasoningCapabilityHook,
 } from "../provider-model-reasoning-hook.js";
 
@@ -113,6 +114,25 @@ describe("buildReasoningCapabilityMap", () => {
     expect(buildReasoningCapabilityMap({ notData: [] })).toBeNull();
     expect(buildReasoningCapabilityMap(null)).toBeNull();
     expect(buildReasoningCapabilityMap("garbage")).toBeNull();
+  });
+
+  it("records whether a row reads text and writes text alone, from its architecture", () => {
+    const map = buildReasoningCapabilityMap({
+      data: [
+        { id: "openai/gpt-6.3", architecture: { input_modalities: ["text", "image"], output_modalities: ["text"] } },
+        { id: "google/gemini-nano-banana-3", architecture: { input_modalities: ["text", "image"], output_modalities: ["image", "text"] } },
+        { id: "openai/gpt-audio-2", architecture: { input_modalities: ["audio"], output_modalities: ["text"] } },
+        { id: "vendor/odd", architecture: { modality: "text->text" } },
+        { id: "vendor/bare" },
+      ],
+    });
+    expect(map?.get("openai/gpt-6.3")?.textChat).toBe(true);
+    expect(map?.get("google/gemini-nano-banana-3")?.textChat).toBe(false);
+    expect(map?.get("openai/gpt-audio-2")?.textChat).toBe(false);
+    // No readable lists: the catalogue does not say.
+    expect(map?.get("vendor/odd")?.textChat).toBeUndefined();
+    expect(map?.get("vendor/bare")?.textChat).toBeUndefined();
+    expect(textChatOf(undefined)).toBeUndefined();
   });
 });
 

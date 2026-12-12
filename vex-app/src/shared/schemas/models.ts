@@ -103,6 +103,13 @@ export const modelOptionDtoSchema = z
     reasoning: reasoningCapabilitySchema.nullable(),
     /** The configured default (`AGENT_MODEL`): new sessions and background work run on it. */
     isDefault: z.boolean(),
+    /**
+     * Whether the model reads text and writes text alone, from an OpenRouter
+     * or Vex Inference catalogue row's `architecture`. False for one that
+     * also writes images or audio; absent when the catalogue does not say.
+     * The picker's short list of a long catalogue leaves a false one out.
+     */
+    textChat: z.boolean().optional(),
   })
   .strict();
 export type ModelOptionDto = z.infer<typeof modelOptionDtoSchema>;

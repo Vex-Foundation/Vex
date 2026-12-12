@@ -324,6 +324,41 @@ describe("models handler: the active backend's catalogue (F06)", () => {
     );
   });
 
+  it("carries whether each row reads and writes text alone, as the catalogue says", async () => {
+    process.env.AGENT_PROVIDER = "openrouter";
+    process.env.AGENT_MODEL = "deepseek/deepseek-v4.1-flash";
+    mocks.loadProviderModelCatalog.mockResolvedValue({
+      models: [
+        catalogRow("deepseek/deepseek-v4.1-flash", "0.2", 128_000),
+        catalogRow("google/gemini-nano-banana-3", "0.3", 32_000),
+        catalogRow("vendor/unsaid", "1", 8_000),
+      ],
+    });
+    const textChat: Record<string, boolean> = {
+      "deepseek/deepseek-v4.1-flash": true,
+      "google/gemini-nano-banana-3": false,
+    };
+    mocks.getModelReasoningCapability.mockImplementation((modelId: string) =>
+      Promise.resolve(
+        modelId in textChat
+          ? { reasoning: null, supportsReasoningParameter: false, textChat: textChat[modelId] }
+          : null,
+      ),
+    );
+
+    const result = await call(CH.models.listAvailable, {});
+    expect(result.ok).toBe(true);
+    const data = result.data as { models: Array<{ modelId: string; textChat?: boolean }> };
+    expect(data.models.map((m) => [m.modelId, m.textChat])).toEqual([
+      ["deepseek/deepseek-v4.1-flash", true],
+      ["google/gemini-nano-banana-3", false],
+      ["vendor/unsaid", undefined],
+    ]);
+    // Unsaid stays unsaid: no key at all, not `undefined` sent as a value.
+    expect(data.models[2] !== undefined && "textChat" in data.models[2]).toBe(false);
+    mocks.getModelReasoningCapability.mockResolvedValue(null);
+  });
+
   it("reads the Vex Inference allowlist in Vex Cloud mode", async () => {
     process.env.AGENT_PROVIDER = "vexcloud";
     process.env.AGENT_MODEL = "anthropic/claude-haiku-5.5";
