@@ -5,8 +5,13 @@
  * and focus returns to the trigger. Owns the local form state and submits via
  * `useCreateSession()`. On success `uiStore.completeSessionCreate` selects
  * the new session automatically (so the panel opens straight onto it),
- * installs the mode-gated welcome reasoning-effort hand-off, and closes the
- * sheet, all in one store transition.
+ * installs the mode-gated welcome reasoning-effort and model hand-off, and
+ * closes the sheet, all in one store transition.
+ *
+ * THE WELCOME'S MODEL PICK rides an agent create (`model`): main checks it
+ * with the same check a chat's pick takes, BEFORE the session is written, and
+ * a refused pick is said here in main's own words with nothing created. A
+ * mission never carries it: missions keep their accepted model.
  *
  * Form invariants mirror the IPC schema discriminated union:
  *   - mode + permission are immutable session axes
@@ -156,6 +161,8 @@ export function SessionCreator({
   }, [open]);
 
   const trimmedName = name.trim();
+  // The welcome's model pick, snapshotted at Send; an agent create carries it.
+  const welcomeModel = createSessionInitialTurn?.model ?? null;
   const nameInvalid = trimmedName.length === 0;
   const submitDisabled = nameInvalid || createMutation.isPending;
 
@@ -174,6 +181,7 @@ export function SessionCreator({
             selectedEvmWalletId,
             selectedSolanaWalletId,
             ...(lighter && { workspace: "lighter" as const }),
+            ...(welcomeModel !== null && { model: welcomeModel }),
           };
       // The sidebar's New-session key mirrors this mutation: ink loop while
       // in flight, one-shot glint on success (the glint's animationend
@@ -202,7 +210,7 @@ export function SessionCreator({
           mode === "mission"
             ? null
             : (createSessionInitialTurn?.reasoningEffort ?? null);
-        completeSessionCreate(outcome.data.id, initialReasoningEffort);
+        completeSessionCreate(outcome.data.id, initialReasoningEffort, mode === "mission" ? null : welcomeModel);
       } catch (error: unknown) {
         setSigningState("idle");
         throw error;
@@ -221,6 +229,7 @@ export function SessionCreator({
       setSigningState,
       submitDisabled,
       trimmedName,
+      welcomeModel,
     ],
   );
 

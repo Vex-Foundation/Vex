@@ -180,6 +180,7 @@ export function useComposerSubmit(
     (s) => s.setSessionReasoningEffort,
   );
   const clearSessionModelPick = useUiStore((s) => s.clearSessionModelPick);
+  const setSessionModelPick = useUiStore((s) => s.setSessionModelPick);
   const askIntent = useBoardAskIntentStore((s) => s.intent);
   const consumeBoardAskIntent = useBoardAskIntentStore(
     (s) => s.consumeBoardAskIntent,
@@ -405,7 +406,11 @@ export function useComposerSubmit(
   // is visible, never lost). The snapshot rides as an EXPLICIT override —
   // never recomputed here — and, when non-null, seeds
   // `reasoningEffortBySession` so this session's later renders/switches
-  // reflect it exactly like an in-session pick would. `handedOffRef` +
+  // reflect it exactly like an in-session pick would. The welcome's model
+  // pick rides the same way: main already checked it when the chat was
+  // created (`sessions.create`), it becomes the new chat's pending pick so
+  // the key shows it at once, and the first turn carries it, checked again
+  // by `chat.submit` before the engine sees it. `handedOffRef` +
   // clear-before-submit make it consume-once (Strict Mode safe); the live
   // store clear avoids a stale-closure re-send.
   useEffect(() => {
@@ -414,6 +419,7 @@ export function useComposerSubmit(
     if (handedOffRef.current === key) return;
     handedOffRef.current = key;
     const { message, reasoningEffort } = createSessionInitialTurn;
+    const model = createSessionInitialTurn.model ?? null;
     clearCreateSessionInitialTurn();
     // The welcome draft seeded this turn - release it so returning to the
     // welcome stage later starts clean (cancelling the create keeps it).
@@ -421,12 +427,14 @@ export function useComposerSubmit(
     if (reasoningEffort !== null) {
       setSessionReasoningEffort(sessionId, reasoningEffort);
     }
-    void runChatSubmit(message, reasoningEffort);
+    if (model !== null) setSessionModelPick(sessionId, model);
+    void runChatSubmit(message, reasoningEffort, model);
   }, [
     sessionId,
     createSessionInitialTurn,
     clearCreateSessionInitialTurn,
     setSessionReasoningEffort,
+    setSessionModelPick,
     runChatSubmit,
   ]);
 
@@ -516,11 +524,12 @@ export function useComposerSubmit(
       // now (E3/D5) — unresolved capability at this instant → null → a
       // definite omission; resolved+untouched → the computed default. The
       // create-handoff rides this exact value verbatim, never a later
-      // recomputation. Draft is kept so cancelling the modal preserves what
-      // the user typed (and the welcome-stage pick above survives too — it
-      // is this SAME composer instance's local state).
+      // recomputation. The welcome's model pick is snapshotted with it. Draft
+      // is kept so cancelling the modal preserves what the user typed (and
+      // the welcome-stage picks survive too: the level is this SAME composer
+      // instance's local state, the model the store's welcome pick).
       if (sessionId === null) {
-        openCreateSession(message, effectiveReasoningEffort);
+        openCreateSession(message, effectiveReasoningEffort, carriedModelPick);
         return;
       }
       // The GATED case keeps the draft: a message refused by the mission gate
@@ -544,6 +553,7 @@ export function useComposerSubmit(
       draft,
       deskScopeTag,
       effectiveReasoningEffort,
+      carriedModelPick,
       freeTextGate,
       openCreateSession,
       runStatus,

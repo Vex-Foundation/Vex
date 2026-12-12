@@ -363,10 +363,9 @@ export function SessionComposer({
     ) : null;
   // The picker's panel rises from the composer's top edge, across its width.
   const [pickerSlot, setPickerSlot] = useState<HTMLDivElement | null>(null);
-  // An agent session picks its model; the welcome lists them and sets the
-  // level (a new chat starts on the default); a mission session's key opens
-  // Settings.
-  const pickerOpens = composerModel.canPick || (sessionId === null && composerModel.options.length > 0);
+  // An agent session and the welcome pick their model (the welcome's pick
+  // rides the new chat's first turn); a mission session's key opens Settings.
+  const pickerOpens = composerModel.canPick;
   const modelCell = (
     <ComposerModelCell
       modelId={composerModel.modelId}
@@ -374,7 +373,7 @@ export function SessionComposer({
       {...(pickerOpens && {
         menu: {
           options: composerModel.options,
-          onPick: composerModel.canPick ? composerModel.pick : null,
+          onPick: composerModel.pick,
           source: composerModel.source,
           staleSource: composerModel.pendingPick === null ? composerModel.staleSource : null,
           // Never changes under a running turn, and never stands over a
