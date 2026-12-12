@@ -21,7 +21,10 @@
  *     6.4), not the retired strip, and names the chord that opens and
  *     closes her,
  *   - the wallet activity switch reads main's setting and writes only its own
- *     key, so the price alert switch is never reset.
+ *     key, so the price alert switch is never reset,
+ *   - "Notify me when Vex needs you" and "Show a count on the app icon" are
+ *     on by default, read main's setting and write only their own key, and a
+ *     refusal from the OS is said under the first, with where to allow them.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,7 +38,10 @@ import {
 } from "../../../../lib/composer-submission-policy.js";
 import { studioPlatform } from "../../studio/keybindings-labels.js";
 import { vexToggleShortcutLabel } from "../../../vex/vex-toggle-shortcut.js";
-import { SettingsPreferences } from "../SettingsScreen/SettingsPreferences.js";
+import { SettingsPreferences, notificationOsLine } from "../SettingsScreen/SettingsPreferences.js";
+
+/** Built from its code point so this file holds no dash itself. */
+const EM_DASH = String.fromCodePoint(0x2014);
 
 function renderGroup(ui: ReactElement): ReturnType<typeof render> {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
@@ -137,6 +143,8 @@ describe("SettingsPreferences", () => {
       "Session permission",
       "Enter key",
       "Notifications",
+      "Notify me when Vex needs you",
+      "Show a count on the app icon",
       "Price alert notifications",
       "Wallet activity notifications",
       "Multi-line paste warning",
@@ -219,5 +227,86 @@ describe("wallet activity notifications", () => {
     fireEvent.click(toggle);
     expect(setNotificationPreferences).toHaveBeenCalledWith({ walletActivityOs: true });
     await waitFor(() => expect(toggle.getAttribute("aria-checked")).toBe("true"));
+  });
+});
+
+describe("Vex needs you switches", () => {
+  const ALL_ON = { priceAlertsOs: true, walletActivityOs: true, needsYouOs: true, needsYouBadge: true };
+
+  afterEach(() => {
+    Reflect.deleteProperty(window, "vex");
+  });
+
+  function install(settings: Record<string, unknown>): void {
+    Object.defineProperty(window, "vex", { value: { settings }, configurable: true, writable: true });
+  }
+
+  it("shows both on by default, beside the other notification switches", () => {
+    renderGroup(<SettingsPreferences />);
+    const notify = screen.getByRole("switch", { name: "Notify me when Vex needs you" });
+    const badge = screen.getByRole("switch", { name: "Show a count on the app icon" });
+    expect(notify.getAttribute("aria-checked")).toBe("true");
+    expect(badge.getAttribute("aria-checked")).toBe("true");
+    const order = [...document.querySelectorAll('[role="switch"]')].map((node) => node.getAttribute("aria-label"));
+    expect(order.indexOf("Notify me when Vex needs you")).toBe(order.indexOf("Notifications") + 1);
+    expect(order.indexOf("Show a count on the app icon")).toBe(order.indexOf("Notifications") + 2);
+  });
+
+  it("each reads main's setting and writes only its own key", async () => {
+    const setNotificationPreferences = vi.fn(async (input: Record<string, boolean>) => ({
+      ok: true,
+      data: { notifications: { ...ALL_ON, needsYouOs: false, ...input } },
+    }));
+    install({
+      getPreferences: vi.fn(async () => ({ ok: true, data: { notifications: { ...ALL_ON, needsYouOs: false } } })),
+      setNotificationPreferences,
+    });
+    renderGroup(<SettingsPreferences />);
+    const notify = screen.getByRole("switch", { name: "Notify me when Vex needs you" });
+    await waitFor(() => expect(notify.getAttribute("aria-checked")).toBe("false"));
+    fireEvent.click(notify);
+    expect(setNotificationPreferences).toHaveBeenCalledWith({ needsYouOs: true });
+    await waitFor(() => expect(notify.getAttribute("aria-checked")).toBe("true"));
+    fireEvent.click(screen.getByRole("switch", { name: "Show a count on the app icon" }));
+    expect(setNotificationPreferences).toHaveBeenLastCalledWith({ needsYouBadge: false });
+  });
+
+  it("says when the OS blocks them, and where to allow them", async () => {
+    install({
+      getPreferences: vi.fn(async () => ({ ok: true, data: { notifications: ALL_ON } })),
+      getNotificationStatus: vi.fn(async () => ({ ok: true, data: { os: "blocked", platform: "windows" } })),
+    });
+    renderGroup(<SettingsPreferences />);
+    const line = await screen.findByRole("status");
+    expect(line.textContent).toBe(
+      "Windows is blocking notifications from Vex. To allow them, open Settings > System > Notifications, turn notifications on and turn Vex on.",
+    );
+    expect(line.getAttribute("data-vex-settings-notify-os")).toBe("blocked");
+  });
+
+  it("says nothing while the OS reports no refusal, and on a Mac names where to look", async () => {
+    install({
+      getPreferences: vi.fn(async () => ({ ok: true, data: { notifications: ALL_ON } })),
+      getNotificationStatus: vi.fn(async () => ({ ok: true, data: { os: "available", platform: "mac" } })),
+    });
+    renderGroup(<SettingsPreferences />);
+    await screen.findByText(/If none appear, allow Vex in System Settings > Notifications\./);
+    expect(document.querySelector("[data-vex-settings-notify-os]")).toBeNull();
+  });
+
+  it("words every refusal without an em dash", () => {
+    const lines = (["mac", "windows", "linux"] as const).flatMap((platform) => [
+      notificationOsLine({ os: "blocked", platform }),
+      notificationOsLine({ os: "unsupported", platform }),
+    ]);
+    expect(notificationOsLine({ os: "available", platform: "mac" })).toBeNull();
+    expect(notificationOsLine(null)).toBeNull();
+    for (const line of lines) {
+      expect(line).not.toBeNull();
+      expect(line ?? "").not.toContain(EM_DASH);
+    }
+    expect(notificationOsLine({ os: "blocked", platform: "mac" })).toBe(
+      "macOS is blocking notifications from Vex. To allow them, open System Settings > Notifications > Vex and turn on Allow notifications.",
+    );
   });
 });

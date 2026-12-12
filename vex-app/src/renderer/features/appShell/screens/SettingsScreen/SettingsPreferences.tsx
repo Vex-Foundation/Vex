@@ -2,7 +2,10 @@
  * The Preferences section of the Settings page (docs/design/R3-MINIMAL.md
  * section 9.6): the head, then one row per setting under a hairline rule:
  * Show Vex, the Session permission explainer, the composer Enter key and the
- * switches.
+ * switches. The notification switches sit together: the turn-complete one,
+ * "Notify me when Vex needs you" and "Show a count on the app icon"
+ * (docs/design/H3-DESKTOP.md section 4.22), then price alerts and followed
+ * wallets.
  *
  * There is no Background row (owner decision, 2026-11-08): it offered an
  * image for the print window of Vex's sidebar, which H3 no longer has. A
@@ -30,9 +33,13 @@ import {
   type SubmitKeyBehavior,
 } from "../../../../lib/composer-submission-policy.js";
 import {
+  useNeedsYouBadgeSetting,
+  useNeedsYouOsSetting,
+  useNotificationOsStatus,
   usePriceAlertsOsSetting,
   useWalletActivityOsSetting,
 } from "../../../../lib/api/notification-preferences.js";
+import type { NotificationStatus } from "@shared/schemas/preferences.js";
 import { studioPlatform } from "../../studio/keybindings-labels.js";
 import { vexToggleShortcutLabel } from "../../../vex/vex-toggle-shortcut.js";
 import { SettingsHead } from "./SettingsHead.js";
@@ -57,12 +64,15 @@ const SUBMIT_CHOICES: ReadonlyArray<SubmitChoice> = [
 function PrefRow({
   title,
   help,
+  note = null,
   seam,
   controlId,
   children,
 }: {
   readonly title: string;
   readonly help: ReactNode;
+  /** A line under the help that says something is wrong, and what to do. */
+  readonly note?: ReactNode;
   readonly seam: string;
   /** The id of the one control the whole row presses. */
   readonly controlId?: string;
@@ -79,6 +89,7 @@ function PrefRow({
           </label>
         )}
         <p className="vex-pref__help">{help}</p>
+        {note}
       </div>
       <div className="vex-pref__control">{children}</div>
     </div>
@@ -114,19 +125,21 @@ function SubmitKeyRow(): JSX.Element {
 function SwitchRow({
   title,
   help,
+  note = null,
   enabled,
   onToggle,
   seam,
 }: {
   readonly title: string;
   readonly help: string;
+  readonly note?: ReactNode;
   readonly enabled: boolean;
   readonly onToggle: () => void;
   readonly seam: string;
 }): JSX.Element {
   const id = useId();
   return (
-    <PrefRow title={title} help={help} seam={seam} controlId={id}>
+    <PrefRow title={title} help={help} note={note} seam={seam} controlId={id}>
       <button
         id={id}
         type="button"
@@ -196,6 +209,78 @@ function NotificationsRow(): JSX.Element {
       enabled={enabled}
       onToggle={() => setNotificationsEnabled(!enabled)}
       seam="data-vex-settings-notifications"
+    />
+  );
+}
+
+/**
+ * What to tell the user when the OS will not show Vex's notifications, and
+ * where to allow them; `null` when nothing says it is refusing. macOS tells an
+ * app nothing about its Notifications setting, so on a Mac "available" is a
+ * guess: the switch's help names where to look instead.
+ */
+export function notificationOsLine(status: NotificationStatus | null): string | null {
+  if (status === null || status.os === "available") return null;
+  if (status.os === "unsupported") {
+    return "This system cannot show notifications, so what waits for you shows only inside Vex.";
+  }
+  switch (status.platform) {
+    case "mac":
+      return "macOS is blocking notifications from Vex. To allow them, open System Settings > Notifications > Vex and turn on Allow notifications.";
+    case "windows":
+      return "Windows is blocking notifications from Vex. To allow them, open Settings > System > Notifications, turn notifications on and turn Vex on.";
+    case "linux":
+      return "Your desktop is blocking notifications from Vex. Allow them for Vex in your desktop's notification settings.";
+  }
+}
+
+const NEEDS_YOU_HELP =
+  "Show a system notification when an approval, a question or a stopped mission waits for you and Vex is in the background, and once more when an approval is 10 minutes from expiring. It never names the chat, the amount or the token, and it only opens Vex.";
+
+const NEEDS_YOU_HELP_MAC = `${NEEDS_YOU_HELP} If none appear, allow Vex in System Settings > Notifications.`;
+
+/**
+ * Vex needs you: main raises the notification from the same reads the Needs
+ * you list counts, so it never says more is waiting than the app does. Main
+ * keeps the setting; until it answers the switch shows on, the default. A
+ * refusal from the OS is said under it, with where to allow them.
+ */
+function NeedsYouNotificationsRow(): JSX.Element {
+  const { enabled, busy, setEnabled } = useNeedsYouOsSetting();
+  const status = useNotificationOsStatus();
+  const line = notificationOsLine(status);
+  return (
+    <SwitchRow
+      title="Notify me when Vex needs you"
+      help={status?.platform === "mac" ? NEEDS_YOU_HELP_MAC : NEEDS_YOU_HELP}
+      note={
+        line === null ? null : (
+          <p className="vex-pref__alert" role="status" data-vex-settings-notify-os={status?.os}>
+            {line}
+          </p>
+        )
+      }
+      enabled={enabled}
+      onToggle={() => {
+        if (!busy) setEnabled(!enabled);
+      }}
+      seam="data-vex-settings-needs-you-notifications"
+    />
+  );
+}
+
+/** The Needs you count on the Dock (macOS) or on the taskbar button (Windows). */
+function NeedsYouBadgeRow(): JSX.Element {
+  const { enabled, busy, setEnabled } = useNeedsYouBadgeSetting();
+  return (
+    <SwitchRow
+      title="Show a count on the app icon"
+      help="The number of things waiting for you, on Vex's icon in the Dock or on the taskbar. It clears when nothing waits."
+      enabled={enabled}
+      onToggle={() => {
+        if (!busy) setEnabled(!enabled);
+      }}
+      seam="data-vex-settings-needs-you-badge"
     />
   );
 }
@@ -273,6 +358,8 @@ export function SettingsPreferences(): JSX.Element {
         <SessionPermissionRow />
         <SubmitKeyRow />
         <NotificationsRow />
+        <NeedsYouNotificationsRow />
+        <NeedsYouBadgeRow />
         <PriceAlertNotificationsRow />
         <WalletActivityNotificationsRow />
         <TerminalPasteWarningRow />

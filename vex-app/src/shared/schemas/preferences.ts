@@ -81,14 +81,22 @@ export const preferencesSchema = z
      * in-app notice always shows. A `.default(...)` for the same reason as
      * `shell` above: an install without the key must not reset to defaults,
      * and one saved before `walletActivityOs` existed gets it on.
+     *
+     * `needsYouOs` is "Notify me when Vex needs you": a notification when an
+     * approval, a question or a stopped mission starts waiting while Vex is
+     * in the background, and the expiry warning. `needsYouBadge` is "Show a
+     * count on the app icon": the Needs you count on the Dock or the taskbar.
+     * Both on by default, and on for a file saved before they existed.
      */
     notifications: z
       .object({
         priceAlertsOs: z.boolean(),
         walletActivityOs: z.boolean().default(true),
+        needsYouOs: z.boolean().default(true),
+        needsYouBadge: z.boolean().default(true),
       })
       .strict()
-      .default({ priceAlertsOs: true, walletActivityOs: true }),
+      .default({ priceAlertsOs: true, walletActivityOs: true, needsYouOs: true, needsYouBadge: true }),
   })
   .strict();
 
@@ -101,17 +109,42 @@ export const defaultPreferences: Preferences = {
   updater: { lastCheckedAt: null },
   ui: { reducedMotion: "auto" },
   shell: { backdrop: null },
-  notifications: { priceAlertsOs: true, walletActivityOs: true },
+  notifications: { priceAlertsOs: true, walletActivityOs: true, needsYouOs: true, needsYouBadge: true },
 };
 
-/** Either switch, or both; a switch left out keeps its stored value. */
+/** One switch or several; a switch left out keeps its stored value. */
 export const setNotificationPreferencesInputSchema = z
   .object({
     priceAlertsOs: z.boolean().optional(),
     walletActivityOs: z.boolean().optional(),
+    needsYouOs: z.boolean().optional(),
+    needsYouBadge: z.boolean().optional(),
   })
   .strict()
-  .refine((input) => input.priceAlertsOs !== undefined || input.walletActivityOs !== undefined, {
-    message: "Set at least one notification switch.",
-  });
+  .refine(
+    (input) =>
+      input.priceAlertsOs !== undefined ||
+      input.walletActivityOs !== undefined ||
+      input.needsYouOs !== undefined ||
+      input.needsYouBadge !== undefined,
+    { message: "Set at least one notification switch." },
+  );
 export type SetNotificationPreferencesInput = z.infer<typeof setNotificationPreferencesInputSchema>;
+
+/**
+ * What the OS does with Vex's notifications, as far as Electron can tell
+ * (`main/notifications/os-status.ts`): `unsupported` on a system without
+ * them, `blocked` after the OS refused one, else `available`, which macOS
+ * cannot confirm (it tells an app nothing about its Notifications setting).
+ */
+export const notificationOsStateSchema = z.enum(["available", "blocked", "unsupported"]);
+export type NotificationOsState = z.infer<typeof notificationOsStateSchema>;
+
+/** The status line under the notification switch: the state, and the platform its words name. */
+export const notificationStatusSchema = z
+  .object({
+    os: notificationOsStateSchema,
+    platform: z.enum(["mac", "windows", "linux"]),
+  })
+  .strict();
+export type NotificationStatus = z.infer<typeof notificationStatusSchema>;
