@@ -20,3 +20,4 @@ export {
 } from "./password-rekey/recovery.js";
 export { planRekeyTargets, type PlanRekeyTargetsInput } from "./password-rekey/targets.js";
 export { REKEY_JOURNAL_NAME } from "./password-rekey/journal.js";
+export { setAsideInterruptedRekey } from "./password-rekey/abandon.js";

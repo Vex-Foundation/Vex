@@ -8,6 +8,12 @@ import {
   writeSecretVaultSecrets,
 } from "@vex-lib/local-secret-vault.js";
 import type { LocalSecretVaultCacheOptions } from "@vex-lib/local-secret-vault/derived-key-cache.js";
+import { withSecretVaultFileLock } from "@vex-lib/local-secret-vault/lifecycle.js";
+import {
+  hasInterruptedRekey,
+  recoverInterruptedRekey,
+} from "@vex-lib/password-rekey.js";
+import { dirname } from "node:path";
 import {
   MANAGED_SECRET_ENV_KEYS,
   MASTER_PASSWORD_ENV_KEY,
@@ -67,6 +73,28 @@ export {
 } from "../studio/session-dispatch-fence.js";
 
 let unlockedMasterPassword: string | null = null;
+
+/**
+ * THE PASSWORD-CHANGE WINDOW (Settings > Vault > Change password,
+ * `password-change.ts`). Non-null while the vault and keystores are being
+ * re-sealed under a new password; settles when the window closes.
+ *
+ * While it is open the signing chokepoint is shut: the keystore-password
+ * provider returns `null` (so `requireKeystorePassword()` fails closed) and
+ * `requireUnlockedMasterPassword()` refuses with `secrets.change_busy`. No
+ * key can then be decrypted, and no vault read or write can start, against a
+ * half re-sealed set of files.
+ */
+let passwordChangeWindow: Promise<void> | null = null;
+
+/**
+ * Advances each time the held password is replaced by a change. A vault
+ * call that captured the OLD password before the window opened and finishes
+ * after it closed fails to authenticate; comparing generations lets it say
+ * "try again" instead of "wrong password", and lets the presence probe retry
+ * instead of relocking.
+ */
+let passwordGeneration = 0;
 
 /**
  * `[vault-timing]`: one line per vault operation that ran with the derived-key
@@ -157,7 +185,8 @@ const SESSION_LOCAL_CORRELATION_ID = "secrets-session";
  * without the master password ever being written to `process.env`. Returns `null`
  * when locked → `requireKeystorePassword()` throws → signing fails closed.
  */
-const keystorePasswordProvider = (): string | null => unlockedMasterPassword;
+const keystorePasswordProvider = (): string | null =>
+  passwordChangeWindow === null ? unlockedMasterPassword : null;
 
 export interface SecretSessionStatus {
   readonly vaultConfigured: boolean;
@@ -182,9 +211,42 @@ function lockedSessionError(): Result<never> {
   });
 }
 
+/** A password change re-sealed the vault while this call was waiting. */
+function passwordChangeBusyError(): Result<never> {
+  return err({
+    code: "secrets.change_busy",
+    domain: "wallet",
+    message: "Vex is changing its password. Try again in a moment.",
+    retryable: true,
+    userActionable: true,
+    redacted: true,
+    correlationId: SESSION_LOCAL_CORRELATION_ID,
+  });
+}
+
+/** An interrupted password change that the unlock could not finish safely. */
+class PasswordChangeRecoveryUnsafeError extends Error {
+  constructor() {
+    super("An interrupted password change could not be finished safely.");
+    this.name = "PasswordChangeRecoveryUnsafeError";
+  }
+}
+
 function toPublicError(cause: unknown): Result<never> {
   if (cause instanceof SecretSessionLockedDuringOperationError) {
     return lockedSessionError();
+  }
+  if (cause instanceof PasswordChangeRecoveryUnsafeError) {
+    return err({
+      code: "secrets.change_failed",
+      domain: "wallet",
+      message:
+        "A password change was interrupted and Vex could not finish it safely. Nothing was deleted: your vault and wallet files are kept as they are.",
+      retryable: false,
+      userActionable: true,
+      redacted: true,
+      correlationId: SESSION_LOCAL_CORRELATION_ID,
+    });
   }
   if (cause instanceof LocalSecretVaultError && cause.code === "invalid_password") {
     return err({
@@ -320,6 +382,28 @@ export function getSecretSessionStatus(): SecretSessionStatus {
   };
 }
 
+/**
+ * Finish or undo a password change that a crash interrupted, BEFORE the vault
+ * is opened with `password` (`@vex-lib/password-rekey`, recovery.ts). With no
+ * journal this reads one missing file and returns. The typed password decides
+ * the direction: the new one finishes the change, the old one undoes it, and
+ * either way every file then opens with what was typed. A password that opens
+ * neither version is a wrong password (the unlock throttle counts it). Runs
+ * under the vault's own file queue. Logs the outcome kind only.
+ */
+async function finishInterruptedPasswordChange(password: string): Promise<void> {
+  const dir = dirname(SECRETS_VAULT_FILE);
+  if (!hasInterruptedRekey(dir)) return;
+  const outcome = await withSecretVaultFileLock({ filePath: SECRETS_VAULT_FILE }, () =>
+    recoverInterruptedRekey({ dir, password }),
+  );
+  log.info(`[secrets-session] interrupted password change recovery=${outcome.kind}`);
+  if (outcome.kind === "wrong_password") {
+    throw new LocalSecretVaultError("Secret vault could not be unlocked.", "invalid_password");
+  }
+  if (outcome.kind === "unsafe") throw new PasswordChangeRecoveryUnsafeError();
+}
+
 export async function initializeMasterPassword(
   password: string,
 ): Promise<Result<{ readonly kind: "set" | "unchanged" }>> {
@@ -327,6 +411,7 @@ export async function initializeMasterPassword(
     dropVaultDerivedKeys();
     const epoch = sessionEpoch;
     const existed = getSecretVaultStatus({ filePath: SECRETS_VAULT_FILE }).configured;
+    if (existed) await finishInterruptedPasswordChange(password);
     await createSecretVault(password, { filePath: SECRETS_VAULT_FILE });
     assertSessionEpoch(epoch);
     unlockedMasterPassword = password;
@@ -361,6 +446,7 @@ export async function unlockSecretSession(
     // password always runs the full KDF below) and starts from an empty one.
     dropVaultDerivedKeys();
     const epoch = sessionEpoch;
+    await finishInterruptedPasswordChange(password);
     await unlockSecretVault(password, { filePath: SECRETS_VAULT_FILE });
     assertSessionEpoch(epoch);
     unlockedMasterPassword = password;
@@ -684,8 +770,70 @@ export async function adoptUnlockedPassword(password: string): Promise<void> {
 }
 
 export function requireUnlockedMasterPassword(): Result<string> {
-  if (unlockedMasterPassword !== null) return ok(unlockedMasterPassword);
-  return lockedSessionError();
+  if (unlockedMasterPassword === null) return lockedSessionError();
+  if (passwordChangeWindow !== null) return passwordChangeBusyError();
+  return ok(unlockedMasterPassword);
+}
+
+export function isPasswordChangeInProgress(): boolean {
+  return passwordChangeWindow !== null;
+}
+
+/**
+ * The open password-change window. `adopt` makes the new password the
+ * session's own; `close` leaves the held password as it was. Either closes
+ * the window, once.
+ */
+export interface PasswordChangeWindow {
+  /**
+   * Hold `newPassword` from now on: the session stays unlocked, the cached
+   * derived vault keys (bound to the old salts and password) are dropped.
+   * Returns `false`, holding nothing, when the session was locked meanwhile
+   * (the files are re-sealed all the same; the next unlock uses the new one).
+   */
+  readonly adopt: (newPassword: string) => boolean;
+  readonly close: () => void;
+}
+
+/**
+ * Open the window. `null` while locked or while another change holds it.
+ * The caller already holds the wallet lock and the signing lock.
+ */
+export function openPasswordChangeWindow(): PasswordChangeWindow | null {
+  if (unlockedMasterPassword === null || passwordChangeWindow !== null) return null;
+  const epoch = sessionEpoch;
+  let settle: () => void = () => undefined;
+  const window = new Promise<void>((resolve) => {
+    settle = resolve;
+  });
+  passwordChangeWindow = window;
+  let closed = false;
+  const close = (): void => {
+    if (closed) return;
+    closed = true;
+    if (passwordChangeWindow === window) passwordChangeWindow = null;
+    settle();
+  };
+  return {
+    adopt: (newPassword) => {
+      if (closed) return false;
+      // The cached keys belong to the old password and the old salts.
+      dropVaultDerivedKeys();
+      const stillUnlocked = epoch === sessionEpoch && unlockedMasterPassword !== null;
+      if (stillUnlocked) {
+        unlockedMasterPassword = newPassword;
+        passwordGeneration += 1;
+      }
+      close();
+      return stillUnlocked;
+    },
+    close,
+  };
+}
+
+/** Wait for an open password-change window to close. Resolves at once when none is open. */
+async function passwordChangeSettled(): Promise<void> {
+  while (passwordChangeWindow !== null) await passwordChangeWindow;
 }
 
 export async function writeUnlockedSecrets(
@@ -694,6 +842,7 @@ export async function writeUnlockedSecrets(
   const passwordResult = requireUnlockedMasterPassword();
   if (!passwordResult.ok) return passwordResult;
 
+  const generation = passwordGeneration;
   try {
     const epoch = sessionEpoch;
     await writeSecretVaultSecrets(
@@ -709,6 +858,7 @@ export async function writeUnlockedSecrets(
     stripManagedSecretsFromDotenvFile(ENV_FILE);
     return ok(undefined);
   } catch (cause) {
+    if (generation !== passwordGeneration) return passwordChangeBusyError();
     return toPublicError(cause);
   }
 }
@@ -732,6 +882,7 @@ export async function readUnlockedSecret(
   const passwordResult = requireUnlockedMasterPassword();
   if (!passwordResult.ok) return passwordResult;
 
+  const generation = passwordGeneration;
   try {
     const epoch = sessionEpoch;
     const contents = await unlockSecretVault(
@@ -743,11 +894,15 @@ export async function readUnlockedSecret(
     const value = contents.secrets[key];
     return ok(typeof value === "string" && value.length > 0 ? value : null);
   } catch (cause) {
+    if (generation !== passwordGeneration) return passwordChangeBusyError();
     return toPublicError(cause);
   }
 }
 
 export async function getUnlockedSecretPresence(): Promise<SecretPresence> {
+  // A change in progress re-seals the vault under this read: wait for it, so
+  // the probe opens the finished file with the password the session holds.
+  await passwordChangeSettled();
   const status = getSecretSessionStatus();
   const secrets: Partial<Record<VaultSecretKey, boolean>> = {};
   if (!status.vaultConfigured || unlockedMasterPassword === null) {
@@ -755,6 +910,7 @@ export async function getUnlockedSecretPresence(): Promise<SecretPresence> {
   }
 
   const epoch = sessionEpoch;
+  const generation = passwordGeneration;
   try {
     const contents = await unlockSecretVault(
       unlockedMasterPassword,
@@ -772,6 +928,11 @@ export async function getUnlockedSecretPresence(): Promise<SecretPresence> {
     if (epoch !== sessionEpoch) {
       // The probe failed because a lock already ran; nothing left to relock.
       return { vaultConfigured: status.vaultConfigured, unlocked: false, secrets: {} };
+    }
+    if (generation !== passwordGeneration) {
+      // The password changed while this probe held the old one: ask again
+      // with the new one instead of reading the failure as a broken vault.
+      return getUnlockedSecretPresence();
     }
     log.warn("[secrets-session] presence probe failed; locking vault", cause);
     // DEFENSIVE RELOCK, through the COMPLETE lock flow.
