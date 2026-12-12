@@ -37,9 +37,19 @@ import {
 export interface ModelReasoningCapabilityEntry {
   readonly reasoning: ReasoningCapability | null;
   readonly supportsReasoningParameter: boolean;
+  /**
+   * Whether the row's own `endpoints` list names the chat completions
+   * endpoint. Absent when the row carries no `endpoints` list. A `:batch`
+   * variant lists only `/api/v1/batches` (OpenRouter's public `/models`,
+   * read 2026-12-12): it cannot answer a streamed chat turn.
+   */
+  readonly servesChat?: boolean;
 }
 
-// Narrow, LENIENT row schema — only the 3 fields this feature reads. Any
+/** The endpoint a chat turn is sent to, as a row's `endpoints` list names it. */
+export const CHAT_COMPLETIONS_ENDPOINT = "/api/v1/chat/completions";
+
+// Narrow, LENIENT row schema: only the 4 fields this feature reads. Any
 // other shape drift in the raw `/models` payload is irrelevant here; a row
 // failing this schema is skipped (D1: "malformed rows skipped"). Individual
 // unrecognized effort STRINGS inside a validly-shaped array are NOT
@@ -56,6 +66,8 @@ const rawReasoningRowSchema = z.object({
     })
     .optional(),
   supported_parameters: z.array(z.string()).optional(),
+  // Read loosely: a malformed list must not cost the row its reasoning.
+  endpoints: z.unknown().optional(),
 });
 
 const rawReasoningPayloadSchema = z.object({
@@ -100,7 +112,12 @@ export function buildReasoningCapabilityMap(
           },
     );
 
-    map.set(modelId, { reasoning, supportsReasoningParameter });
+    const endpoints = row.data.endpoints;
+    map.set(modelId, {
+      reasoning,
+      supportsReasoningParameter,
+      ...(Array.isArray(endpoints) && { servesChat: endpoints.includes(CHAT_COMPLETIONS_ENDPOINT) }),
+    });
   }
   return map;
 }
