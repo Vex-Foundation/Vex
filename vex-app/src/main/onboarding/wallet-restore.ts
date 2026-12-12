@@ -9,6 +9,13 @@
  * mismatch confirmation → backup → atomic copy → config update.
  * Bad files / wrong passwords NEVER trigger a backup (no churn).
  *
+ * A file sealed with ANOTHER password (a backup made before the master
+ * password was changed) is restored with `sourcePassword`, that file's own
+ * password: the key is decrypted with it and re-sealed with the current
+ * master password (fresh salt, current KDF) before it is written, and the
+ * re-sealed copy is proven to open to the same address first. The source
+ * file itself is never modified.
+ *
  * The primitive itself does NOT call any Electron API. The caller
  * passes `confirmReplace`, a function the IPC handler implements with
  * `dialog.showMessageBox`. This keeps the primitive unit-testable.
@@ -20,6 +27,8 @@ import {
   autoBackup,
   decryptPrivateKey,
   decryptSolanaSecretKey,
+  encryptPrivateKey,
+  encryptSolanaSecretKey,
   getPrimaryEvmAddress,
   getPrimarySolanaAddress,
   KEYSTORE_FILE,
@@ -41,7 +50,14 @@ import { mapWalletEngineError } from "./wallets-runner.js";
 export interface RestoreArgs {
   readonly chain: WalletChain;
   readonly sourcePath: string;
+  /** The current master password: what the restored keystore is sealed with. */
   readonly password: string;
+  /**
+   * The source file's own password, when it differs from the current master
+   * password (a backup from before a password change). Absent: the file is
+   * expected to open with `password` and is copied byte for byte.
+   */
+  readonly sourcePassword?: string;
   /**
    * Called when an existing keystore for this chain has a derived
    * address that differs from the incoming one. Return `true` to
@@ -132,6 +148,48 @@ async function deriveAddress(
   }
 }
 
+/**
+ * Decrypt with the file's own password and seal again with the current one,
+ * then prove the new keystore opens with the current password to `address`.
+ */
+async function resealForCurrentPassword(
+  chain: WalletChain,
+  keystore: KeystoreV1,
+  sourcePassword: string,
+  currentPassword: string,
+  address: string,
+): Promise<Result<KeystoreV1, VexError>> {
+  let resealed: KeystoreV1;
+  try {
+    if (chain === "evm") {
+      const privateKey = await decryptPrivateKey(keystore, sourcePassword);
+      resealed = await encryptPrivateKey(privateKey, currentPassword);
+    } else {
+      const secretKey = await decryptSolanaSecretKey(keystore, sourcePassword);
+      try {
+        resealed = await encryptSolanaSecretKey(secretKey, currentPassword);
+      } finally {
+        secretKey.fill(0);
+      }
+    }
+  } catch (cause) {
+    return mapWalletEngineError(cause);
+  }
+  const proof = await deriveAddress(chain, resealed, currentPassword);
+  if (!proof.ok) return proof;
+  if (proof.data !== address) {
+    return err({
+      code: "onboarding.env_persist_failed",
+      domain: "onboarding",
+      message: "The restored key could not be sealed with your current password. Nothing was changed.",
+      retryable: true,
+      userActionable: true,
+      redacted: true,
+    });
+  }
+  return ok(resealed);
+}
+
 async function copyKeystoreAtomically(
   source: KeystoreV1,
   targetPath: string
@@ -186,10 +244,11 @@ export async function restoreWalletFromFile(
   const sourceKeystore = sourceResult.data;
 
   // 2. Decrypt + derive address (verifies password against source file).
+  const sourcePassword = args.sourcePassword ?? args.password;
   const addressResult = await deriveAddress(
     args.chain,
     sourceKeystore,
-    args.password
+    sourcePassword
   );
   if (!addressResult.ok) return addressResult;
   const incomingAddress = addressResult.data;
@@ -222,6 +281,22 @@ export async function restoreWalletFromFile(
     }
   }
 
+  // 3b. A file sealed with another password is re-sealed with the current
+  //     one (and proven) BEFORE the backup and the write, so a failure here
+  //     changes nothing.
+  let keystoreToWrite = sourceKeystore;
+  if (sourcePassword !== args.password) {
+    const resealed = await resealForCurrentPassword(
+      args.chain,
+      sourceKeystore,
+      sourcePassword,
+      args.password,
+      incomingAddress,
+    );
+    if (!resealed.ok) return resealed;
+    keystoreToWrite = resealed.data;
+  }
+
   // 4. Backup current state BEFORE overwriting. autoBackup returns null
   //    when nothing exists to back up (first-time restore), which is
   //    correctly nullable in the result schema.
@@ -235,7 +310,7 @@ export async function restoreWalletFromFile(
   // 5. Atomic copy keystore into the canonical location (mode 0o600
   //    on POSIX via saveKeystoreFile).
   const copyResult = await copyKeystoreAtomically(
-    sourceKeystore,
+    keystoreToWrite,
     targetKeystorePath(args.chain)
   );
   if (!copyResult.ok) return copyResult;

@@ -13,8 +13,16 @@ import { chainSchema } from "./base-chain.js";
 // No `sourcePath` on the input — the file picker runs in main (single
 // roundtrip per codex turn 8 answer #2). Renderer never sees local
 // filesystem paths.
+/**
+ * `backupPassword`: the picked file's own password, for a keystore saved
+ * before the master password was changed. Absent, the file must open with
+ * the current master password. Never logged, stored or echoed back.
+ */
 export const walletRestoreInputSchema = z
-  .object({ chain: chainSchema })
+  .object({
+    chain: chainSchema,
+    backupPassword: z.string().min(8).max(1024).optional(),
+  })
   .strict();
 export type WalletRestoreInput = z.infer<typeof walletRestoreInputSchema>;
 
