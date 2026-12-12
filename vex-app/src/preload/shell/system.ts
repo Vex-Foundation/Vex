@@ -4,6 +4,7 @@ import {
   runtimeMigrationRemoveOldDataInputSchema,
 } from "../../shared/schemas/runtime-migration.js";
 import { nativeRuntimeStatusSchema, runtimeResetInputSchema } from "../../shared/schemas/system.js";
+import { needsYouOpenEventSchema } from "../../shared/schemas/needs-you.js";
 import type { SystemBridge } from "../../shared/types/bridge/shell/system.js";
 import { invokeWithSchema, subscribe } from "../_dispatch.js";
 
@@ -55,6 +56,9 @@ export const system = {
   },
   onRuntimeMigrationProgress(cb) {
     return subscribe(EV.system.runtimeMigrationProgress, runtimeMigrationProgressSchema, cb);
+  },
+  onOpenNeedsYou(cb) {
+    return subscribe(EV.system.openNeedsYou, needsYouOpenEventSchema, cb);
   },
   notifyTurnComplete(input) {
     return invokeWithSchema(CH.system.notifyTurnComplete, input);

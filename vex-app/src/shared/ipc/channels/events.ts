@@ -22,6 +22,12 @@ export const EV = {
      * screen joining a move in flight is sent the latest one directly.
      */
     runtimeMigrationProgress: "vex:event:system:runtimeMigrationProgress",
+    /**
+     * A click on the "Vex needs you" system notification
+     * (`NeedsYouOpenEvent`): main has brought the window forward, and the
+     * renderer opens the item it names, or the Needs you page. Ids only.
+     */
+    openNeedsYou: "vex:event:system:openNeedsYou",
   },
   database: {
     migrateProgress: "vex:event:database:migrateProgress",

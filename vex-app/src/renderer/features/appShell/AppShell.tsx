@@ -119,6 +119,7 @@ import { LighterCenter } from "./lighterTrading/LighterCenter.js";
 import { LighterSidebar } from "./lighterTrading/LighterSidebar.js";
 import { AgentLighterSetupHost } from "./lighterTrading/AgentLighterSetupHost.js";
 import { NeedsYouBand, needsYouBandSessionOf, needsYouBandShownOf } from "../vex/NeedsYouBand.js";
+import { useNeedsYouNoticeClicks } from "../vex/needs-you-open.js";
 import { VexSidebar } from "../vex/VexSidebar.js";
 import { useVexToggleShortcut } from "../vex/useVexToggleShortcut.js";
 import { BAND_HOLD_REASONS, BandHoldProbe } from "../vex/band-hold.js";
@@ -146,6 +147,9 @@ function AppShellContent(): JSX.Element {
   // Needs you, so a question in a background session still surfaces.
   useAskUserLiveSync();
   useWalletActivityNotices();
+  // A click on the "Vex needs you" system notification opens its item, or
+  // the Needs you page; main brought the window forward first.
+  useNeedsYouNoticeClicks();
   // App-wide activity pushes (settled and progress) refresh the portfolio
   // queries wherever the user is, not only on the Portfolio page. Mounted
   // once, here (the page mounts none of its own), so each push invalidates

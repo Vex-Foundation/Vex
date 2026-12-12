@@ -17,15 +17,34 @@
  *     the composer's seat;
  *   - a withdrawal this app did not start opens the funding page.
  *
+ * A click on the "Vex needs you" system notification opens the same way
+ * (`useNeedsYouNoticeClicks`): main names the item by ids, or names none
+ * (several were waiting, or the one it named was handled or expired) and the
+ * Needs you page opens.
+ *
  * Nothing here approves anything: the REAL FUNDS decision stays in the card's
  * own two-step confirm.
  */
 
+import { useEffect } from "react";
 import { useUiStore } from "../../stores/uiStore.js";
 import { revealApprovalCard } from "../appShell/ApprovalCard/reveal-approval-card.js";
 import type { NeedsYouItem } from "./needs-you.js";
 
+/** What opening an item reads of it: its kind and ids, never its words. */
+export type NeedsYouOpenTarget = Pick<NeedsYouItem, "kind" | "sessionId" | "projectId" | "approvalId">;
+
+/** The Needs you page, on its first decision. */
+export function openNeedsYouPage(): void {
+  useUiStore.getState().setShellRoute({ kind: "needsYou", origin: null, approvalId: null });
+}
+
 export function openNeedsYouItem(item: NeedsYouItem): void {
+  openNeedsYouTarget(item);
+}
+
+/** Open by kind and ids alone: a Needs you key, or a click on the system notification. */
+export function openNeedsYouTarget(item: NeedsYouOpenTarget): void {
   const ui = useUiStore.getState();
   if (item.kind === "withdrawal") {
     ui.setShellRoute({ kind: "vexCloudFunding", origin: null });
@@ -44,6 +63,21 @@ export function openNeedsYouItem(item: NeedsYouItem): void {
   // Review takes you to the card: scrolled into view and focused, once the
   // chat has painted it (`ApprovalCard/reveal-approval-card.ts`, row S6b-07).
   if (item.approvalId !== null) revealApprovalCard(item.approvalId);
+}
+
+/**
+ * Open what a click on the "Vex needs you" system notification names. Main
+ * has already brought the window forward. Mount once, in the shell.
+ */
+export function useNeedsYouNoticeClicks(): void {
+  useEffect(() => {
+    const subscribe = window.vex?.system?.onOpenNeedsYou;
+    if (typeof subscribe !== "function") return;
+    return subscribe((event) => {
+      if (event.item === null) openNeedsYouPage();
+      else openNeedsYouTarget(event.item);
+    });
+  }, []);
 }
 
 /**
