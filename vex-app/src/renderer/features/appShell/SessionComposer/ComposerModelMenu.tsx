@@ -38,10 +38,11 @@
  *     source's list is read when the panel opens; while it reads its group
  *     says "Loading models…", and a list that fails says "Could not load
  *     models." in its own group alone;
- *   - NOT SET UP, greyed and never pickable: Vex Inference without a sign-in
- *     (Sign in), a saved key whose check failed (Check failed, and a way to
- *     Settings), and each hosted provider with no key (Add key), with a short
- *     list of its models from the bundled snapshot (`models.listSetup`);
+ *   - NOT SET UP, one muted line per source and no models: Vex Inference
+ *     without a sign-in (Connect, to its sign-in), a saved key whose check
+ *     failed or never ran ("Groq key", Check failed, Check), and each hosted
+ *     provider with no key (Connect: Add key open on that provider). A search
+ *     matches a line on its provider's name;
  *   - with several own keys, the other keys in the order they stand in for
  *     the chat's source ("When the default key fails", or "When this key
  *     fails" for a chosen key: the default key first), then Vex Inference
@@ -70,9 +71,10 @@
  * `aria-disabled` option (it never becomes the pick) whose press and Enter
  * expand its source: a button could not be the search's active descendant,
  * which must stand in the listbox it controls, and a listbox holds only
- * options and groups. A greyed row is an
- * `aria-disabled` option in its provider's own listbox, with no hover and no
- * press. The levels are a radio group. No inline styles (CSP `style-src
+ * options and groups. NOT SET UP stands outside the listbox: a plain list
+ * whose lines hold a button and no model, so they are no options, the
+ * arrows pass them by and Tab reaches their links. The levels are a radio
+ * group. No inline styles (CSP `style-src
  * 'self'`).
  */
 
@@ -86,14 +88,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { createPortal } from "react-dom";
-import {
-  sameModelSource,
-  SETUP_MODELS_PER_PROVIDER,
-  type ModelOptionDto,
-  type ModelSource,
-  type ModelsSetupListResult,
-} from "@shared/schemas/models.js";
-import { ownKeyProviderInfo } from "@shared/schemas/own-model-keys.js";
+import { sameModelSource, type ModelOptionDto, type ModelSource } from "@shared/schemas/models.js";
+import { ownKeyProviderInfo, type OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import { providerNameSchema, type ProviderName } from "@shared/schemas/provider.js";
 import {
   selectDefaultReasoningEffort,
@@ -102,7 +98,7 @@ import {
 } from "@shared/schemas/reasoning.js";
 import { cn } from "../../../lib/utils.js";
 import { useOwnKeys } from "../../../lib/api/own-keys.js";
-import { useAvailableModelsFor, useSetupModels } from "../../../lib/api/models.js";
+import { useAvailableModelsFor } from "../../../lib/api/models.js";
 import { Tag } from "../../../components/ui/stamp.js";
 import { LineIcon } from "../../../components/icons/line/index.js";
 import { ModelBrandIcon } from "../../wizard/steps/provider/ModelBrandIcon.js";
@@ -116,10 +112,9 @@ import {
   sourceId,
   staleSourceText,
   unsetAction,
-  unsetNote,
+  unsetSearchName,
   unsetStateWord,
   type RunnableSource,
-  type UnsetSource,
 } from "./ComposerModelSources.js";
 import {
   formatContextLength,
@@ -168,7 +163,8 @@ export interface ComposerModelMenuProps {
   /** The conversation's current size in tokens, for the shrink warning; `null` when unknown. */
   readonly conversationTokens: number | null;
   /** Settings, Models on one side (MANAGE KEYS, PRICES AND LEVELS). */
-  readonly onOpenSettings: (side: ModelsSide) => void;
+  /** Opens Settings, Models on a side; `addKey` opens Add key on that provider. */
+  readonly onOpenSettings: (side: ModelsSide, addKey?: OwnKeyProviderId | null) => void;
   /** The level block of the session's model; `null` when it has no levels. */
   readonly reasoning?: ComposerModelReasoning | null;
   /** Where the panel rises: the composer's top edge. Absent, it hangs from the key. */
@@ -299,9 +295,9 @@ export function ComposerModelMenu({
       conversationTokens={conversationTokens}
       reasoning={reasoning}
       onClose={close}
-      onOpenSettings={(side) => {
+      onOpenSettings={(...open) => {
         setOpen(false);
-        onOpenSettings(side);
+        onOpenSettings(...open);
       }}
     />
   ) : null;
@@ -366,7 +362,8 @@ interface PanelProps {
   readonly conversationTokens: number | null;
   readonly reasoning: ComposerModelReasoning | null;
   readonly onClose: () => void;
-  readonly onOpenSettings: (side: ModelsSide) => void;
+  /** Opens Settings, Models on a side; `addKey` opens Add key on that provider. */
+  readonly onOpenSettings: (side: ModelsSide, addKey?: OwnKeyProviderId | null) => void;
 }
 
 /** One runnable source's rows, as far as its list has answered. */
@@ -418,24 +415,6 @@ function rowKey(sectionId: string, modelId: string): string {
   return `${sectionId}|${modelId}`;
 }
 
-/** A greyed source's rows: a failed key's own model first, then its provider's short list. */
-function unsetRows(source: UnsetSource, setup: ModelsSetupListResult | null): readonly ModelOptionDto[] {
-  const listed = setup?.providers.find((entry) => entry.provider === source.provider)?.models ?? [];
-  if (source.key === null) return listed;
-  const own: ModelOptionDto = {
-    providerId: source.key.provider,
-    modelId: source.key.model,
-    displayName: source.key.model,
-    brand: source.key.provider,
-    contextLength: null,
-    pricingInputPerMillion: null,
-    pricingOutputPerMillion: null,
-    reasoning: null,
-    isDefault: false,
-  };
-  return [own, ...listed.filter((row) => row.modelId !== own.modelId)].slice(0, SETUP_MODELS_PER_PROVIDER);
-}
-
 /**
  * The panel: every source that can run now, the default first, each under
  * its head; then NOT SET UP, greyed. The default's list is the one the
@@ -463,8 +442,6 @@ function ModelPanel({
   const [query, setQuery] = useState("");
   const keysQuery = useOwnKeys();
   const keys = keysQuery.data?.ok === true ? keysQuery.data.data : null;
-  const setupQuery = useSetupModels(true);
-  const setup = setupQuery.data?.ok === true ? setupQuery.data.data : null;
 
   // What the chat runs on now: a saved source that cannot run reads as the default.
   const runsOn = staleSource !== null && staleSource !== undefined && sameModelSource(staleSource.source, source) ? null : source;
@@ -501,8 +478,8 @@ function ModelPanel({
     })
     .filter((section) => needle.length === 0 || section.groups.length > 0);
   const greyed = unset
-    .map((entry) => ({ entry, rows: unsetRows(entry, setup).filter((option) => matches(option, needle)) }))
-    .filter((section) => needle.length === 0 || section.rows.length > 0);
+    // No models to match: a greyed line matches on its provider's name.
+    .filter((entry) => needle.length === 0 || unsetSearchName(entry).toLowerCase().includes(needle.toLowerCase()));
 
   // Keyboard travel: the runnable rows, in the order they draw.
   const flat: readonly Reachable[] = drawn.flatMap((section): Reachable[] => [
@@ -592,10 +569,10 @@ function ModelPanel({
   };
 
   let flatIndex = -1;
-  const rowCells = (option: ModelOptionDto, lead: boolean, selected: boolean, live: boolean): JSX.Element => {
+  const rowCells = (option: ModelOptionDto, lead: boolean, selected: boolean): JSX.Element => {
     const shrinks =
-      live && conversationTokens !== null && option.contextLength !== null && option.contextLength < conversationTokens;
-    const rowLevel = live ? defaultLevel(option.reasoning) : null;
+      conversationTokens !== null && option.contextLength !== null && option.contextLength < conversationTokens;
+    const rowLevel = defaultLevel(option.reasoning);
     return (
       <>
         <span className="vex-mpk__name">
@@ -604,7 +581,7 @@ function ModelPanel({
           {option.contextLength !== null ? (
             <span className="vex-mpk__cap">{formatContextLength(option.contextLength)}</span>
           ) : null}
-          {option.isDefault && live ? <span className="sr-only">Default</span> : null}
+          {option.isDefault ? <span className="sr-only">Default</span> : null}
           {shrinks ? (
             <span data-vex-model-shrink className="vex-mpk__shrink">
               This conversation is longer than this model holds. Vex compacts it before the next reply.
@@ -740,7 +717,7 @@ function ModelPanel({
                             onClick={() => choose(reach)}
                             className="vex-mpk__row vex-mpk__grid"
                           >
-                            {rowCells(option, group.vendor === "" || single, selected, true)}
+                            {rowCells(option, group.vendor === "" || single, selected)}
                           </li>
                         );
                       }),
@@ -784,15 +761,19 @@ function ModelPanel({
         </ul>
 
         {greyed.length > 0 ? (
+          // One muted line per source, outside the listbox: a line holds no
+          // model to pick, only a way to set one up, so it is a list item
+          // with a button, not an option, and the arrows never land on it.
           <div data-vex-model-unset className="vex-mpk__unset">
-            <p className="vex-mpk__unset-head">Not set up</p>
-            {greyed.map(({ entry, rows }) => {
-              const action = unsetAction(entry.reason);
-              const word = unsetStateWord(entry.reason);
-              const note = rows.length === 0 ? unsetNote(entry) : null;
-              return (
-                <div key={entry.id} data-vex-model-unset-source={entry.id} className="vex-mpk__section">
-                  <div className="vex-mpk__srchead vex-mpk__srchead--off">
+            <p id={`${listboxId}-unset`} className="vex-mpk__unset-head">
+              Not set up
+            </p>
+            <ul aria-labelledby={`${listboxId}-unset`} className="vex-mpk__offlist">
+              {greyed.map((entry) => {
+                const action = unsetAction(entry);
+                const word = unsetStateWord(entry.reason);
+                return (
+                  <li key={entry.id} data-vex-model-unset-source={entry.id} className="vex-mpk__offline">
                     <SourceMark provider={entry.provider} />
                     <span>{entry.name}</span>
                     {word === null ? null : <span className="vex-mpk__offword">{word}</span>}
@@ -800,31 +781,14 @@ function ModelPanel({
                       type="button"
                       aria-label={`${action.label}: ${entry.name}`}
                       className="vex-mpk__link vex-mpk__srclink"
-                      onClick={() => onOpenSettings(action.side)}
+                      onClick={() => onOpenSettings(action.side, action.addKey)}
                     >
                       {action.label}
                     </button>
-                  </div>
-                  {note === null ? null : <p className="vex-mpk__sub vex-mpk__offnote">{note}</p>}
-                  {rows.length > 0 ? (
-                    <ul role="listbox" aria-label={`${entry.name}, not set up`} aria-disabled="true" className="vex-mpk__list">
-                      {rows.map((option) => (
-                        <li
-                          key={option.modelId}
-                          role="option"
-                          aria-selected={false}
-                          aria-disabled="true"
-                          data-vex-model-option-off={option.modelId}
-                          className="vex-mpk__row vex-mpk__grid"
-                        >
-                          {rowCells(option, false, false, false)}
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-                </div>
-              );
-            })}
+                  </li>
+                );
+              })}
+            </ul>
           </div>
         ) : null}
 

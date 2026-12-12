@@ -238,8 +238,6 @@ beforeEach(() => {
       },
       models: {
         listAvailable: modelsListAvailableMock,
-        // The picker's NOT SET UP rows: none here (the picker's own suite covers them).
-        listSetup: () => Promise.resolve({ ok: true, data: { providers: [] } }),
       },
       system: {
         health: healthMock,

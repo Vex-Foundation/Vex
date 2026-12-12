@@ -62,9 +62,8 @@ vi.mock("../../../../lib/api/runtime.js", () => ({
 const mockUseAvailableModels = vi.fn();
 vi.mock("../../../../lib/api/models.js", () => ({
   useAvailableModels: (...a: unknown[]) => mockUseAvailableModels(...a),
-  // The open panel reads every source's list and the providers with no key.
+  // The open panel reads every source's list.
   useAvailableModelsFor: (sources: readonly unknown[]) => sources.map((source) => mockUseAvailableModels(source)),
-  useSetupModels: () => ({ data: undefined }),
 }));
 
 // Capsule seats (F3): the plan/export/context queries and their heavy leaf

@@ -93,8 +93,6 @@ function listOf(source: ListSource = null) {
 vi.mock("../../../../lib/api/models.js", () => ({
   useAvailableModels: (source: ListSource = null) => listOf(source),
   useAvailableModelsFor: (sources: readonly ListSource[]) => sources.map((source) => listOf(source)),
-  // The NOT SET UP rows are the picker's own tests' (ComposerModelMenu.test.tsx).
-  useSetupModels: () => ({ data: undefined }),
 }));
 
 let contextWindow: {

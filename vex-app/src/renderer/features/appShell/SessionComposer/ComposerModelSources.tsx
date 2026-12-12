@@ -9,12 +9,12 @@
  *      Inference while they run there), tagged DEFAULT;
  *   2. every other VERIFIED key, in the order Settings, Models lists them;
  *   3. Vex Inference while chats run on own keys and it has a sign-in;
- *   then NOT SET UP, greyed and never pickable:
- *   4. Vex Inference without a sign-in ("Sign in");
- *   5. every saved key that is not verified now, its state word ("Check
- *      failed", "Not checked") and a way to Settings;
- *   6. every hosted provider with no key at all, in Add key's order ("Add
- *      key"), with a short list of its models from the bundled snapshot.
+ *   then NOT SET UP, one muted line each, no models and never pickable:
+ *   4. Vex Inference without a sign-in ("Connect", to its sign-in);
+ *   5. every saved key that is not verified now, "{Provider} key" and its
+ *      state word ("Check failed", "Not checked"), with "Check";
+ *   6. every hosted provider with no key at all, in Add key's order, with
+ *      "Connect": Add key open on that provider.
  * Picking a row of a source sets the chat's source and model in one step, so
  * no separate source switch is needed.
  *
@@ -58,7 +58,7 @@ export type UnsetReason = "not_set" | "check_failed" | "not_checked" | "signed_o
 export interface UnsetSource {
   readonly id: string;
   readonly name: string;
-  /** The provider its rows and mark come from; `null` for Vex Inference. */
+  /** The provider its mark and Connect come from; `null` for Vex Inference. */
   readonly provider: OwnKeyProviderId | null;
   /** The saved key it is, for a key that is not verified now. */
   readonly key: OwnKeyView | null;
@@ -120,7 +120,7 @@ export function pickerSources(keys: OwnKeysState | null, current: ModelSource | 
       .filter((key) => key.status !== "verified")
       .map((key) => ({
         id: `unset:key:${key.id}`,
-        name: keySourceName(key),
+        name: `${keyName(key)} key`,
         provider: key.provider,
         key,
         reason: key.status === "failed" ? ("check_failed" as const) : ("not_checked" as const),
@@ -136,7 +136,7 @@ export function pickerSources(keys: OwnKeysState | null, current: ModelSource | 
   return { runnable, unset };
 }
 
-/** The words a greyed source's head says about its state; `null` for a provider with no key. */
+/** The word a saved key's line says about its check; `null` for a provider with no key and Vex Inference. */
 export function unsetStateWord(reason: UnsetReason): string | null {
   switch (reason) {
     case "check_failed":
@@ -144,30 +144,34 @@ export function unsetStateWord(reason: UnsetReason): string | null {
     case "not_checked":
       return "Not checked";
     case "signed_out":
-      return "Signed out";
     case "not_set":
       return null;
   }
 }
 
-/** The link a greyed source's head offers, and the Settings side it opens. */
-export function unsetAction(reason: UnsetReason): { readonly label: string; readonly side: "vex" | "keys" } {
-  switch (reason) {
+/**
+ * The link a greyed line offers and where it goes: Connect opens Add key on
+ * the provider (or Vex Inference's sign-in); Check opens the saved keys.
+ */
+export function unsetAction(source: UnsetSource): {
+  readonly label: string;
+  readonly side: "vex" | "keys";
+  readonly addKey: OwnKeyProviderId | null;
+} {
+  switch (source.reason) {
     case "signed_out":
-      return { label: "Sign in", side: "vex" };
+      return { label: "Connect", side: "vex", addKey: null };
     case "check_failed":
     case "not_checked":
-      return { label: "Check in Settings", side: "keys" };
+      return { label: "Check", side: "keys", addKey: null };
     case "not_set":
-      return { label: "Add key", side: "keys" };
+      return { label: "Connect", side: "keys", addKey: source.provider };
   }
 }
 
-/** The line under a greyed source that has no rows to show. */
-export function unsetNote(source: UnsetSource): string | null {
-  if (source.reason === "signed_out") return "Sign in to run chats on Vex Inference, paid from your VEX balance.";
-  if (source.provider === "openrouter" && source.reason === "not_set") return "Every maker's models on one key.";
-  return null;
+/** What a greyed line matches a search on: the provider's name, as it has no models. */
+export function unsetSearchName(source: UnsetSource): string {
+  return source.provider === null ? source.name : ownKeyProviderInfo(source.provider).name;
 }
 
 function sameAccount(a: OwnKeyView, b: OwnKeyView): boolean {

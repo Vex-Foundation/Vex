@@ -16,7 +16,7 @@ import {
   type UseQueryResult,
 } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
-import type { ModelSource, ModelsListAvailableResult, ModelsSetupListResult } from "@shared/schemas/models.js";
+import type { ModelSource, ModelsListAvailableResult } from "@shared/schemas/models.js";
 import { modelsKeys } from "./queryKeys.js";
 
 const STALE_MS = 60_000;
@@ -54,18 +54,4 @@ export function useAvailableModelsFor(
   sources: readonly (ModelSource | null)[],
 ): readonly UseQueryResult<Result<ModelsListAvailableResult>>[] {
   return useQueries({ queries: sources.map((source) => availableOptions(source)) });
-}
-
-/**
- * The picker's NOT SET UP rows (the bundled snapshot's short list per hosted
- * provider). Read once while the panel is open; the snapshot does not change
- * while the app runs.
- */
-export function useSetupModels(enabled: boolean): UseQueryResult<Result<ModelsSetupListResult>> {
-  return useQuery({
-    queryKey: modelsKeys.setup(),
-    queryFn: () => window.vex.models.listSetup(),
-    staleTime: Number.POSITIVE_INFINITY,
-    enabled,
-  });
 }
