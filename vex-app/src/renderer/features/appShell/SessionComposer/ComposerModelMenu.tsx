@@ -774,7 +774,9 @@ function ModelPanel({
                 const word = unsetStateWord(entry.reason);
                 return (
                   <li key={entry.id} data-vex-model-unset-source={entry.id} className="vex-mpk__offline">
-                    <SourceMark provider={entry.provider} />
+                    <span aria-hidden="true" className="vex-mpk__offmark">
+                      <SourceMark provider={entry.provider} />
+                    </span>
                     <span>{entry.name}</span>
                     {word === null ? null : <span className="vex-mpk__offword">{word}</span>}
                     <button

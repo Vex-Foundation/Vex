@@ -354,9 +354,9 @@
   font-size: 13px;
   line-height: 1.25;
 }
-.vex-mpk__offline > span:first-child,
-.vex-mpk__offline > svg {
-  opacity: 0.6;
+.vex-mpk__offmark {
+  display: inline-flex;
+  opacity: 0.5;
 }
 .vex-mpk__offword {
   font-size: 11px;
