@@ -89,6 +89,7 @@ export function ShellScreens(): JSX.Element {
           origin={route.origin}
           section={route.section}
           inferenceProvider={route.inferenceProvider ?? null}
+          addKey={route.addKey ?? null}
           onClose={close}
         />
       ) : route.kind === "portfolio" ? (

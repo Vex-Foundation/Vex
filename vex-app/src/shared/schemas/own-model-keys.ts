@@ -102,6 +102,15 @@ export const OWN_KEY_PROVIDERS: readonly OwnKeyProviderInfo[] = [
   ...OPENAI_COMPATIBLE_PRESET_IDS.map(presetInfo),
 ];
 
+/**
+ * The providers Add key offers that run in the cloud at a fixed address
+ * (OpenRouter, Anthropic, Google Gemini, OpenAI, DeepSeek, Groq, Mistral,
+ * xAI), in its order: the picker's NOT SET UP list names these.
+ */
+export const HOSTED_KEY_PROVIDERS: readonly OwnKeyProviderId[] = OWN_KEY_PROVIDERS.filter(
+  (provider) => !provider.local && !provider.needsAddress,
+).map((provider) => provider.id);
+
 export function ownKeyProviderInfo(id: OwnKeyProviderId): OwnKeyProviderInfo {
   const found = OWN_KEY_PROVIDERS.find((provider) => provider.id === id);
   if (found === undefined) throw new Error(`unknown own-key provider ${id}`);

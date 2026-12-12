@@ -4,7 +4,7 @@
  */
 
 import { describe, expect, it } from "vitest";
-import { centreSquareCrop } from "../square-picture.js";
+import { centreSquareCrop, jpegDataUrl } from "../square-picture.js";
 
 describe("centreSquareCrop", () => {
   it("cuts the centre square of a landscape picture", () => {
@@ -39,5 +39,18 @@ describe("centreSquareCrop", () => {
     [Number.POSITIVE_INFINITY, 100],
   ])("refuses a %s x %s picture", (width, height) => {
     expect(() => centreSquareCrop(width, height)).toThrow(RangeError);
+  });
+});
+
+describe("jpegDataUrl", () => {
+  it("writes the bytes as a JPEG data URL", () => {
+    expect(jpegDataUrl(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]))).toBe("data:image/jpeg;base64,/9j/4A==");
+  });
+
+  it("keeps every byte of a square larger than one chunk", () => {
+    const bytes = new Uint8Array(0x8000 * 2 + 7).map((_, at) => at % 251);
+    const url = jpegDataUrl(bytes);
+    const decoded = Uint8Array.from(atob(url.slice("data:image/jpeg;base64,".length)), (char) => char.charCodeAt(0));
+    expect(Array.from(decoded)).toEqual(Array.from(bytes));
   });
 });

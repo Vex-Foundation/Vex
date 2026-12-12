@@ -164,18 +164,6 @@
   letter-spacing: 0.04em;
   text-transform: none;
 }
-.vex-mpk__source {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-  color: var(--vex-alias-label-secondary);
-  white-space: nowrap;
-}
-.vex-mpk__source .vex-tag {
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
 .vex-mpk__sub {
   flex: none;
   margin: 0;
@@ -224,9 +212,6 @@
   background: var(--vex-alias-row-selected);
   box-shadow: var(--vex-alias-chosen-bar);
   color: var(--vex-alias-label-primary);
-}
-.vex-mpk__row[aria-disabled="true"] {
-  cursor: default;
 }
 .vex-mpk__name {
   display: flex;
@@ -292,70 +277,96 @@
   font-size: 13.5px;
 }
 
-/* ---- the source switch (a chat's key, VEX Cloud's per-chat key) ---- */
-.vex-mpk__source--switch {
-  height: 32px;
-  margin-left: -8px;
-  padding: 0 8px;
-  border: 1px solid transparent;
-  background: transparent;
-  font: inherit;
-  letter-spacing: inherit;
-  text-transform: inherit;
-  cursor: pointer;
+/* ---- one list: a head per source, runnable first (VEX Cloud's per-chat key) ---- */
+.vex-mpk__section + .vex-mpk__section {
+  margin-top: 4px;
+  border-top: 1px solid var(--vex-alias-rule);
 }
-.vex-mpk__source--switch:hover,
-.vex-mpk__source--switch[aria-expanded="true"] {
-  border-color: var(--vex-alias-edge);
-  background: var(--vex-alias-interactive-hover);
-  color: var(--vex-alias-label-primary);
-}
-.vex-mpk__source--switch:focus-visible {
-  outline: 2px solid var(--vex-alias-focus);
-  outline-offset: -2px;
-}
-.vex-mpk__source-chev {
-  flex: none;
-  color: var(--vex-alias-label-tertiary);
-}
-.vex-mpk__sources {
-  padding-bottom: 8px;
-}
-.vex-mpk__srcrow {
-  width: 100%;
-  min-height: 40px;
-  padding-block: 6px;
-  border: 0;
-  background: transparent;
+/* A source's head stays at the list's top while its rows scroll under it,
+ * so a scrolled list always says whose rows it shows (a lone Show all
+ * never reads as detached from its source). */
+.vex-mpk__srchead {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 10px 24px 2px;
+  background: var(--vex-alias-field);
   color: var(--vex-alias-label-secondary);
-  font: inherit;
-  font-size: 13.5px;
+  font-size: 13px;
   line-height: 1.25;
-  text-align: left;
+}
+.vex-mpk__srchead .vex-tag {
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__none--row {
+  padding: 8px 24px;
+  font-size: 13px;
+}
+
+.vex-mpk__srcsub {
+  padding-top: 0;
+}
+/* A long source's quiet "Show all N models from ...", the last row of its
+ * group, indented as its rows; it expands the source in place. */
+.vex-mpk__more {
+  min-height: 36px;
+  padding: 9px 24px 11px;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 1.25;
   cursor: pointer;
 }
-.vex-mpk__srcrow:hover:not(:disabled) {
+.vex-mpk__more[data-active] {
   background: var(--vex-alias-interactive-hover);
   color: var(--vex-alias-label-primary);
 }
-.vex-mpk__srcrow[aria-checked="true"] {
-  background: var(--vex-alias-row-selected);
-  box-shadow: var(--vex-alias-chosen-bar);
-  color: var(--vex-alias-label-primary);
+
+/* ---- NOT SET UP: one muted line per provider, no models, a quiet link ---- */
+.vex-mpk__unset {
+  margin-top: 8px;
+  border-top: 1px solid var(--vex-alias-rule);
 }
-.vex-mpk__srcrow:disabled {
+.vex-mpk__unset-head {
+  margin: 0;
+  padding: 12px 24px 2px;
   color: var(--vex-alias-label-tertiary);
-  cursor: default;
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
 }
-.vex-mpk__srcrow:focus-visible {
-  outline: 2px solid var(--vex-alias-focus);
-  outline-offset: -2px;
+.vex-mpk__offlist {
+  margin: 0;
+  padding: 0 0 4px;
+  list-style: none;
 }
-.vex-mpk__whynot {
-  flex-basis: 100%;
+.vex-mpk__offline {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 24px;
   color: var(--vex-alias-label-tertiary);
-  font-size: 12px;
+  font-size: 13px;
+  line-height: 1.25;
 }
+.vex-mpk__offmark {
+  display: inline-flex;
+  opacity: 0.5;
+}
+.vex-mpk__offword {
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-mpk__srclink {
+  margin-left: auto;
+}
+
 .vex-mpk__stale {
   color: var(--vex-alias-label-secondary);
 }

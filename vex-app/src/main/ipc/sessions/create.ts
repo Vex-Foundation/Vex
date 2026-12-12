@@ -9,6 +9,15 @@
  * Mission setup conversational flow is NOT invoked here — that's deferred
  * to the engine's `processMissionSetupTurn` on the first message of the
  * mission session. This handler stays NO-LLM by design.
+ *
+ * THE WELCOME'S MODEL PICK. An agent chat created from the welcome's Send
+ * may carry the model the welcome picked (`input.model`). It takes the same
+ * check `chat.submit` gives a pick (`chat/model-pick.ts`, a source that is the
+ * default dropped first by `normalizeChatPick`), here BEFORE the session is
+ * written: a refused pick creates nothing and answers with that check's own
+ * words. The pick itself is not written here; the new chat's first turn
+ * carries it and `chat.submit` checks it again before the engine stores it.
+ * A mission create cannot carry one (the schema is strict).
  */
 
 import { CH } from "@shared/ipc/channels.js";
@@ -19,6 +28,8 @@ import {
   type SessionCreateResult,
 } from "@shared/schemas/sessions.js";
 import { createSession } from "../../database/sessions-db.js";
+import { normalizeChatPick } from "../../models/chat-source.js";
+import { checkModelPick } from "../chat/model-pick.js";
 import { log } from "../../logger/index.js";
 import { registerHandler } from "../register-handler.js";
 import { deskWalletRef, invalidWalletSelectionError, resolveWalletRef } from "../_wallet-refs.js";
@@ -39,6 +50,14 @@ export function registerSessionsCreateHandler(): () => void {
           `[ipc:vex:sessions:create] invalid_wallet_selection correlationId=${ctx.requestId}`,
         );
         return err(invalidWalletSelectionError(ctx.requestId));
+      }
+      // The welcome's pick is checked before anything is written.
+      if (input.mode === "agent" && input.model !== undefined) {
+        const refused = await checkModelPick(normalizeChatPick(input.model), ctx.requestId, ctx.signal);
+        if (refused !== null) {
+          log.info(`[ipc:vex:sessions:create] model pick refused correlationId=${ctx.requestId}`);
+          return err(refused);
+        }
       }
       // A Lighter desk session has no wallet picker in front of it, so an
       // absent selection means "nobody was asked", not "chat only".

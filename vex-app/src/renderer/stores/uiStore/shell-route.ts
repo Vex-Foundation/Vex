@@ -32,6 +32,7 @@
  */
 
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import type { SessionModeFilter } from "../uiStore.js";
 import type { RuntimeMode } from "./runtime-mode.js";
 
@@ -222,6 +223,11 @@ export type ShellRoute =
        * provider; only that choice's own save does.
        */
       readonly inferenceProvider?: ProviderName | null;
+      /**
+       * `inference` only: opens the Own key side with Add key open on this
+       * provider (the picker's Connect). Absent or null opens nothing.
+       */
+      readonly addKey?: OwnKeyProviderId | null;
     }
   | {
       readonly kind: "tokenHistory";
@@ -238,8 +244,9 @@ export type ShellRoute =
  */
 export function inferenceSettingsRoute(
   provider: ProviderName | null,
+  addKey: OwnKeyProviderId | null = null,
 ): Extract<ShellRoute, { readonly kind: "settings" }> {
-  return { kind: "settings", origin: null, section: "inference", inferenceProvider: provider };
+  return { kind: "settings", origin: null, section: "inference", inferenceProvider: provider, ...(addKey !== null && { addKey }) };
 }
 
 /**

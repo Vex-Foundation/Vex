@@ -11,6 +11,7 @@
 
 import {
   queryOptions,
+  useQueries,
   useQuery,
   type UseQueryResult,
 } from "@tanstack/react-query";
@@ -42,4 +43,15 @@ export function useAvailableModels(source: ModelSource | null = null): UseQueryR
   Result<ModelsListAvailableResult>
 > {
   return useQuery(availableOptions(source));
+}
+
+/**
+ * Several sources' lists at once, each its own query (the picker's runnable
+ * sources, read while its panel is open): one slow or failing source never
+ * holds the others, and each answer is cached for a minute like the default's.
+ */
+export function useAvailableModelsFor(
+  sources: readonly (ModelSource | null)[],
+): readonly UseQueryResult<Result<ModelsListAvailableResult>>[] {
+  return useQueries({ queries: sources.map((source) => availableOptions(source)) });
 }

@@ -75,6 +75,10 @@ const STATES = [
   // The member's picture in the account cell's disc (Settings > Profile,
   // Cloud's PLAN D47); on the rail, the disc alone.
   "account-picture",
+  // The Personalize Vex dialog over it: the picture row first, with no
+  // picture and with the member's.
+  "personalize",
+  "personalize-picture",
   "thinking",
   "thought",
   "swap-waiting",
@@ -145,11 +149,15 @@ const STATES = [
   "picker-levels",
   "picker-keys",
   "picker-own-provider",
-  "picker-source-switch",
+  "picker-unset",
+  "picker-signed-out",
+  "picker-welcome",
   "picker-chosen-key",
   "picker-stale-key",
   "picker-anthropic",
-  "picker-source-anthropic",
+  "picker-claude-key",
+  "picker-owner",
+  "picker-owner-scrolled",
 ] as const;
 
 /**
