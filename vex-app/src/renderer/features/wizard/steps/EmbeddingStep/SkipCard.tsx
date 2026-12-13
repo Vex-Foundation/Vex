@@ -22,6 +22,7 @@ import { type WizardFlowMode } from "../../../../lib/api/wizard.js";
 import { Button } from "../../../../components/ui/button.js";
 import { StateWord } from "../../../../components/ui/state-word.js";
 import { WizardStepPanel, settingsSectionFor } from "../../WizardStepPanel.js";
+import { useWizardHost } from "../../wizard-host.js";
 
 interface EmbeddingsState {
   readonly baseUrlRedacted: string | null;
@@ -50,6 +51,7 @@ export function EmbeddingSkipCard({
 }: EmbeddingSkipCardProps): JSX.Element {
   const baseUrl = embeddingsState?.baseUrlRedacted ?? null;
   const reachable = embeddingsState?.reachable === true;
+  const host = useWizardHost(flowMode).host;
   return (
     <WizardStepPanel
       panelDataAttr={{ kind: "embedding", value: "skip" }}
@@ -79,13 +81,17 @@ export function EmbeddingSkipCard({
         )
       }
       footer={
-        <Button onClick={onContinue} disabled={isPending}>
-          {isPending
-            ? "Continuing…"
-            : flowMode === "back-edit"
-              ? "Done"
-              : "Continue"}
-        </Button>
+        // Settings has nothing for Done to save or close: the section stays
+        // open and the nav is the way out (owner decision, 2026-12-13).
+        host === "settings" ? null : (
+          <Button onClick={onContinue} disabled={isPending}>
+            {isPending
+              ? "Continuing…"
+              : flowMode === "back-edit"
+                ? "Done"
+                : "Continue"}
+          </Button>
+        )
       }
     >
       <div className="vex-wz-stack">

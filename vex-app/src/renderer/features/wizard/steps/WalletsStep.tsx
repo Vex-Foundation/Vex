@@ -267,7 +267,9 @@ export function WalletsStep({
       title={flowMode === "back-edit" ? "Manage wallets" : "Set up wallets"}
       description="Vex is self-custodial: wallet keys are generated and encrypted on this machine, under your master password, and never leave it. Add an EVM wallet (Ethereum + L2s), a Solana wallet, or both - generate fresh keys, import existing ones, or restore a backup. Wallets are optional; you can come back to this any time."
       footer={
-        flowMode === "back-edit" ? (
+        // Settings has nothing for Done to save or close: the section stays
+        // open and the nav is the way out (owner decision, 2026-12-13).
+        host === "settings" ? null : flowMode === "back-edit" ? (
           <Button
             onClick={() => {
               void advanceToApiKeys();
