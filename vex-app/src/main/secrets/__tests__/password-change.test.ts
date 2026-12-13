@@ -63,6 +63,14 @@ vi.mock("../../audit-log/record-after-commit.js", () => ({
   },
 }));
 
+const biometricReplaced: string[] = [];
+vi.mock("../biometric/index.js", () => ({
+  replaceBiometricSecret: (newPassword: string) => {
+    biometricReplaced.push(newPassword);
+    return Promise.resolve();
+  },
+}));
+
 let agentWork: "none" | "running" | "armed" | "approval" | "unverifiable" = "none";
 vi.mock("../../database/mission-runs-db.js", () => ({
   passwordChangeAgentWork: () => Promise.resolve(agentWork),
@@ -171,6 +179,7 @@ beforeAll(async () => {
 });
 
 beforeEach(async () => {
+  biometricReplaced.length = 0;
   resetConfigDir();
   agentWork = "none";
   removalRecords = [];
@@ -210,6 +219,8 @@ describe("change password: success", () => {
     await expect(session.readUnlockedSecret("JUPITER_API_KEY")).resolves.toEqual({ ok: true, data: VAULT_SECRETS.JUPITER_API_KEY });
 
     expect(audits).toEqual([{ entityType: "vault_password", entityId: "vault", action: "changed", actor: "user" }]);
+    // Touch ID / Windows Hello is re-sealed with the new password, once.
+    expect(biometricReplaced).toEqual([NEW]);
     expectNoPasswordAnywhere(result);
 
     // The next unlock takes the new password only.
@@ -239,6 +250,7 @@ describe("change password: refusals change nothing", () => {
     expect(image(configDir)).toEqual(before);
     expect(requireKeystorePassword()).toBe(OLD);
     expect(audits).toEqual([]);
+    expect(biometricReplaced).toEqual([]);
     expectNoPasswordAnywhere(result, throttled);
   });
 

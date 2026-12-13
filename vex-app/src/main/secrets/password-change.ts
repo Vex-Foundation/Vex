@@ -54,6 +54,7 @@ import { passwordChangeAgentWork, type PasswordChangeAgentWork } from "../databa
 import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { log } from "../logger/index.js";
 import { checkUnlockAllowed, recordUnlockFailure, recordUnlockSuccess } from "./unlock-throttle.js";
+import { replaceBiometricSecret } from "./biometric/index.js";
 import { getSecretSessionStatus, lockSecretSession, openPasswordChangeWindow } from "./session.js";
 
 /** The sentences the person reads. Plain, no secret, no path. */
@@ -189,6 +190,9 @@ async function underLocks(
       return rekeyFailure(cause, correlationId);
     }
     const stillUnlocked = window.adopt(input.newPassword);
+    // Touch ID / Windows Hello sealed the old password: seal the new one, or
+    // switch the feature off with its notice. Never throws.
+    await replaceBiometricSecret(input.newPassword);
     recordAuditAfterCommit({ entityType: "vault_password", entityId: "vault", action: "changed", actor: "user" });
     log.info(
       `[secrets:changePassword] ok=true rekeyed=${String(result.rekeyed)} skipped=${String(result.skipped)} cleanupPending=${String(result.cleanupPending)} unlocked=${String(stillUnlocked)} correlationId=${correlationId}`,
