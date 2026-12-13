@@ -23,6 +23,7 @@ import { PasswordField } from "../../../../components/common/PasswordField.js";
 import {
   importWalletEvm,
   importWalletSolana,
+  restoreWalletWithBackupPassword,
   useInvalidateEnvStateAfterWalletWrite,
   useOpenBackupFolder,
   useWalletGenerate,
@@ -33,6 +34,7 @@ import { cn } from "../../../../lib/utils.js";
 import { RAIL_WARNING_CHROME } from "../step-chrome.js";
 import { chainLabel, importHint } from "./wallet-copy.js";
 import { WalletInventoryPanel } from "./WalletInventoryPanel.js";
+import { BackupPasswordRetry } from "./BackupPasswordRetry.js";
 
 type View = "menu" | "import";
 
@@ -62,6 +64,9 @@ export function ChainActions({
   const [importing, setImporting] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  // The picked file did not open with the current master password: it may be
+  // a backup saved before the password was changed, so offer its own password.
+  const [askBackupPassword, setAskBackupPassword] = useState(false);
 
   const importInputRef = useRef<HTMLInputElement | null>(null);
 
@@ -77,14 +82,29 @@ export function ChainActions({
 
   const handleRestore = async (): Promise<void> => {
     setActionError(null);
+    setAskBackupPassword(false);
     const result = await restoreMutation.mutateAsync();
     if (result.ok) {
       onAddressSet(chain, result.data.address, result.data.backupDir);
+    } else if (result.error.code === "wallet.password_invalid") {
+      setAskBackupPassword(true);
     } else if (result.error.code !== "internal.cancelled") {
       // Cancelled file picker → silent no-op (no error UI).
       setActionError(result.error.message);
     }
   };
+
+  const backupPasswordRetry = askBackupPassword ? (
+    <BackupPasswordRetry
+      chain={chain}
+      restore={(backupPassword) => restoreWalletWithBackupPassword(chain, backupPassword)}
+      onRestored={(restored) => {
+        setAskBackupPassword(false);
+        invalidateEnv();
+        onAddressSet(chain, restored.address, restored.backupDir);
+      }}
+    />
+  ) : null;
 
   const handleImportSubmit = async (
     event: FormEvent<HTMLFormElement>
@@ -190,6 +210,7 @@ export function ChainActions({
             {actionError}
           </p>
         ) : null}
+        {backupPasswordRetry}
       </div>
     );
   }
@@ -244,6 +265,7 @@ export function ChainActions({
             {actionError}
           </p>
         ) : null}
+        {backupPasswordRetry}
       </div>
     );
   }

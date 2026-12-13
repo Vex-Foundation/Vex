@@ -95,6 +95,21 @@ export function useWalletRestore(
 }
 
 /**
+ * Restore one keystore file saved under ANOTHER password (a backup from before
+ * the master password was changed): main decrypts it with `backupPassword` and
+ * seals it again with the current master password. Direct async, NOT a hook:
+ * the backup password is a secret, read from an uncontrolled field and
+ * cleared before the await, so no mutation cache ever holds it. The caller
+ * calls `useInvalidateEnvStateAfterWalletWrite()` on success.
+ */
+export async function restoreWalletWithBackupPassword(
+  chain: WalletChain,
+  backupPassword: string
+): Promise<Result<WalletRestoreResult>> {
+  return window.vex.onboarding.walletRestoreFromBackup({ chain, backupPassword });
+}
+
+/**
  * Open a backup folder in the OS file manager. Main validates the path
  * stays inside `${CONFIG_DIR}/backups/` (realpath-safe) before opening.
  */
