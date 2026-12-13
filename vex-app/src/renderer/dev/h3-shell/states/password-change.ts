@@ -17,6 +17,7 @@
  */
 
 import type { Result } from "@shared/ipc/result.js";
+import type { BiometricUnlockStatus } from "@shared/schemas/biometric-unlock.js";
 import type { SecretsChangePasswordResult } from "@shared/schemas/secrets.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
 import type { WizardState } from "@shared/schemas/wizard.js";
@@ -40,6 +41,16 @@ const NO_MCP: UserMcpListDto = { servers: [], enabledCount: 0, maxEnabled: 10, m
 /** Main's own sentence for a waiting approval (`main/secrets/password-change.ts`). */
 const APPROVAL_WAITING = "An approval is waiting for your answer. Approve or reject it, then change the password.";
 
+/** Touch ID offered on this Mac and turned off, as most people will have it. */
+const TOUCH_ID_OFF: BiometricUnlockStatus = {
+  offered: true,
+  kind: "touch_id",
+  availability: "available",
+  enabled: false,
+  state: "off",
+  notice: null,
+};
+
 type Outcome = "changed" | "wrong" | "refused";
 
 function refusal(code: "wallet.password_invalid" | "secrets.change_busy", message: string): Promise<Result<SecretsChangePasswordResult>> {
@@ -56,6 +67,7 @@ function answers(outcome: Outcome): () => BridgeAnswers {
       system: { runtime: () => ok({ native: true }), runtimeStatus: () => ok({ seq: 1, phase: "ready" }) },
       settings: { listUserMcp: () => ok(NO_MCP), getSuperboardKey: () => ok({ kind: "missing" }) },
       onboarding: { getWizardState: () => ok(SET_UP) },
+      biometricUnlock: { status: () => ok(TOUCH_ID_OFF) },
       secrets: {
         changePassword: () => {
           if (outcome === "wrong") return refusal("wallet.password_invalid", "The current password is incorrect.");
