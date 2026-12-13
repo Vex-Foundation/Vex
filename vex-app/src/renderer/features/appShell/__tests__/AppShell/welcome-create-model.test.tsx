@@ -361,9 +361,16 @@ describe("the welcome's model pick", () => {
     useUiStore.setState({ activeSessionId: null });
     renderShell();
     await pickOnWelcome("openai/gpt-6.3-astra");
-    const row = document.querySelector<HTMLElement>('[data-vex-model-option="deepseek/deepseek-v4.1-flash"]');
-    if (row === null) throw new Error("no default row");
-    fireEvent.click(row);
+    // The pick closed the panel; the default is picked from it reopened.
+    await pickOnWelcome("deepseek/deepseek-v4.1-flash");
     expect(useUiStore.getState().welcomeModelPick).toBeNull();
+  });
+
+  it("a pick on the welcome closes the model panel", async () => {
+    useUiStore.setState({ activeSessionId: null });
+    renderShell();
+    await pickOnWelcome("openai/gpt-6.3-astra");
+    expect(document.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]')).toBeNull();
+    expect(useUiStore.getState().welcomeModelPick).not.toBeNull();
   });
 });

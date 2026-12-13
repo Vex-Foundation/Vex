@@ -13,11 +13,23 @@
  * of its own.
  *
  * Unlock with Touch ID on the same screen (section 4.13): after Lock Vex with
- * a touch ready, the key leads the column (`unlock-touch`, its unlock
- * answering "cancelled" so a press shows the cancelled line); after a launch,
+ * a touch ready, the Mac login's way, silently (`unlock-touch`): the silent
+ * unlock starts by itself once the window has focus, and this stage's
+ * `unlockEmbedded` answers "cancelled", so the screen settles on the line
+ * "Touch ID or enter your password", the cancelled line under it and the
+ * fingerprint key in the password's cell; while it listens
+ * (`unlock-touch-listening`, an `unlockEmbedded` that never answers: the
+ * cell is the empty placeholder the system's glyph is drawn over in the app,
+ * which a browser cannot draw, and no "Waiting" line); the system sheet's
+ * fallback, where main answers "sheet" and the sheet is still open
+ * (`unlock-touch-waiting`: "Waiting for Touch ID…"); after a launch,
  * where the password must be typed once first (`unlock-touch-launch`); after
- * five tries (`unlock-touch-paused`); and after the fingerprints changed
- * (`unlock-touch-changed`). The status is words; no seal exists here.
+ * five tries (`unlock-touch-paused`); after the fingerprints changed
+ * (`unlock-touch-changed`); and offered but off, where one quiet line under
+ * Unlock says where to turn it on (`unlock-touch-tip`). The plain `unlock`
+ * and `unlock-locked` draw it not offered (Linux, a Mac with no sensor), so
+ * they stay the screen with nothing about Touch ID on it. The status is
+ * words; no seal exists here.
  */
 
 import { createElement, type JSX } from "react";
@@ -71,13 +83,34 @@ const TOUCH_OFF: BiometricUnlockStatus = {
   notice: null,
 };
 
+/** On, and a touch can open the vault now. */
+const TOUCH_READY: BiometricUnlockStatus = { ...TOUCH_OFF, enabled: true, state: "ready" };
+
+/** Not offered: Linux, or a Mac with no sensor. The lock screen says nothing about it. */
+const TOUCH_NONE: BiometricUnlockStatus = {
+  ...TOUCH_OFF,
+  offered: false,
+  kind: null,
+  availability: "unavailable",
+};
+
+/** The silent glyph's move and stop: nothing to answer but that they happened. */
+const GLYPH_ACKS = {
+  moveEmbedded: () => ok({}),
+  cancelEmbedded: () => ok({}),
+} as const;
+
 function withTouch(status: BiometricUnlockStatus): () => BridgeAnswers {
   return () =>
     mergeAnswers(WRONG_PASSWORD, {
       biometricUnlock: {
         status: () => ok(status),
         unlock: () => ok({ outcome: "cancelled", status }),
+        unlockEmbedded: () => ok({ outcome: "cancelled", status }),
+        ...GLYPH_ACKS,
       },
+      // No recovery code: I forgot my password leads to the new-vault panel.
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
     });
 }
 
@@ -96,7 +129,7 @@ export const unlockAfterLaunch: HarnessStage = {
   title: "The lock screen after a launch: Welcome back., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: withTouch(TOUCH_OFF),
+  answers: withTouch(TOUCH_NONE),
   // The launch's pipeline has handed off to the unlock.
   setup: stageVexPipelineReady,
   ready: '[data-vex-screen="unlock"]',
@@ -107,19 +140,59 @@ export const unlockAfterLock: HarnessStage = {
   title: "The lock screen after Lock Vex: Vex is locked., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: withTouch(TOUCH_OFF),
+  answers: withTouch(TOUCH_NONE),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"]',
 };
 
 export const unlockTouch: HarnessStage = {
   id: "unlock-touch",
-  title: "The lock screen after Lock Vex with Touch ID ready: Unlock with Touch ID leads, the password under it",
+  title: "The lock screen after Lock Vex with Touch ID ready: it listens by itself, silently, the line and the key in the field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: withTouch({ ...TOUCH_OFF, enabled: true, state: "ready" }),
+  answers: withTouch(TOUCH_READY),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-key]',
+};
+
+export const unlockTouchListening: HarnessStage = {
+  id: "unlock-touch-listening",
+  title: "The lock screen after Lock Vex with Touch ID listening silently: the glyph's empty cell, no Waiting line",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: () =>
+    mergeAnswers(WRONG_PASSWORD, {
+      biometricUnlock: {
+        status: () => ok(TOUCH_READY),
+        // The glyph is on screen and nobody has touched the sensor yet.
+        unlockEmbedded: () => new Promise(() => undefined),
+        ...GLYPH_ACKS,
+      },
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
+    }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-glyph="listening"]',
+};
+
+export const unlockTouchWaiting: HarnessStage = {
+  id: "unlock-touch-waiting",
+  title: "The lock screen after Lock Vex with the Touch ID sheet open (the glyph's fallback): Waiting for Touch ID…",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: () =>
+    mergeAnswers(WRONG_PASSWORD, {
+      biometricUnlock: {
+        status: () => ok(TOUCH_READY),
+        // No glyph here: main answers "sheet", the screen opens the sheet.
+        unlockEmbedded: () => ok({ outcome: "sheet", status: TOUCH_READY }),
+        // The OS prompt is open and nobody has touched the sensor yet.
+        unlock: () => new Promise(() => undefined),
+        ...GLYPH_ACKS,
+      },
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
+    }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-line="waiting"]',
 };
 
 export const unlockTouchLaunch: HarnessStage = {
@@ -150,4 +223,14 @@ export const unlockTouchChanged: HarnessStage = {
   answers: withTouch({ ...TOUCH_OFF, notice: "fingerprints_changed" }),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-note="fingerprints_changed"]',
+};
+
+export const unlockTouchTip: HarnessStage = {
+  id: "unlock-touch-tip",
+  title: "The lock screen after Lock Vex with Touch ID offered and off: the tip under Unlock",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch(TOUCH_OFF),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-tip]',
 };

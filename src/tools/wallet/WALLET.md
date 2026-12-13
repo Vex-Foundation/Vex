@@ -190,6 +190,56 @@ password, each with a fresh salt and the same KDF.
   proves the new file opens to the same address, then writes it. The picked
   file is never changed.
 
+## The recovery code (`vex-app/src/main/secrets/recovery/`)
+
+A recovery code opens the vault when the master password is forgotten, and
+then a new password must be set. Anyone with the code and this computer can
+open the vault, as with a seed phrase. Screens: `vex-app/docs/design/H3-DESKTOP.md`
+section 4.26.
+
+- **The code:** `VEXR-` and six groups of five Crockford base32 symbols. The
+  first 26 symbols are 130 bits from `crypto.randomBytes`; the last 4 are the
+  top 20 bits of a CRC-32 over `VEXR` and those 26, which catches a typo
+  before any KDF runs. Input is read in any case, with dashes and spaces
+  dropped and I, L and O read as 1, 1 and 0
+  (`vex-app/src/shared/vault-recovery-code.ts`).
+- **The keys:** scrypt (N=2^17, r=8, p=1, a random 16-byte salt) turns the
+  code into an X25519 private key. Only the public key is kept.
+- **The seal:** the master password is sealed to that public key with an
+  ephemeral X25519 key, ECDH, HKDF-SHA256 (info `vex-vault-recovery-v1`, the
+  two public keys as salt) and AES-256-GCM. The additional data binds the
+  record version and the public key. The plaintext is padded to 128-byte
+  blocks. Node's own crypto only.
+- **On disk:** `vault-recovery.json` beside the vault, written atomically at
+  0600: the version, the KDF salt and parameters, the public key and the seal,
+  in base64. It never holds the code or the password. A record whose KDF
+  parameters fall outside N 2^14 to 2^17, r=8, p=1 is refused before scrypt
+  runs.
+- **Making one** (`vex:vaultRecovery:create`) needs an unlocked session and
+  the master password typed again, checked by the vault's KDF under the
+  unlock throttle. The code is returned once and a new one replaces the
+  record. Audit row: "Recovery code created".
+- **Opening with one** (`vex:vaultRecovery:recover`) passes the same
+  throttle. A wrong code counts as a wrong password, while a typo or a pasted
+  seed phrase is refused before the KDF and does not count. The unsealed
+  password goes through the session's own unlock. If the vault no longer opens
+  with it, the answer is "This code can't open the vault." and the record is
+  kept. Audit row: "Vault opened with recovery code".
+- **The hold:** a session opened with a code is held until a new password is
+  set (`vex:vaultRecovery:setNewPassword`). While held, the keystore provider
+  returns nothing, so nothing signs. `requireUnlockedMasterPassword` returns
+  `secrets.recovery_pending`, and Studio admission stays closed. A lock, or
+  the window reloading or closing, ends the hold by locking. The new password
+  runs the change above with the held password as the current one, and every
+  guard stays except two: a waiting approval and an armed mission do not
+  refuse it, because the hold already stops them signing and the person
+  cannot answer them from the new-password screen. A recovery is not a typed
+  password for Touch ID's once-per-launch rule; the new password is.
+- **A password change** seals the new password to the stored public key, next
+  to the Touch ID re-seal, without the code. If that fails, the record
+  becomes a lapsed marker with no key material, and Settings says the code
+  must be made again. Set up a new vault deletes the record.
+
 ---
 
 ## Native Balances (`native-balances.ts`)

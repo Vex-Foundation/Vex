@@ -84,6 +84,7 @@ import { registerSessionsSetPinnedHandler } from "./sessions/set-pinned.js";
 import { registerSessionPlanHandlers } from "./sessions/plan.js";
 import { registerSecretsHandlers } from "./secrets.js";
 import { registerBiometricUnlockHandlers } from "./biometric-unlock.js";
+import { registerVaultRecoveryHandlers } from "./vault-recovery.js";
 import { registerSettingsHandlers } from "./settings.js";
 import { registerShellBackdropHandlers } from "./shell-backdrop.js";
 import { registerPicturesHandlers } from "./pictures.js";
@@ -117,6 +118,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   teardowns.push(...registerDatabaseHandlers());
   teardowns.push(...registerSecretsHandlers());
   teardowns.push(...registerBiometricUnlockHandlers());
+  teardowns.push(...registerVaultRecoveryHandlers());
   teardowns.push(...registerOnboardingHandlers());
   teardowns.push(...registerWalletHandlers());
   teardowns.push(registerWalletExportHandler());

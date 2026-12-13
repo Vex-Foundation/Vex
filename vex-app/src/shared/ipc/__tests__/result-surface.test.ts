@@ -69,6 +69,8 @@ describe("result barrel surface", () => {
       "secrets.unlock_throttled",
       "secrets.change_busy",
       "secrets.change_failed",
+      "secrets.recovery_failed",
+      "secrets.recovery_pending",
       "services.port_in_use",
       "services.healthcheck_failed",
       "services.runtime_starting",

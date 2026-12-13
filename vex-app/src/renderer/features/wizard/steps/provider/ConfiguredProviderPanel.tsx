@@ -51,6 +51,7 @@ import {
 } from "../../../../lib/api/provider.js";
 import type { WizardFlowMode } from "../../../../lib/api/wizard.js";
 import { WizardStepPanel } from "../../WizardStepPanel.js";
+import { useWizardHost } from "../../wizard-host.js";
 import type { ServerError } from "./error-ui.js";
 import { ModelBrandIcon } from "./ModelBrandIcon.js";
 import { ModelPicker } from "./ModelPicker.js";
@@ -114,6 +115,7 @@ export function ConfiguredProviderPanel({
   advanceError,
 }: ConfiguredProviderPanelProps): JSX.Element {
   const invalidateEnvState = useInvalidateEnvStateAfterProviderWrite();
+  const host = useWizardHost(flowMode).host;
 
   const [editing, setEditing] = useState(false);
   // Prefilled from the live configuration, so an untouched field saves the
@@ -325,13 +327,17 @@ export function ConfiguredProviderPanel({
                 Edit configuration
               </Button>
             )}
-            <Button onClick={onContinue} disabled={continuePending}>
-              {continuePending
-                ? "Continuing…"
-                : flowMode === "back-edit"
-                  ? "Done"
-                  : "Continue"}
-            </Button>
+            {/* Settings has nothing for Done to save or close (owner
+                decision, 2026-12-13). The wizard keeps it. */}
+            {host === "settings" ? null : (
+              <Button onClick={onContinue} disabled={continuePending}>
+                {continuePending
+                  ? "Continuing…"
+                  : flowMode === "back-edit"
+                    ? "Done"
+                    : "Continue"}
+              </Button>
+            )}
           </>
         )
       }

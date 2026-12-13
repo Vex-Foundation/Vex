@@ -12,7 +12,8 @@
  *      drops the pre-v9 `theme` key; the rehydrate coercion covers a
  *      tampered current-version payload;
  *   4. the vex-studio `runtimeMode` seam defaults to "agent" on a fresh
- *      install and IS persisted as of v17 (the last Studio location).
+ *      install and is never persisted: every launch opens the Agent shell,
+ *      whatever an older payload carries (owner decision, 2026-12-13).
  */
 
 import { afterEach, describe, expect, it } from "vitest";
@@ -147,18 +148,43 @@ describe("uiStore theme runtime", () => {
 });
 
 describe("runtimeMode seam", () => {
-  it("defaults to 'agent' and is written as the last Studio location", () => {
+  it("defaults to 'agent' and is never written to storage", () => {
     expect(useUiStore.getState().runtimeMode).toBe("agent");
     useUiStore.getState().setSidebarOpen(true);
     const parsed = JSON.parse(window.localStorage.getItem(STORAGE_KEY) ?? "{}");
-    // v17: the mode is persisted, so a relaunch returns to the shell the user
-    // left. The coercion that keeps the untrusted payload safe is pinned in
-    // `uiStore-persist-hardening.test.ts`.
-    expect(parsed.state.runtimeMode).toBe("agent");
+    // Every launch opens the Agent shell, so the mode is not part of the
+    // payload, before or after a switch to Studio. The merge side is pinned
+    // in `uiStore-persist-hardening.test.ts`.
+    expect(parsed.state).not.toHaveProperty("runtimeMode");
     useUiStore.getState().setRuntimeMode("studio");
     const afterSwitch = JSON.parse(
       window.localStorage.getItem(STORAGE_KEY) ?? "{}",
     );
-    expect(afterSwitch.state.runtimeMode).toBe("studio");
+    expect(afterSwitch.state).not.toHaveProperty("runtimeMode");
+    useUiStore.getState().setRuntimeMode("agent");
+  });
+
+  it("rehydrates an old Studio payload into the Agent shell", async () => {
+    // What a v17-v24 install left behind when it was closed in Studio, at the
+    // current version (so no hop runs) and at v16 (so every hop runs).
+    for (const version of [24, 16]) {
+      useUiStore.setState({ runtimeMode: "agent" });
+      window.localStorage.setItem(
+        STORAGE_KEY,
+        JSON.stringify({
+          state: {
+            runtimeMode: "studio",
+            activeProjectId: "9c1b0e8e-0000-4000-8000-000000000000",
+          },
+          version,
+        }),
+      );
+      await useUiStore.persist.rehydrate();
+      expect(useUiStore.getState().runtimeMode).toBe("agent");
+      expect(useUiStore.getState().activeProjectId).toBe(
+        "9c1b0e8e-0000-4000-8000-000000000000",
+      );
+    }
+    useUiStore.setState({ activeProjectId: null });
   });
 });

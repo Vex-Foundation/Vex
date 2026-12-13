@@ -14,7 +14,7 @@
 
 import type { JSX } from "react";
 import type { UiState, View } from "../../../stores/uiStore.js";
-import type { BridgeAnswers } from "../bridge.js";
+import type { BridgeAnswers, HarnessBridge } from "../bridge.js";
 
 export interface HarnessStage {
   /** The `?stage=` value. */
@@ -32,4 +32,10 @@ export interface HarnessStage {
   readonly setup?: () => void;
   /** A selector that is on screen once the stage has rendered. */
   readonly ready: string;
+  /**
+   * What a person does on the screen before the capture (a key pressed, a
+   * field typed), as a state's own `afterMount`; settles once its result is
+   * on screen, and the ready stamp waits for it.
+   */
+  readonly afterMount?: (bridge: HarnessBridge) => Promise<void>;
 }

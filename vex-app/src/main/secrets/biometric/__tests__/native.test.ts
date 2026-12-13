@@ -74,8 +74,19 @@ describe("addon shape", () => {
     expect(asBiometricAddon(null, "darwin")).toBeNull();
   });
 
+  it("accepts a macOS addon with or without the silent Touch ID entries", () => {
+    const silent = asBiometricAddon(
+      { platform: "darwin", status: fn, seal: fn, unseal: fn, discard: fn, unsealEmbedded: fn, moveEmbedded: fn, cancelEmbedded: fn },
+      "darwin",
+    );
+    expect(silent?.platform === "darwin" && typeof silent.unsealEmbedded).toBe("function");
+    const older = asBiometricAddon({ platform: "darwin", status: fn, seal: fn, unseal: fn, discard: fn }, "darwin");
+    expect(older?.platform === "darwin" && older.unsealEmbedded).toBeUndefined();
+  });
+
   it("reads only known codes off a native error", () => {
     expect(nativeCodeOf(Object.assign(new Error("x"), { code: "cancelled" }))).toBe("cancelled");
+    expect(nativeCodeOf(Object.assign(new Error("x"), { code: "embedded_unavailable" }))).toBe("embedded_unavailable");
     expect(nativeCodeOf(Object.assign(new Error("x"), { code: "ENOENT" }))).toBe("error");
     expect(nativeCodeOf("cancelled")).toBe("error");
   });
@@ -102,6 +113,11 @@ describe.skipIf(process.platform !== "darwin" || !existsSync(REAL_ADDON))("the r
     await expect(addon.unseal(sealed)).rejects.toMatchObject({
       code: status.available ? "not_interactive" : expect.any(String),
     });
+    // The silent entry with no window refuses before any view or evaluation.
+    await expect(
+      addon.unsealEmbedded?.(sealed, Buffer.alloc(8), { x: 0, y: 0, width: 56, height: 56 }),
+    ).rejects.toMatchObject({ code: "embedded_unavailable" });
+    addon.cancelEmbedded?.();
     addon.discard(sealed);
   });
 });

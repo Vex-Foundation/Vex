@@ -7,6 +7,12 @@
 
 import { runtimeMovePending, runtimeOffline } from "./first-run.js";
 import { systemCheckBlocked, systemCheckReady } from "./system-check.js";
+import {
+  setupRecoveryCode,
+  unlockRecoveryCode,
+  unlockRecoveryNewPassword,
+  unlockRecoveryWrong,
+} from "./vault-recovery.js";
 import type { HarnessStage } from "./types.js";
 import {
   unlockAfterLaunch,
@@ -14,7 +20,10 @@ import {
   unlockTouch,
   unlockTouchChanged,
   unlockTouchLaunch,
+  unlockTouchListening,
   unlockTouchPaused,
+  unlockTouchTip,
+  unlockTouchWaiting,
   wake,
 } from "./wake-unlock.js";
 import { wizardPassword, wizardWallets } from "./wizard.js";
@@ -24,14 +33,21 @@ export const HARNESS_STAGES: readonly HarnessStage[] = [
   unlockAfterLaunch,
   unlockAfterLock,
   unlockTouch,
+  unlockTouchListening,
+  unlockTouchWaiting,
   unlockTouchLaunch,
   unlockTouchPaused,
   unlockTouchChanged,
+  unlockTouchTip,
+  unlockRecoveryCode,
+  unlockRecoveryWrong,
+  unlockRecoveryNewPassword,
   systemCheckReady,
   systemCheckBlocked,
   runtimeOffline,
   runtimeMovePending,
   wizardPassword,
+  setupRecoveryCode,
   wizardWallets,
 ];
 

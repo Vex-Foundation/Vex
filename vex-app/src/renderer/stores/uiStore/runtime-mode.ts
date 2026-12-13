@@ -5,32 +5,25 @@
  *
  * Lighter is a DESK, not a place you leave the app in: the header toggle stays
  * Agent | Studio, the desk is entered from the BOOK rail (or "light it up") and
- * left through its own "← Agent" control, and a relaunch never lands on it -
- * `persistRuntimeMode` demotes it before the slot is written.
+ * left through its own "← Agent" control.
+ *
+ * The mode is never persisted: every launch opens the Agent shell (owner
+ * decision, 2026-12-13), whatever an older stored payload carries. Within a
+ * session it moves freely between all three.
  */
 
 export type RuntimeMode = "agent" | "studio" | "lighter";
 
-/** The modes a relaunch may resume into. */
+/** The modes the desk's "← Agent" control can return to. */
 export type PersistedRuntimeMode = Exclude<RuntimeMode, "lighter">;
 
 export const DEFAULT_RUNTIME_MODE: RuntimeMode = "agent";
 
 /**
- * A persisted runtime mode, coerced from user-writable storage.
- *
- * The slot is persisted (Studio is where you left it), and localStorage is
- * untrusted input, so the value is narrowed to the CLOSED union here rather
- * than trusted because it sits on the whitelist. Anything else - a hand-edited
- * string, a number, an object, or a "lighter" that should never have been
- * written - degrades to the launch default instead of reaching the shell's
- * top-level dispatch as an unknown mode.
+ * The mode the desk records as its way back: the desk is never its own
+ * return point, so a "lighter" (which `transitionRuntimeMode` never passes,
+ * since entering the desk from the desk is a no-op) narrows to the Agent shell.
  */
-export function coerceRuntimeMode(value: unknown): PersistedRuntimeMode {
-  return value === "studio" || value === "agent" ? value : "agent";
-}
-
-/** The value written to storage: the desk is never a resume point. */
 export function persistRuntimeMode(mode: RuntimeMode): PersistedRuntimeMode {
   return mode === "lighter" ? "agent" : mode;
 }

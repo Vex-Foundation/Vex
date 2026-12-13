@@ -13,17 +13,16 @@
  * arrive from storage, the persisted ones still round-trip, and the two new
  * actions never appear in what is written.
  *
- * ## The LAST STUDIO LOCATION is now whitelisted, and the contract changed
+ * ## `runtimeMode` is ephemeral again; `activeProjectId` stays
  *
- * `runtimeMode` and `activeProjectId` used to be the named examples of slots
- * that must never come back from storage. They are persisted as of v17, because
- * Studio's welcome copy promises "Studio is where you left it when you come
- * back" and a relaunch used to land in the Agent welcome instead. The
- * PROPERTY those tests were protecting is unchanged and is asserted here
- * directly: nothing off-shape reaches either slot. The mode is narrowed to its
- * closed union and the id to a bounded string, and a surviving id is still only
- * a candidate - `StudioCenter` drops one the settled project list does not
- * contain (see `StudioCenter.test.tsx`).
+ * Both were persisted at v17 as "the last Studio location". Owner decision,
+ * 2026-12-13: every launch opens the Agent shell with the full sidebar, never
+ * Studio, so `runtimeMode` came back OFF the whitelist. A stored "studio" (or
+ * "lighter", or anything hand-written) rehydrates to "agent", and the slot is
+ * never written. `activeProjectId` still round-trips, narrowed to a bounded
+ * string, so switching to Studio lands on the last project; a surviving id is
+ * only a candidate - `StudioCenter` drops one the settled project list does
+ * not contain (see `StudioCenter.test.tsx`).
  */
 
 import { beforeEach, describe, expect, it } from "vitest";
@@ -42,6 +41,7 @@ beforeEach(() => {
   window.localStorage.clear();
   useUiStore.setState({
     runtimeMode: "agent",
+    lighterReturn: null,
     activeProjectId: null,
     activeSessionId: null,
     currentView: "appShell",
@@ -97,13 +97,11 @@ describe("mergeUiState rejects everything outside the persisted whitelist", () =
       notificationsEnabled: false,
       bookSectionOrder: ["wallets", "balances"],
       bookTab: "board",
-      runtimeMode: "studio",
       activeProjectId: "9c1b0e8e-0000-4000-8000-000000000000",
     };
 
     const merged = mergeUiState(payload, current);
 
-    expect(merged.runtimeMode).toBe("studio");
     expect(merged.activeProjectId).toBe("9c1b0e8e-0000-4000-8000-000000000000");
     // The one slot that does NOT round-trip: H3 is dark only, so a stored
     // Celeris coerces to the one room.
@@ -149,12 +147,16 @@ describe("mergeUiState rejects everything outside the persisted whitelist", () =
     }
   });
 
-  it("narrows a hand-edited runtimeMode to the closed union", () => {
-    // On the whitelist, therefore coerced: the value reaches the shell's
-    // top-level mode dispatch, and an unknown mode there renders neither
-    // column. Everything but the two members degrades to the launch default.
+  it("never restores runtimeMode: every stored value rehydrates to the Agent shell", () => {
+    // Off the whitelist, so nothing in storage reaches the shell's top-level
+    // mode dispatch. A real "studio" from before the change, a "lighter" that
+    // should never have been written, and anything hand-edited all land on
+    // the launch default.
     const current = currentState();
-    const hostile = [
+    const stored = [
+      "studio",
+      "lighter",
+      "agent",
       "STUDIO",
       "wizard",
       "",
@@ -165,13 +167,28 @@ describe("mergeUiState rejects everything outside the persisted whitelist", () =
       {},
       () => undefined,
     ] as const;
-    for (const value of hostile) {
+    for (const value of stored) {
       expect(mergeUiState({ runtimeMode: value } as unknown, current).runtimeMode).toBe(
         "agent",
       );
     }
-    expect(mergeUiState({ runtimeMode: "studio" }, current).runtimeMode).toBe("studio");
-    expect(mergeUiState({ runtimeMode: "agent" }, current).runtimeMode).toBe("agent");
+  });
+
+  it("opens the Agent shell from an old Studio payload and keeps its project", () => {
+    // The exact payload a v17-v24 install left behind when it was closed in
+    // Studio. The mode is dropped; the project survives as the candidate
+    // Studio opens when the person switches to it.
+    const current = currentState();
+    const merged = mergeUiState(
+      {
+        runtimeMode: "studio",
+        activeProjectId: "9c1b0e8e-0000-4000-8000-000000000000",
+        sidebarOpen: true,
+      },
+      current,
+    );
+    expect(merged.runtimeMode).toBe("agent");
+    expect(merged.activeProjectId).toBe("9c1b0e8e-0000-4000-8000-000000000000");
   });
 
   it("bounds a hand-edited activeProjectId and degrades anything else to null", () => {
@@ -211,7 +228,7 @@ describe("mergeUiState rejects everything outside the persisted whitelist", () =
 });
 
 describe("partializeUiState writes exactly the whitelist", () => {
-  it("carries the last Studio location and never an action", () => {
+  it("carries Studio's last project, never the mode, never an action", () => {
     useUiStore.getState().setRuntimeMode("studio");
     useUiStore.getState().setActiveProjectId("9c1b0e8e-0000-4000-8000-000000000000");
 
@@ -219,11 +236,28 @@ describe("partializeUiState writes exactly the whitelist", () => {
     const keys = Object.keys(payload).toSorted();
 
     expect(keys).toEqual([...PERSISTED_UI_KEYS].toSorted());
-    // The LOCATION is written (v17); the ACTIONS never are.
-    expect(payload["runtimeMode"]).toBe("studio");
+    // The PROJECT is written; the mode and the ACTIONS never are.
+    expect(keys).not.toContain("runtimeMode");
     expect(payload["activeProjectId"]).toBe("9c1b0e8e-0000-4000-8000-000000000000");
     expect(keys).not.toContain("setRuntimeMode");
     expect(keys).not.toContain("setActiveProjectId");
+  });
+
+  it("keeps the desk's way back to Studio in the session and out of storage", () => {
+    // Within a session the mode still moves freely: entering the Lighter
+    // desk from Studio records Studio as the way back, and leaving returns
+    // there. None of it is written.
+    useUiStore.getState().setRuntimeMode("studio");
+    useUiStore.getState().setRuntimeMode("lighter");
+    expect(currentState().lighterReturn).toEqual({ mode: "studio", sessionId: null });
+
+    const payload = partializeUiState(currentState());
+    expect(payload).not.toHaveProperty("runtimeMode");
+    expect(payload).not.toHaveProperty("lighterReturn");
+
+    useUiStore.getState().setRuntimeMode("studio");
+    expect(currentState().runtimeMode).toBe("studio");
+    expect(currentState().lighterReturn).toBeNull();
   });
 
   it("is the SAME list the merge reads, so the two cannot drift", () => {

@@ -59,6 +59,7 @@ function answers(status: BiometricUnlockStatus): () => BridgeAnswers {
         enable: () => ok({ outcome: "cancelled", status }),
         disable: () => ok({ status: { ...status, enabled: false, state: "off", notice: null } }),
       },
+      vaultRecovery: { status: () => ok({ configured: true, lapsed: false }) },
     });
 }
 

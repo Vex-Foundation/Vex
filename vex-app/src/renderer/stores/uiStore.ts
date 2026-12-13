@@ -170,12 +170,10 @@ export interface UiState {
   /**
    * Which shell the frame dispatches: the agent columns or the Studio ones.
    *
-   * PERSISTED, with `activeProjectId`, as the LAST STUDIO LOCATION - the pair
-   * the Studio welcome's own copy promises ("Studio is where you left it when
-   * you come back"). Coerced to this closed union on every rehydrate, because
-   * localStorage is untrusted; see `uiStore/persistence.ts` for the two-stage
-   * validation and why the earlier "never persisted" decision was about the
-   * merge that spread the whole payload rather than about the slot.
+   * NOT persisted: every launch opens the Agent shell (owner decision,
+   * 2026-12-13), and a mode an older payload still carries is ignored on
+   * rehydrate; see `uiStore/persistence.ts`. `activeProjectId` is, so
+   * switching to Studio lands on the last project.
    */
   readonly runtimeMode: RuntimeMode;
   /** The Lighter desk's return point and remembered session. Ephemeral. */
@@ -189,7 +187,9 @@ export interface UiState {
    * `StudioCenter`'s stale-selection repair, which gives it up when the project
    * no longer exists - the same shape as VS Code validating a remembered
    * workspace path before opening it. `activeSessionId` stays ephemeral: a
-   * session is not a location the welcome copy promises to restore.
+   * session is not a location the welcome copy promises to restore. Studio's
+   * welcome promises only this: "Studio opens your last project when you
+   * come back".
    */
   readonly activeProjectId: string | null;
   /**

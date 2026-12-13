@@ -1,16 +1,18 @@
 /**
- * v17: THE LAST STUDIO LOCATION becomes persisted state.
+ * v17: Studio's last project becomes persisted state.
  *
- * The welcome's own copy promises "Studio is where you left it when you come
- * back". It was not: a relaunch showed the Agent welcome, because
- * `runtimeMode` and `activeProjectId` were deliberately outside the persisted
- * whitelist. This suite pins the hop and the two properties that make storing
- * them safe - the payload is expanded, never rewritten, and a reader from
- * before the hop is unaffected because it whitelists neither key.
+ * The hop first stored the whole LAST STUDIO LOCATION, `runtimeMode` and
+ * `activeProjectId`, so a relaunch reopened Studio. Owner decision,
+ * 2026-12-13: every launch opens the Agent shell instead, so the mode left
+ * the whitelist and the hop seeds only the project id. This suite pins the
+ * hop and the properties that make storing the id safe - the payload is
+ * expanded, never rewritten, and a reader from before the hop is unaffected
+ * because it does not whitelist the key.
  *
- * The COERCION of both values is pinned next door in
- * `uiStore-persist-hardening.test.ts`, and their EXISTENCE check (an id the
- * project list does not contain opens nothing) in `StudioCenter.test.tsx`.
+ * The COERCION of the id, and the merge dropping a stored mode, are pinned
+ * next door in `uiStore-persist-hardening.test.ts`, and the id's EXISTENCE
+ * check (an id the project list does not contain opens nothing) in
+ * `StudioCenter.test.tsx`.
  */
 
 import { describe, expect, it } from "vitest";
@@ -24,8 +26,9 @@ describe("uiStore v17 - the last Studio location", () => {
     const before = { themePreference: "system", bookOpen: true };
     const after = migrateUiState(before, 16) as Record<string, unknown>;
 
-    expect(after["runtimeMode"]).toBe("agent");
     expect(after["activeProjectId"]).toBeNull();
+    // The mode is no longer seeded: it is not persisted at all.
+    expect(after).not.toHaveProperty("runtimeMode");
     // EXPAND-ONLY at v17: every key the old payload carried is still there.
     // The theme slot is the one a LATER hop rewrites: v23 lands every stored
     // choice on the dark room.
@@ -33,14 +36,20 @@ describe("uiStore v17 - the last Studio location", () => {
     expect(after["bookOpen"]).toBe(true);
   });
 
-  it("never overwrites a location a current-version payload already carries", () => {
+  it("never overwrites a project a current-version payload already carries", () => {
     const stored = {
       runtimeMode: "studio",
       activeProjectId: "9c1b0e8e-0000-4000-8000-000000000000",
     };
     const after = migrateUiState(stored, 17) as Record<string, unknown>;
 
-    expect(after["runtimeMode"]).toBe("studio");
+    expect(after["activeProjectId"]).toBe("9c1b0e8e-0000-4000-8000-000000000000");
+  });
+
+  it("keeps a pre-v17 project id rather than seeding over it", () => {
+    const stored = { activeProjectId: "9c1b0e8e-0000-4000-8000-000000000000" };
+    const after = migrateUiState(stored, 16) as Record<string, unknown>;
+
     expect(after["activeProjectId"]).toBe("9c1b0e8e-0000-4000-8000-000000000000");
   });
 
@@ -49,8 +58,8 @@ describe("uiStore v17 - the last Studio location", () => {
     expect(migrateUiState("vex-ui", 1)).toBe("vex-ui");
   });
 
-  it("puts both keys on the whitelist, which is what makes them persist", () => {
-    expect(PERSISTED_UI_KEYS).toContain("runtimeMode");
+  it("whitelists the project id and not the mode", () => {
     expect(PERSISTED_UI_KEYS).toContain("activeProjectId");
+    expect(PERSISTED_UI_KEYS).not.toContain("runtimeMode");
   });
 });

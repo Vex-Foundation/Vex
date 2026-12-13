@@ -48,6 +48,7 @@ vi.mock("../../../wallets/WalletRemovalSection.js", () => ({ WalletRemovalSectio
 vi.mock("../../../wallets/ExportPrivateKeyModal.js", () => ({ ExportPrivateKeyModal: () => null }));
 vi.mock("../SettingsScreen/ChainEndpointsSection.js", () => ({ ChainEndpointsSection: () => null }));
 vi.mock("../SettingsScreen/password/SettingsPasswordRow.js", () => ({ SettingsPasswordRow: () => null }));
+vi.mock("../SettingsScreen/password/SettingsRecoveryRow.js", () => ({ SettingsRecoveryRow: () => null }));
 vi.mock("../SettingsScreen/UserMcpSection.js", () => ({ UserMcpSection: () => null }));
 vi.mock("../SettingsScreen/SuperboardKeySection.js", () => ({ SuperboardKeySection: () => null }));
 vi.mock("../SettingsScreen/LighterSection.js", () => ({ LighterSection: () => null }));

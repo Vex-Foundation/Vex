@@ -35,6 +35,7 @@ export type BiometricNativeCode =
   | "busy"
   | "invalid_argument"
   | "seal_failed"
+  | "embedded_unavailable"
   | "error";
 
 const NATIVE_CODES: ReadonlySet<string> = new Set<BiometricNativeCode>([
@@ -47,6 +48,7 @@ const NATIVE_CODES: ReadonlySet<string> = new Set<BiometricNativeCode>([
   "busy",
   "invalid_argument",
   "seal_failed",
+  "embedded_unavailable",
   "error",
 ]);
 
@@ -62,6 +64,25 @@ export function nativeCodeOf(cause: unknown): BiometricNativeCode {
   return "error";
 }
 
+/**
+ * The raw error behind an addon refusal, for the log only: on macOS the
+ * LAError (or OSStatus) domain and number, e.g. `com.apple.LocalAuthentication`
+ * and -4. Never secret; absent when Vex itself answered (its own cancel).
+ */
+export interface NativeErrorDetail {
+  readonly laDomain: string;
+  readonly laCode: number;
+}
+
+/** The raw error on an addon refusal, when it carries one. */
+export function nativeDetailOf(cause: unknown): NativeErrorDetail | null {
+  if (typeof cause !== "object" || cause === null) return null;
+  const laDomain: unknown = Reflect.get(cause, "laDomain");
+  const laCode: unknown = Reflect.get(cause, "laCode");
+  if (typeof laDomain !== "string" || typeof laCode !== "number" || !Number.isFinite(laCode)) return null;
+  return { laDomain, laCode };
+}
+
 export interface NativeBiometricStatus {
   readonly available: boolean;
   readonly reason: string | null;
@@ -74,12 +95,35 @@ export interface SealedHandle {
   readonly __sealed: unique symbol;
 }
 
+/** Where the embedded Touch ID glyph goes: the window content's points, from its top-left. */
+export interface EmbeddedRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface MacBiometricAddon {
   readonly platform: "darwin";
   status(): NativeBiometricStatus;
   seal(secret: string, reason: string, options?: { readonly interactive: boolean }): SealedHandle;
   unseal(sealed: SealedHandle): Promise<string>;
   discard(sealed: SealedHandle): void;
+  /**
+   * The silent Touch ID (macOS 12+): Apple's embedded view over `rect` in the
+   * window whose content NSView is `contentView`
+   * (`BrowserWindow.getNativeWindowHandle()`), and no system sheet. Optional:
+   * an addon built before it lacks it, and the sheet (`unseal`) stands in.
+   */
+  unsealEmbedded?(sealed: SealedHandle, contentView: Buffer, rect: EmbeddedRect): Promise<string>;
+  moveEmbedded?(rect: EmbeddedRect): void;
+  /**
+   * Answers the waiting embedded unseal `cancelled` and hides the glyph; the
+   * seal AND its pending evaluation stay, for the next `unsealEmbedded` to adopt.
+   */
+  cancelEmbedded?(): void;
+  /** True while an evaluation is pending on `sealed`: the next `unsealEmbedded` adopts it. */
+  embeddedPending?(sealed: SealedHandle): boolean;
 }
 
 export interface WinBiometricAddon {

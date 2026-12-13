@@ -57,7 +57,7 @@ import {
 import { useWizardHost } from "./wizard-host.js";
 
 export type WizardPanelDataAttr =
-  | { readonly kind: "keystore"; readonly value: "form" | "skip" }
+  | { readonly kind: "keystore"; readonly value: "form" | "skip" | "recovery" }
   | { readonly kind: "wallets"; readonly value: "loading" | "ready" | "setup" }
   | { readonly kind: "apikeys"; readonly value: "form" | "skip" }
   | { readonly kind: "embedding"; readonly value: "form" | "skip" }

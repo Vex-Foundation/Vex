@@ -261,6 +261,11 @@ describe("ChangePasswordDialog", () => {
     expect(await within(dialog).findByText(copy.backupDoneLine(2))).toBeTruthy();
     expect(walletExportAll).toHaveBeenCalledTimes(1);
     expect(walletExportAll.mock.calls[0]?.[0]).toEqual({});
+    // Done: the ask and its key go, the title says so, Close is all that is left.
+    expect(within(dialog).getByRole("heading", { name: copy.BACKED_UP_TITLE })).toBeTruthy();
+    expect(within(dialog).queryByText(copy.DONE_BACKUP_LINE)).toBeNull();
+    expect(within(dialog).queryByRole("button", { name: copy.BACKUP_KEY })).toBeNull();
+    expect(within(dialog).getAllByRole("button", { name: copy.CLOSE_KEY }).length).toBeGreaterThan(0);
   });
 
   it("a cancelled folder picker says nothing; a failed export shows its sentence", async () => {

@@ -57,9 +57,9 @@
  *
  * A pick is LOCAL until the next send (`uiStore.modelPickBySession`, or the
  * welcome's `welcomeModelPick` until the new chat's first turn), like the
- * level; the send carries it and main checks it. Picking keeps the panel
- * open so the level can follow (Cloud's rule); Escape and a press outside
- * close it. The panel is closed and the key disabled while a turn runs or a
+ * level; the send carries it and main checks it. Picking a model closes the
+ * panel and focus goes back to the key (owner decision, 2026-12-13); picking
+ * a level keeps it open. Escape and a press outside close it too. The panel is closed and the key disabled while a turn runs or a
  * decision waits, so a pick never changes under a running turn and the panel
  * never stands over a waiting money card.
 
@@ -511,6 +511,9 @@ function ModelPanel({
     }
     setActiveKey(row.key);
     onPick(row.option, row.source);
+    // A pick closes the panel (owner decision, 2026-12-13): the level stays
+    // one press away on the key.
+    onClose();
   };
 
   const onSearchKeyDown = (event: KeyboardEvent<HTMLInputElement>): void => {

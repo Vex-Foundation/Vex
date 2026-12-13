@@ -157,6 +157,7 @@ vi.mock("../../../../lib/api/wallet-inventory.js", () => ({
 }));
 
 const { WalletsStep } = await import("../WalletsStep.js");
+const { WizardHostContext } = await import("../../wizard-host.js");
 
 function renderStep(
   completedSteps: ReadonlyArray<WizardStepId> = ["keystore"],
@@ -588,7 +589,7 @@ describe("WalletsStep", () => {
     expect(cellOf(view, "EVM").getByText("Ready")).toBeTruthy();
   });
 
-  it("back-edit + both wallets present (legacy addresses null) shows inventory-sourced management + Done affordance", () => {
+  it("back-edit + both wallets present (legacy addresses null) shows inventory-sourced management, and no Done in Settings", () => {
     // walletStatus present but NO walletAddresses (multi-wallet config model:
     // legacy addresses are not written). Inventory is the source of truth.
     mockUseEnvState.mockReturnValue(
@@ -617,8 +618,34 @@ describe("WalletsStep", () => {
     );
     expect(configuredEl).not.toBeNull();
     expect(view.getByText(/Add another/i)).toBeTruthy();
-    // Back-edit exit affordance (the Tabs path footer) - context-neutral
-    // "Done", since Settings hosts the same form (Phase 2b).
+    // Settings hosts back-edit without a host context: nothing for Done to
+    // save or close there, so the section draws no Save band at all.
+    expect(view.queryByRole("button", { name: /^Done$/ })).toBeNull();
+    expect(view.container.querySelector("[data-vex-save-band]")).toBeNull();
+  });
+
+  it("keeps Done on the wizard's own back-edit path (Review's edit)", () => {
+    mockUseEnvState.mockReturnValue(envQueryFor({ evm: "present", solana: "present" }));
+    mockUseAvailableWallets.mockReturnValue({
+      data: {
+        ok: true,
+        data: {
+          evm: [{ id: "evm-1", address: evmAddress, label: "EVM 1" }],
+          solana: [{ id: "sol-1", address: solanaAddress, label: "Solana 1" }],
+        },
+      },
+      isLoading: false,
+      isError: false,
+      isSuccess: true,
+    });
+    const qc = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+    const view = render(
+      <QueryClientProvider client={qc}>
+        <WizardHostContext.Provider value={{ host: "wizard" }}>
+          <WalletsStep completedSteps={["keystore"]} onAdvance={mockOnAdvance} flowMode="back-edit" />
+        </WizardHostContext.Provider>
+      </QueryClientProvider>
+    );
     expect(view.getByRole("button", { name: /^Done$/ })).toBeTruthy();
   });
 });
