@@ -19,6 +19,7 @@ import type { LighterTradingBridge } from "./lighter-trading.js";
 import type { OnboardingBridge } from "./onboarding.js";
 import type { SearchBridge } from "./search.js";
 import type { SecretsBridge } from "./secrets.js";
+import type { BiometricUnlockBridge } from "./biometric-unlock.js";
 import type { SettingsBridge } from "./settings.js";
 import type { ShellBackdropBridge } from "./shell-backdrop.js";
 import type { PicturesBridge } from "./pictures.js";
@@ -41,6 +42,7 @@ export type { LighterTradingBridge } from "./lighter-trading.js";
 export type { OnboardingBridge } from "./onboarding.js";
 export type { SearchBridge } from "./search.js";
 export type { SecretsBridge } from "./secrets.js";
+export type { BiometricUnlockBridge } from "./biometric-unlock.js";
 export type { SettingsBridge } from "./settings.js";
 export type { ShellBackdropBridge } from "./shell-backdrop.js";
 export type { PicturesBridge } from "./pictures.js";
@@ -60,6 +62,8 @@ export interface VexShellBridge {
   readonly system: SystemBridge;
   readonly database: DatabaseBridge;
   readonly secrets: SecretsBridge;
+  /** Unlock with Touch ID / Windows Hello. */
+  readonly biometricUnlock: BiometricUnlockBridge;
   readonly wallet: WalletBridge;
   readonly onboarding: OnboardingBridge;
   readonly settings: SettingsBridge;

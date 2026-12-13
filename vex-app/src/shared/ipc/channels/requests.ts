@@ -61,6 +61,15 @@ export const CH = {
     resetToFreshVault: "vex:secrets:resetToFreshVault",
   },
 
+  // Unlock with Touch ID (macOS) / Windows Hello (Windows). Main seals and
+  // opens the vault password through the OS; nothing secret comes back.
+  biometric: {
+    status: "vex:biometric:status",
+    enable: "vex:biometric:enable",
+    disable: "vex:biometric:disable",
+    unlock: "vex:biometric:unlock",
+  },
+
   // Wallet - sudo-style ops on existing keystores (Phase 2 feature #6)
   wallet: {
     remove: "vex:wallet:remove",
