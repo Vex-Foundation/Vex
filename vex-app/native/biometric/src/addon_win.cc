@@ -333,7 +333,9 @@ void DoUnseal(Work* work) {
   uint8_t tag[kTagBytes];
   std::memcpy(tag, cursor, kTagBytes);
   cursor += kTagBytes;
-  std::vector<uint8_t> ciphertext(cursor, record.data() + record.size());
+  // Both ends const: the range constructor deduces one iterator type.
+  const uint8_t* const end = record.data() + record.size();
+  std::vector<uint8_t> ciphertext(cursor, end);
 
   auto opened = KeyCredentialManager::OpenAsync(kCredentialName).get();
   if (opened.Status() != KeyCredentialStatus::Success) {
