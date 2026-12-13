@@ -480,6 +480,34 @@ export type VexErrorCode =
    */
   | "settings.lighter_revision_conflict"
   /**
+   * Spending limits for Full access (Settings -> Spending,
+   * `vex-app/docs/SPEND_LIMITS.md`). Only the person changes them.
+   *
+   *  - `spend.reauth_required` - the change widens what Vex may spend on its
+   *    own (a limit raised or turned off, Pause all turned off) and carried no
+   *    `reauth`. Nothing was written; the renderer asks for the password or a
+   *    touch and sends the same change again. `retryable: false,
+   *    userActionable: true`.
+   *
+   *  - `spend.reauth_failed` - the password was wrong, the unlock throttle is
+   *    holding, or the touch was cancelled, failed or is not available.
+   *    `details.reason` names which; `retryAfterMs` is set while the throttle
+   *    holds. Nothing was written. `retryable: true, userActionable: true`.
+   *
+   *  - `spend.revision_conflict` - `expectedRevision` is not the stored
+   *    revision: the limits changed since this editor read them. Nothing was
+   *    written; `details` carries the current view so the editor can show it.
+   *    `retryable: false, userActionable: true`.
+   *
+   *  - `spend.invalid` - a limit is negative, above 1,000,000, not finite or
+   *    finer than a cent. `details.field` names it. `retryable: false,
+   *    userActionable: true`.
+   */
+  | "spend.reauth_required"
+  | "spend.reauth_failed"
+  | "spend.revision_conflict"
+  | "spend.invalid"
+  /**
    * B0 - the project is being DELETED, so the operation was declined. Not a
    * failure and not `not_found`: the project still exists as the user last saw
    * it, and their own delete is what refused this. Retryable only in the sense

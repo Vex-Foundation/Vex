@@ -199,6 +199,16 @@ export const EV = {
     activity: "vex:event:wallets:followedActivity",
   },
   /**
+   * Spending limits for Full access. `spendLimitsChanged` carries the fresh
+   * `SpendLimitsView`, broadcast to every window after any change to the
+   * limits or Pause all and after any ledger change that moves
+   * `usedLast24hUsd`, at most once every 250ms. Validated with
+   * `spendLimitsViewSchema` at both boundaries; the DB stays the truth.
+   */
+  settings: {
+    spendLimitsChanged: "vex:event:settings:spendLimitsChanged",
+  },
+  /**
    * Vex Studio terminals (stage B2).
    *
    * `port` is NOT an ordinary event: it is the channel main uses to TRANSFER a

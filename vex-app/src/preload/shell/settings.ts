@@ -17,7 +17,7 @@ import {
   type SetUserMcpToolEnabledInput,
   type UserMcpListDto,
 } from "../../shared/schemas/user-mcp.js";
-import { CH } from "../../shared/ipc/channels.js";
+import { CH, EV } from "../../shared/ipc/channels.js";
 import {
   userProfilePatchSchema,
   type UserProfilePatch,
@@ -62,7 +62,16 @@ import {
   setNotificationPreferencesInputSchema,
   type SetNotificationPreferencesInput,
 } from "../../shared/schemas/preferences.js";
-import { abortableInvoke, invokeWithSchema } from "../_dispatch.js";
+import {
+  getSpendLimitsInputSchema,
+  setSpendPauseInputSchema,
+  spendLimitsViewSchema,
+  updateSpendLimitsInputSchema,
+  type SetSpendPauseInput,
+  type SpendLimitsView,
+  type UpdateSpendLimitsInput,
+} from "../../shared/schemas/spend-limits.js";
+import { abortableInvoke, invokeWithSchema, subscribe } from "../_dispatch.js";
 
 /**
  * The picture main answers with, checked again here: a `data:` URL of one of
@@ -77,6 +86,22 @@ function checkedProfilePicture(result: Result<ProfilePictureView>): Result<Profi
     code: "validation.invalid_input",
     domain: "preload",
     message: "The stored picture could not be read.",
+    retryable: false,
+    userActionable: false,
+    redacted: true,
+    correlationId: crypto.randomUUID(),
+  });
+}
+
+/** Main's spending-limits view, checked again here before the renderer sees it. */
+function checkedSpendLimits(result: Result<SpendLimitsView>): Result<SpendLimitsView> {
+  if (!result.ok) return result;
+  const parsed = spendLimitsViewSchema.safeParse(result.data);
+  if (parsed.success) return { ...result, data: parsed.data };
+  return err({
+    code: "internal.contract_violation",
+    domain: "preload",
+    message: "The spending limits could not be read.",
     retryable: false,
     userActionable: false,
     redacted: true,
@@ -195,6 +220,24 @@ export const settings = {
       input,
       setLighterTradingLimitsInputSchema,
     );
+  },
+  async getSpendLimits() {
+    return checkedSpendLimits(
+      await invokeWithSchema<SpendLimitsView>(CH.settings.getSpendLimits, {}, getSpendLimitsInputSchema),
+    );
+  },
+  async updateSpendLimits(input: UpdateSpendLimitsInput) {
+    return checkedSpendLimits(
+      await invokeWithSchema<SpendLimitsView>(CH.settings.updateSpendLimits, input, updateSpendLimitsInputSchema),
+    );
+  },
+  async setSpendPause(input: SetSpendPauseInput) {
+    return checkedSpendLimits(
+      await invokeWithSchema<SpendLimitsView>(CH.settings.setSpendPause, input, setSpendPauseInputSchema),
+    );
+  },
+  onSpendLimitsChanged(cb: (view: SpendLimitsView) => void) {
+    return subscribe(EV.settings.spendLimitsChanged, spendLimitsViewSchema, cb);
   },
   getLighterLeverageOverview(input: GetLighterLeverageOverviewInput) {
     return invokeWithSchema(

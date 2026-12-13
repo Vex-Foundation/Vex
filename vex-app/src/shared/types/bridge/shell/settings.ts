@@ -42,6 +42,11 @@ import type {
   ReconcileLighterLeverageInput,
   SetLighterTradingLimitsInput,
 } from "../../../schemas/lighter-trading-limits.js";
+import type {
+  SetSpendPauseInput,
+  SpendLimitsView,
+  UpdateSpendLimitsInput,
+} from "../../../schemas/spend-limits.js";
 
 export interface SettingsBridge {
   readonly getChainEndpoints: (input: { chainId: number }) => Promise<Result<ChainEndpoints>>;
@@ -125,6 +130,22 @@ export interface SettingsBridge {
   readonly reconcileLighterLeverage: (
     input: ReconcileLighterLeverageInput,
   ) => Promise<Result<ApplyLighterLeverageResult>>;
+  /**
+   * Spending limits for Full access: the per-trade and daily limits, Pause
+   * all and the last 24 hours' use. Writes are compare-and-set on `revision`
+   * (`spend.revision_conflict`). A change that widens what Vex may spend (a
+   * limit raised or turned off, Pause all turned off) needs `reauth`, or it is
+   * refused with `spend.reauth_required`; lowering a limit or pausing does not.
+   */
+  readonly getSpendLimits: () => Promise<Result<SpendLimitsView>>;
+  readonly updateSpendLimits: (input: UpdateSpendLimitsInput) => Promise<Result<SpendLimitsView>>;
+  readonly setSpendPause: (input: SetSpendPauseInput) => Promise<Result<SpendLimitsView>>;
+  /**
+   * Main-pushed view after any change to the limits or to the last 24 hours'
+   * use. Returns an idempotent unsubscribe; an off-contract payload is dropped
+   * at the preload boundary.
+   */
+  readonly onSpendLimitsChanged: (cb: (view: SpendLimitsView) => void) => () => void;
   /** "Vex setup" user profile — DB-backed (soul singleton), replaces persona.md. */
   readonly getUserProfile: () => Promise<Result<UserProfile>>;
   /** Writes only the fields present; an absent field keeps its stored value. */
