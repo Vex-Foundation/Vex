@@ -7,6 +7,8 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { readDraft, resetDraftsForTest, WELCOME_DRAFT_KEY } from "../../../lib/composer-drafts.js";
 import type { Result } from "@shared/ipc/result.js";
 import type {
   MarketHeatmapInput,
@@ -171,7 +173,13 @@ afterEach(() => {
 
 async function renderPage() {
   const onClose = vi.fn();
-  const view = render(<MarketOverviewScreen origin={null} onClose={onClose} />);
+  // The token modal reads the cached watchlist, so the page stands in the app's query client.
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const view = render(
+    <QueryClientProvider client={client}>
+      <MarketOverviewScreen origin={null} onClose={onClose} />
+    </QueryClientProvider>,
+  );
   await act(async () => {
     await Promise.resolve();
   });
@@ -191,8 +199,9 @@ describe("MarketOverviewScreen", () => {
     const gainers = screen.getByTestId("overview-gainers");
     const sol = within(gainers).getByText("SOL").closest("[data-testid='overview-mover']");
     expect(sol).not.toBeNull();
-    expect(sol?.textContent).toContain("Hyperliquid SOL");
-    expect(sol?.textContent).toContain("also Lighter");
+    const sub = sol?.querySelector("[data-testid='overview-mover-sub']");
+    expect(sub?.textContent).toBe("Hyperliquid perp · +1 venue");
+    expect(sub?.getAttribute("title")).toBe("Hyperliquid SOL, perpetual; also Lighter");
     expect(sol?.textContent).toContain("+4.20%");
     expect(sol?.textContent).toContain("$45.3M");
     expect(within(screen.getByTestId("overview-losers")).getByText("-17.65%")).toBeTruthy();
@@ -257,8 +266,8 @@ describe("MarketOverviewScreen", () => {
     expect(screen.queryByTestId("overview-movers")).toBeNull();
     const tiles = screen.getAllByTestId("overview-heat-tile");
     expect(tiles.map((t) => t.getAttribute("data-base"))).toEqual(["BTC", "HYPE"]);
-    expect(tiles[0]?.style.getPropertyValue("--vex-heat-share")).toBe("0.8");
-    expect(tiles[1]?.getAttribute("data-trade")).toBe("down");
+    expect(tiles[0]?.parentElement?.style.getPropertyValue("--vex-heat-share")).toBe("0.8");
+    expect(tiles[1]?.getAttribute("data-heat")).toBe("down-6");
     expect(screen.getByTestId("overview-breadth").textContent).toBe("1 up, 1 down, 0 flat · volume-weighted -0.77% · $1.0B traded");
     expect(screen.getAllByTestId("overview-venue-notice").map((n) => n.getAttribute("data-venue"))).toEqual(["okx"]);
   });
@@ -307,17 +316,33 @@ describe("MarketOverviewScreen", () => {
     expect(screen.getByTestId("overview-us-market").textContent).toContain("US market closed (regular hours)");
   });
 
-  it("drafts a question about a mover in a new chat, sending nothing by itself", async () => {
+  it("opens the token modal from a mover row; its Ask Vex writes the question and sends nothing", async () => {
     useUiStore.getState().closeCreateSession();
+    resetDraftsForTest();
     await renderPage();
-    const sol = within(screen.getByTestId("overview-gainers")).getByRole("button", { name: "Ask Vex about SOL" });
+    // No Ask Vex key on the rows any more: it lives in the modal.
+    expect(within(screen.getByTestId("overview-movers")).queryAllByTestId("overview-ask-vex")).toEqual([]);
+    const sol = within(screen.getByTestId("overview-gainers")).getByRole("button", { name: /^SOL, up 4.20%, price / });
     fireEvent.click(sol);
+    const dialog = screen.getByTestId("token-detail");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(within(dialog).getByTestId("token-detail-ticker").textContent).toBe("SOL");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ask Vex" }));
     const state = useUiStore.getState();
-    expect(state.createSessionOpen).toBe(true);
-    expect(state.createSessionInitialTurn?.message).toBe(
-      "SOL is +4.20% over 24 hours on Hyperliquid SOL. What is moving it, and where does it trade?",
-    );
-    useUiStore.getState().closeCreateSession();
+    expect(readDraft(WELCOME_DRAFT_KEY)).toBe("Tell me about SOL today");
+    expect(state.createSessionOpen).toBe(false);
+    expect(state.createSessionInitialTurn).toBeNull();
+  });
+
+  it("opens Lookup on a mover's coin from its modal", async () => {
+    await renderPage();
+    fireEvent.click(within(screen.getByTestId("overview-gainers")).getByRole("button", { name: /^SOL, / }));
+    await act(async () => {
+      fireEvent.click(within(screen.getByTestId("token-detail")).getByRole("button", { name: "Open in Lookup" }));
+      await Promise.resolve();
+    });
+    expect(screen.getByTestId("overview-lookup-form")).toBeTruthy();
+    expect(screen.getByLabelText("Coin to look up")).toBe(screen.getByDisplayValue("SOL"));
   });
 
   it("drafts a question about one of a coin's markets from the lookup", async () => {
