@@ -1257,10 +1257,12 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   outline-offset: 2px;
 }
 /* Unlock with Touch ID / Windows Hello, the Mac login's way: when a touch can
- * open the vault now the OS prompt opens by itself, and one line under the
- * lead says both ways in ("Touch ID or enter your password", "Waiting for
- * Touch ID…" while the prompt is open), a cancelled touch quietly under it.
- * The retry key is a fingerprint cell in the password's field, beside Show.
+ * open the vault now it starts by itself (on a Mac the system's glyph in the
+ * fingerprint cell, silently; elsewhere the OS prompt), and one line under
+ * the lead says both ways in ("Touch ID or enter your password", "Waiting
+ * for Touch ID…" only while a system prompt is open), a cancelled touch
+ * quietly under it. The fingerprint cell sits in the password's field,
+ * beside Show.
  * A note (a fresh launch, a pause, a changed finger set) is one line under
  * the lead, an outline square beside it. */
 .vex-unl__touch {
@@ -1304,6 +1306,12 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
 .vex-unl__touch-key:disabled {
   color: var(--vex-alias-label-tertiary);
   cursor: progress;
+}
+/* The silent Touch ID (macOS): while the sensor listens, the system's own
+ * glyph is drawn over this cell by main, so the cell is the key's ground with
+ * nothing of its own in it. */
+.vex-unl__touch-glyph {
+  cursor: default;
 }
 .vex-unl__touch-note {
   margin: 12px 0 0;

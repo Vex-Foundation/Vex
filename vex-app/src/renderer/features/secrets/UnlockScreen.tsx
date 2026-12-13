@@ -40,26 +40,40 @@
  *     stage lifts away in a 240ms crossfade.
  *
  * Unlock with Touch ID (macOS) / Windows Hello (Windows), once the person
- * turned it on in Settings > Vault, works the Mac login's way (owner request
- * 2026-12-13: "it detects it without having to click a button"). macOS
- * reads the sensor only while its own prompt is open, so while main says a
- * touch can open the vault now (`state: "ready"`) the screen opens that
- * prompt by itself, ONCE per lock screen: as it mounts with the window
- * focused, or at the window's first focus if it was not (a hidden window
- * never pops the OS sheet). Not again after a cancel or a failure, and not
- * if a password is already typed or on its way. Under the lead one line
- * says both ways in ("Touch ID or enter your password"; "Waiting for Touch
- * ID…" while the prompt is open), and a small fingerprint key in the
- * password's cell, beside Show, opens the prompt again ("Unlock with Touch
- * ID" to a screen reader). The password field stays usable throughout; only
- * Unlock waits while the prompt is open, so the two never run at once.
- * The prompt asks main (`biometricUnlock.unlock`); main shows the OS prompt,
- * opens the vault through the same session call a typed password makes,
- * and answers only an outcome, never a secret. On `unlocked` the screen
- * takes the typed password's own success path. A cancelled touch says so
- * quietly under the line; anything else (five tries, an OS error, a changed
- * finger set, a fresh launch where the password has not been typed yet)
- * takes the line and the key away and is one note under the lead. While it is offered here but off, one quiet
+ * turned it on in Settings > Vault, works the Mac login's way (owner requests
+ * 2026-12-13: "it detects it without having to click a button", and "why
+ * cant it listen silently underground, just like macos"). While main says a
+ * touch can open the vault now (`state: "ready"`) the screen starts it by
+ * itself, ONCE per lock screen: as it mounts with the window focused, or at
+ * the window's first focus if it was not. Under the lead one line says both
+ * ways in ("Touch ID or enter your password"), and the fingerprint cell in
+ * the password's field, beside Show, is where the touch lives.
+ *
+ * SILENT ON A MAC (`biometricUnlock.unlockEmbedded`): main puts the system's
+ * own Touch ID glyph (Apple's embedded LAAuthenticationView) over that cell,
+ * measured here and followed through resizes and zoom (`moveEmbedded`), and
+ * the sensor listens with no system sheet. The cell is an empty placeholder
+ * while the glyph is there, so nothing draws twice, and the line says no
+ * "Waiting": the glyph is the cue. The password field and Unlock stay fully
+ * usable: Unlock first stops the glyph (`cancelEmbedded`, which spends
+ * nothing), so a touch and a password never open the vault at once, and a
+ * wrong password puts the glyph back. A cancel, a lockout or an error keeps
+ * its quiet line, and the fingerprint key in the cell starts listening
+ * again. Where the glyph cannot be shown (main answers `sheet`: an older
+ * addon, a view the system refused) the system sheet stands in, below.
+ *
+ * THE SHEET (Windows Hello, and the Mac fallback, `biometricUnlock.unlock`):
+ * the OS reads the sensor only while its own prompt is open. Not again after
+ * a cancel or a failure, and not if a password is already typed or on its
+ * way. "Waiting for Touch ID…" while the prompt is open, the key opens it
+ * again, and only Unlock waits while it is open (the field stays usable).
+ *
+ * Either way main opens the vault through the same session call a typed
+ * password makes and answers only an outcome, never a secret. On `unlocked`
+ * the screen takes the typed password's own success path. A cancelled touch
+ * says so quietly under the line; anything else (five tries, an OS error, a
+ * changed finger set, a fresh launch where the password has not been typed
+ * yet) takes the line and the key away and is one note under the lead. While it is offered here but off, one quiet
  * line under Unlock says where to turn it on ("Tip: turn on Unlock with
  * Touch ID in Settings > Vault."); never on Linux, a Mac with no sensor or a
  * dev build without the addon (`biometricLockTip`).
@@ -73,7 +87,8 @@
  *   - `data-vex-button="armed"` + `data-armed` on the CTA.
  */
 
-import { useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
+import type { BiometricEmbeddedRect } from "@shared/schemas/biometric-unlock.js";
 import { Button } from "../../components/ui/button.js";
 import { Label } from "../../components/ui/label.js";
 import { PasswordField } from "../../components/common/PasswordField.js";
@@ -123,6 +138,18 @@ interface ThrottleState {
   readonly retryAtMs: number;
 }
 
+/** Where the fingerprint cell is, in the page's CSS pixels; main scales it by the zoom. */
+function cellRect(cell: Element): BiometricEmbeddedRect | null {
+  const box = cell.getBoundingClientRect();
+  if (!(box.width > 0 && box.height > 0)) return null;
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
+}
+
+/** The silent Touch ID, when this bridge has it (macOS builds with the embedded view). */
+function silentBridge(): boolean {
+  return typeof window.vex?.biometricUnlock?.unlockEmbedded === "function";
+}
+
 export function UnlockScreen(): JSX.Element {
   useGateDocumentScope();
   const passwordRef = useRef<HTMLInputElement | null>(null);
@@ -155,6 +182,19 @@ export function UnlockScreen(): JSX.Element {
   const [touchPending, setTouchPending] = useState(false);
   const [touchCancelled, setTouchCancelled] = useState(false);
   const touchReady = biometric.status?.state === "ready";
+  // THE SILENT TOUCH (macOS): the system's glyph over the fingerprint cell, no
+  // sheet. `sheetOnly` once main said the glyph cannot be shown here.
+  const [sheetOnly, setSheetOnly] = useState(false);
+  const silent = !sheetOnly && biometric.status?.kind === "touch_id" && silentBridge();
+  const [listening, setListening] = useState(false);
+  const listeningRef = useRef(false);
+  // Bumped by every start and every cancel of our own: an answer for an
+  // older attempt is ignored.
+  const silentAttemptRef = useRef(0);
+  const glyphCellRef = useRef<HTMLElement | null>(null);
+  const holdGlyphCell = useCallback((node: HTMLElement | null): void => {
+    glyphCellRef.current = node;
+  }, []);
   const touchNote = biometric.status === null ? null : biometricLockNote(biometric.status);
   const touchTip = biometric.status === null ? null : biometricLockTip(biometric.status);
   const touchNoteSeam =
@@ -207,7 +247,9 @@ export function UnlockScreen(): JSX.Element {
     throttle !== null ? Math.max(0, throttle.retryAtMs - now) : 0;
   const throttleRemainingSeconds = Math.ceil(throttleRemainingMs / 1000);
   const throttleActive = throttle !== null && throttleRemainingMs > 0;
-  const inputsDisabled = pending || throttleActive || touchPending;
+  // The sheet is modal, so Unlock waits while it is open; the silent glyph is
+  // not, so Unlock stays usable and stops it first.
+  const inputsDisabled = pending || throttleActive || (touchPending && !silent);
   // The password field is held only by its own unlock and the throttle: it
   // stays usable while the Touch ID prompt is open (Unlock waits).
   const fieldDisabled = pending || throttleActive;
@@ -263,10 +305,14 @@ export function UnlockScreen(): JSX.Element {
     setPending(true);
     setError(null);
     setErrorFromBridge(false);
+    // Never a touch and a password at once: the glyph stops first (spending
+    // nothing), and comes back if the password does not open the vault.
+    const wasListening = await stopListening();
     try {
       const result = await window.vex.secrets.unlock({ password });
       if (!result.ok) {
         kimmSignals.emit("failed");
+        if (wasListening) relistenRef.current = true;
         if (
           result.error.code === "secrets.unlock_throttled"
           && typeof result.error.retryAfterMs === "number"
@@ -299,6 +345,86 @@ export function UnlockScreen(): JSX.Element {
     }
   }
 
+  /** Stops the silent glyph if it is listening; true when it was. */
+  async function stopListening(): Promise<boolean> {
+    if (!listeningRef.current) return false;
+    silentAttemptRef.current += 1;
+    listeningRef.current = false;
+    setListening(false);
+    try {
+      await window.vex.biometricUnlock.cancelEmbedded();
+    } catch {
+      // Main stops it anyway before a password unlock runs.
+    }
+    return true;
+  }
+
+  // After a wrong password the glyph listens again, as it did before Unlock.
+  const relistenRef = useRef(false);
+  useEffect(() => {
+    if (pending || !relistenRef.current) return;
+    relistenRef.current = false;
+    if (touchReady && silent) void onSilentUnlock();
+  });
+
+  /** The success path a typed password takes, for a touch. */
+  function touchUnlocked(): void {
+    if (passwordRef.current) passwordRef.current.value = "";
+    setHasInput(false);
+    kimmSignals.emit("unlocked");
+    stageVexUnlocked();
+    beginUnlockCurtain();
+  }
+
+  async function onSilentUnlock(): Promise<void> {
+    const cell = glyphCellRef.current;
+    const rect = cell === null ? null : cellRect(cell);
+    if (rect === null || pending) return;
+    silentAttemptRef.current += 1;
+    const attempt = silentAttemptRef.current;
+    listeningRef.current = true;
+    setListening(true);
+    setTouchCancelled(false);
+    setError(null);
+    setErrorFromBridge(false);
+    try {
+      const result = await window.vex.biometricUnlock.unlockEmbedded({ rect });
+      // Stopped by us (a password, the screen going away) or replaced.
+      if (attempt !== silentAttemptRef.current) return;
+      listeningRef.current = false;
+      setListening(false);
+      if (!result.ok) {
+        kimmSignals.emit("failed");
+        setError(getErrorCopy(result.error).message);
+        setErrorFromBridge(true);
+        return;
+      }
+      biometric.setStatus(result.data.status);
+      switch (result.data.outcome) {
+        case "unlocked":
+          touchUnlocked();
+          return;
+        case "sheet":
+          // No glyph here: the system sheet stands in, started at once.
+          setSheetOnly(true);
+          void onTouchUnlock();
+          return;
+        case "cancelled":
+          setTouchCancelled(true);
+          return;
+        case "fallback":
+          passwordRef.current?.focus();
+          return;
+      }
+    } catch {
+      if (attempt !== silentAttemptRef.current) return;
+      listeningRef.current = false;
+      setListening(false);
+      setError("Vex could not reach the vault. Use your master password.");
+      setErrorFromBridge(true);
+    }
+  }
+
   async function onTouchUnlock(): Promise<void> {
     if (touchPending || pending) return;
     setTouchPending(true);
@@ -321,11 +447,7 @@ export function UnlockScreen(): JSX.Element {
         return;
       }
       // The same success path as a typed password.
-      if (passwordRef.current) passwordRef.current.value = "";
-      setHasInput(false);
-      kimmSignals.emit("unlocked");
-      stageVexUnlocked();
-      beginUnlockCurtain();
+      touchUnlocked();
     } catch {
       setError("Vex could not reach the vault. Use your master password.");
       setErrorFromBridge(true);
@@ -340,16 +462,25 @@ export function UnlockScreen(): JSX.Element {
   // a failure is not followed by another automatic prompt: the key in the
   // field and the password are the ways on from there. An unfocused window
   // waits for its first focus, so a hidden window never pops the OS sheet.
+  // The silent glyph is not modal, so it starts even with a password typed.
   const autoPromptedRef = useRef(false);
   const touchUnlockRef = useRef(onTouchUnlock);
+  const silentUnlockRef = useRef(onSilentUnlock);
+  const silentRef = useRef(silent);
   useEffect(() => {
     touchUnlockRef.current = onTouchUnlock;
+    silentUnlockRef.current = onSilentUnlock;
+    silentRef.current = silent;
   });
   useEffect(() => {
     if (!touchReady || autoPromptedRef.current) return;
     const prompt = (): void => {
       if (autoPromptedRef.current) return;
       autoPromptedRef.current = true;
+      if (silentRef.current) {
+        void silentUnlockRef.current();
+        return;
+      }
       // A password already typed or on its way is the person's choice.
       if ((passwordRef.current?.value.length ?? 0) > 0) return;
       void touchUnlockRef.current();
@@ -363,6 +494,54 @@ export function UnlockScreen(): JSX.Element {
       window.removeEventListener("focus", prompt);
     };
   }, [touchReady]);
+
+  // THE GLYPH FOLLOWS ITS CELL while it listens: a resize or a zoom (both
+  // fire `resize`), or the column's own layout moving.
+  const moveGlyph = useCallback((): void => {
+    const cell = glyphCellRef.current;
+    const rect = cell === null ? null : cellRect(cell);
+    if (rect !== null) void window.vex.biometricUnlock.moveEmbedded({ rect }).catch(() => undefined);
+  }, []);
+  useEffect(() => {
+    if (!listening) return;
+    let frame = 0;
+    const schedule = (): void => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(moveGlyph);
+    };
+    window.addEventListener("resize", schedule);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    observer?.observe(document.body);
+    return () => {
+      cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+    };
+  }, [listening, moveGlyph]);
+
+  // The glyph goes when its cell does: the reset panel or the recovery code
+  // takes the form's place.
+  const formHidden = resetOpen || recoveryView !== null;
+  useEffect(() => {
+    if (formHidden) void stopListening();
+  });
+
+  // ...and when the screen goes. Deferred a task, so StrictMode's rehearsal
+  // unmount (which remounts at once) does not stop a glyph that stays.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.setTimeout(() => {
+        if (!mountedRef.current && listeningRef.current) {
+          listeningRef.current = false;
+          silentAttemptRef.current += 1;
+          void window.vex?.biometricUnlock?.cancelEmbedded?.().catch(() => undefined);
+        }
+      }, 0);
+    };
+  }, []);
 
   function setResetDialogOpen(open: boolean): void {
     if (resetPending || resetRestarting) return;
@@ -433,13 +612,15 @@ export function UnlockScreen(): JSX.Element {
                 <p
                   aria-live="polite"
                   className="vex-unl__touch-line"
-                  data-vex-unlock-touch-line={touchPending ? "waiting" : "ready"}
+                  data-vex-unlock-touch-line={
+                    silent ? (listening ? "listening" : "ready") : touchPending ? "waiting" : "ready"
+                  }
                 >
-                  {touchPending
+                  {touchPending && !silent
                     ? biometricWaitingCopy(biometric.status.kind)
                     : biometricLockLine(biometric.status.kind)}
                 </p>
-                {touchCancelled && !touchPending ? (
+                {touchCancelled && !touchPending && !listening ? (
                   <p role="status" className="vex-unl__touch-note" data-vex-unlock-touch-note="cancelled">
                     {biometricCancelledCopy(biometric.status.kind)}
                   </p>
@@ -482,10 +663,38 @@ export function UnlockScreen(): JSX.Element {
                     kimmSignals.emit("blur");
                   }}
                 />
+                {/* THE SILENT GLYPH'S CELL, beside Show (macOS): while the
+                  sensor listens main draws the system's own Touch ID glyph over
+                  this empty cell, so nothing here draws twice; otherwise the
+                  fingerprint key in the same cell starts listening again. */}
+                {touchReady && biometric.status !== null && silent ? (
+                  listening ? (
+                    <span
+                      ref={holdGlyphCell}
+                      aria-hidden="true"
+                      className="vex-unl__touch-key vex-unl__touch-glyph"
+                      data-vex-unlock-touch-glyph="listening"
+                    />
+                  ) : (
+                    <button
+                      ref={holdGlyphCell}
+                      type="button"
+                      aria-label={biometricKeyLabel(biometric.status.kind)}
+                      title={biometricKeyLabel(biometric.status.kind)}
+                      disabled={pending}
+                      onClick={() => void onSilentUnlock()}
+                      className="vex-unl__touch-key"
+                      data-vex-unlock-touch-key=""
+                      data-vex-unlock-touch-glyph="idle"
+                    >
+                      <FingerprintMark />
+                    </button>
+                  )
+                ) : null}
                 {/* THE RETRY KEY, beside Show: opens the Touch ID prompt again.
                   Not held by the password's throttle: a touch has its own five
                   tries and the system's lockout. */}
-                {touchReady && biometric.status !== null ? (
+                {touchReady && biometric.status !== null && !silent ? (
                   <button
                     type="button"
                     aria-label={biometricKeyLabel(biometric.status.kind)}
