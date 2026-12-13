@@ -186,7 +186,8 @@ interface Box {
   readonly height: number;
 }
 
-type Size = (typeof SIZES)[number];
+/** One of the contract sizes, or another a single capture is taken at. */
+type Size = { readonly width: number; readonly height: number };
 
 const sizeName = (size: Size): string => `${String(size.width)}x${String(size.height)}`;
 
@@ -288,6 +289,22 @@ test.describe("H3 parity captures", () => {
       expect(bytes.length).toBeGreaterThan(0);
       fs.mkdirSync(OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), Buffer.from(bytes));
+    }
+  });
+
+  // The rail beside the macOS traffic lights (section 4.7): forced under 1280
+  // and folded by the user from 1280 up, at page zoom 1 and zoomed out once
+  // (Cmd -, 0.833), the stand-in lights where that zoom puts them. The head
+  // cell over the rail is the rail's 76 at zoom 1 and widens past the lights
+  // zoomed out (`h3-window-chrome.spec.ts` measures it; these are to look at).
+  test("the rail beside the traffic lights, at zoom 1 and zoomed out", async ({ page }) => {
+    for (const size of [{ width: 1204, height: 800 }, { width: 1440, height: 900 }] as const) {
+      for (const [suffix, zoom] of [["", "1"], ["--zoom-0.83", "0.8333"]] as const) {
+        await open(page, size, `state=new-chat&zoom=${zoom}`);
+        if (size.width >= 1280) await page.getByRole("button", { name: /Collapse/ }).first().click();
+        await expect(page.locator(".vex-ls[data-rail]")).toHaveCount(1);
+        await capture(page, size, `rail-folded${suffix}`);
+      }
     }
   });
 

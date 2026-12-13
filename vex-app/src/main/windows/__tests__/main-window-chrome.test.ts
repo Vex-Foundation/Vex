@@ -10,7 +10,13 @@ import { describe, expect, it } from "vitest";
 import {
   STANDIN_CAPTION_OVERLAY,
   STANDIN_TRAFFIC_LIGHTS,
+  standinLightBox,
 } from "../../../renderer/dev/h3-shell/chrome-standin.js";
+import { H3_RAIL_WIDTH } from "../../../renderer/lib/shell-columns.js";
+import {
+  TRAFFIC_LIGHTS_CELL_MARGIN,
+  TRAFFIC_LIGHTS_END,
+} from "../../../shared/window-chrome.js";
 import {
   TITLE_BAR_HEIGHT,
   TITLE_BAR_OVERLAY_COLORS,
@@ -80,10 +86,32 @@ describe("chromeOptionsFor", () => {
     expect(Number(value)).toBe(TITLE_BAR_HEIGHT);
   });
 
+  // The lights are drawn in window points at any page zoom; the stylesheet
+  // divides their right edge by the zoom factor so the head row's cells clear
+  // them (window-chrome.css). Its 72 and its 4 are the shared constants'.
+  it("is the lights' edge the head row clears at any zoom (--vex-lights-end, --vex-lights-cell)", () => {
+    const sheet = readFileSync(
+      path.resolve(here, "../../../renderer/styles/global-css/window-chrome.css"),
+      "utf8",
+    );
+    expect(TRAFFIC_LIGHTS_END).toBe(72);
+    const end = /--vex-lights-end:\s*calc\((\d+)px \/ var\(--vex-page-zoom\)\);/.exec(sheet)?.[1];
+    expect(Number(end)).toBe(TRAFFIC_LIGHTS_END);
+    const margin = /--vex-lights-cell:\s*calc\(var\(--vex-lights-end\) \+ (\d+)px\);/.exec(sheet)?.[1];
+    expect(Number(margin)).toBe(TRAFFIC_LIGHTS_CELL_MARGIN);
+    // At zoom 1 the cell that clears the lights is the rail itself.
+    expect(TRAFFIC_LIGHTS_END + TRAFFIC_LIGHTS_CELL_MARGIN).toBe(H3_RAIL_WIDTH);
+  });
+
   // The H3 harness paints a stand-in of the lights and the overlay where this
   // file puts the real ones (src/renderer/dev/h3-shell/chrome-standin.ts).
   it("is where the H3 harness stands the window's chrome in", () => {
     expect(STANDIN_TRAFFIC_LIGHTS).toEqual(TRAFFIC_LIGHT_POSITION);
     expect(STANDIN_CAPTION_OVERLAY.height).toBe(TITLE_BAR_OVERLAY_HEIGHT);
+    // Its third light ends where the shared edge says, at zoom 1 and zoomed out.
+    for (const zoom of [1, 0.8, 0.5]) {
+      const last = standinLightBox(2, zoom);
+      expect(last.left + last.size).toBeCloseTo(TRAFFIC_LIGHTS_END / zoom, 6);
+    }
   });
 });

@@ -99,4 +99,11 @@ export interface SystemBridge {
   readonly setTitleBarOverlay: (
     input: SetTitleBarOverlayInput,
   ) => Promise<Result<SetTitleBarOverlayResult>>;
+  /**
+   * This page's zoom factor (1 unzoomed, under 1 zoomed out). Synchronous: the
+   * preload reads its own frame, no IPC. The macOS traffic lights stand in
+   * window points, so the head row divides their place by it to clear them
+   * (`useWindowChrome`, `--vex-page-zoom`).
+   */
+  readonly zoomFactor: () => number;
 }

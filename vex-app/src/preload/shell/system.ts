@@ -1,3 +1,4 @@
+import { webFrame } from "electron";
 import { CH, EV } from "../../shared/ipc/channels.js";
 import {
   runtimeMigrationProgressSchema,
@@ -61,5 +62,8 @@ export const system = {
   },
   setTitleBarOverlay(input) {
     return invokeWithSchema(CH.system.setTitleBarOverlay, input);
+  },
+  zoomFactor() {
+    return webFrame.getZoomFactor();
   },
 } satisfies SystemBridge;

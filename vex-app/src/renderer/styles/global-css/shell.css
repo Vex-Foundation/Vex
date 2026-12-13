@@ -384,7 +384,7 @@
  * lights: its head row starts its content at 92 like the left sidebar head
  * (docs/design/R3-MINIMAL.md section 2.2). The rail clears them with the cap. */
 html[data-os="mac"] [data-vex-left-page="page"] [data-vex-area="studio-sidebar"] > header {
-  padding-inline-start: 92px;
+  padding-inline-start: var(--vex-lights-inset);
 }
 
 /* Sidebar scrollbars are a pointer affordance: the column seeds the l2

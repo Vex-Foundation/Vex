@@ -6,6 +6,14 @@
  * call still runs once at mount so a window the main process opened before
  * the renderer loaded is painted by the renderer's own word. Mounted once at
  * the app root.
+ *
+ * It also writes the page's zoom factor to `--vex-page-zoom` on <html>. The macOS
+ * traffic lights stand at window points 20 to 72 whatever the zoom; the head
+ * row is laid out in CSS pixels, so zoomed out the lights reach further into
+ * it and window-chrome.css divides their edge by the factor to clear them.
+ * Main's `zoom-changed` only fires for a pinch or a wheel, never for the View
+ * menu's Zoom In and Out or Cmd 0, so the renderer reads the factor itself:
+ * every zoom change resizes the page's CSS viewport, which fires `resize`.
  */
 
 import { useEffect } from "react";
@@ -37,6 +45,18 @@ export function applyWindowChrome(root: HTMLElement, os: WindowOs, chrome: Windo
   root.dataset["chrome"] = chrome;
 }
 
+/**
+ * Write a zoom factor to `--vex-page-zoom`. Anything but a finite positive number
+ * (no bridge, a harness, a test) leaves the stylesheet's 1.
+ */
+export function applyZoomFactor(root: HTMLElement, factor: number | undefined): void {
+  if (factor === undefined || !Number.isFinite(factor) || factor <= 0) {
+    root.style.removeProperty("--vex-page-zoom");
+    return;
+  }
+  root.style.setProperty("--vex-page-zoom", String(factor));
+}
+
 type WcoNavigator = Navigator & {
   windowControlsOverlay?: EventTarget & { visible: boolean };
 };
@@ -52,6 +72,15 @@ export function useWindowChrome(): void {
     sync();
     wco?.addEventListener("geometrychange", sync);
     return () => wco?.removeEventListener("geometrychange", sync);
+  }, []);
+
+  useEffect(() => {
+    const read = window.vex?.system?.zoomFactor;
+    if (read === undefined) return;
+    const sync = (): void => applyZoomFactor(document.documentElement, read());
+    sync();
+    window.addEventListener("resize", sync);
+    return () => window.removeEventListener("resize", sync);
   }, []);
 
   useEffect(() => {
