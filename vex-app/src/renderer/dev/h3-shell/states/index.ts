@@ -60,7 +60,7 @@ import {
 } from "./password-change.js";
 import { personalize, personalizePicture } from "./personalize.js";
 import { portfolio } from "./portfolio.js";
-import { preferencesNotify, preferencesNotifyBlocked } from "./preferences.js";
+import { preferencesMore, preferencesNotify, preferencesNotifyBlocked, preferencesOff } from "./preferences.js";
 import { settings } from "./settings.js";
 import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
@@ -162,10 +162,13 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   pickerOwner,
   pickerOwnerScrolled,
   pickerOwnerMidscroll,
-  // Settings > Preferences (section 4.22): the Vex needs you switches, and
-  // the line under them when the OS blocks Vex's notifications.
+  // Settings > Preferences (sections 4.22 and 4.23): every switch on, the
+  // line under When Vex needs you when the OS blocks Vex's notifications,
+  // every More open, and every switch off with Ctrl/Cmd+Enter chosen.
   preferencesNotify,
   preferencesNotifyBlocked,
+  preferencesMore,
+  preferencesOff,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

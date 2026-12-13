@@ -4,7 +4,7 @@
  * Electron has no call that reads the OS permission (macOS's Notifications
  * setting, Windows' per-app switch, Focus or Do Not Disturb). What it does
  * report, main records here, and Settings > Preferences shows under the
- * "Notify me when Vex needs you" switch:
+ * "When Vex needs you" switch:
  *
  *   - `unsupported`: `Notification.isSupported()` is false on this system;
  *   - `blocked`: the OS refused the last notification Vex tried to show

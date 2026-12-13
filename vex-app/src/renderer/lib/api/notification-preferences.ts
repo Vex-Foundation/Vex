@@ -2,8 +2,8 @@
  * The OS notification preferences main owns (`preferences.json`):
  * `priceAlertsOs`, whether a fired price alert shows an OS notification when
  * no Vex window is focused (F01), `walletActivityOs`, the same for a
- * followed wallet's new transactions, `needsYouOs`, "Notify me when Vex
- * needs you", and `needsYouBadge`, "Show a count on the app icon". The
+ * followed wallet's new transactions, `needsYouOs`, "When Vex needs you",
+ * and `needsYouBadge`, "Count on the app icon". The
  * in-app notice always shows.
  *
  * Plain state rather than a query: the switches that read it sit on the

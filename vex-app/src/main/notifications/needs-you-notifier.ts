@@ -10,7 +10,7 @@
  * WHEN. Each `refresh()` reads everything that waits and:
  *
  *   1. sets the badge to the count (0 clears it), or clears it while the
- *      "Show a count on the app icon" switch is off;
+ *      "Count on the app icon" switch is off;
  *   2. forgets every key that stopped waiting (handled, expired), so the
  *      ledger holds only what waits now;
  *   3. for each item not yet covered: while a Vex window is focused and
@@ -51,9 +51,9 @@ export interface NeedsYouSnapshot {
 }
 
 export interface NeedsYouNotifierSettings {
-  /** "Notify me when Vex needs you". */
+  /** The "When Vex needs you" switch. */
   readonly notify: boolean;
-  /** "Show a count on the app icon". */
+  /** The "Count on the app icon" switch. */
   readonly badge: boolean;
 }
 
