@@ -180,7 +180,7 @@ vex-2026-09-17/
 - `RuntimeMode = "agent" | "studio" | "lighter"`. **`RuntimeModeToggle`은 `Agent | Studio` 2세그먼트 그대로** — Lighter 모드에서는 토글이 마운트되지 않음(상단 탐색이 다름).
 - 진입: BOOK 레일 `Lighter` 버튼과 `light it up` 둘 다 `setRuntimeMode("lighter")`. `LighterTradingHost`, `workspace-command.ts`의 window 이벤트, `AppShell`의 `lighterTradingOpen` 삭제. 컴포저의 문구 감지는 유지.
 - 이탈: Lighter 상단 탐색 `← Agent` → `setRuntimeMode("agent")`. `Esc`는 드로어를 닫는 데만 쓰고 모드는 바꾸지 않음.
-- 영속: `runtimeMode` 저장 시 `"lighter"`는 `"agent"`로 강등(`coerceRuntimeMode`가 아니라 persist 단계에서) — 버튼으로 들어가는 화면이라 재시작 후 자동 복귀하지 않음. 대신 `lighterEnvironment`("core"|"rhc"), `lighterMarketId`(환경별), `lighterWatchlist`(환경별 marketId 배열), `lighterBottomOpen`은 영속. `activeLighterSessionId`는 비영속(`activeSessionId`와 동일 규칙).
+- 영속: `runtimeMode`는 저장하지 않음(2026-12-13 결정: 실행할 때마다 Agent 셸로 시작하고 Studio나 Lighter로 자동 복귀하지 않음). 대신 `lighterEnvironment`("core"|"rhc"), `lighterMarketId`(환경별), `lighterWatchlist`(환경별 marketId 배열), `lighterBottomOpen`은 영속. `activeLighterSessionId`는 비영속(`activeSessionId`와 동일 규칙).
 - 마켓 컨텍스트가 대화에 붙어 다니도록 새 Lighter 세션 생성 시 initial turn에 환경·마켓을 명시(현재 `buildLighterReviewMessage`가 하는 방식).
 
 ### 3.7 데이터
