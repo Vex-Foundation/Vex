@@ -57,9 +57,41 @@ code). When the person turns it on, or types the password after a launch:
    already holds while unlocked, and it is cleared on lock as before.
 
 To unlock, the enclave decrypts, which it does only after Touch ID matches
-the current finger set. The prompt reads "Vex is trying to unlock your
-vault". A successful decrypt spends that seal; main seals again at once, so
-every unlock needs a fresh touch.
+the current finger set. A successful decrypt spends that seal; main seals
+again at once, so every unlock needs a fresh touch.
+
+**Silently, on the lock screen.** The lock screen asks for Apple's embedded
+Touch ID view (`LAAuthenticationView`, LocalAuthenticationEmbeddedUI, macOS
+12) over its fingerprint cell, inside Vex's own window. Main pairs the view
+with the key's own LocalAuthentication context and evaluates the key's
+access control on it (`UseKeyKeyExchange`: an ECIES decrypt with an enclave
+key is an ECDH key exchange inside the enclave). With a view paired, the
+system draws the glyph there and shows no sheet; after the match the decrypt
+runs on that now-authenticated context without another prompt.
+
+A seal never has two evaluations at once: a second one on the same context
+ends one of them with LAErrorSystemCancel (-4), which read on the lock screen
+as "Touch ID did not unlock Vex" with no finger on the sensor. So each seal
+keeps one view and at most one pending evaluation. Stopping the glyph (the
+key in the cell, the reset or recovery view, the screen going, a typed
+password about to unlock) answers the wait `cancelled` and HIDES the view;
+the evaluation stays pending, and the next start shows the same view and
+adopts the same evaluation instead of starting another. Only a new seal (a
+typed password's re-seal, turning the feature off) invalidates the context,
+which ends the evaluation (LAErrorAppCancel, -9). A finger that matches
+while the glyph is hidden spends the seal at once, as a success would, and
+opens nothing. Where the view cannot be shown, the system sheet stands in;
+it reads "Vex is trying to unlock your vault".
+
+Every silent attempt logs one line in `main.log`, with no secret in it:
+
+    [biometric] embedded evaluation=<started|adopted> end=<ok|code> by=<who> laDomain=<domain|none> laCode=<n|none>
+
+`by` is `none` for a success, `os` when the system ended the evaluation (the
+LAError says why: -1 a finger that did not match, -2 a cancel, -4 the
+system's cancel, -8 lockout), or Vex's own stop: `renderer`,
+`password_unlock`, `superseded`, `window_closed`, `page_navigated`,
+`renderer_gone`, `disable`, `replace` or `clear`.
 
 **Nothing is written to disk on macOS** except `biometric-unlock.json` in the
 config folder (mode 0600): whether it is on, which kind, the SHA-256 of the

@@ -118,3 +118,46 @@ export const biometricUnlockResultSchema = z
   })
   .strict();
 export type BiometricUnlockResult = z.infer<typeof biometricUnlockResultSchema>;
+
+/**
+ * The silent Touch ID (macOS): where the lock screen's fingerprint cell is,
+ * in the page's CSS pixels from the viewport's top-left (main scales it by the
+ * page's zoom). Main puts the system's own glyph there and listens; no
+ * system sheet appears.
+ */
+const cssLength = z.number().finite().min(0).max(100_000);
+export const biometricEmbeddedRectSchema = z
+  .object({
+    x: z.number().finite().min(-100_000).max(100_000),
+    y: z.number().finite().min(-100_000).max(100_000),
+    width: cssLength.positive(),
+    height: cssLength.positive(),
+  })
+  .strict();
+export type BiometricEmbeddedRect = z.infer<typeof biometricEmbeddedRectSchema>;
+
+export const biometricEmbeddedUnlockInputSchema = z.object({ rect: biometricEmbeddedRectSchema }).strict();
+export type BiometricEmbeddedUnlockInput = z.infer<typeof biometricEmbeddedUnlockInputSchema>;
+
+/**
+ * The unlock's outcomes, plus `sheet`: the glyph cannot be shown here (an
+ * older addon, Windows, a view the system refused), so use `unlock`, which
+ * shows the system sheet. `cancelled` also answers a cancel of the caller's
+ * own (`cancelEmbedded`), which counts as no try.
+ */
+export const biometricEmbeddedUnlockResultSchema = z
+  .object({
+    outcome: z.enum(["unlocked", "cancelled", "fallback", "sheet"]),
+    status: biometricUnlockStatusSchema,
+  })
+  .strict();
+export type BiometricEmbeddedUnlockResult = z.infer<typeof biometricEmbeddedUnlockResultSchema>;
+
+/** The cell moved (a resize, a zoom, a layout change): the glyph follows. */
+export const biometricEmbeddedMoveInputSchema = z.object({ rect: biometricEmbeddedRectSchema }).strict();
+export type BiometricEmbeddedMoveInput = z.infer<typeof biometricEmbeddedMoveInputSchema>;
+
+/** Stop listening: the password is about to be used, or the screen went away. */
+export const biometricEmbeddedCancelInputSchema = z.object({}).strict();
+export const biometricEmbeddedAckSchema = z.object({}).strict();
+export type BiometricEmbeddedAck = z.infer<typeof biometricEmbeddedAckSchema>;

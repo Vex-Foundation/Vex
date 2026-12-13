@@ -188,6 +188,9 @@ vi.mock("../SettingsScreen/UserMcpSection.js", () => ({ UserMcpSection: () => <d
 vi.mock("../SettingsScreen/password/SettingsPasswordRow.js", () => ({
   SettingsPasswordRow: () => <div data-vex-settings-password-stub="">Password row (stub)</div>,
 }));
+vi.mock("../SettingsScreen/password/SettingsRecoveryRow.js", () => ({
+  SettingsRecoveryRow: () => <div data-vex-settings-recovery-stub="">Recovery row (stub)</div>,
+}));
 const profileState = vi.hoisted(() => ({
   data: { ok: true, data: { displayName: "Kuba", instructionsMd: null, workDescription: null } } as unknown,
 }));
@@ -607,14 +610,18 @@ describe("SettingsScreen", () => {
     const row = document.querySelector("[data-vex-settings-lock]");
     expect(row).not.toBeNull();
     expect(within(row as HTMLElement).getByRole("button", { name: "Lock Vex" })).not.toBeNull();
-    // The Password row (Change password) stands right above Lock Vex.
+    // Password (Change password), then Recovery code, then Lock Vex (Touch ID
+    // sits between them only where the machine offers it).
     const password = document.querySelector("[data-vex-settings-password-stub]");
-    expect(password?.nextElementSibling).toBe(row);
+    const recovery = document.querySelector("[data-vex-settings-recovery-stub]");
+    expect(password?.nextElementSibling).toBe(recovery);
+    expect(recovery?.nextElementSibling).toBe(row);
 
     fireEvent.click(screen.getByRole("button", { name: /API keys/ }));
     await screen.findByText("Save apiKeys (stub)");
     expect(document.querySelector("[data-vex-settings-lock]")).toBeNull();
     expect(document.querySelector("[data-vex-settings-password-stub]")).toBeNull();
+    expect(document.querySelector("[data-vex-settings-recovery-stub]")).toBeNull();
   });
 
   it("keeps export OUT of every non-Wallets section", async () => {

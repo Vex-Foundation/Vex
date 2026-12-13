@@ -32,7 +32,9 @@ const mockWriteVaultResetJournal = vi.fn();
 const mockRelaunch = vi.fn();
 const mockQuit = vi.fn();
 const mockNoteTypedPasswordUnlock = vi.fn();
+const mockCancelBiometricEmbedded = vi.fn();
 const mockClearBiometricSecret = vi.fn();
+const mockClearVaultRecovery = vi.fn();
 
 vi.mock("electron", () => ({
   ipcMain: {
@@ -65,7 +67,12 @@ vi.mock("../../secrets/password-change.js", () => ({
 
 vi.mock("../../secrets/biometric/index.js", () => ({
   noteTypedPasswordUnlock: (password: string) => mockNoteTypedPasswordUnlock(password),
+  cancelBiometricEmbedded: (reason: unknown) => mockCancelBiometricEmbedded(reason),
   clearBiometricSecret: () => mockClearBiometricSecret(),
+}));
+
+vi.mock("../../secrets/recovery/index.js", () => ({
+  clearVaultRecovery: () => mockClearVaultRecovery(),
 }));
 
 vi.mock("../../secrets/unlock-throttle.js", () => ({
@@ -104,8 +111,11 @@ beforeEach(() => {
   mockWriteVaultResetJournal.mockResolvedValue(undefined);
   mockNoteTypedPasswordUnlock.mockReset();
   mockNoteTypedPasswordUnlock.mockResolvedValue(undefined);
+  mockCancelBiometricEmbedded.mockReset();
   mockClearBiometricSecret.mockReset();
   mockClearBiometricSecret.mockResolvedValue(undefined);
+  mockClearVaultRecovery.mockReset();
+  mockClearVaultRecovery.mockResolvedValue(undefined);
   __resetFreshVaultFlightForTests();
 });
 
@@ -179,6 +189,11 @@ describe("vex.secrets.resetToFreshVault handler", () => {
     // A new vault: Touch ID / Windows Hello forgets the old password first.
     expect(mockClearBiometricSecret).toHaveBeenCalledTimes(1);
     expect(mockClearBiometricSecret.mock.invocationCallOrder[0]).toBeLessThan(
+      mockWriteVaultResetJournal.mock.invocationCallOrder[0] ?? 0,
+    );
+    // The recovery code's record goes with the old vault, before the journal too.
+    expect(mockClearVaultRecovery).toHaveBeenCalledTimes(1);
+    expect(mockClearVaultRecovery.mock.invocationCallOrder[0]).toBeLessThan(
       mockWriteVaultResetJournal.mock.invocationCallOrder[0] ?? 0,
     );
     expect(mockWriteVaultResetJournal).toHaveBeenCalledTimes(1);
@@ -328,6 +343,23 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     expect(mockRecordUnlockFailure).not.toHaveBeenCalled();
     // The typed password meets the restart policy and arms the next touch.
     expect(mockNoteTypedPasswordUnlock).toHaveBeenCalledWith("correct-password");
+  });
+
+  it("stops a silent Touch ID that is listening before the password unlock runs", async () => {
+    const order: string[] = [];
+    mockCheckUnlockAllowed.mockReturnValue({ allowed: true });
+    mockCancelBiometricEmbedded.mockImplementation((reason: unknown) => {
+      order.push(`cancel touch by=${String(reason)}`);
+    });
+    mockUnlockSecretSession.mockImplementation(() => {
+      order.push("unlock with password");
+      return { ok: true, data: { unlocked: true } };
+    });
+    registerSecretsHandlers();
+    const fn = handlers.get(CH.secrets.unlock);
+    if (fn === undefined) throw new Error("no unlock handler");
+    await fn(trustedSender, { requestId: "silent-1", payload: { password: "correct-password" } });
+    expect(order).toEqual(["cancel touch by=password_unlock", "unlock with password"]);
   });
 
   it("on wrong-password failure: records failure + propagates error", async () => {

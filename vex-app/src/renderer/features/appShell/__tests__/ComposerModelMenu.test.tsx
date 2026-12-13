@@ -278,7 +278,7 @@ describe("ComposerModelMenu", () => {
     expect(selected[0]?.querySelector(".vex-mpk__check svg")).not.toBeNull();
   });
 
-  it("focuses the search; arrows move the active row; Enter picks it and the panel stays for the level", () => {
+  it("focuses the search; arrows move the active row; Enter picks it and the panel closes, focus back on the key", () => {
     const { container, onPick } = mount();
     fireEvent.click(key(container));
     const search = screen.getByRole("combobox", { name: "Search models" });
@@ -290,7 +290,9 @@ describe("ComposerModelMenu", () => {
     fireEvent.keyDown(search, { key: "Enter" });
     // A row of the default's list: no source.
     expect(onPick).toHaveBeenCalledWith(expect.objectContaining({ modelId: "google/gemini-3.8-flash" }), null);
-    expect(panel(container)).not.toBeNull();
+    // A pick closes the panel (owner decision, 2026-12-13).
+    expect(panel(container)).toBeNull();
+    expect(document.activeElement).toBe(key(container));
   });
 
   it("search narrows the rows, and says when nothing matches", () => {
@@ -468,11 +470,13 @@ describe("ComposerModelMenu: one list, runnable first, then a line per provider 
     fireEvent.click(key(container));
     fireEvent.click(container.querySelector('[data-vex-model-option-source="key:k2"][data-vex-model-option="gpt-6-mini"]') as HTMLElement);
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ modelId: "gpt-6-mini" }), { kind: "key", keyId: "k2" });
+    // A pick closes the panel; nothing else to switch.
+    expect(panel(container)).toBeNull();
+    expect(screen.queryByRole("radiogroup", { name: "Run this chat on" })).toBeNull();
+    fireEvent.click(key(container));
     fireEvent.click(container.querySelector('[data-vex-model-option-source="vex"][data-vex-model-option="vex/flash"]') as HTMLElement);
     expect(onPick).toHaveBeenLastCalledWith(expect.objectContaining({ modelId: "vex/flash" }), { kind: "vex" });
-    // The panel stays open for the level; nothing else to switch.
-    expect(panel(container)).not.toBeNull();
-    expect(screen.queryByRole("radiogroup", { name: "Run this chat on" })).toBeNull();
+    expect(panel(container)).toBeNull();
   });
 
   it("the keyboard crosses from one source into the next", () => {

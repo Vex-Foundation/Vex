@@ -330,7 +330,21 @@ function StageRunner({
   readonly stage: HarnessStage;
   readonly client: QueryClient;
 }): JSX.Element {
-  const ready = useReady(stage.ready, client, true);
+  const [delivered, setDelivered] = useState(stage.afterMount === undefined);
+  const ready = useReady(stage.ready, client, delivered);
+  // Once per load, as for a state: StrictMode replays the effect, and the
+  // replay waits on the one run instead of pressing the keys again.
+  useEffect(() => {
+    if (bridge === null || stage.afterMount === undefined) return;
+    afterMount ??= stage.afterMount(bridge);
+    let live = true;
+    void afterMount.then(() => {
+      if (live) setDelivered(true);
+    });
+    return () => {
+      live = false;
+    };
+  }, [stage]);
   const [fonts, setFonts] = useState(false);
   useEffect(() => {
     let live = true;

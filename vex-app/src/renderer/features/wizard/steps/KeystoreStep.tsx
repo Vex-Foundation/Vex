@@ -27,9 +27,26 @@
  * configured vault reads as the Vault section (its name and hint in the
  * head, docs/design/R3-MINIMAL.md section 9.6) with the configured state as
  * a card in the body; in the wizard the state sentence stays the title.
+ *
+ * SAVE YOUR RECOVERY CODE (docs/design/H3-DESKTOP.md section 4.26): once the
+ * new vault is sealed, the step asks main for a recovery code with the
+ * password still in this submit's hands (it goes straight to the bridge and
+ * is wiped with the fields), then shows the code with the save-and-confirm
+ * sheet before it advances. "Skip for now" advances without the confirm; the
+ * code main made stays valid, and Settings > Vault can make a new one. An
+ * install that already has a code skips the sheet.
  */
 
 import { useCallback, useRef, useState, type JSX } from "react";
+import { RecoveryCodeSheet } from "../../secrets/recovery/RecoveryCodeSheet.js";
+import {
+  CONTINUE_KEY,
+  CREATING_LINE,
+  SAVE_LINE,
+  SAVE_TITLE,
+  SKIP_KEY,
+  SKIP_WARNING,
+} from "../../secrets/recovery/recovery-copy.js";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -65,6 +82,31 @@ const PASSWORD_METER_ID = "vex-keystore-password-meter";
 const PASSWORD_ERROR_ID = "vex-keystore-password-error";
 const CONFIRM_ERROR_ID = "vex-keystore-confirm-error";
 
+/** The recovery sheet after the vault is sealed: making the code, showing it, or why it could not. */
+type RecoveryPhase =
+  | { readonly kind: "creating" }
+  | { readonly kind: "show"; readonly code: string }
+  | { readonly kind: "failed"; readonly message: string };
+
+const RECOVERY_FAILED_LINE =
+  "Vex could not make a recovery code just now. You can make one later in Settings > Vault.";
+
+/**
+ * Ask main for a code under the password just set. An install that already
+ * has one keeps it and skips the sheet (null).
+ */
+async function makeRecoveryCode(password: string): Promise<RecoveryPhase | null> {
+  try {
+    const status = await window.vex.vaultRecovery.status();
+    if (status.ok && status.data.configured) return null;
+    const made = await window.vex.vaultRecovery.create({ password });
+    if (made.ok) return { kind: "show", code: made.data.code };
+    return { kind: "failed", message: RECOVERY_FAILED_LINE };
+  } catch {
+    return { kind: "failed", message: RECOVERY_FAILED_LINE };
+  }
+}
+
 function joinIds(
   ...ids: ReadonlyArray<string | false | null | undefined>
 ): string | undefined {
@@ -90,6 +132,9 @@ export function KeystoreStep({
   // YELLOW #3). False until the IPC succeeds; never reset (the badge
   // is the right surface from this point on in the same session).
   const [passwordPersisted, setPasswordPersisted] = useState(false);
+  const [recovery, setRecovery] = useState<RecoveryPhase | null>(null);
+  const [recoveryConfirmed, setRecoveryConfirmed] = useState(false);
+  const onRecoveryConfirmedChange = useCallback((next: boolean) => setRecoveryConfirmed(next), []);
 
   const form = useForm<KeystorePasswordInput>({
     resolver: zodResolver(keystorePasswordSchema),
@@ -143,14 +188,89 @@ export function KeystoreStep({
     // (advanceToWallets failing + user staying on the screen) renders
     // the skip badge instead of the empty form.
     setPasswordPersisted(true);
+    setRecovery({ kind: "creating" });
     // Clear DOM inputs first, then RHF state - order matters because
     // form.reset() will repopulate the input.value if anything is
     // sitting in defaultValues.
     if (passwordInputRef.current) passwordInputRef.current.value = "";
     if (confirmInputRef.current) confirmInputRef.current.value = "";
     form.reset({ password: "", confirm: "" });
-    await advanceToWallets();
+    const next = await makeRecoveryCode(values.password);
+    setRecovery(next);
+    if (next === null) await advanceToWallets();
   });
+
+  const leaveRecovery = async (): Promise<void> => {
+    await advanceToWallets();
+  };
+
+  if (recovery !== null) {
+    const showing = recovery.kind === "show";
+    return (
+      <WizardStepPanel
+        panelDataAttr={{ kind: "keystore", value: "recovery" }}
+        flowMode={flowMode}
+        env={env}
+        title={SAVE_TITLE}
+        description={SAVE_LINE}
+        footer={
+          recovery.kind === "creating" ? (
+            <Button disabled data-vex-wizard-recovery-continue="">
+              {CONTINUE_KEY}
+            </Button>
+          ) : (
+            <>
+              {showing ? (
+                <Button
+                  variant="quiet"
+                  onClick={() => {
+                    void leaveRecovery();
+                  }}
+                  disabled={stepAdvance.isPending}
+                  data-vex-wizard-recovery-skip=""
+                >
+                  {SKIP_KEY}
+                </Button>
+              ) : null}
+              <Button
+                onClick={() => {
+                  void leaveRecovery();
+                }}
+                disabled={stepAdvance.isPending || (showing && !recoveryConfirmed)}
+                data-vex-wizard-recovery-continue=""
+              >
+                {stepAdvance.isPending ? "Continuing…" : CONTINUE_KEY}
+              </Button>
+            </>
+          )
+        }
+      >
+        <div className="vex-wz-stack" data-vex-wizard-recovery={recovery.kind}>
+          {recovery.kind === "creating" ? (
+            <p role="status" className="vex-wz-text">
+              {CREATING_LINE}
+            </p>
+          ) : recovery.kind === "show" ? (
+            <>
+              <RecoveryCodeSheet code={recovery.code} onConfirmedChange={onRecoveryConfirmedChange} showLine={false} />
+              <p className="vex-rcode__skip" data-vex-wizard-recovery-skip-warning="">
+                {SKIP_WARNING}
+              </p>
+            </>
+          ) : (
+            <p className="vex-wz-text" role="alert" data-vex-wizard-recovery-failed="">
+              {recovery.message}
+            </p>
+          )}
+          {advanceError ? (
+            <p className="text-sm text-danger" role="alert">
+              {advanceError}
+            </p>
+          ) : null}
+        </div>
+      </WizardStepPanel>
+    );
+  }
 
 
   if (hasExisting && !envLoading) {
@@ -168,18 +288,22 @@ export function KeystoreStep({
         settingsTitle={vault?.name}
         settingsDescription={vault?.hint}
         footer={
-          <Button
-            onClick={() => {
-              void advanceToWallets();
-            }}
-            disabled={stepAdvance.isPending}
-          >
-            {stepAdvance.isPending
-              ? "Continuing…"
-              : flowMode === "back-edit"
-                ? "Done"
-                : "Continue"}
-          </Button>
+          // Settings has nothing for Done to save or close: the section stays
+          // open and the nav is the way out (owner decision, 2026-12-13).
+          host === "settings" ? null : (
+            <Button
+              onClick={() => {
+                void advanceToWallets();
+              }}
+              disabled={stepAdvance.isPending}
+            >
+              {stepAdvance.isPending
+                ? "Continuing…"
+                : flowMode === "back-edit"
+                  ? "Done"
+                  : "Continue"}
+            </Button>
+          )
         }
       >
         <div className="vex-wz-stack">
@@ -217,7 +341,7 @@ export function KeystoreStep({
       flowMode={flowMode}
       env={env}
       title="Set your master password"
-      description="One password seals the encrypted vault on this machine - wallet keys, API keys, and the provider key you add later all live behind it. It never leaves this computer, and it can't be recovered if lost, so keep it somewhere safe."
+      description="One password seals the encrypted vault on this machine - wallet keys, API keys, and the provider key you add later all live behind it. It never leaves this computer, so keep it somewhere safe. Next, Vex gives you a recovery code in case you forget it."
       formProps={{
         onSubmit: (e) => {
           void onSubmit(e);

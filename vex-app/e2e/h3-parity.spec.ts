@@ -40,7 +40,11 @@
  *   <width>x<height>/stage-<stage>.png           the lock screen with Unlock with
  *                                                Touch ID (TOUCH_STAGES), and
  *                                                stage-unlock-touch--cancelled.png
- *                                                after a cancelled touch
+ *                                                after the silent Touch ID that
+ *                                                started by itself answered
+ *                                                cancelled, and
+ *                                                the recovery code's stages
+ *                                                (RECOVERY_STAGES)
  *   approval-card.json                           the card boxes
  *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
  *                                                without and with the amount
@@ -155,6 +159,8 @@ const STATES = [
   "audit-log",
   "audit-log-empty",
   "audit-log-show",
+  // Settings > Tools (MCP): Add a server first, a connected server below.
+  "tools-mcp",
   // Settings > Vault's Unlock with Touch ID (section 4.22): off, the
   // password asked for, on, a dev build ("Available in the installed app"),
   // and switched off after the fingerprints changed.
@@ -180,6 +186,13 @@ const STATES = [
   "password-change-wrong",
   "password-change-refused",
   "password-change-done",
+  // Settings > Vault (section 4.26): the Recovery code row not set up and set
+  // up, Make a new code's dialog with the old code's warning, and the code
+  // shown once with its last group to type back.
+  "settings-recovery-row-off",
+  "settings-recovery-row-on",
+  "settings-recovery-dialog",
+  "settings-recovery-dialog-code",
   // The composer's model picker (section 1.8): closed, open on Vex
   // Inference, a model's levels, own keys, and an OpenAI-compatible default;
   // then what a chat runs on: the source switch open, a chat on a key that
@@ -222,16 +235,33 @@ const HARNESS_ONLY = ["settings", "memory"] as const;
 
 /**
  * The real lock screen (a harness stage, `?stage=`) with Unlock with Touch ID
- * (H3-DESKTOP.md section 4.13): plain, Touch ID leading after Lock Vex, the
- * password first after a launch, after five tries, and after the
- * fingerprints changed.
+ * (H3-DESKTOP.md section 4.13): plain, Touch ID ready after Lock Vex (the
+ * silent unlock starting by itself), listening silently (the glyph's empty
+ * cell), the system sheet's fallback waiting on the prompt, the password
+ * first after a launch, after five tries, after the fingerprints changed,
+ * and offered but off with the tip under Unlock.
  */
 const TOUCH_STAGES = [
   "unlock-locked",
   "unlock-touch",
+  "unlock-touch-listening",
+  "unlock-touch-waiting",
   "unlock-touch-launch",
   "unlock-touch-paused",
   "unlock-touch-changed",
+  "unlock-touch-tip",
+] as const;
+
+/**
+ * The recovery code on the screens before the shell (section 4.26): setup's
+ * Save your recovery code, and the lock screen's Use your recovery code, a
+ * code main does not take, and Choose a new master password.
+ */
+const RECOVERY_STAGES = [
+  "setup-recovery-code",
+  "unlock-recovery-code",
+  "unlock-recovery-wrong",
+  "unlock-recovery-new-password",
 ] as const;
 
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
@@ -419,12 +449,37 @@ test.describe("H3 parity captures", () => {
   for (const size of SIZES) {
     for (const stage of TOUCH_STAGES) {
       test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        // Touch ID ready starts listening by itself, silently, once the
+        // window has focus. Taken first as an unfocused window shows it (the
+        // line, the key, nothing asked yet), then focused: the silent unlock
+        // starts (never the sheet), the stage answers "cancelled", and the
+        // cancelled line stands under the line.
+        if (stage === "unlock-touch") {
+          await page.addInitScript(() => {
+            document.hasFocus = () => false;
+          });
+        }
         await open(page, size, `stage=${stage}`);
         await capture(page, size, `stage-${stage}`);
         if (stage !== "unlock-touch") return;
-        await page.locator("[data-vex-unlock-touch-key]").click();
+        expect(await page.evaluate(() => window.__vexH3Harness.calls())).not.toContain("biometricUnlock.unlockEmbedded");
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await page.locator('[data-vex-unlock-touch-note="cancelled"]').waitFor({ state: "visible" });
+        const calls = await page.evaluate(() => window.__vexH3Harness.calls());
+        expect(calls).toContain("biometricUnlock.unlockEmbedded");
+        expect(calls).not.toContain("biometricUnlock.unlock");
         await capture(page, size, `stage-${stage}--cancelled`);
+        // Silent means no Waiting line, ever.
+        expect(await page.locator('[data-vex-screen="unlock"]').textContent()).not.toContain("Waiting");
+      });
+    }
+  }
+
+  for (const size of SIZES) {
+    for (const stage of RECOVERY_STAGES) {
+      test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        await open(page, size, `stage=${stage}`);
+        await capture(page, size, `stage-${stage}`);
       });
     }
   }

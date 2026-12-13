@@ -1,6 +1,9 @@
 import { CH } from "../../shared/ipc/channels.js";
 import {
   biometricDisableInputSchema,
+  biometricEmbeddedCancelInputSchema,
+  biometricEmbeddedMoveInputSchema,
+  biometricEmbeddedUnlockInputSchema,
   biometricEnableInputSchema,
   biometricStatusInputSchema,
   biometricUnlockInputSchema,
@@ -20,5 +23,14 @@ export const biometricUnlock = {
   },
   unlock() {
     return invokeWithSchema(CH.biometric.unlock, {}, biometricUnlockInputSchema);
+  },
+  unlockEmbedded(input) {
+    return invokeWithSchema(CH.biometric.unlockEmbedded, input, biometricEmbeddedUnlockInputSchema);
+  },
+  moveEmbedded(input) {
+    return invokeWithSchema(CH.biometric.moveEmbedded, input, biometricEmbeddedMoveInputSchema);
+  },
+  cancelEmbedded() {
+    return invokeWithSchema(CH.biometric.cancelEmbedded, {}, biometricEmbeddedCancelInputSchema);
   },
 } satisfies BiometricUnlockBridge;

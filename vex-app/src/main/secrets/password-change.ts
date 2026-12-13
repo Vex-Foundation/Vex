@@ -27,8 +27,22 @@
  *   5. The files are re-sealed by `@vex-lib/password-rekey` under the vault's
  *      own file queue (journal, verification and recovery are described there).
  *   6. On success the session holds the new password and stays unlocked; the
- *      derived-key cache is dropped; an audit row "Password changed" is
- *      written, carrying no secret.
+ *      derived-key cache is dropped; Touch ID / Windows Hello and the vault
+ *      recovery code are sealed again with the new password; an audit row
+ *      "Password changed" is written, carrying no secret.
+ *
+ * THE RECOVERED CHANGE (`changeMasterPasswordAfterRecovery`). After the lock
+ * screen opened the vault with the recovery code, the session is held
+ * (`session.ts`, RECOVERY HOLD) and the person chooses a new password. The
+ * current password then comes from the session, not from a field: step 2 is
+ * skipped (there is nothing typed to verify, and nothing to throttle), and
+ * every other step runs as above. One difference in step 3: a waiting
+ * approval or an armed mission does not refuse it. The hold shut the signing
+ * chokepoint before the session opened, so neither can sign until the new
+ * password is in place, and the person cannot answer an approval from the
+ * screen that asks for the password. Running work, signing in flight, a
+ * protected operation and a wallet removal still refuse. The hold ends after
+ * the re-seal, once the new password is the session's own.
  *
  * Studio, the Go bridge and the terminal host hold no copy of the master
  * password (they receive the config directory, never a secret), so nothing
@@ -55,7 +69,14 @@ import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 import { log } from "../logger/index.js";
 import { checkUnlockAllowed, recordUnlockFailure, recordUnlockSuccess } from "./unlock-throttle.js";
 import { replaceBiometricSecret } from "./biometric/index.js";
-import { getSecretSessionStatus, lockSecretSession, openPasswordChangeWindow } from "./session.js";
+import { resealVaultRecovery } from "./recovery/index.js";
+import {
+  getSecretSessionStatus,
+  lockSecretSession,
+  openPasswordChangeWindow,
+  recoveryHeldPassword,
+  releaseRecoveryHold,
+} from "./session.js";
 
 /** The sentences the person reads. Plain, no secret, no path. */
 export const PASSWORD_CHANGE_COPY = {
@@ -74,7 +95,18 @@ export const PASSWORD_CHANGE_COPY = {
   nothingChanged: "The password could not be changed. Nothing changed.",
   lockedToFinish:
     "The password change could not finish, so Vex locked. Unlock with your new or your current password: Vex finishes or undoes the change then, and nothing is lost.",
+  notRecovered: "Vex was not opened with a recovery code. Use Change password in Settings instead.",
 } as const;
+
+/** Agent work that does not hold back the recovered change (the hold already stops it signing). */
+const HELD_WORK_ALLOWED: ReadonlySet<PasswordChangeAgentWork> = new Set<PasswordChangeAgentWork>(["armed", "approval"]);
+
+interface ChangeRequest {
+  readonly currentPassword: string;
+  readonly newPassword: string;
+  /** The current password came from the recovery hold, not from a field. */
+  readonly recovered: boolean;
+}
 
 const AGENT_WORK_COPY: Readonly<Record<Exclude<PasswordChangeAgentWork, "none">, string>> = {
   running: PASSWORD_CHANGE_COPY.running,
@@ -145,7 +177,7 @@ async function rekeyFailure(cause: unknown, correlationId: string): Promise<Resu
 }
 
 async function underLocks(
-  input: SecretsChangePasswordInput,
+  input: ChangeRequest,
   correlationId: string,
 ): Promise<Result<SecretsChangePasswordResult>> {
   const releaseSigning = tryAcquireSigningLock();
@@ -154,7 +186,9 @@ async function underLocks(
   }
   try {
     const work = await passwordChangeAgentWork();
-    if (work !== "none") return failure(correlationId, "secrets.change_busy", AGENT_WORK_COPY[work], true);
+    if (work !== "none" && !(input.recovered && HELD_WORK_ALLOWED.has(work))) {
+      return failure(correlationId, "secrets.change_busy", AGENT_WORK_COPY[work], true);
+    }
 
     let plan: ReturnType<typeof walletPlanInputs>;
     try {
@@ -193,9 +227,13 @@ async function underLocks(
     // Touch ID / Windows Hello sealed the old password: seal the new one, or
     // switch the feature off with its notice. Never throws.
     await replaceBiometricSecret(input.newPassword);
+    // The recovery code sealed the old password: seal the new one to the
+    // code's public key, or let the code lapse. Never throws.
+    await resealVaultRecovery(input.newPassword);
+    if (input.recovered) releaseRecoveryHold();
     recordAuditAfterCommit({ entityType: "vault_password", entityId: "vault", action: "changed", actor: "user" });
     log.info(
-      `[secrets:changePassword] ok=true rekeyed=${String(result.rekeyed)} skipped=${String(result.skipped)} cleanupPending=${String(result.cleanupPending)} unlocked=${String(stillUnlocked)} correlationId=${correlationId}`,
+      `[secrets:changePassword] ok=true recovered=${String(input.recovered)} rekeyed=${String(result.rekeyed)} skipped=${String(result.skipped)} cleanupPending=${String(result.cleanupPending)} unlocked=${String(stillUnlocked)} correlationId=${correlationId}`,
     );
     return ok({ changed: true });
   } finally {
@@ -244,7 +282,40 @@ export async function changeMasterPassword(
     if (criticalOpInFlight()) {
       return failure(correlationId, "secrets.change_busy", PASSWORD_CHANGE_COPY.signing, true);
     }
-    return await withWalletLock(() => underLocks(input, correlationId));
+    return await withWalletLock(() =>
+      underLocks({ currentPassword: input.currentPassword, newPassword: input.newPassword, recovered: false }, correlationId),
+    );
+  } finally {
+    changeInFlight = false;
+  }
+}
+
+/**
+ * The recovered change: the new password after the recovery code opened the
+ * vault. Refused unless the session is held for it. The current password is
+ * the one the session holds; everything after the typed check runs as in
+ * {@link changeMasterPassword}.
+ */
+export async function changeMasterPasswordAfterRecovery(
+  newPassword: string,
+  correlationId: string,
+): Promise<Result<SecretsChangePasswordResult>> {
+  const held = recoveryHeldPassword();
+  if (held === null || !getSecretSessionStatus().unlocked) {
+    return failure(correlationId, "permissions.denied", PASSWORD_CHANGE_COPY.notRecovered, false);
+  }
+  if (changeInFlight) return failure(correlationId, "secrets.change_busy", PASSWORD_CHANGE_COPY.already, true);
+  changeInFlight = true;
+  try {
+    if (newPassword === held) {
+      return failure(correlationId, "validation.invalid_input", PASSWORD_CHANGE_COPY.same, false);
+    }
+    if (criticalOpInFlight()) {
+      return failure(correlationId, "secrets.change_busy", PASSWORD_CHANGE_COPY.signing, true);
+    }
+    return await withWalletLock(() =>
+      underLocks({ currentPassword: held, newPassword, recovered: true }, correlationId),
+    );
   } finally {
     changeInFlight = false;
   }

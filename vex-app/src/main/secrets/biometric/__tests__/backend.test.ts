@@ -23,16 +23,20 @@ interface FakeMac {
   readonly live: Set<SealedHandle>;
   readonly reasons: string[];
   refuse: string | null;
+  /** What the silent entries were handed, in order. */
+  readonly embedded: string[];
 }
 
 function fakeMacAddon(): FakeMac {
   const live = new Set<SealedHandle>();
   const secrets = new WeakMap<SealedHandle, string>();
   const reasons: string[] = [];
+  const embedded: string[] = [];
   const state: FakeMac = {
     live,
     reasons,
     refuse: null,
+    embedded,
     addon: {
       platform: "darwin",
       status: (): NativeBiometricStatus => ({ available: true, reason: null, kind: "touch_id", stateHash: null }),
@@ -53,6 +57,20 @@ function fakeMacAddon(): FakeMac {
       },
       discard: (handle) => {
         live.delete(handle);
+      },
+      unsealEmbedded: async (handle, contentView, rect) => {
+        embedded.push(`open ${contentView.length} ${rect.x},${rect.y},${rect.width}x${rect.height}`);
+        if (state.refuse !== null) throw codedError(state.refuse);
+        const secret = secrets.get(handle);
+        if (!live.has(handle) || secret === undefined) throw codedError("invalid_argument");
+        live.delete(handle);
+        return secret;
+      },
+      moveEmbedded: (rect) => {
+        embedded.push(`move ${rect.x},${rect.y}`);
+      },
+      cancelEmbedded: () => {
+        embedded.push("cancel");
       },
     },
   };
@@ -125,6 +143,46 @@ describe("macOS backend (Secure Enclave, memory only)", () => {
     backend.rearm(SECRET);
     await backend.replace("next password 1");
     expect(await backend.open()).toEqual({ ok: true, value: "next password 1" });
+  });
+});
+
+describe("macOS backend, the silent touch", () => {
+  const PLACE = { contentView: Buffer.alloc(8), rect: { x: 10, y: 20, width: 56, height: 56 } };
+
+  it("opens through the embedded entry with the window and the rect, and spends the seal", async () => {
+    const mac = fakeMacAddon();
+    const backend = macBackend(mac.addon);
+    backend.rearm(SECRET);
+    expect(await backend.embedded?.open(PLACE)).toEqual({ ok: true, value: SECRET });
+    expect(mac.embedded).toEqual(["open 8 10,20,56x56"]);
+    expect(await backend.armed()).toBe(false);
+  });
+
+  it("keeps the seal after a cancel or a refusal, and passes the codes through", async () => {
+    const mac = fakeMacAddon();
+    const backend = macBackend(mac.addon);
+    backend.rearm(SECRET);
+    for (const code of ["cancelled", "embedded_unavailable", "lockout"] as const) {
+      mac.refuse = code;
+      expect(await backend.embedded?.open(PLACE)).toEqual({ ok: false, code });
+      expect(await backend.armed()).toBe(true);
+    }
+    mac.refuse = null;
+    expect(await backend.open()).toEqual({ ok: true, value: SECRET });
+  });
+
+  it("moves and cancels through the addon", () => {
+    const mac = fakeMacAddon();
+    const backend = macBackend(mac.addon);
+    backend.embedded?.move({ x: 1, y: 2, width: 56, height: 56 });
+    backend.embedded?.cancel();
+    expect(mac.embedded).toEqual(["move 1,2", "cancel"]);
+  });
+
+  it("has no silent touch with an addon built before it", () => {
+    const mac = fakeMacAddon();
+    const { unsealEmbedded: _open, moveEmbedded: _move, cancelEmbedded: _cancel, ...older } = mac.addon;
+    expect(macBackend(older).embedded).toBeUndefined();
   });
 });
 

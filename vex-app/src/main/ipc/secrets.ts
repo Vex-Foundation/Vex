@@ -33,7 +33,12 @@ import { registerHandler } from "./register-handler.js";
 import { writeVaultResetJournal } from "../secrets/vault-reset-journal.js";
 import { guardUserLock } from "../secrets/signing-lock.js";
 import { changeMasterPassword } from "../secrets/password-change.js";
-import { clearBiometricSecret, noteTypedPasswordUnlock } from "../secrets/biometric/index.js";
+import {
+  cancelBiometricEmbedded,
+  clearBiometricSecret,
+  noteTypedPasswordUnlock,
+} from "../secrets/biometric/index.js";
+import { clearVaultRecovery } from "../secrets/recovery/index.js";
 
 let resetRequestFlight: Promise<Result<ResetToFreshVaultResult>> | null = null;
 
@@ -83,6 +88,7 @@ async function requestFreshVaultReset(
   await lockSecretSession();
   // A new vault: nothing sealed for the old password may outlive it.
   await clearBiometricSecret();
+  await clearVaultRecovery();
   await writeVaultResetJournal({ version: 1, state: "requested" });
   log.info(
     `[ipc:vex:secrets:resetToFreshVault] scheduled=true correlationId=${correlationId} journalWrites=1 relaunches=1`,
@@ -140,6 +146,10 @@ export function registerSecretsHandlers(): Array<() => void> {
           });
         }
 
+        // A silent Touch ID still listening stops first, so a touch and the
+        // typed password never open the vault at once. It spends nothing:
+        // after a wrong password the touch is still ready.
+        cancelBiometricEmbedded("password_unlock");
         const result = await unlockSecretSession(input.password);
         if (result.ok) {
           recordUnlockSuccess();

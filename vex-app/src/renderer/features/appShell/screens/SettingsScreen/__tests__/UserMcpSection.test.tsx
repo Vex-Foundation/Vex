@@ -112,6 +112,17 @@ describe("UserMcpSection", () => {
     expect(box.querySelector('input[type="checkbox"]')).toBeNull();
   });
 
+  it("puts Add a server first, with the count and the connected servers below it", async () => {
+    settings.listUserMcp.mockResolvedValue(ok(list([tool({})])));
+    renderSection();
+    await screen.findByText("Docs");
+    const add = requireValue(document.querySelector("[data-vex-user-mcp-add]"));
+    const count = requireValue(document.querySelector("[data-vex-user-mcp-count]"));
+    const server = requireValue(document.querySelector('[data-vex-user-mcp-server="Docs"]'));
+    expect(add.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(add.compareDocumentPosition(server) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
   it("reads the servers as the loading word over two cover rows, one status", () => {
     settings.listUserMcp.mockReturnValue(new Promise(() => undefined));
     renderSection();

@@ -11,9 +11,22 @@ export function biometricName(kind: BiometricKind | null): string {
   return kind === "windows_hello" ? "Windows Hello" : "Touch ID";
 }
 
-/** The lock screen's key and the Settings switch's name. */
+/** The lock screen's retry key's name and the Settings switch's name. */
 export function biometricKeyLabel(kind: BiometricKind | null): string {
   return `Unlock with ${biometricName(kind)}`;
+}
+
+/**
+ * The lock screen's line while a touch can open the vault: the OS prompt
+ * opens by itself, so the line says both ways in, as the Mac login does.
+ */
+export function biometricLockLine(kind: BiometricKind | null): string {
+  return `${biometricName(kind)} or enter your password`;
+}
+
+/** The same line while the OS prompt is open. */
+export function biometricWaitingCopy(kind: BiometricKind | null): string {
+  return `Waiting for ${biometricName(kind)}…`;
 }
 
 /** The one-time notice after the feature switched itself off. */
@@ -46,6 +59,20 @@ export function biometricLockNote(status: BiometricUnlockStatus): string | null 
     case "off":
       return null;
   }
+}
+
+/**
+ * The lock screen's quiet tip under Unlock, or null when it has nothing to
+ * point at. Shown only where Settings > Vault's switch can be turned on now:
+ * offered, off, and the machine able (`available`). Not on Linux or a Mac
+ * with no sensor (not offered), not in a dev build without the addon
+ * (`needs_installed_app`), not with no finger enrolled, a system lockout or
+ * an OS error, and not while a notice already says to turn it on again.
+ */
+export function biometricLockTip(status: BiometricUnlockStatus): string | null {
+  if (!status.offered || status.enabled || status.notice !== null) return null;
+  if (status.availability !== "available") return null;
+  return `Tip: turn on ${biometricKeyLabel(status.kind)} in Settings > Vault.`;
 }
 
 /** A touch that was cancelled or did not match, with tries left. */

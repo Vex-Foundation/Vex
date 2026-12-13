@@ -48,6 +48,7 @@ import { useExportAllWallets } from "../../../../../lib/api/wallets.js";
 import { PasswordStrength } from "../../../../wizard/steps/keystore/PasswordStrength.js";
 import { useMasterPasswordStrength } from "../../../../wizard/steps/keystore/useMasterPasswordStrength.js";
 import {
+  BACKED_UP_TITLE,
   BACKUP_BUSY_KEY,
   BACKUP_KEY,
   backupDoneLine,
@@ -184,7 +185,7 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
       <DialogContent closeOnBackdropClick={false} data-vex-change-password={phase}>
         {region}
         <DialogHeader>
-          <DialogTitle>{phase === "done" ? DONE_TITLE : DIALOG_TITLE}</DialogTitle>
+          <DialogTitle>{phase === "done" ? (backupLine !== null ? BACKED_UP_TITLE : DONE_TITLE) : DIALOG_TITLE}</DialogTitle>
           <DialogDescription data-vex-change-password-line="">
             {phase === "done" ? DONE_LINE : DIALOG_LINE}
           </DialogDescription>
@@ -193,7 +194,8 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
         <DialogBody className="gap-4">
           {phase === "done" ? (
             <div className="flex flex-col gap-2" data-vex-change-password-done="">
-              <p className="text-sm text-ink-secondary">{DONE_BACKUP_LINE}</p>
+              {/* Once the backup is made the ask goes, and so does its key (owner, 2026-12-13). */}
+              {backupLine === null ? <p className="text-sm text-ink-secondary">{DONE_BACKUP_LINE}</p> : null}
               {backupLine !== null ? (
                 <p className="text-sm text-ink-secondary" data-vex-change-password-backup="done">
                   {backupLine}
@@ -299,16 +301,18 @@ export function ChangePasswordDialog({ open, onClose }: ChangePasswordDialogProp
               <Button type="button" variant="quiet" onClick={close} data-vex-change-password-close="">
                 {CLOSE_KEY}
               </Button>
-              <Button
-                type="button"
-                disabled={exportAll.isPending}
-                onClick={() => {
-                  void makeBackup();
-                }}
-                data-vex-change-password-backup-key=""
-              >
-                {exportAll.isPending ? BACKUP_BUSY_KEY : BACKUP_KEY}
-              </Button>
+              {backupLine === null ? (
+                <Button
+                  type="button"
+                  disabled={exportAll.isPending}
+                  onClick={() => {
+                    void makeBackup();
+                  }}
+                  data-vex-change-password-backup-key=""
+                >
+                  {exportAll.isPending ? BACKUP_BUSY_KEY : BACKUP_KEY}
+                </Button>
+              ) : null}
             </>
           ) : (
             <>

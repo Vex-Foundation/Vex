@@ -412,7 +412,10 @@ describe("composer toolbar - the shrink chain (Bug 3)", () => {
       fireEvent.click(row);
       expect(useUiStore.getState().modelPickBySession[SESSION]).toEqual({ provider: "openrouter", modelId: "openai/gpt-6.3-astra" });
       expect(container.querySelector("[data-vex-model-id]")?.textContent).toBe("gpt-6.3-astra");
-      expect(row.getAttribute("aria-selected")).toBe("true");
+      // A pick closes the panel; reopened, the picked row is the checked one.
+      expect(container.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]')).toBeNull();
+      fireEvent.click(chip);
+      expect(container.querySelector('[data-vex-model-option="openai/gpt-6.3-astra"]')?.getAttribute("aria-selected")).toBe("true");
 
       // Enter picks the active row the same way.
       const search = screen.getByRole("combobox", { name: "Search models" });
