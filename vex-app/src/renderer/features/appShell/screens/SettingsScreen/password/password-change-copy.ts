@@ -33,5 +33,7 @@ export const CLOSE_KEY = "Close";
 export const BACKUP_KEY = "Make a new backup";
 export const BACKUP_BUSY_KEY = "Exporting…";
 export function backupDoneLine(files: number): string {
-  return `Backup made: ${String(files)} ${files === 1 ? "file" : "files"} in the folder you chose.`;
+  return `Backup made: ${String(files)} ${files === 1 ? "file" : "files"} in the folder you chose. It opens with the new password.`;
 }
+/** The title once the new backup is made: nothing is left to do. */
+export const BACKED_UP_TITLE = "Password changed and backed up";
