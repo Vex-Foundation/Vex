@@ -189,6 +189,7 @@ export const unlockTouchWaiting: HarnessStage = {
         unlock: () => new Promise(() => undefined),
         ...GLYPH_ACKS,
       },
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
     }),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-line="waiting"]',
