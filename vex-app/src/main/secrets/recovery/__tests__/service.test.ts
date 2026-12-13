@@ -112,7 +112,8 @@ describe("making a code", () => {
     expect(await service.status()).toEqual({ configured: false, lapsed: false });
     const code = await makeCode();
     expect(await service.status()).toEqual({ configured: true, lapsed: false });
-    expect(statSync(recordFile).mode & 0o777).toBe(0o600);
+    // POSIX mode bits mean nothing on win32 (a file reads back 0o666 there).
+    if (process.platform !== "win32") expect(statSync(recordFile).mode & 0o777).toBe(0o600);
     const text = recordText();
     const json: unknown = JSON.parse(text);
     expect(Object.keys(json as Record<string, unknown>).sort()).toEqual(["kdf", "publicKey", "sealed", "version"]);
