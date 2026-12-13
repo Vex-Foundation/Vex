@@ -148,6 +148,9 @@ async function deriveAddress(
   }
 }
 
+/** Names the re-seal's own refusal in main's log (it runs below the IPC request). */
+const RESEAL_CORRELATION_ID = "wallet-restore-reseal";
+
 /**
  * Decrypt with the file's own password and seal again with the current one,
  * then prove the new keystore opens with the current password to `address`.
@@ -185,6 +188,7 @@ async function resealForCurrentPassword(
       retryable: true,
       userActionable: true,
       redacted: true,
+      correlationId: RESEAL_CORRELATION_ID,
     });
   }
   return ok(resealed);

@@ -57,7 +57,7 @@ vi.mock("../../logger/index.js", () => {
 const wallet = await import("@vex-lib/wallet.js");
 const { restoreWalletFromFile } = await import("../wallet-restore.js");
 
-const EVM_KEY = `0x${"ab".repeat(32)}`;
+const EVM_KEY: `0x${string}` = `0x${"ab".repeat(32)}`;
 // A throwaway keypair made for this test (Solana checks the public half).
 const { Keypair } = await import("@solana/web3.js");
 const SOL_KEY = Keypair.generate().secretKey;
