@@ -67,7 +67,7 @@ vi.mock("../../secrets/password-change.js", () => ({
 
 vi.mock("../../secrets/biometric/index.js", () => ({
   noteTypedPasswordUnlock: (password: string) => mockNoteTypedPasswordUnlock(password),
-  cancelBiometricEmbedded: () => mockCancelBiometricEmbedded(),
+  cancelBiometricEmbedded: (reason: unknown) => mockCancelBiometricEmbedded(reason),
   clearBiometricSecret: () => mockClearBiometricSecret(),
 }));
 
@@ -348,8 +348,8 @@ describe("vex.secrets.unlock handler - session interaction", () => {
   it("stops a silent Touch ID that is listening before the password unlock runs", async () => {
     const order: string[] = [];
     mockCheckUnlockAllowed.mockReturnValue({ allowed: true });
-    mockCancelBiometricEmbedded.mockImplementation(() => {
-      order.push("cancel touch");
+    mockCancelBiometricEmbedded.mockImplementation((reason: unknown) => {
+      order.push(`cancel touch by=${String(reason)}`);
     });
     mockUnlockSecretSession.mockImplementation(() => {
       order.push("unlock with password");
@@ -359,7 +359,7 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     const fn = handlers.get(CH.secrets.unlock);
     if (fn === undefined) throw new Error("no unlock handler");
     await fn(trustedSender, { requestId: "silent-1", payload: { password: "correct-password" } });
-    expect(order).toEqual(["cancel touch", "unlock with password"]);
+    expect(order).toEqual(["cancel touch by=password_unlock", "unlock with password"]);
   });
 
   it("on wrong-password failure: records failure + propagates error", async () => {

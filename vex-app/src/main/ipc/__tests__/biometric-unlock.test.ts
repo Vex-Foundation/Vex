@@ -66,7 +66,7 @@ vi.mock("../../secrets/biometric/index.js", () => ({
   unlockWithBiometrics: () => mockUnlock(),
   unlockWithBiometricsEmbedded: (place: unknown) => mockUnlockEmbedded(place),
   moveBiometricEmbedded: (rect: unknown) => mockMoveEmbedded(rect),
-  cancelBiometricEmbedded: () => mockCancelEmbedded(),
+  cancelBiometricEmbedded: (reason: unknown) => mockCancelEmbedded(reason),
 }));
 
 vi.mock("../../logger/index.js", () => {
@@ -80,13 +80,18 @@ const { cssRectToPoints, registerBiometricUnlockHandlers } = await import("../bi
 const { CH } = await import("@shared/ipc/channels.js");
 const sender = createTrustedSender({ sender: createTestWebContents() });
 
+type Listener = (details?: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }) => void;
+
 /** A sender whose page is zoomed, with the events the embedded handler listens to. */
-function zoomedSender(zoom: number): { event: ReturnType<typeof createTrustedSender>; listeners: Map<string, () => void> } {
-  const listeners = new Map<string, () => void>();
+function zoomedSender(zoom: number): { event: ReturnType<typeof createTrustedSender>; listeners: Map<string, Listener> } {
+  const listeners = new Map<string, Listener>();
   const contents = {
     ...createTestWebContents(),
     getZoomFactor: () => zoom,
-    once: (event: string, listener: () => void) => {
+    once: (event: string, listener: Listener) => {
+      listeners.set(event, listener);
+    },
+    on: (event: string, listener: Listener) => {
       listeners.set(event, listener);
     },
     removeListener: (event: string) => {
@@ -216,10 +221,16 @@ describe("the silent Touch ID handlers", () => {
         contentView: NATIVE_HANDLE,
         rect: { x: 1280, y: 600, width: 112, height: 112 },
       });
-      // The window closing or the page reloading stops it.
+      // A subframe or an in-page navigation leaves it listening.
+      listeners.get("did-start-navigation")?.({ isMainFrame: false, isSameDocument: false });
+      listeners.get("did-start-navigation")?.({ isMainFrame: true, isSameDocument: true });
+      expect(mockCancelEmbedded).not.toHaveBeenCalled();
+      // The window closing, the page itself navigating (a reload) or the
+      // renderer going stops it, each saying so.
       senderWindow?.closed.forEach((stop) => stop());
-      listeners.get("did-start-loading")?.();
-      expect(mockCancelEmbedded).toHaveBeenCalledTimes(2);
+      listeners.get("did-start-navigation")?.({ isMainFrame: true, isSameDocument: false });
+      listeners.get("render-process-gone")?.();
+      expect(mockCancelEmbedded.mock.calls).toEqual([["window_closed"], ["page_navigated"], ["renderer_gone"]]);
       finish({ ok: true, data: { outcome: "cancelled", status: STATUS } });
       expect(await pending).toEqual({ ok: true, data: { outcome: "cancelled", status: STATUS } });
       // Its listeners go with it.
@@ -262,7 +273,7 @@ describe("the silent Touch ID handlers", () => {
     });
     expect(mockMoveEmbedded).toHaveBeenCalledWith({ x: 960, y: 450, width: 84, height: 84 });
     expect(await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c1", payload: {} })).toEqual({ ok: true, data: {} });
-    expect(mockCancelEmbedded).toHaveBeenCalledTimes(1);
+    expect(mockCancelEmbedded.mock.calls).toEqual([["renderer"]]);
     const refused = (await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c2", payload: { now: true } })) as {
       ok: boolean;
     };

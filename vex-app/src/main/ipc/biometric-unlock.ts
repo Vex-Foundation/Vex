@@ -121,12 +121,19 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
       handle: async (input, ctx): Promise<Result<BiometricEmbeddedUnlockResult>> => {
         const sender = ctx.event.sender;
         const found = embeddedPlaceFor(sender, input.rect);
-        // The glyph lives in the window: a closed window or a reloading page
-        // stops it (the lock screen's own unmount cancels it too).
-        const stop = (): void => cancelBiometricEmbedded();
-        found?.window.once("closed", stop);
-        sender.once("did-start-loading", stop);
-        sender.once("render-process-gone", stop);
+        // The glyph lives in the window: a closed window, the page itself
+        // navigating away (a reload) or a crashed renderer stops it (the lock
+        // screen's own unmount cancels it too). Only the main frame's own
+        // navigation counts: `did-start-loading` also fires for a subframe or
+        // an in-page load, which would stop a glyph the person still sees.
+        const onClosed = (): void => cancelBiometricEmbedded("window_closed");
+        const onNavigation = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }): void => {
+          if (details.isMainFrame && !details.isSameDocument) cancelBiometricEmbedded("page_navigated");
+        };
+        const onGone = (): void => cancelBiometricEmbedded("renderer_gone");
+        found?.window.once("closed", onClosed);
+        sender.on("did-start-navigation", onNavigation);
+        sender.once("render-process-gone", onGone);
         try {
           const result = await unlockWithBiometricsEmbedded(found?.place ?? null);
           log.info(
@@ -134,10 +141,10 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
           );
           return result;
         } finally {
-          if (found !== null && !found.window.isDestroyed()) found.window.removeListener("closed", stop);
+          if (found !== null && !found.window.isDestroyed()) found.window.removeListener("closed", onClosed);
           if (!sender.isDestroyed()) {
-            sender.removeListener("did-start-loading", stop);
-            sender.removeListener("render-process-gone", stop);
+            sender.removeListener("did-start-navigation", onNavigation);
+            sender.removeListener("render-process-gone", onGone);
           }
         }
       },
@@ -158,7 +165,7 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
       inputSchema: biometricEmbeddedCancelInputSchema,
       outputSchema: biometricEmbeddedAckSchema,
       handle: async (): Promise<Result<BiometricEmbeddedAck>> => {
-        cancelBiometricEmbedded();
+        cancelBiometricEmbedded("renderer");
         return ok({});
       },
     }),

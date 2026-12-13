@@ -30,6 +30,12 @@
  * opens no session (the password's unlock is the one that runs) but keeps the
  * touch ready. With no embedded view here (an older addon, Windows, a view
  * the system refused), it answers `sheet` and the caller uses `unlock`.
+ * A cancel only hides the glyph: the evaluation behind it stays pending and
+ * the next start adopts it, so a seal never has two (the addon's ONE
+ * EVALUATION PER SEAL). Every attempt logs one line, never a secret: whether
+ * it started or adopted the evaluation, how it ended, who cancelled it, and
+ * the OS's raw error (`laDomain`, `laCode`), e.g.
+ * `[biometric] embedded evaluation=adopted end=cancelled by=os laDomain=com.apple.LocalAuthentication laCode=-4`.
  *
  * WHAT IT DOES NOT TOUCH: approvals, signing, the approval card, its confirm
  * steps or anything in flight. A touch only opens the vault session.
@@ -92,8 +98,21 @@ export interface BiometricServiceDeps {
     readonly success: () => void;
   };
   readonly audit: (event: BiometricAuditEvent) => void;
+  readonly info: (message: string) => void;
   readonly warn: (message: string) => void;
 }
+
+/** Who stopped a waiting silent touch: the lock screen, the window, or main itself. */
+export type EmbeddedCancelReason =
+  | "renderer"
+  | "window_closed"
+  | "page_navigated"
+  | "renderer_gone"
+  | "password_unlock"
+  | "superseded"
+  | "disable"
+  | "replace"
+  | "clear";
 
 type Pause = "attempts" | "error" | null;
 
@@ -106,8 +125,11 @@ export interface BiometricUnlockService {
   unlockEmbedded(place: EmbeddedPlace | null): Promise<Result<BiometricEmbeddedUnlockResult>>;
   /** The waiting glyph follows its cell. */
   moveEmbedded(rect: EmbeddedRect): void;
-  /** The waiting silent touch answers `cancelled`, at once; nothing sealed is spent. */
-  cancelEmbedded(): void;
+  /**
+   * The waiting silent touch answers `cancelled`, at once, and its glyph
+   * hides; nothing sealed is spent and its evaluation stays for the next start.
+   */
+  cancelEmbedded(reason: EmbeddedCancelReason): void;
   noteTypedPasswordUnlock(password: string): Promise<void>;
   replaceSecret(newPassword: string): Promise<void>;
   clearSecret(): Promise<void>;
@@ -136,12 +158,12 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
   let pause: Pause = null;
   /** One enable, disable, unlock or rearm at a time. */
   let flight: Promise<unknown> = Promise.resolve();
-  /** The silent touch now waiting, if any; `cancelled` once we answered it ourselves. */
-  let waiting: { cancelled: boolean } | null = null;
+  /** The silent touch now waiting, if any; `cancelledBy` once we answered it ourselves. */
+  let waiting: { cancelledBy: EmbeddedCancelReason | null } | null = null;
 
-  function cancelWaiting(): void {
+  function cancelWaiting(reason: EmbeddedCancelReason): void {
     if (waiting === null) return;
-    waiting.cancelled = true;
+    waiting.cancelledBy = reason;
     waiting = null;
     const load = deps.loadBackend();
     if (load.ok) load.backend.embedded?.cancel();
@@ -175,7 +197,7 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
 
   /** The feature switches itself off and owes the person a notice. */
   async function switchOff(backend: BiometricBackend, settings: BiometricSettings, notice: BiometricNotice): Promise<BiometricSettings> {
-    cancelWaiting();
+    cancelWaiting("disable");
     await backend.forget();
     const next: BiometricSettings = { ...DEFAULT_BIOMETRIC_SETTINGS, kind: settings.kind ?? backend.kind, notice };
     await write(next);
@@ -312,7 +334,7 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
   }
 
   async function disable(): Promise<BiometricUnlockStatus> {
-    cancelWaiting();
+    cancelWaiting("disable");
     const load = deps.loadBackend();
     const settings = await read();
     if (load.ok) await load.backend.forget();
@@ -387,7 +409,8 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
     type Started =
       | { readonly answer: Result<BiometricEmbeddedUnlockResult> }
       | {
-          readonly attempt: { cancelled: boolean };
+          readonly attempt: { cancelledBy: EmbeddedCancelReason | null };
+          readonly evaluation: "started" | "adopted";
           readonly load: Extract<BackendLoad, { ok: true }>;
           readonly opening: Promise<BiometricOutcome<string>>;
         };
@@ -406,19 +429,28 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
         return { answer: ok({ outcome: "sheet", status: before }) };
       }
       // A newer request (a click on the glyph, a remount) replaces an older one.
-      cancelWaiting();
-      const attempt = { cancelled: false };
+      cancelWaiting("superseded");
+      const attempt: { cancelledBy: EmbeddedCancelReason | null } = { cancelledBy: null };
       waiting = attempt;
+      // Read before the open: a pending evaluation (one a cancel hid) is
+      // adopted, never doubled.
+      const evaluation = embedded.pending() ? "adopted" : "started";
       // Wrapped, so the queue is released without waiting for the touch.
-      return { attempt, load, opening: embedded.open(place) };
+      return { attempt, evaluation, load, opening: embedded.open(place) };
     });
     if ("answer" in started) return started.answer;
     const { attempt, load } = started;
     const opened = await started.opening;
     if (waiting === attempt) waiting = null;
+    const detail = opened.ok ? undefined : opened.detail;
+    deps.info(
+      `[biometric] embedded evaluation=${started.evaluation} end=${opened.ok ? "ok" : opened.code}`
+        + ` by=${attempt.cancelledBy ?? (opened.ok ? "none" : "os")}`
+        + ` laDomain=${detail?.laDomain ?? "none"} laCode=${detail === undefined ? "none" : String(detail.laCode)}`,
+    );
     return serial(async () => {
       const settings = await read();
-      if (attempt.cancelled) {
+      if (attempt.cancelledBy !== null) {
         // Our own cancel: not a failed touch. A touch that landed just as the
         // cancel did opens no session (the password's unlock runs instead)
         // and is sealed again for the next lock.
@@ -466,13 +498,13 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
     if (!settings.enabled) return;
     const load = deps.loadBackend();
     if (!load.ok) return;
-    cancelWaiting();
+    cancelWaiting("replace");
     const replaced = await load.backend.replace(newPassword);
     if (!replaced.ok) await switchOff(load.backend, settings, "password_changed");
   }
 
   async function clearSecret(): Promise<void> {
-    cancelWaiting();
+    cancelWaiting("clear");
     const load = deps.loadBackend();
     if (load.ok) await load.backend.forget();
     await write(DEFAULT_BIOMETRIC_SETTINGS);
@@ -492,7 +524,7 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
       // At once, not behind a touch that may still be on screen: the password
       // was typed, so the restart policy is met and any pause is over, and a
       // glyph still listening is answered before the seal is replaced.
-      cancelWaiting();
+      cancelWaiting("password_unlock");
       passwordTypedSinceLaunch = true;
       failures = 0;
       pause = null;

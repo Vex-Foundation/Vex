@@ -149,7 +149,7 @@ export function registerSecretsHandlers(): Array<() => void> {
         // A silent Touch ID still listening stops first, so a touch and the
         // typed password never open the vault at once. It spends nothing:
         // after a wrong password the touch is still ready.
-        cancelBiometricEmbedded();
+        cancelBiometricEmbedded("password_unlock");
         const result = await unlockSecretSession(input.password);
         if (result.ok) {
           recordUnlockSuccess();

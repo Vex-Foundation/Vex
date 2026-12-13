@@ -90,6 +90,7 @@ let settingsFile: string;
 let sessionUnlocked: boolean;
 let audits: BiometricAuditEvent[];
 let warnings: string[];
+let infos: string[];
 let unlockSession: Mock<(password: string) => Promise<Result<{ readonly unlocked: true }>>>;
 let throttle: { allowed: boolean; failures: number; successes: number };
 
@@ -114,6 +115,7 @@ function deps(load: BackendLoad, overrides: Partial<BiometricServiceDeps> = {}):
       },
     },
     audit: (event) => audits.push(event),
+    info: (message) => infos.push(message),
     warn: (message) => warnings.push(message),
     ...overrides,
   };
@@ -129,6 +131,7 @@ beforeEach(() => {
   sessionUnlocked = true;
   audits = [];
   warnings = [];
+  infos = [];
   throttle = { allowed: true, failures: 0, successes: 0 };
   unlockSession = vi.fn(async (password: string) => {
     if (password !== PASSWORD) {
@@ -504,6 +507,7 @@ function silentBackend(): { backend: FakeBackend; silent: SilentControl } {
       if (!silent.cancelAnswers) return;
       while (pending.length > 0) answer({ ok: false, code: "cancelled" });
     },
+    pending: () => false,
   };
   return { backend: Object.assign(backend, { embedded }), silent };
 }
@@ -543,7 +547,7 @@ describe("the silent touch (the system's glyph in Vex's window, no sheet)", () =
     expect(silent.waiting()).toBe(1);
     expect((await service.status()).state).toBe("ready");
     silent.cancelAnswers = false;
-    service.cancelEmbedded();
+    service.cancelEmbedded("renderer");
     silent.refuse("cancelled");
     expect((await result).ok).toBe(true);
   });
@@ -555,7 +559,7 @@ describe("the silent touch (the system's glyph in Vex's window, no sheet)", () =
     for (let attempt = 0; attempt <= BIOMETRIC_MAX_ATTEMPTS; attempt += 1) {
       const result = service.unlockEmbedded(PLACE);
       await listening(silent, attempt + 1);
-      service.cancelEmbedded();
+      service.cancelEmbedded("renderer");
       const answer = await result;
       expect(answer.ok && answer.data.outcome).toBe("cancelled");
       expect(answer.ok && answer.data.status.state).toBe("ready");
@@ -588,7 +592,7 @@ describe("the silent touch (the system's glyph in Vex's window, no sheet)", () =
     silent.cancelAnswers = false;
     const result = service.unlockEmbedded(PLACE);
     await listening(silent, 1);
-    service.cancelEmbedded();
+    service.cancelEmbedded("renderer");
     silent.touch();
     const answer = await result;
     expect(answer.ok && answer.data.outcome).toBe("cancelled");
@@ -639,7 +643,7 @@ describe("the silent touch (the system's glyph in Vex's window, no sheet)", () =
     await listening(silent, 1);
     service.moveEmbedded(moved);
     expect(silent.moves).toEqual([moved]);
-    service.cancelEmbedded();
+    service.cancelEmbedded("renderer");
     await result;
     service.moveEmbedded(moved);
     expect(silent.moves).toEqual([moved]);

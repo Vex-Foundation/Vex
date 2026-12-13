@@ -64,6 +64,25 @@ export function nativeCodeOf(cause: unknown): BiometricNativeCode {
   return "error";
 }
 
+/**
+ * The raw error behind an addon refusal, for the log only: on macOS the
+ * LAError (or OSStatus) domain and number, e.g. `com.apple.LocalAuthentication`
+ * and -4. Never secret; absent when Vex itself answered (its own cancel).
+ */
+export interface NativeErrorDetail {
+  readonly laDomain: string;
+  readonly laCode: number;
+}
+
+/** The raw error on an addon refusal, when it carries one. */
+export function nativeDetailOf(cause: unknown): NativeErrorDetail | null {
+  if (typeof cause !== "object" || cause === null) return null;
+  const laDomain: unknown = Reflect.get(cause, "laDomain");
+  const laCode: unknown = Reflect.get(cause, "laCode");
+  if (typeof laDomain !== "string" || typeof laCode !== "number" || !Number.isFinite(laCode)) return null;
+  return { laDomain, laCode };
+}
+
 export interface NativeBiometricStatus {
   readonly available: boolean;
   readonly reason: string | null;
@@ -98,8 +117,13 @@ export interface MacBiometricAddon {
    */
   unsealEmbedded?(sealed: SealedHandle, contentView: Buffer, rect: EmbeddedRect): Promise<string>;
   moveEmbedded?(rect: EmbeddedRect): void;
-  /** Answers the waiting embedded unseal `cancelled`; the seal stays. */
+  /**
+   * Answers the waiting embedded unseal `cancelled` and hides the glyph; the
+   * seal AND its pending evaluation stay, for the next `unsealEmbedded` to adopt.
+   */
   cancelEmbedded?(): void;
+  /** True while an evaluation is pending on `sealed`: the next `unsealEmbedded` adopts it. */
+  embeddedPending?(sealed: SealedHandle): boolean;
 }
 
 export interface WinBiometricAddon {
