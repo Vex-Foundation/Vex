@@ -289,7 +289,8 @@ async function moversChecks(page: Page, size: Size, state: string): Promise<void
     })),
   );
   expect(rows.length).toBeGreaterThan(0);
-  expect(new Set(rows.map((r) => r.height))).toEqual(new Set([52]));
+  // One height for every row (52, times the wide zoom from 1920 up).
+  expect(new Set(rows.map((r) => r.height)).size).toBe(1);
   expect(rows.filter((r) => r.spills.length > 0)).toEqual([]);
   expect(new Set(rows.map((r) => r.cells.join(","))).size).toBe(1);
   const mog = page.locator('[data-testid="overview-mover"][data-base="MOG"]');
