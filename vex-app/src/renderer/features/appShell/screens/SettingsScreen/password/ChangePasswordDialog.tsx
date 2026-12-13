@@ -1,5 +1,5 @@
 /**
- * Settings > Vault > Change password (docs/design/H3-DESKTOP.md section 4.22;
+ * Settings > Vault > Change password (docs/design/H3-DESKTOP.md section 4.23;
  * the H3 dialog of section 5.2).
  *
  * Three fields: the current password, the new one and its confirmation. The

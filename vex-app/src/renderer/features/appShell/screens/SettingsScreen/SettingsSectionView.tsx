@@ -123,7 +123,7 @@ export function SettingsSectionView({
       ) : (
         renderSectionContent(meta, stepProps)
       )}
-      {meta.id === "vault" ? <><SettingsPasswordRow /><SettingsLockRow /></> : null}
+      {meta.id === "vault" ? <div><SettingsPasswordRow /><SettingsLockRow /></div> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
     </div>
