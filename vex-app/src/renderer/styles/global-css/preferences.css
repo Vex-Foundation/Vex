@@ -1,0 +1,227 @@
+/*
+ * Settings > Preferences, drawn calm like Settings > Models (H3-DESKTOP.md
+ * section 4.23): nothing is boxed. Each section is the Models page's caps
+ * label (`.vex-mdl-sec`, `.vex-mdl-sec__title` in models.css) on the page
+ * ground over one ruled list; sections stand 40 apart, at most 760 wide. A
+ * row is the name (15) over one muted line (13), its control at the right
+ * and a rule under it; the notification switches are one group, indented 16
+ * under their label. A row's full words wait behind its small More key.
+ * Radius 0, no card ground, no hue for state.
+ */
+
+/* ---- the page under the head ---- */
+.vex-prf {
+  display: flex;
+  min-width: 0;
+  max-width: 760px;
+  flex-direction: column;
+  gap: 40px;
+  margin-top: 32px;
+}
+
+/* ---- a list: a rule over the first row and under each ---- */
+.vex-prf-list {
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-prf-list--group {
+  margin-left: 16px;
+}
+
+/* ---- a row ---- */
+.vex-prf-row {
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+/* The head: the words at the left, the control at the right. A switch row's
+ * name is its label, whose press area spans the head; a hovering pointer
+ * washes it, the wash bleeding 12 past the rules' ends. */
+.vex-prf-row__head {
+  position: relative;
+  display: grid;
+  min-height: 64px;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 16px;
+  margin-inline: -12px;
+  padding: 14px 12px;
+}
+@media (hover: hover) {
+  .vex-prf-row__head:has([role="switch"]):hover {
+    background: var(--vex-alias-interactive-hover);
+  }
+}
+.vex-prf-row__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+.vex-prf-row__name {
+  display: block;
+  margin: 0;
+  font-size: 15px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--vex-alias-label-primary);
+}
+.vex-prf-row__name[data-vex-pref-row-press] {
+  cursor: pointer;
+}
+.vex-prf-row__name[data-vex-pref-row-press]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+}
+.vex-prf-row__hintline {
+  display: flex;
+  min-width: 0;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 10px;
+  margin-top: 4px;
+}
+.vex-prf-row__hint {
+  min-width: 0;
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-tertiary);
+}
+/* A line that says something is wrong (the OS blocking notifications): 12, ink. */
+.vex-prf-row__alert {
+  max-width: 520px;
+  margin: 6px 0 0;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vex-alias-label-primary);
+}
+.vex-prf-row__control {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+}
+
+/* ---- More: a small bare key after the line, over the row's press area ---- */
+.vex-prf-more {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-prf-more:hover {
+  color: var(--vex-alias-label-primary);
+}
+.vex-prf-more:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: 2px;
+}
+.vex-prf-more > svg {
+  transition: transform var(--vex-duration-fast) var(--vex-ease-standard);
+}
+.vex-prf-more[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+/* What More holds: the row's full words, 13 ink 2, at most 600. */
+.vex-prf-more__panel {
+  max-width: 600px;
+  padding: 0 0 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  text-wrap: pretty;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-prf-more__panel > p {
+  margin: 0;
+}
+.vex-prf-more__panel > p + p {
+  margin-top: 6px;
+}
+.vex-prf-em {
+  font-weight: 500;
+  color: var(--vex-alias-label-primary);
+}
+
+/* ---- a muted line under a list (the session permission) ---- */
+.vex-prf-line {
+  margin-top: 12px;
+}
+.vex-prf-line > .vex-prf-row__hintline {
+  margin-top: 0;
+}
+.vex-prf-line > .vex-prf-more__panel {
+  padding: 8px 0 0;
+}
+
+/* ---- the Enter key: two 32 cells, 4 apart. Each wears the rule as its
+ * edge; the chosen one takes the tick, the chosen fill, the ink edge and
+ * ink, so the choice never rests on a hue ---- */
+.vex-prf-choice {
+  display: inline-grid;
+  grid-auto-flow: column;
+  gap: 4px;
+}
+.vex-prf-choice__opt {
+  display: inline-flex;
+  height: 32px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px 0 8px;
+  border: 0;
+  background: transparent;
+  box-shadow: inset 0 0 0 1px var(--vex-alias-rule);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  white-space: nowrap;
+  color: var(--vex-alias-label-tertiary);
+  cursor: pointer;
+}
+.vex-prf-choice__opt:hover {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-prf-choice__opt[aria-checked="true"] {
+  background: var(--vex-alias-fill-chosen);
+  box-shadow: inset 0 0 0 1px var(--vex-alias-rule-ink);
+  color: var(--vex-alias-label-primary);
+}
+.vex-prf-choice__opt[aria-checked="false"] > .vex-prf-choice__tick {
+  visibility: hidden;
+}
+.vex-prf-choice__opt:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: 2px;
+}
+
+/* A section narrower than 560 stacks each row: the words, then the control
+ * under them, left aligned. */
+@container (max-width: 560px) {
+  .vex-prf-row__head {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 10px;
+  }
+  .vex-prf-row__control {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .vex-prf-more > svg {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  .vex-prf-choice__opt[aria-checked="true"] {
+    outline: 2px solid CanvasText;
+    outline-offset: -2px;
+  }
+}
