@@ -11,6 +11,7 @@
 
 import type { Result } from "@shared/ipc/result.js";
 import type { AcknowledgeFiredInput, PriceAlertDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import type { FollowedWalletsSnapshotDto } from "@shared/schemas/followed-wallets.js";
 import type { MarketHeatmapOutput, MarketMoversOutput } from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
 import type { HeatmapCellView, MoverRow } from "@vex-lib/market-overview/result-schema.js";
@@ -120,6 +121,92 @@ export function marketsAnswers(): BridgeAnswers {
       acknowledgeFired: (input: AcknowledgeFiredInput) =>
         ok({ ok: true as const, acknowledged: input.alertIds.length, cleared: input.clear ? input.alertIds.length : 0 }),
     },
+  };
+}
+
+/**
+ * THE CALM WATCHLIST (owner decision 2026-12-13): two followed tokens, WETH
+ * with its armed alert and BRETT without one, and nothing fired; the same
+ * with no tokens at all; and one followed wallet that saw activity.
+ */
+const TWO_TOKENS: WatchlistSnapshotDto = fixture("watchlist.two", {
+  ...WATCHLIST,
+  items: WATCHLIST.items.slice(0, 2),
+  firedAlerts: [],
+  limits: { watchlist: 30, activeAlerts: 20 },
+});
+
+const NO_TOKENS: WatchlistSnapshotDto = fixture("watchlist.empty", {
+  ...WATCHLIST,
+  items: [],
+  activeAlerts: [],
+  firedAlerts: [],
+  limits: { watchlist: 30, activeAlerts: 20 },
+});
+
+const VITALIK = "0xd8da6bf26964af9d7eed9e03e53415d37aa96045";
+const WALLET_ID = "3b0f6c1e-2a4d-4e5f-8a9b-0c1d2e3f4a5b";
+const SEEN_TX = "0x9f2c4a1b7e3d5f6a8b0c2d4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a";
+
+const ONE_WALLET: FollowedWalletsSnapshotDto = fixture("followed-wallets.one", {
+  wallets: [
+    {
+      id: WALLET_ID,
+      chain: "base",
+      chainId: 8453,
+      address: VITALIK,
+      label: "vitalik.eth",
+      cursor: SEEN_TX,
+      checkedAt: isoAt(-3 * MINUTE),
+      readStatus: "ok",
+      readReason: null,
+      origin: "app",
+      sessionId: null,
+      createdAt: isoAt(-30 * HOUR),
+      latestActivity: {
+        id: "4c1a7d2e-5b3f-4a6c-9d8e-1f2a3b4c5d6e",
+        walletId: WALLET_ID,
+        chain: "base",
+        chainId: 8453,
+        address: VITALIK,
+        label: "vitalik.eth",
+        latest: SEEN_TX,
+        count: 2,
+        capped: false,
+        direction: "received",
+        detectedAt: isoAt(-2 * HOUR),
+        acknowledgedAt: null,
+      },
+    },
+  ],
+  chains: {
+    available: [
+      { chain: "base", chainId: 8453, name: "Base", family: "evm", source: "blockscout" },
+      { chain: "solana", chainId: null, name: "Solana", family: "solana", source: "solana_rpc" },
+    ],
+    unavailable: [
+      { chain: "bsc", chainId: 56, name: "BNB Chain", reason: "no_keyless_source", message: "Vex has no free transaction source for BNB Chain." },
+    ],
+  },
+  limits: { wallets: 10, labelChars: 40 },
+  unacknowledged: [],
+});
+
+/** The calm Watchlist's reads: two tokens or none, and one followed wallet or none. */
+export function watchlistAnswers({
+  tokens,
+  wallet,
+}: {
+  readonly tokens: "two" | "none";
+  readonly wallet: boolean;
+}): BridgeAnswers {
+  return {
+    alerts: {
+      getWatchlist: () => ok(tokens === "two" ? TWO_TOKENS : NO_TOKENS),
+      acknowledgeFired: (input: AcknowledgeFiredInput) =>
+        ok({ ok: true as const, acknowledged: input.alertIds.length, cleared: input.clear ? input.alertIds.length : 0 }),
+    },
+    ...(wallet ? { followedWallets: { list: () => ok(ONE_WALLET) } } : {}),
   };
 }
 

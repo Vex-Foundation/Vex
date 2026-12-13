@@ -103,6 +103,12 @@ const STATES = [
   // 2026-12-10), here with no board to bind.
   "board",
   "markets",
+  // The calm Watchlist (section 4.14): two tokens, one with an alert; none;
+  // the follow form open; and one followed wallet.
+  "watchlist",
+  "watchlist-empty",
+  "watchlist-form-open",
+  "watchlist-wallets",
   // Market overview on its first read, and after a refresh that failed.
   "market-overview",
   "market-overview-refresh-failed",
