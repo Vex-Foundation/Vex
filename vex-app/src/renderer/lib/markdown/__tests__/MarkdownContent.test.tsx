@@ -169,6 +169,18 @@ describe("MarkdownContent", () => {
     expect(amountCell?.getAttribute("style")).toBeNull();
   });
 
+  it("labels each body cell with its column's head as plain text, for a narrow column's stacked rows", () => {
+    // The Lighter desk's chat under 480 draws each row as label over value
+    // from `data-label` (owner decision, 2026-12-13); the table's elements
+    // and its head stay, so assistive tech still reads a table.
+    const { container } = renderMd(
+      "| Item | **Observed** `now` |\n| --- | --- |\n| Mark | 64,100.0 |\n| Funding | 0.0012% |",
+    );
+    expect(container.querySelector("thead th")).not.toBeNull();
+    const labels = Array.from(container.querySelectorAll("tbody td")).map((td) => td.getAttribute("data-label"));
+    expect(labels).toEqual(["Item", "Observed now", "Item", "Observed now"]);
+  });
+
   it("renders inline markup inside table cells (still escaped, no HTML sink)", () => {
     const { container } = renderMd(
       "| k | v |\n| - | - |\n| **bold** | `<img src=x>` |",

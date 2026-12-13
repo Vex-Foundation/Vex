@@ -19,6 +19,11 @@
  * The words truncate before that (`min-w-0 truncate` inside a `min-w-0`
  * seat). The ACCESSIBLE NAME lives on the seat element, not on the label
  * span, so collapsing the text can never remove the name.
+ *
+ * THE DESK'S ICON (`compact`; owner decision, 2026-12-13): in the Lighter
+ * desk's two-row composer the seat is its icon alone at every width, the
+ * lock in Restricted, named and explained by the promise itself ("Funds
+ * require approval"), as its accessible name and its tooltip.
  */
 
 import type { JSX } from "react";
@@ -64,11 +69,31 @@ const PERMISSION_TOOLTIP: Readonly<Record<SessionPermission, string>> = {
 
 export function ComposerPermissionSeat({
   permission,
+  compact = false,
 }: {
   readonly permission: SessionPermission | null;
+  /** The icon alone, named and explained by the promise (the desk's second row). */
+  readonly compact?: boolean;
 }): JSX.Element | null {
   if (permission === null) return null;
   const Icon = PERMISSION_ICON[permission];
+  if (compact) {
+    return (
+      <Tooltip label={PERMISSION_PROMISE[permission]} side="top" delayMs={300}>
+        <span
+          data-vex-area="composer-permission-chip"
+          data-permission={permission}
+          data-vex-permission-compact=""
+          role="img"
+          aria-label={PERMISSION_PROMISE[permission]}
+          className="vex-composer-promise vex-composer-promise--icon shrink-0"
+          tabIndex={0}
+        >
+          <Icon size={16} className="shrink-0" />
+        </span>
+      </Tooltip>
+    );
+  }
   return (
     <Tooltip label={PERMISSION_TOOLTIP[permission]} side="top" delayMs={300}>
       <span

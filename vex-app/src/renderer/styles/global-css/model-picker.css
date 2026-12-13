@@ -54,6 +54,15 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+/* The desk chip's words (owner decision, 2026-12-13): the model's short
+ * display name, sans 13 in ink, truncating first. */
+.vex-mpk-key__name {
+  min-width: 0;
+  overflow: hidden;
+  font: 400 13px / 1 var(--font-sans);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .vex-mpk-key__chev {
   flex: none;
   color: var(--vex-alias-label-secondary);

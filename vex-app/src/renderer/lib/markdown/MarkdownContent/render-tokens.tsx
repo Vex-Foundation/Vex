@@ -24,6 +24,22 @@ function tokenText(token: Token): string {
   return token.raw;
 }
 
+/**
+ * Inline tokens as the words a reader sees, with no markdown marks: a table
+ * head's label for its column's cells (`data-label`), "**Item**" read as
+ * "Item".
+ */
+export function plainInlineText(tokens: readonly Token[] | undefined, fallback: string): string {
+  if (tokens === undefined) return fallback;
+  return tokens
+    .map((token) =>
+      "tokens" in token && Array.isArray(token.tokens) && token.tokens.length > 0
+        ? plainInlineText(token.tokens as Token[], tokenText(token))
+        : tokenText(token),
+    )
+    .join("");
+}
+
 export function renderInline(
   tokens: readonly Token[] | undefined,
   opts: RenderOptions,
@@ -257,6 +273,7 @@ export function renderBlock(
       // GFM table → semantic <table>. Cells render through renderInline, so
       // their content stays escaped React text (same no-HTML-sink guarantee).
       const align = token.align ?? [];
+      const headLabels = token.header.map((cell: Tokens.TableCell) => plainInlineText(cell.tokens, cell.text));
       const alignClass = (i: number): string =>
         align[i] === "center"
           ? "text-center"
@@ -286,6 +303,10 @@ export function renderBlock(
                   {cells.map((cell: Tokens.TableCell, c: number) => (
                     <td
                       key={c}
+                      // The column's head as plain words: a narrow column
+                      // stacks each row as label over value and draws this
+                      // as the label (lighter-chat.css). React escapes it.
+                      data-label={headLabels[c] ?? ""}
                       className={`border-b border-rule-quiet px-2 py-1 align-top ${alignClass(c)}`}
                     >
                       {renderInline(cell.tokens, opts)}

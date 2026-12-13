@@ -229,7 +229,9 @@ const RELOAD_ACTIONS: readonly ErrorBoundaryAction[] = [
 /**
  * Dev-only floating panel that surfaces the M0 IPC health probes. Hidden
  * in production builds via `import.meta.env.DEV`, which Vite tree-shakes
- * out of the bundle.
+ * out of the bundle. It stands at the window's bottom left, over the
+ * bottom row (owner decision, 2026-12-13), so it never covers a composer:
+ * the shell's and the Lighter desk's both end at the bottom right.
  */
 function DevDiagnostics(): JSX.Element | null {
   const [capabilities, setCapabilities] = useState<Capabilities | null>(null);
@@ -262,13 +264,15 @@ function DevDiagnostics(): JSX.Element | null {
   }, [open]);
 
   return (
-    <div className="fixed bottom-4 right-4 z-50">
+    <div className="vex-dev-diagnostics fixed z-50">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}
+        aria-label={open ? "Hide dev diagnostics" : "Dev diagnostics"}
+        title="dev · diagnostics"
         className="rounded-md border border-border bg-card px-2 py-1 text-[12px] text-ink-secondary hover:text-foreground"
       >
-        dev · {open ? "hide" : "diagnostics"}
+        {open ? "dev · hide" : "dev"}
       </button>
       {open ? (
         <section className="mt-2 w-72 rounded-md border border-border bg-card p-3 text-xs">

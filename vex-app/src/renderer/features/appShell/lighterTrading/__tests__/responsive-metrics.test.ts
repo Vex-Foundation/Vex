@@ -280,11 +280,13 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
     expect(narrow).not.toMatch(/\.lit-account-refresh-word \{[^}]*display: none/s);
   });
 
-  it("keeps a short message of yours on one line in her narrow column: the bubble takes the row less the avatar", () => {
+  it("keeps a message of yours compact at the right of her narrow column, at most 85% of it", () => {
     // The meta line stands over the bubble (VEX Cloud's `UserMessage`), so
-    // nothing beside the bubble gives way; the bubble's cap is its column.
+    // nothing beside the bubble gives way. Her answers run the column's full
+    // width with no bubble (owner decision, 2026-12-13), so the person's
+    // bubble keeps to 85% and reads as theirs at the right.
     expect(css).not.toContain(".vex-you__cap");
-    expect(css).toMatch(/\.lit-chat-shell \.vex-you__stack \{[^}]*max-width: 100%;/s);
+    expect(css).toMatch(/\.lit-chat-shell \.vex-you__stack \{[^}]*max-width: 85%;/s);
   });
 
   it("lets the desk chat in the Vex sidebar speak the room without a re-projection", () => {
@@ -313,5 +315,63 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
     expect(short).toContain(".lit-ticket-book-hint { display: none; }");
     expect(short).toContain(".lit-ticket-body { gap: 10px; }");
     expect(short).not.toContain("lit-ticket-footer");
+  });
+});
+
+describe("the desk's calm rail sheets (owner decision, 2026-12-13)", () => {
+  const chat = sheetRules("lighter-chat.css");
+
+  /** The body of the first block opened by `head`, nested blocks included. */
+  function block(sheet: string, head: string): string {
+    const at = sheet.indexOf(head);
+    expect(at, `no block ${head}`).toBeGreaterThan(-1);
+    const open = sheet.indexOf("{", at);
+    let depth = 0;
+    let end = open;
+    for (; end < sheet.length; end += 1) {
+      if (sheet[end] === "{") depth += 1;
+      if (sheet[end] === "}") {
+        depth -= 1;
+        if (depth === 0) break;
+      }
+    }
+    return sheet.slice(open + 1, end);
+  }
+
+  it("draws her answers as plain text across the desk chat: no bubble fill, no bubble padding", () => {
+    expect(chat).toMatch(
+      /\.lit-chat-shell \.vex-reply :is\(\.vex-answer, \.vex-answer-resolve\) > \.vex-chat-prose > :not\(\.vex-code-block, \.vex-md-table\) \{[^}]*padding: 0;[^}]*background: transparent;/s,
+    );
+  });
+
+  it("names the desk chat a query container, and stacks a table under 480 as label over value, still a table", () => {
+    expect(chat).toMatch(/\.lit-chat-shell \{[^}]*container: lit-desk-chat \/ inline-size;/s);
+    const narrow = block(chat, "@container lit-desk-chat (max-width: 480px)");
+    expect(narrow).toMatch(/\.lit-chat-shell \.vex-md-table :is\(table, tbody, tr, td\) \{\s*display: block;/);
+    // The head is visually hidden, never removed: the table keeps its headers.
+    expect(narrow).toMatch(/\.lit-chat-shell \.vex-md-table thead \{[^}]*position: absolute;[^}]*clip-path: inset\(50%\);/s);
+    expect(narrow).not.toMatch(/thead \{[^}]*display: none/s);
+    // The drawn label has an empty alternative, so it is not read twice.
+    expect(narrow).toContain('content: attr(data-label) / "";');
+  });
+
+  it("sets the jump to the latest message as a 24 square with a 14 arrow, in a 32 band over the composer", () => {
+    expect(chat).toMatch(/\.lit-chat-shell \[data-vex-composer-dock\] \{[^}]*padding: 32px 0 0;/s);
+    expect(chat).toMatch(/\.lit-chat-shell \.vex-latest \{\s*width: 24px;\s*height: 24px;/);
+    expect(chat).toMatch(/\.lit-chat-shell \.vex-latest > svg \{\s*width: 14px;\s*height: 14px;/);
+    // It sits 4 above the composer's rule, inside the band.
+    expect(chat).toMatch(/\[data-vex-latest-slot\] \{\s*bottom: calc\(var\(--vex-composer-height, 120px\) - 28px\);/);
+  });
+
+  it("keeps the dev-only diagnostics key at the window's left foot, over the frame's foot row, off every composer", () => {
+    expect(sheetRules("base.css")).toMatch(
+      /\.vex-dev-diagnostics \{\s*left: 8px;\s*bottom: calc\(var\(--vex-h3-foot, 73px\) \+ 8px\);/,
+    );
+  });
+
+  it("folds her closed section to nothing on the desk: no strip, the chat starts under the console", () => {
+    expect(chat).toMatch(/\.vex-vs\[data-vex-vs-mode="lighter"\] \.vex-kimm \{[^}]*--vex-kimm-stub: 0px;/s);
+    expect(chat).toMatch(/\.vex-vs\[data-vex-vs-mode="lighter"\] \.vex-kimm\[data-kimm-phase="closed"\] \{\s*visibility: hidden;/);
+    expect(chat).toMatch(/\.vex-vs\[data-vex-vs-mode="lighter"\] \.vex-vs__desk \{[^}]*padding-top: 0;/s);
   });
 });
