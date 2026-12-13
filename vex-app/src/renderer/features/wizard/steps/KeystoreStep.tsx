@@ -239,7 +239,7 @@ export function KeystoreStep({
                 disabled={stepAdvance.isPending || (showing && !recoveryConfirmed)}
                 data-vex-wizard-recovery-continue=""
               >
-                {stepAdvance.isPending ? "Continuing…" : showing ? CONTINUE_KEY : "Continue"}
+                {stepAdvance.isPending ? "Continuing…" : CONTINUE_KEY}
               </Button>
             </>
           )

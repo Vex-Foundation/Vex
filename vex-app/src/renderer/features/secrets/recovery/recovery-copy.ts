@@ -14,7 +14,7 @@ export const COPY_KEY = "Copy";
 export const COPIED_KEY = "Copied";
 export const CONFIRM_LABEL = "Type the last group to confirm you saved it";
 export const CONFIRM_MISMATCH = "That is not the last group of your code.";
-export const CONTINUE_KEY = "I saved it, continue";
+export const CONTINUE_KEY = "Continue";
 export const SKIP_KEY = "Skip for now";
 export const SKIP_WARNING =
   "Without a recovery code, a forgotten password means setting up a new vault. You can make one later in Settings > Vault.";

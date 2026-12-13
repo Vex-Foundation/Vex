@@ -414,7 +414,7 @@ describe("KeystoreStep", () => {
 
     it("continues only once the last group is typed back", async () => {
       const view = await submitNewVault();
-      const next = view.getByRole("button", { name: "I saved it, continue" });
+      const next = view.getByRole("button", { name: "Continue" });
       expect(next).toHaveProperty("disabled", true);
       const confirm = view.getByLabelText("Type the last group to confirm you saved it");
       fireEvent.change(confirm, { target: { value: "ABCDE" } });
