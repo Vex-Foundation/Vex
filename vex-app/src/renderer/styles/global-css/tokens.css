@@ -157,19 +157,19 @@
    * with the size of the move. The lower steps carry white type, the upper
    * the ground's near-black; every step holds 4.5:1 with its own ink
    * (`heat-scale-contrast.test.ts`). */
-  --color-h3-heat-flat: #383c45;
-  --color-h3-heat-up-1: #1c4a33;
-  --color-h3-heat-up-2: #1c6a40;
-  --color-h3-heat-up-3: #139f50;
-  --color-h3-heat-up-4: #14b55a;
-  --color-h3-heat-up-5: #1fca67;
-  --color-h3-heat-up-6: #3ade7e;
-  --color-h3-heat-down-1: #4e2a30;
-  --color-h3-heat-down-2: #7c2a34;
-  --color-h3-heat-down-3: #a32a37;
-  --color-h3-heat-down-4: #cc2c3d;
-  --color-h3-heat-down-5: #f23645;
-  --color-h3-heat-down-6: #ff4d5c;
+  --color-heat-flat: #383c45;
+  --color-heat-up-1: #1c4a33;
+  --color-heat-up-2: #1c6a40;
+  --color-heat-up-3: #139f50;
+  --color-heat-up-4: #14b55a;
+  --color-heat-up-5: #1fca67;
+  --color-heat-up-6: #3ade7e;
+  --color-heat-down-1: #4e2a30;
+  --color-heat-down-2: #7c2a34;
+  --color-heat-down-3: #a32a37;
+  --color-heat-down-4: #cc2c3d;
+  --color-heat-down-5: #f23645;
+  --color-heat-down-6: #ff4d5c;
 
   /* Shape. Tailwind's default radius, shadow and blur scales are killed so a
    * stray `rounded-xl`, `shadow-lg` or `backdrop-blur-md` compiles to nothing.
@@ -482,19 +482,19 @@
    * two inks its type takes by the fill's luminance: white on the deep
    * steps, the ground on the bright ones. Data colours, not keys: a tile may
    * wear any of them beside the one blue. */
-  --vex-alias-heat-flat: var(--color-h3-heat-flat);
-  --vex-alias-heat-up-1: var(--color-h3-heat-up-1);
-  --vex-alias-heat-up-2: var(--color-h3-heat-up-2);
-  --vex-alias-heat-up-3: var(--color-h3-heat-up-3);
-  --vex-alias-heat-up-4: var(--color-h3-heat-up-4);
-  --vex-alias-heat-up-5: var(--color-h3-heat-up-5);
-  --vex-alias-heat-up-6: var(--color-h3-heat-up-6);
-  --vex-alias-heat-down-1: var(--color-h3-heat-down-1);
-  --vex-alias-heat-down-2: var(--color-h3-heat-down-2);
-  --vex-alias-heat-down-3: var(--color-h3-heat-down-3);
-  --vex-alias-heat-down-4: var(--color-h3-heat-down-4);
-  --vex-alias-heat-down-5: var(--color-h3-heat-down-5);
-  --vex-alias-heat-down-6: var(--color-h3-heat-down-6);
+  --vex-alias-heat-flat: var(--color-heat-flat);
+  --vex-alias-heat-up-1: var(--color-heat-up-1);
+  --vex-alias-heat-up-2: var(--color-heat-up-2);
+  --vex-alias-heat-up-3: var(--color-heat-up-3);
+  --vex-alias-heat-up-4: var(--color-heat-up-4);
+  --vex-alias-heat-up-5: var(--color-heat-up-5);
+  --vex-alias-heat-up-6: var(--color-heat-up-6);
+  --vex-alias-heat-down-1: var(--color-heat-down-1);
+  --vex-alias-heat-down-2: var(--color-heat-down-2);
+  --vex-alias-heat-down-3: var(--color-heat-down-3);
+  --vex-alias-heat-down-4: var(--color-heat-down-4);
+  --vex-alias-heat-down-5: var(--color-heat-down-5);
+  --vex-alias-heat-down-6: var(--color-heat-down-6);
   --vex-alias-heat-ink-light: var(--color-white);
   --vex-alias-heat-ink-dark: var(--color-h3-ground);
 
