@@ -1,9 +1,11 @@
 /**
  * The Watchlist page's "Followed wallets" section: one row per followed
  * address with its read status, its last activity (linked to the chain's
- * explorer) and Unfollow, then the follow form. The first read stands as
- * cover rows; a read that fails says so with Retry. Following only reads
- * public activity; nothing here signs or sends.
+ * explorer) and Unfollow, then "+ Follow a wallet", which opens the follow
+ * form in place (`FoldedForm`). The first read stands as cover rows; a read
+ * that fails says so with Retry. Following only reads public activity;
+ * nothing here signs or sends. The privacy words stand in the page's
+ * "How this works" (`WatchlistScreen`).
  */
 
 import type { JSX } from "react";
@@ -15,6 +17,7 @@ import { invalidateFollowedWallets, useFollowedWallets } from "../../../lib/api/
 import { StatusMark } from "../screens/agent-scan/StatusMark.js";
 import { CoverRows, PageLoading } from "../screens/PageLoading.js";
 import { LoadFailedBlock } from "../screens/RefreshNotice.js";
+import { FoldedForm } from "./FoldedForm.js";
 import { FollowWalletForm } from "./FollowWalletForm.js";
 import { RowErrorLine } from "./RowErrorLine.js";
 import { useRowAction } from "./useRowAction.js";
@@ -60,7 +63,7 @@ export function FollowedWalletsSection(): JSX.Element | null {
         <>
           {result.data.wallets.length === 0 ? (
             <p className="vex-mk__note" data-testid="followed-wallets-empty">
-              No wallets yet. Follow one below, or ask Vex in chat: "follow this wallet on Base".
+              No wallets followed.
             </p>
           ) : (
             <div className="vex-mk__table">
@@ -69,19 +72,16 @@ export function FollowedWalletsSection(): JSX.Element | null {
               ))}
             </div>
           )}
-          <div className="vex-mk__box">
+          <FoldedForm label="Follow a wallet" testId="follow-wallet-fold">
             <FollowWalletForm
               available={result.data.chains.available}
               unavailable={result.data.chains.unavailable}
               full={result.data.wallets.length >= result.data.limits.wallets}
               labelChars={result.data.limits.labelChars}
             />
-          </div>
+          </FoldedForm>
         </>
       )}
-      <p className="vex-mk__note" data-testid="followed-wallets-privacy">
-        {FOLLOWED_WALLETS_PRIVACY}
-      </p>
     </section>
   );
 }
