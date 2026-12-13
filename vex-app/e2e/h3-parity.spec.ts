@@ -139,6 +139,14 @@ const STATES = [
   "models-provider-select",
   "models-add-key-anthropic",
   "models-fallback",
+  // Settings > Vault (section 4.23): the Password row, then its Change
+  // password dialog empty, with a wrong current password, refused while an
+  // approval waits, and Password changed.
+  "vault-password",
+  "password-change",
+  "password-change-wrong",
+  "password-change-refused",
+  "password-change-done",
   // The composer's model picker (section 1.8): closed, open on Vex
   // Inference, a model's levels, own keys, and an OpenAI-compatible default;
   // then what a chat runs on: the source switch open, a chat on a key that
