@@ -12,6 +12,8 @@
  *     off without a notice. Used by "set up a new vault"; safe to call when off.
  *   - `noteTypedPasswordUnlock(password)`: the typed-unlock hook (restart
  *     policy, and the seal for the next lock).
+ *   - `cancelBiometricEmbedded()`: stop a silent Touch ID that is listening,
+ *     before a typed password unlocks, so the two never run at once.
  * None of them throws; a failure is logged without the secret.
  */
 
@@ -24,8 +26,8 @@ import { log } from "../../logger/index.js";
 import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
 import { isSecretSessionUnlocked, unlockSecretSession } from "../session.js";
 import { checkUnlockAllowed, recordUnlockFailure, recordUnlockSuccess } from "../unlock-throttle.js";
-import { macBackend, winBackend } from "./backend.js";
-import { loadBiometricAddon } from "./native.js";
+import { macBackend, winBackend, type EmbeddedPlace } from "./backend.js";
+import { loadBiometricAddon, type EmbeddedRect } from "./native.js";
 import { createBiometricUnlockService, type BackendLoad, type BiometricUnlockService } from "./service.js";
 
 // Resolved when first used, not at import: the secrets IPC imports this module,
@@ -109,6 +111,24 @@ export function disableBiometricUnlock(): Promise<BiometricUnlockStatus> {
 
 export function unlockWithBiometrics(): ReturnType<BiometricUnlockService["unlock"]> {
   return service().unlock();
+}
+
+/** The silent touch (macOS); `null` when no window can host the glyph. */
+export function unlockWithBiometricsEmbedded(place: EmbeddedPlace | null): ReturnType<BiometricUnlockService["unlockEmbedded"]> {
+  return service().unlockEmbedded(place);
+}
+
+export function moveBiometricEmbedded(rect: EmbeddedRect): void {
+  service().moveEmbedded(rect);
+}
+
+/** Stop the silent touch now. Never throws; spends nothing sealed. */
+export function cancelBiometricEmbedded(): void {
+  try {
+    service().cancelEmbedded();
+  } catch (cause) {
+    log.warn("[biometric] cancel failed", cause instanceof Error ? cause.name : "unknown");
+  }
 }
 
 async function quietly(label: string, task: () => Promise<void>): Promise<void> {

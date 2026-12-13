@@ -69,6 +69,9 @@ export const CH = {
     enable: "vex:biometric:enable",
     disable: "vex:biometric:disable",
     unlock: "vex:biometric:unlock",
+    unlockEmbedded: "vex:biometric:unlockEmbedded",
+    moveEmbedded: "vex:biometric:moveEmbedded",
+    cancelEmbedded: "vex:biometric:cancelEmbedded",
   },
 
   // The vault recovery code. Main makes the code, keeps only its public key

@@ -1,17 +1,27 @@
 /**
  * IPC for Unlock with Touch ID / Windows Hello (`main/secrets/biometric`).
  *
- * Four requests, none of which returns a secret: the status (words), turning
- * it on (the typed vault password goes in, an outcome comes out), turning it
- * off, and the unlock itself (an outcome). Logs carry outcomes and correlation
- * ids only.
+ * Requests, none of which returns a secret: the status (words), turning it on
+ * (the typed vault password goes in, an outcome comes out), turning it off,
+ * the unlock itself (an outcome), and the silent Touch ID on macOS: the
+ * unlock with the system's glyph in the sender's own window over the rect the
+ * lock screen measured (`unlockEmbedded`), the glyph following its cell
+ * (`moveEmbedded`) and stopping it (`cancelEmbedded`). The window and its
+ * zoom come from the sender, never from the payload. Logs carry outcomes and
+ * correlation ids only.
  */
 
+import { BrowserWindow, type WebContents } from "electron";
 import { CH } from "@shared/ipc/channels.js";
 import { ok, type Result } from "@shared/ipc/result.js";
 import {
   biometricDisableInputSchema,
   biometricDisableResultSchema,
+  biometricEmbeddedAckSchema,
+  biometricEmbeddedCancelInputSchema,
+  biometricEmbeddedMoveInputSchema,
+  biometricEmbeddedUnlockInputSchema,
+  biometricEmbeddedUnlockResultSchema,
   biometricEnableInputSchema,
   biometricEnableResultSchema,
   biometricStatusInputSchema,
@@ -19,18 +29,43 @@ import {
   biometricUnlockResultSchema,
   biometricUnlockStatusSchema,
   type BiometricDisableResult,
+  type BiometricEmbeddedAck,
+  type BiometricEmbeddedRect,
+  type BiometricEmbeddedUnlockResult,
   type BiometricEnableResult,
   type BiometricUnlockResult,
   type BiometricUnlockStatus,
 } from "@shared/schemas/biometric-unlock.js";
 import {
+  cancelBiometricEmbedded,
   disableBiometricUnlock,
   enableBiometricUnlock,
   getBiometricUnlockStatus,
+  moveBiometricEmbedded,
   unlockWithBiometrics,
+  unlockWithBiometricsEmbedded,
 } from "../secrets/biometric/index.js";
+import type { EmbeddedPlace } from "../secrets/biometric/backend.js";
+import type { EmbeddedRect } from "../secrets/biometric/native.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
+
+/** CSS pixels to the window content's points: the page's zoom scales one CSS pixel. */
+export function cssRectToPoints(rect: BiometricEmbeddedRect, zoomFactor: number): EmbeddedRect {
+  const zoom = Number.isFinite(zoomFactor) && zoomFactor > 0 ? zoomFactor : 1;
+  return { x: rect.x * zoom, y: rect.y * zoom, width: rect.width * zoom, height: rect.height * zoom };
+}
+
+/** The sender's own window, on macOS; null anywhere the glyph cannot go. */
+function embeddedPlaceFor(sender: WebContents, rect: BiometricEmbeddedRect): { place: EmbeddedPlace; window: BrowserWindow } | null {
+  if (process.platform !== "darwin") return null;
+  const window = BrowserWindow.fromWebContents(sender);
+  if (window === null || window.isDestroyed()) return null;
+  return {
+    window,
+    place: { contentView: window.getNativeWindowHandle(), rect: cssRectToPoints(rect, sender.getZoomFactor()) },
+  };
+}
 
 export function registerBiometricUnlockHandlers(): Array<() => void> {
   return [
@@ -76,6 +111,55 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
           `[ipc:vex:biometric:unlock] ${result.ok ? `outcome=${result.data.outcome} state=${result.data.status.state}` : `code=${result.error.code}`} correlationId=${ctx.requestId}`,
         );
         return result;
+      },
+    }),
+    registerHandler({
+      channel: CH.biometric.unlockEmbedded,
+      domain: "wallet",
+      inputSchema: biometricEmbeddedUnlockInputSchema,
+      outputSchema: biometricEmbeddedUnlockResultSchema,
+      handle: async (input, ctx): Promise<Result<BiometricEmbeddedUnlockResult>> => {
+        const sender = ctx.event.sender;
+        const found = embeddedPlaceFor(sender, input.rect);
+        // The glyph lives in the window: a closed window or a reloading page
+        // stops it (the lock screen's own unmount cancels it too).
+        const stop = (): void => cancelBiometricEmbedded();
+        found?.window.once("closed", stop);
+        sender.once("did-start-loading", stop);
+        sender.once("render-process-gone", stop);
+        try {
+          const result = await unlockWithBiometricsEmbedded(found?.place ?? null);
+          log.info(
+            `[ipc:vex:biometric:unlockEmbedded] ${result.ok ? `outcome=${result.data.outcome} state=${result.data.status.state}` : `code=${result.error.code}`} correlationId=${ctx.requestId}`,
+          );
+          return result;
+        } finally {
+          if (found !== null && !found.window.isDestroyed()) found.window.removeListener("closed", stop);
+          if (!sender.isDestroyed()) {
+            sender.removeListener("did-start-loading", stop);
+            sender.removeListener("render-process-gone", stop);
+          }
+        }
+      },
+    }),
+    registerHandler({
+      channel: CH.biometric.moveEmbedded,
+      domain: "wallet",
+      inputSchema: biometricEmbeddedMoveInputSchema,
+      outputSchema: biometricEmbeddedAckSchema,
+      handle: async (input, ctx): Promise<Result<BiometricEmbeddedAck>> => {
+        moveBiometricEmbedded(cssRectToPoints(input.rect, ctx.event.sender.getZoomFactor()));
+        return ok({});
+      },
+    }),
+    registerHandler({
+      channel: CH.biometric.cancelEmbedded,
+      domain: "wallet",
+      inputSchema: biometricEmbeddedCancelInputSchema,
+      outputSchema: biometricEmbeddedAckSchema,
+      handle: async (): Promise<Result<BiometricEmbeddedAck>> => {
+        cancelBiometricEmbedded();
+        return ok({});
       },
     }),
   ];

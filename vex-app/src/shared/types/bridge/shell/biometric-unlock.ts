@@ -1,6 +1,10 @@
 import type { Result } from "../../../ipc/result.js";
 import type {
   BiometricDisableResult,
+  BiometricEmbeddedAck,
+  BiometricEmbeddedMoveInput,
+  BiometricEmbeddedUnlockInput,
+  BiometricEmbeddedUnlockResult,
   BiometricEnableInput,
   BiometricEnableResult,
   BiometricUnlockResult,
@@ -13,4 +17,8 @@ export interface BiometricUnlockBridge {
   readonly enable: (input: BiometricEnableInput) => Promise<Result<BiometricEnableResult>>;
   readonly disable: () => Promise<Result<BiometricDisableResult>>;
   readonly unlock: () => Promise<Result<BiometricUnlockResult>>;
+  /** macOS: the silent touch, the system's glyph over `rect` and no sheet. */
+  readonly unlockEmbedded: (input: BiometricEmbeddedUnlockInput) => Promise<Result<BiometricEmbeddedUnlockResult>>;
+  readonly moveEmbedded: (input: BiometricEmbeddedMoveInput) => Promise<Result<BiometricEmbeddedAck>>;
+  readonly cancelEmbedded: () => Promise<Result<BiometricEmbeddedAck>>;
 }

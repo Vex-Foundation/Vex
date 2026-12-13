@@ -6,7 +6,9 @@
  * is a fresh non-permanent Secure Enclave key plus its ECIES ciphertext; a
  * successful open consumes it (the native side drops the key and its spent
  * authentication context), and the service seals again from the password it
- * got back. Nothing reaches disk. A restart leaves nothing to open, which is
+ * got back. An open is either the system sheet (`open`) or, silently, the
+ * system's glyph in Vex's own window (`embedded.open`); a cancelled embedded
+ * open spends nothing. Nothing reaches disk. A restart leaves nothing to open, which is
  * the approved "password once after each launch" policy by construction.
  *
  * Windows (Windows Hello): turning the feature on creates a Hello key
@@ -24,6 +26,7 @@ import type { BiometricKind } from "@shared/schemas/biometric-unlock.js";
 import {
   nativeCodeOf,
   type BiometricNativeCode,
+  type EmbeddedRect,
   type MacBiometricAddon,
   type NativeBiometricStatus,
   type SealedHandle,
@@ -53,6 +56,26 @@ export interface BiometricBackend {
   open(): Promise<BiometricOutcome<string>>;
   /** Drop everything this backend holds, in memory and on the OS side. */
   forget(): Promise<void>;
+  /**
+   * macOS only, when the addon has it: the silent touch. Opens like `open`,
+   * with the system's own glyph in the window instead of the sheet.
+   */
+  readonly embedded?: EmbeddedBiometrics;
+}
+
+/** The window the embedded glyph lives in, and where in it. */
+export interface EmbeddedPlace {
+  /** `BrowserWindow.getNativeWindowHandle()`: the content NSView. */
+  readonly contentView: Buffer;
+  readonly rect: EmbeddedRect;
+}
+
+export interface EmbeddedBiometrics {
+  /** `embedded_unavailable` when the view cannot be used: the sheet stands in. */
+  open(place: EmbeddedPlace): Promise<BiometricOutcome<string>>;
+  move(rect: EmbeddedRect): void;
+  /** The waiting open answers `cancelled`; nothing sealed is spent. */
+  cancel(): void;
 }
 
 /** The wording the system sheet shows: "<App> is trying to unlock your vault." */
@@ -76,11 +99,11 @@ export function macBackend(addon: MacBiometricAddon): BiometricBackend {
     }
   };
 
-  const open = async (): Promise<BiometricOutcome<string>> => {
+  const openWith = async (unseal: (handle: SealedHandle) => Promise<string>): Promise<BiometricOutcome<string>> => {
     if (sealed === null) return { ok: false, code: "unavailable" };
     const handle = sealed;
     try {
-      const secret = await addon.unseal(handle);
+      const secret = await unseal(handle);
       // Consumed natively; never open the same seal twice.
       if (sealed === handle) sealed = null;
       return { ok: true, value: secret };
@@ -88,6 +111,17 @@ export function macBackend(addon: MacBiometricAddon): BiometricBackend {
       return { ok: false, code: nativeCodeOf(cause) };
     }
   };
+  const open = (): Promise<BiometricOutcome<string>> => openWith((handle) => addon.unseal(handle));
+
+  const { unsealEmbedded, moveEmbedded, cancelEmbedded } = addon;
+  const embedded: EmbeddedBiometrics | undefined =
+    unsealEmbedded === undefined || moveEmbedded === undefined || cancelEmbedded === undefined
+      ? undefined
+      : {
+          open: (place) => openWith((handle) => unsealEmbedded.call(addon, handle, place.contentView, place.rect)),
+          move: (rect) => moveEmbedded.call(addon, rect),
+          cancel: () => cancelEmbedded.call(addon),
+        };
 
   return {
     kind: "touch_id",
@@ -110,6 +144,7 @@ export function macBackend(addon: MacBiometricAddon): BiometricBackend {
     forget: async () => {
       drop();
     },
+    ...(embedded !== undefined && { embedded }),
   };
 }
 

@@ -32,6 +32,7 @@ const mockWriteVaultResetJournal = vi.fn();
 const mockRelaunch = vi.fn();
 const mockQuit = vi.fn();
 const mockNoteTypedPasswordUnlock = vi.fn();
+const mockCancelBiometricEmbedded = vi.fn();
 const mockClearBiometricSecret = vi.fn();
 const mockClearVaultRecovery = vi.fn();
 
@@ -66,6 +67,7 @@ vi.mock("../../secrets/password-change.js", () => ({
 
 vi.mock("../../secrets/biometric/index.js", () => ({
   noteTypedPasswordUnlock: (password: string) => mockNoteTypedPasswordUnlock(password),
+  cancelBiometricEmbedded: () => mockCancelBiometricEmbedded(),
   clearBiometricSecret: () => mockClearBiometricSecret(),
 }));
 
@@ -109,6 +111,7 @@ beforeEach(() => {
   mockWriteVaultResetJournal.mockResolvedValue(undefined);
   mockNoteTypedPasswordUnlock.mockReset();
   mockNoteTypedPasswordUnlock.mockResolvedValue(undefined);
+  mockCancelBiometricEmbedded.mockReset();
   mockClearBiometricSecret.mockReset();
   mockClearBiometricSecret.mockResolvedValue(undefined);
   mockClearVaultRecovery.mockReset();
@@ -340,6 +343,23 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     expect(mockRecordUnlockFailure).not.toHaveBeenCalled();
     // The typed password meets the restart policy and arms the next touch.
     expect(mockNoteTypedPasswordUnlock).toHaveBeenCalledWith("correct-password");
+  });
+
+  it("stops a silent Touch ID that is listening before the password unlock runs", async () => {
+    const order: string[] = [];
+    mockCheckUnlockAllowed.mockReturnValue({ allowed: true });
+    mockCancelBiometricEmbedded.mockImplementation(() => {
+      order.push("cancel touch");
+    });
+    mockUnlockSecretSession.mockImplementation(() => {
+      order.push("unlock with password");
+      return { ok: true, data: { unlocked: true } };
+    });
+    registerSecretsHandlers();
+    const fn = handlers.get(CH.secrets.unlock);
+    if (fn === undefined) throw new Error("no unlock handler");
+    await fn(trustedSender, { requestId: "silent-1", payload: { password: "correct-password" } });
+    expect(order).toEqual(["cancel touch", "unlock with password"]);
   });
 
   it("on wrong-password failure: records failure + propagates error", async () => {

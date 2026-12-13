@@ -3,7 +3,9 @@
  * backend. The real Secure Enclave round trip is `pnpm probe:biometric`
  * (no prompt) and the owner's live check (a finger); these tests own the
  * policy: opt-in, the restart rule, the five-attempt fallback, fingerprints
- * changed, reset, and that the password never leaves the sealed path.
+ * changed, reset, the silent touch (the system's glyph in Vex's window, its
+ * cancel, its fallback to the sheet), and that the password never leaves the
+ * sealed path.
  */
 
 import { mkdtempSync, readFileSync, rmSync, statSync, existsSync } from "node:fs";
@@ -11,8 +13,8 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { err, ok, type Result } from "@shared/ipc/result.js";
-import type { BiometricBackend, BiometricOutcome } from "../backend.js";
-import type { BiometricNativeCode, NativeBiometricStatus } from "../native.js";
+import type { BiometricBackend, BiometricOutcome, EmbeddedBiometrics, EmbeddedPlace } from "../backend.js";
+import type { BiometricNativeCode, EmbeddedRect, NativeBiometricStatus } from "../native.js";
 import {
   BIOMETRIC_MAX_ATTEMPTS,
   createBiometricUnlockService,
@@ -447,5 +449,251 @@ describe("the password never leaves the sealed path", () => {
     expect(everything).not.toContain(PASSWORD);
     // It did reach the one place it belongs: the session unlock.
     expect(unlockSession).toHaveBeenCalledWith(PASSWORD);
+  });
+});
+
+interface SilentControl {
+  readonly places: EmbeddedPlace[];
+  readonly moves: EmbeddedRect[];
+  cancels: number;
+  /** Whether a cancel answers the waiting open, as the addon does. */
+  cancelAnswers: boolean;
+  /** A finger on the sensor: the waiting open gets the sealed secret, and the seal is spent. */
+  touch(): void;
+  /** The waiting open ends with this code. */
+  refuse(code: BiometricNativeCode): void;
+  waiting(): number;
+}
+
+function silentBackend(): { backend: FakeBackend; silent: SilentControl } {
+  const backend = fakeBackend();
+  const pending: Array<(outcome: BiometricOutcome<string>) => void> = [];
+  const answer = (outcome: BiometricOutcome<string>): void => {
+    const resolve = pending.shift();
+    if (resolve === undefined) throw new Error("nothing is waiting");
+    resolve(outcome);
+  };
+  const silent: SilentControl = {
+    places: [],
+    moves: [],
+    cancels: 0,
+    cancelAnswers: true,
+    touch: () => {
+      const secret = backend.sealed;
+      if (secret === null) throw new Error("nothing sealed");
+      backend.sealed = null;
+      answer({ ok: true, value: secret });
+    },
+    refuse: (code) => answer({ ok: false, code }),
+    waiting: () => pending.length,
+  };
+  const embedded: EmbeddedBiometrics = {
+    open: (place) => {
+      backend.calls.push("openEmbedded");
+      silent.places.push(place);
+      return new Promise((resolve) => {
+        pending.push(resolve);
+      });
+    },
+    move: (rect) => {
+      silent.moves.push(rect);
+    },
+    cancel: () => {
+      backend.calls.push("cancelEmbedded");
+      silent.cancels += 1;
+      if (!silent.cancelAnswers) return;
+      while (pending.length > 0) answer({ ok: false, code: "cancelled" });
+    },
+  };
+  return { backend: Object.assign(backend, { embedded }), silent };
+}
+
+const PLACE: EmbeddedPlace = { contentView: Buffer.alloc(8), rect: { x: 640, y: 300, width: 56, height: 56 } };
+
+/** Waits until the service has asked the backend for its `opens`-th glyph. */
+async function listening(silent: SilentControl, opens: number): Promise<void> {
+  await vi.waitFor(() => {
+    expect(silent.places.length).toBe(opens);
+  });
+}
+
+describe("the silent touch (the system's glyph in Vex's window, no sheet)", () => {
+  it("opens the vault with a touch on the glyph, never the sheet, then seals again", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    expect(silent.places).toEqual([PLACE]);
+    silent.touch();
+    const answer = await result;
+    expect(answer.ok && answer.data.outcome).toBe("unlocked");
+    expect(unlockSession).toHaveBeenCalledWith(PASSWORD);
+    expect(backend.calls).toEqual(["enroll", "openEmbedded", "rearm"]);
+    expect(backend.calls).not.toContain("open");
+    expect(audits.at(-1)).toEqual({ kind: "touch_id", action: "used_to_unlock", actor: "user" });
+  });
+
+  it("does not hold the status behind a glyph that is still listening", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    expect(silent.waiting()).toBe(1);
+    expect((await service.status()).state).toBe("ready");
+    silent.cancelAnswers = false;
+    service.cancelEmbedded();
+    silent.refuse("cancelled");
+    expect((await result).ok).toBe(true);
+  });
+
+  it("a cancel answers at once, counts as no try and spends nothing", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    for (let attempt = 0; attempt <= BIOMETRIC_MAX_ATTEMPTS; attempt += 1) {
+      const result = service.unlockEmbedded(PLACE);
+      await listening(silent, attempt + 1);
+      service.cancelEmbedded();
+      const answer = await result;
+      expect(answer.ok && answer.data.outcome).toBe("cancelled");
+      expect(answer.ok && answer.data.status.state).toBe("ready");
+    }
+    expect(silent.cancels).toBe(BIOMETRIC_MAX_ATTEMPTS + 1);
+    expect(backend.sealed).toBe(PASSWORD);
+    expect(unlockSession).not.toHaveBeenCalled();
+  });
+
+  it("a typed password stops the glyph first, then seals again for the next lock", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    // The vault's own unlock runs after this hook has cancelled the glyph.
+    await service.noteTypedPasswordUnlock(PASSWORD);
+    const answer = await result;
+    expect(answer.ok && answer.data.outcome).toBe("cancelled");
+    expect(silent.cancels).toBeGreaterThanOrEqual(1);
+    expect(backend.calls.indexOf("cancelEmbedded")).toBeLessThan(backend.calls.lastIndexOf("rearm"));
+    expect(unlockSession).not.toHaveBeenCalled();
+    expect((await service.status()).state).toBe("ready");
+  });
+
+  it("a touch that lands as the cancel does opens no session, and is sealed again", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    silent.cancelAnswers = false;
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    service.cancelEmbedded();
+    silent.touch();
+    const answer = await result;
+    expect(answer.ok && answer.data.outcome).toBe("cancelled");
+    expect(unlockSession).not.toHaveBeenCalled();
+    expect(backend.sealed).toBe(PASSWORD);
+    expect(audits.some((event) => event.action === "used_to_unlock")).toBe(false);
+  });
+
+  it("a newer request replaces the one still listening", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const first = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    const second = service.unlockEmbedded(PLACE);
+    await listening(silent, 2);
+    const firstAnswer = await first;
+    expect(firstAnswer.ok && firstAnswer.data.outcome).toBe("cancelled");
+    silent.touch();
+    const secondAnswer = await second;
+    expect(secondAnswer.ok && secondAnswer.data.outcome).toBe("unlocked");
+    expect(unlockSession).toHaveBeenCalledTimes(1);
+  });
+
+  it("five failed touches on the glyph pause it, as on the sheet", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    let last: Awaited<ReturnType<typeof service.unlockEmbedded>> | null = null;
+    for (let attempt = 0; attempt < BIOMETRIC_MAX_ATTEMPTS; attempt += 1) {
+      const result = service.unlockEmbedded(PLACE);
+      await listening(silent, attempt + 1);
+      silent.refuse("failed");
+      last = await result;
+    }
+    expect(last?.ok && last.data.outcome).toBe("fallback");
+    expect(last?.ok && last.data.status.state).toBe("paused_attempts");
+  });
+
+  it("the glyph follows its cell only while it listens", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const moved: EmbeddedRect = { x: 600, y: 320, width: 56, height: 56 };
+    service.moveEmbedded(moved);
+    expect(silent.moves).toEqual([]);
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    service.moveEmbedded(moved);
+    expect(silent.moves).toEqual([moved]);
+    service.cancelEmbedded();
+    await result;
+    service.moveEmbedded(moved);
+    expect(silent.moves).toEqual([moved]);
+  });
+
+  it("answers sheet when no glyph can be shown: no embedded view, no window, or the system refused it", async () => {
+    const plain = await enabledService();
+    sessionUnlocked = false;
+    const noView = await plain.service.unlockEmbedded(PLACE);
+    expect(noView.ok && noView.data.outcome).toBe("sheet");
+    expect(plain.backend.calls).toEqual(["enroll"]);
+
+    sessionUnlocked = true;
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const noWindow = await service.unlockEmbedded(null);
+    expect(noWindow.ok && noWindow.data.outcome).toBe("sheet");
+    expect(silent.places).toEqual([]);
+
+    const refused = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    silent.refuse("embedded_unavailable");
+    const answer = await refused;
+    expect(answer.ok && answer.data.outcome).toBe("sheet");
+    expect(answer.ok && answer.data.status.state).toBe("ready");
+    expect(warnings).toEqual([]);
+    // The sheet still works from here.
+    const sheet = await service.unlock();
+    expect(sheet.ok && sheet.data.outcome).toBe("unlocked");
+  });
+
+  it("is not offered before the password was typed once since launch", async () => {
+    const { backend, silent } = silentBackend();
+    const service = createBiometricUnlockService(deps({ ok: true, backend }));
+    await writeBiometricSettings(settingsFile, { version: 1, enabled: true, kind: "touch_id", stateHash: HASH_A, notice: null });
+    backend.sealed = PASSWORD;
+    sessionUnlocked = false;
+    const result = await service.unlockEmbedded(PLACE);
+    expect(result.ok && result.data.outcome).toBe("fallback");
+    expect(result.ok && result.data.status.state).toBe("needs_password");
+    expect(silent.places).toEqual([]);
+  });
+
+  it("turning it off stops a glyph that is listening, without counting a try", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    sessionUnlocked = false;
+    const result = service.unlockEmbedded(PLACE);
+    await listening(silent, 1);
+    await service.disable();
+    const answer = await result;
+    expect(answer.ok && answer.data.outcome).toBe("cancelled");
+    expect(answer.ok && answer.data.status.state).toBe("off");
+    expect(silent.cancels).toBeGreaterThanOrEqual(1);
   });
 });

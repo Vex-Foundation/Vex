@@ -35,6 +35,7 @@ export type BiometricNativeCode =
   | "busy"
   | "invalid_argument"
   | "seal_failed"
+  | "embedded_unavailable"
   | "error";
 
 const NATIVE_CODES: ReadonlySet<string> = new Set<BiometricNativeCode>([
@@ -47,6 +48,7 @@ const NATIVE_CODES: ReadonlySet<string> = new Set<BiometricNativeCode>([
   "busy",
   "invalid_argument",
   "seal_failed",
+  "embedded_unavailable",
   "error",
 ]);
 
@@ -74,12 +76,30 @@ export interface SealedHandle {
   readonly __sealed: unique symbol;
 }
 
+/** Where the embedded Touch ID glyph goes: the window content's points, from its top-left. */
+export interface EmbeddedRect {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
 export interface MacBiometricAddon {
   readonly platform: "darwin";
   status(): NativeBiometricStatus;
   seal(secret: string, reason: string, options?: { readonly interactive: boolean }): SealedHandle;
   unseal(sealed: SealedHandle): Promise<string>;
   discard(sealed: SealedHandle): void;
+  /**
+   * The silent Touch ID (macOS 12+): Apple's embedded view over `rect` in the
+   * window whose content NSView is `contentView`
+   * (`BrowserWindow.getNativeWindowHandle()`), and no system sheet. Optional:
+   * an addon built before it lacks it, and the sheet (`unseal`) stands in.
+   */
+  unsealEmbedded?(sealed: SealedHandle, contentView: Buffer, rect: EmbeddedRect): Promise<string>;
+  moveEmbedded?(rect: EmbeddedRect): void;
+  /** Answers the waiting embedded unseal `cancelled`; the seal stays. */
+  cancelEmbedded?(): void;
 }
 
 export interface WinBiometricAddon {
