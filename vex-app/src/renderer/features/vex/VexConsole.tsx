@@ -48,6 +48,13 @@
  * OPEN ACTIVITY opens Agent Scan, the global feed, or in Studio with a
  * project open that project's feed through Agent Scan's own project scope.
  *
+ * THE QUIET LINE (owner decision, 2026-12-13; `VexConsoleQuiet`): in the
+ * Lighter desk's narrow column, while nothing needs the person and no
+ * mission runs, the top block folds to one muted row, "All clear · No
+ * mission running", which opens Missions as the missions row does. Anything
+ * waiting or running brings the full block back as it was. D2's panel in the
+ * shell keeps the full block always.
+ *
  * THE COUNT is the shared Needs you model's (`needs-you.ts`), the same the
  * Needs you page and the desk's title row count, so no two can disagree. A
  * count nobody verified is not a number: there is none while the first read
@@ -91,7 +98,7 @@ import { useUiStore } from "../../stores/uiStore.js";
 import { assetsRouteFor, type ShellScreenOrigin } from "../../stores/uiStore/shell-route.js";
 import { openProjectSettings } from "../appShell/studio/projects/project-dialog-intent.js";
 import { agentPresentation } from "../appShell/studio/projects/studio-agent-catalogue.js";
-import { missionsRowOf, type BackgroundWork, type MissionsRow } from "./background-work.js";
+import { missionsRowOf, NO_MISSION_RUNNING, type BackgroundWork, type MissionsRow } from "./background-work.js";
 import type { NeedsYouResult } from "./useVexPresence.js";
 import {
   NEEDS_YOU_ALL_UNKNOWN_COPY,
@@ -407,6 +414,66 @@ export function VexConsoleTop({
     <div className="vex-console__top" data-vex-area="vex-console-top">
       <VexConsoleNeedsYou needsYou={needsYou} />
       <VexConsoleMissions missions={missions} />
+    </div>
+  );
+}
+
+/** The quiet line's first words, when nothing waits and no mission runs. */
+export const CONSOLE_ALL_CLEAR = "All clear";
+
+/**
+ * Whether the narrow Lighter column may fold its top block to the one quiet
+ * line (owner decision, 2026-12-13): every check has answered and counted
+ * nothing waiting, the sessions read has answered and no mission runs, and
+ * no card waits in the desk chat beside it (`cardWaiting`, the chat's own
+ * pending read), so the block opens in the same frame a card lands. A read
+ * still running or a read that failed is never quiet: the full block keeps
+ * its covers and its "Not available". Pure.
+ */
+export function consoleQuietOf(
+  needsYou: Pick<NeedsYouResult, "status" | "count">,
+  missions: BackgroundWork | null,
+  cardWaiting: boolean,
+): boolean {
+  return (
+    !cardWaiting
+    && needsYou.status === "ready"
+    && needsYou.count === 0
+    && missions !== null
+    && missions.label === null
+  );
+}
+
+/**
+ * THE QUIET LINE (owner decision, 2026-12-13): on the Lighter desk, while
+ * nothing needs the person and no mission runs, the console's top block is
+ * one muted 40 row, "All clear · No mission running", instead of NEEDS YOU,
+ * "Nothing needs you." and the missions row. The whole row is the missions
+ * row's own key, so the way to Missions stays where it was. When a decision
+ * arrives or a mission starts, the full block stands again, unchanged
+ * (`VexConsoleTop`), and lists and opens what it always has. The words name
+ * both facts, so a screen reader hears what the folded block said.
+ */
+export function VexConsoleQuiet(): JSX.Element {
+  return (
+    <div className="vex-console__top vex-console__top--quiet" data-vex-area="vex-console-quiet">
+      <button
+        type="button"
+        className="vex-console__row-key vex-console__all-clear"
+        // The name spelled whole: the drawn words split across two spans
+        // would be read run together ("All clear· No mission running").
+        aria-label={`${CONSOLE_ALL_CLEAR} · ${NO_MISSION_RUNNING}`}
+        onClick={() => {
+          openMissions({ sessionId: null });
+        }}
+      >
+        <LineMissions size={16} className="vex-console__icon" />
+        <span className="vex-console__row-text">
+          {CONSOLE_ALL_CLEAR}
+          <span className="vex-console__muted">{` · ${NO_MISSION_RUNNING}`}</span>
+        </span>
+        <LineChevronRight size={14} className="vex-console__chevron" />
+      </button>
     </div>
   );
 }

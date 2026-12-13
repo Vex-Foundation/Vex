@@ -55,6 +55,12 @@
  * tooltip adds the chord ("Hide Vex (Ctrl+Shift+B)", Appendix A.9). It
  * writes the same stored choice the Vex key writes (`onOpenChange`).
  *
+ * ON THE LIGHTER DESK there is no corner key (`corner` false; owner
+ * decision, 2026-12-13): the header's Vex key, drawn on one line there, is
+ * the desk's one Show/Hide, and closed her section folds away to nothing
+ * (`--vex-kimm-stub` 0, lighter-chat.css), as the band does, so no strip of
+ * her ground stands in the column.
+ *
  * THE WIPE IS WEB ANIMATIONS (`kimm-wipe.ts`), started at the press in a
  * layout effect, so its first frame is the press's frame. The sheet holds
  * her at rest, open or at the strip; a leg animates between those insets and
@@ -249,6 +255,12 @@ export interface KimmSectionProps {
    * corner key names it too. The shell's and the stage's differ.
    */
   readonly id?: string;
+  /**
+   * Her corner key is drawn (the default). The Lighter desk draws none (owner
+   * decision, 2026-12-13): the header's Vex key is its one Show/Hide, and
+   * closed her section folds away to nothing rather than to the strip.
+   */
+  readonly corner?: boolean;
 }
 
 export function KimmSection({
@@ -260,6 +272,7 @@ export function KimmSection({
   band,
   fieldHold = false,
   id,
+  corner = true,
 }: KimmSectionProps): JSX.Element {
   const art = useKimmArt();
   const figure = art.sections[mood];
@@ -416,6 +429,7 @@ export function KimmSection({
       data-kimm-guard={guard === null ? undefined : ""}
       data-kimm-art={isKimmArtReady(figure) ? "ready" : "missing"}
       data-kimm-seat={band === undefined ? undefined : "band"}
+      data-kimm-corner={band === undefined && !corner ? "none" : undefined}
       data-kimm-field={fieldDrawn ? fieldMode : undefined}
       className={band === undefined ? "vex-kimm" : "vex-kimm vex-kimm--band"}
       style={kimmGroundStyle(art.field)}
@@ -448,19 +462,21 @@ export function KimmSection({
         <div className="vex-kimm__scan" />
       </div>
       {band === undefined ? (
-        <button
-          ref={key}
-          type="button"
-          data-vex-area="kimm-key"
-          aria-controls={id}
-          title={shortcut === undefined ? undefined : `${action} (${shortcut.label})`}
-          aria-keyshortcuts={shortcut?.aria}
-          onClick={() => onOpenChange(!open)}
-          className="vex-kimm__key"
-        >
-          <span>{action}</span>
-          {open ? <LineClose size={16} /> : <LineChevronDown size={16} />}
-        </button>
+        corner ? (
+          <button
+            ref={key}
+            type="button"
+            data-vex-area="kimm-key"
+            aria-controls={id}
+            title={shortcut === undefined ? undefined : `${action} (${shortcut.label})`}
+            aria-keyshortcuts={shortcut?.aria}
+            onClick={() => onOpenChange(!open)}
+            className="vex-kimm__key"
+          >
+            <span>{action}</span>
+            {open ? <LineClose size={16} /> : <LineChevronDown size={16} />}
+          </button>
+        ) : null
       ) : (
         // The band's foot row: Vex's line and the Hide Vex cell, one key the
         // row's whole width, named by its words. It closes the band only:

@@ -14,6 +14,10 @@
  *  - the missions row: what runs on Mainnet, the one named, "No mission
  *    running" with none, nothing before the sessions answer; its key opens
  *    the mission or the missions list; it closes the top block;
+ *  - the quiet line on the Lighter desk (owner decision, 2026-12-13): "All
+ *    clear · No mission running" only while every read has answered with
+ *    nothing waiting, no mission running and no card in the desk chat; a
+ *    key to the missions list, as the missions row it folds is;
  *  - This project in Studio, from the open project's own read, and Open
  *    activity to Agent Scan, in Studio in the project's own scope.
  */
@@ -62,9 +66,12 @@ const {
   OpenActivityKey,
   VexConsoleMissions,
   VexConsoleNeedsYou,
+  VexConsoleQuiet,
   VexConsoleThisProject,
   VexConsoleTop,
+  CONSOLE_ALL_CLEAR,
   PROJECT_ACCESS_SENTENCE,
+  consoleQuietOf,
   needsYouCountText,
 } = await import("../VexConsole.js");
 const { useUiStore } = await import("../../../stores/uiStore.js");
@@ -368,6 +375,45 @@ describe("the console's missions row", () => {
       "vex-needs-you",
       "vex-missions",
     ]);
+  });
+});
+
+describe("the console's quiet line on the Lighter desk (owner decision, 2026-12-13)", () => {
+  it("is quiet only when every read answered: nothing waits, no mission runs, no card in the desk chat", () => {
+    expect(consoleQuietOf(model({ count: 0 }), NO_BACKGROUND_WORK, false)).toBe(true);
+    // Something waits elsewhere, or a card waits in the desk chat itself.
+    expect(consoleQuietOf(model({ count: 1 }), NO_BACKGROUND_WORK, false)).toBe(false);
+    expect(consoleQuietOf(model({ count: 0 }), NO_BACKGROUND_WORK, true)).toBe(false);
+    // A mission runs.
+    const running = backgroundWorkOf([session({ title: "Weekly ETH buys", missionStatus: "running" })], null);
+    expect(consoleQuietOf(model({ count: 0 }), running, false)).toBe(false);
+    // A read still running or failed keeps the full block and its covers.
+    expect(consoleQuietOf(model({ status: "loading", count: null }), NO_BACKGROUND_WORK, false)).toBe(false);
+    expect(consoleQuietOf(model({ status: "unknown", count: null }), NO_BACKGROUND_WORK, false)).toBe(false);
+    expect(consoleQuietOf(model({ count: 0 }), null, false)).toBe(false);
+  });
+
+  it("says both facts in one muted line, and is the missions row's key to the missions list", () => {
+    useUiStore.setState({ sessionModeFilter: "all", shellRoute: { kind: "portfolio", origin: null } });
+    render(<VexConsoleQuiet />);
+    const quiet = document.querySelector<HTMLElement>("[data-vex-area='vex-console-quiet']");
+    expect(quiet?.classList.contains("vex-console__top")).toBe(true);
+    expect(quiet?.textContent).toBe(`${CONSOLE_ALL_CLEAR} · No mission running`);
+    // No NEEDS YOU head and no second row: the one line stands for both.
+    expect(quiet?.querySelector("[data-vex-area='vex-needs-you']")).toBeNull();
+    const key = within(quiet ?? document.body).getByRole("button", { name: "All clear · No mission running" });
+    fireEvent.click(key);
+    expect(useUiStore.getState().sessionModeFilter).toBe("mission");
+    expect(useUiStore.getState().shellRoute).toEqual({ kind: "none" });
+  });
+
+  it("is drawn on the missions row's measures, the words in the muted and tertiary inks", () => {
+    const sheet = readFileSync(
+      join(process.cwd(), "src/renderer/styles/global-css/vex-sidebar.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(sheet).toMatch(/\.vex-console__top--quiet \{[^}]*height: var\(--vex-console-missions-h\)/);
+    expect(sheet).toMatch(/\.vex-console__all-clear \{[^}]*color: var\(--vex-alias-label-(secondary|tertiary)\)/);
   });
 });
 

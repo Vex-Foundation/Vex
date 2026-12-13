@@ -16,7 +16,11 @@
  *  - STUDIO: the "This project" block takes THIS CHAT's place and opens the
  *    project's own Project assets and Agent Scan;
  *  - LIGHTER (unchanged by D2): the console's top block, Kimm's section over
- *    it and the desk chat, in the Lighter role scope.
+ *    it and the desk chat, in the Lighter role scope; the calm rail (owner
+ *    decision, 2026-12-13): no corner key (the header's key is the one
+ *    Show/Hide), and the top block folded to "All clear · No mission
+ *    running" while nothing waits, no mission runs and no card waits in
+ *    the desk chat.
  *
  * The presence is mocked (`useVexPresence.test.tsx` owns how it is derived);
  * this suite owns the column.
@@ -91,6 +95,13 @@ vi.mock("../../../lib/api/sessions.js", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   useSession: () => ({ data: undefined }),
   useSessionsList: () => ({ data: undefined, isError: false }),
+}));
+// The desk chat's own pending read: a card waiting there keeps the console's
+// full block on the desk. Nothing waits unless a test says so.
+const deskPending = vi.hoisted(() => ({ current: [] as unknown[] }));
+vi.mock("../../../lib/api/approvals.js", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  usePendingApprovals: () => ({ data: { ok: true, data: deskPending.current } }),
 }));
 vi.mock("../../appShell/lighterTrading/LighterChatRail.js", async () => {
   // The desk chat reads its view inset from the transcript's context; the
@@ -174,6 +185,7 @@ function before(a: Element | null, b: Element | null): boolean {
 beforeEach(() => {
   window.localStorage.clear();
   still.current = false;
+  deskPending.current = [];
   presenceRef.current = presence();
   useUiStore.setState({
     runtimeMode: "agent",
@@ -444,7 +456,7 @@ describe("VexSidebar, her figure (no other figure in her column)", () => {
     const section = area("kimm-section");
     expect(section?.getAttribute("data-kimm-open")).toBe("true");
     rerender(<VexSidebar open plate={false} stays onHide={() => {}} />);
-    // Folded to the strip by its clip alone: the same box, the chat stays.
+    // Folded by its clip alone: the same box, the chat stays.
     expect(area("kimm-section")).toBe(section);
     expect(section?.getAttribute("data-kimm-open")).toBe("false");
     expect(area("vex-desk-chat")).not.toBeNull();
@@ -647,8 +659,8 @@ describe("VexSidebar on the Lighter desk", () => {
   });
 
   it("starts the chat's view at her foot while her section is open: the desk body marks the open inset and hands it to the chat", () => {
-    // Her section's foot at 440, the desk at 224 under its 56 strip: the
-    // overhang is 160 (216 less 56).
+    // Her section's foot at 440, the desk at 224 with no strip over it
+    // (owner decision, 2026-12-13): the overhang is her whole 216.
     useUiStore.setState({ runtimeMode: "lighter" });
     const realRect = Element.prototype.getBoundingClientRect;
     vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function (this: Element) {
@@ -662,16 +674,83 @@ describe("VexSidebar on the Lighter desk", () => {
       const style = realStyle(element, pseudo);
       if (element.getAttribute("data-vex-area") !== "vex-desk-chat") return style;
       return new Proxy(style, {
-        get: (target, key) => (key === "paddingTop" ? "56px" : Reflect.get(target, key) as unknown),
+        get: (target, key) => (key === "paddingTop" ? "0px" : Reflect.get(target, key) as unknown),
       });
     });
     const { rerender } = render(<VexSidebar open plate stays onHide={() => {}} />);
-    expect(area("vex-desk-chat")?.getAttribute("data-vex-view-inset")).toBe("160");
-    expect(screen.getByTestId("desk-chat").getAttribute("data-inset")).toBe("160");
-    // Folded to her strip: no inset, the chat's view starts under the strip.
+    expect(area("vex-desk-chat")?.getAttribute("data-vex-view-inset")).toBe("216");
+    expect(screen.getByTestId("desk-chat").getAttribute("data-inset")).toBe("216");
+    // Folded away: no inset, the chat's view starts under the console.
     rerender(<VexSidebar open plate={false} stays onHide={() => {}} />);
     expect(area("vex-desk-chat")?.getAttribute("data-vex-view-inset")).toBe("0");
     expect(screen.getByTestId("desk-chat").getAttribute("data-inset")).toBe("0");
     vi.restoreAllMocks();
+  });
+});
+
+describe("VexSidebar on the Lighter desk: the calm rail (owner decision, 2026-12-13)", () => {
+  beforeEach(() => {
+    useUiStore.setState({ runtimeMode: "lighter" });
+  });
+
+  it("draws no corner key on her section, open or folded: the header's Vex key is the one Show/Hide", () => {
+    const { rerender } = render(<VexSidebar open plate stays onHide={() => {}} />);
+    expect(area("kimm-section")?.getAttribute("data-kimm-corner")).toBe("none");
+    expect(area("kimm-key")).toBeNull();
+    rerender(<VexSidebar open plate={false} stays onHide={() => {}} />);
+    expect(area("kimm-key")).toBeNull();
+    expect(within(sidebar()).queryByRole("button", { name: "Show Vex" })).toBeNull();
+  });
+
+  it("folds the top block to one quiet line while nothing waits and no mission runs, still a key to Missions", () => {
+    presenceRef.current = presence({
+      background: { count: 0, items: [], label: null, summary: null },
+    });
+    useUiStore.setState({ sessionModeFilter: "all" });
+    render(<VexSidebar open stays onHide={() => {}} />);
+    expect(area("vex-console-top")).toBeNull();
+    expect(area("vex-needs-you")).toBeNull();
+    const quiet = area("vex-console-quiet");
+    expect(quiet?.textContent).toBe("All clear · No mission running");
+    expect(before(quiet, area("kimm-section"))).toBe(true);
+    fireEvent.click(within(quiet ?? sidebar()).getByRole("button"));
+    expect(useUiStore.getState().sessionModeFilter).toBe("mission");
+  });
+
+  it("stands the full block while a mission runs", () => {
+    render(<VexSidebar open stays onHide={() => {}} />);
+    expect(area("vex-console-quiet")).toBeNull();
+    expect(area("vex-needs-you")).not.toBeNull();
+    expect(area("vex-missions")?.textContent).toContain("1 mission running");
+  });
+
+  it("stands the full block while something waits, here or in another chat", () => {
+    const idle = { count: 0, items: [], label: null, summary: null };
+    const item = approvalNeedsYouItem(
+      approval({ id: "a7", sessionId: "00000000-0000-4000-8000-0000000000c9", toolName: "BridgeExecute" }),
+      NOW,
+    );
+    presenceRef.current = presence({ background: idle, needsYou: needs([item]) });
+    const view = render(<VexSidebar open stays onHide={() => {}} />);
+    expect(area("vex-console-quiet")).toBeNull();
+    expect(area("vex-needs-you")?.querySelector("h2")?.textContent).toBe("Needs you: 1");
+    view.unmount();
+    // A card waiting in the desk chat itself keeps the block too, before the
+    // global read has caught up with it.
+    presenceRef.current = presence({ background: idle });
+    deskPending.current = [{ id: "a8" }];
+    render(<VexSidebar open stays onHide={() => {}} />);
+    expect(area("vex-console-quiet")).toBeNull();
+    expect(area("vex-needs-you")).not.toBeNull();
+  });
+
+  it("keeps the full block in the shell's panel, where the quiet line is not drawn", () => {
+    presenceRef.current = presence({
+      background: { count: 0, items: [], label: null, summary: null },
+    });
+    useUiStore.setState({ runtimeMode: "agent" });
+    render(<VexSidebar open onHide={() => {}} />);
+    expect(area("vex-console-quiet")).toBeNull();
+    expect(area("vex-needs-you")).not.toBeNull();
   });
 });

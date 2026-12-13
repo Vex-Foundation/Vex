@@ -45,6 +45,14 @@
  * THE ANNOUNCER of the state word (`VexStateAnnouncer`) sits beside the
  * button, never inside it, so the key's name stays its action.
  *
+ * ONE LINE ON THE LIGHTER DESK (owner decision, 2026-12-13): the desk's key
+ * is drawn on one line (`layout="line"`): her face as the header's small
+ * circle (`KimmCircle`, 32) in place of the 76 portrait cell, her state
+ * word, then the action and its keycaps at the right, then the chevron. It
+ * is the same one button with the same name, chord, description and
+ * announcers; only the drawing changes. Her section's own corner key is not
+ * drawn on the desk, so this key is the one Show/Hide there.
+ *
  * UNDER 1024 (docs/design/H3-DESKTOP.md section 1.10; VEX Cloud's 288 key):
  * the key's cell is 288 wide and carries the waiting count beside her state,
  * since the console's Needs you is a line away (`vex-key__count`, drawn only
@@ -57,11 +65,13 @@
 
 import { useId, type JSX, type ReactNode } from "react";
 import { LineChevronUp } from "../../components/icons/line/index.js";
+import { KimmCircle } from "../../components/vex/kimm/KimmCircle.js";
 import type { KimmMood } from "../../components/vex/kimm/kimm-assets.js";
 import { Keycaps } from "../../components/ui/keycaps.js";
 import { StateSquare } from "../../components/ui/state-square.js";
 import { Tooltip } from "../../components/ui/tooltip.js";
 import { studioPlatform, type StudioPlatform } from "../appShell/studio/keybindings-labels.js";
+import { kimmMoodOf } from "./kimm-mood.js";
 import { useKimmShellMood } from "./useKimmShellMood.js";
 import { useVexPresence } from "./useVexPresence.js";
 import { pressVexToggle, useVexClosing } from "./vex-hide.js";
@@ -89,9 +99,21 @@ export interface VexKeyProps {
   readonly held?: string | null;
   /** Her section's id (`aria-controls`): the shell's by default, the stage names its own. */
   readonly controls?: string;
+  /**
+   * How the key is drawn: H3's `plate` (the 76 portrait cell and two lines,
+   * the default) or the desk's `line` (her small face, her state, the action
+   * and its keycaps on one line; owner decision, 2026-12-13).
+   */
+  readonly layout?: VexKeyLayout;
 }
 
-export function VexKey({ open, onToggle, platform = studioPlatform, held = null }: VexKeyProps): JSX.Element {
+/** The key's drawing: H3's two-line plate, or the desk's one line. */
+export type VexKeyLayout = "plate" | "line";
+
+/** Her face's edge in the desk's one-line key, in CSS px. */
+export const VEX_KEY_LINE_FACE_PX = 32;
+
+export function VexKey({ open, onToggle, platform = studioPlatform, held = null, layout = "plate" }: VexKeyProps): JSX.Element {
   const presence = useVexPresence();
   const waiting = presence.needsYou.status === "ready" ? presence.needsYou.count : null;
   const mood = useKimmShellMood(presence.state);
@@ -103,6 +125,7 @@ export function VexKey({ open, onToggle, platform = studioPlatform, held = null 
         onToggle={onToggle}
         platform={platform}
         held={held}
+        layout={layout}
         count={waiting}
         state={presence.state}
         word={presence.word}
@@ -149,6 +172,7 @@ export function VexKeyView({
   held = null,
   count = null,
   controls = VEX_SECTION_ID,
+  layout = "plate",
 }: VexKeyViewProps): JSX.Element {
   const closing = useVexClosing();
   // While her close plays her section still stands, but the person has
@@ -170,6 +194,7 @@ export function VexKeyView({
         data-vex-area="vex-key"
         data-vex-state={state}
         data-vex-key-open={shown ? "true" : "false"}
+        data-vex-key-layout={layout}
         aria-label={name}
         aria-controls={controls}
         aria-describedby={held === null ? stateId : `${stateId} ${reasonId}`}
@@ -184,9 +209,16 @@ export function VexKeyView({
           pressVexToggle(open, onToggle);
         }}
       >
-        <span className="vex-key__portrait" data-open={shown ? "" : undefined}>
-          <VexKeyPortrait state={state} {...(mood === undefined ? {} : { mood })} />
-        </span>
+        {layout === "line" ? (
+          // The desk's one line: her small face, the header's circle.
+          <span className="vex-key__face">
+            <KimmCircle mood={mood ?? kimmMoodOf(state)} size={VEX_KEY_LINE_FACE_PX} />
+          </span>
+        ) : (
+          <span className="vex-key__portrait" data-open={shown ? "" : undefined}>
+            <VexKeyPortrait state={state} {...(mood === undefined ? {} : { mood })} />
+          </span>
+        )}
         <span className="vex-key__state">
           <span id={stateId} className="vex-key__line vex-key__status">
             {/* Her state's square (sections 1.6 and 2.2): a drawing per

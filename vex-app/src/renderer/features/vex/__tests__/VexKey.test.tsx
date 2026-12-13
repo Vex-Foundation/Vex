@@ -21,7 +21,9 @@
  *    ground while open; the chevron up while open, down closed;
  *  - the words change at the press: while her close plays the key reads Show
  *    Vex and a press keeps her; a hide goes through her close;
- *  - the one announcer of the state word sits beside the key, not in it.
+ *  - the one announcer of the state word sits beside the key, not in it;
+ *  - on the Lighter desk, one line (owner decision, 2026-12-13): her small
+ *    face in the portrait's place, the same control, name and chord.
  */
 
 import { readFileSync } from "node:fs";
@@ -44,6 +46,7 @@ const { VexKey, VexKeyView } = await import("../VexKey.js");
 const { VEX_SECTION_ID, VEX_STAGE_SECTION_ID } = await import("../vex-section-a11y.js");
 const { VEX_STATES, VEX_STATE_WORD } = await import("../vex-state.js");
 const { registerVexCloser, setVexClosing } = await import("../vex-hide.js");
+const { kimmMoodOf } = await import("../kimm-mood.js");
 
 const NOW = Date.parse("2026-11-04T12:00:00.000Z");
 
@@ -367,6 +370,53 @@ describe("VexKey: the control", () => {
     } finally {
       dispose();
     }
+  });
+});
+
+describe("VexKey: one line on the Lighter desk (owner decision, 2026-12-13)", () => {
+  it("draws her small face, the state and the chevron on one line, and no portrait cell", () => {
+    arrange({ state: "thinking", word: "Thinking", fill: "thinking" });
+    render(<VexKey open={false} onToggle={() => undefined} platform="darwin" layout="line" />);
+    expect(key().getAttribute("data-vex-key-layout")).toBe("line");
+    expect(Array.from(key().children).map((el) => el.className)).toEqual([
+      "vex-key__face",
+      "vex-key__state",
+      "vex-key__chevron",
+    ]);
+    expect(part("portrait")).toBeNull();
+    const face = part("face")?.querySelector("[data-vex-area='kimm-circle']");
+    expect(face).not.toBeNull();
+    expect(face?.getAttribute("data-kimm-mood")).toBe(kimmMoodOf("thinking"));
+    // The action and its keycaps stay: the one Show/Hide on the desk.
+    expect(part("name")?.textContent).toBe("Show Vex");
+    expect(part("action")?.querySelector(".vex-keycaps")?.textContent).toBe("⇧⌘B");
+  });
+
+  it("is the same control: named by its words, controlling her section, carrying the chord", () => {
+    const { rerender } = render(<VexKey open onToggle={() => undefined} platform="linux" layout="line" />);
+    const hide = screen.getByRole("button", { name: "Hide Vex" });
+    expect(hide).toBe(key());
+    expect(hide.getAttribute("aria-controls")).toBe(VEX_SECTION_ID);
+    expect(hide.getAttribute("aria-keyshortcuts")).toBe("Control+Shift+B");
+    expect(document.getElementById(hide.getAttribute("aria-describedby") ?? "")).toBe(part("status"));
+    rerender(<VexKey open={false} onToggle={() => undefined} platform="darwin" layout="line" />);
+    expect(screen.getByRole("button", { name: "Show Vex" }).getAttribute("aria-keyshortcuts")).toBe("Meta+Shift+B");
+  });
+
+  it("shows her on a press, as the plate does", () => {
+    const onToggle = vi.fn();
+    render(<VexKey open={false} onToggle={onToggle} platform="linux" layout="line" />);
+    fireEvent.click(key());
+    expect(onToggle).toHaveBeenCalledTimes(1);
+  });
+
+  it("is laid out as one row in the sheet, the face 20 in", () => {
+    const sheet = readFileSync(
+      join(process.cwd(), "src/renderer/styles/global-css/title-bar.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(sheet).toMatch(/\.vex-key__face \{[^}]*padding-left: 20px/);
+    expect(sheet).toMatch(/\.vex-key\[data-vex-key-layout="line"\] \.vex-key__state \{[^}]*flex-direction: row/);
   });
 });
 

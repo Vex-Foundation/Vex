@@ -38,6 +38,11 @@ export interface VexPortraitPlateProps {
    * hiding does too.
    */
   readonly onHide?: () => void;
+  /**
+   * Her corner key is drawn (the default). The desk passes false (owner
+   * decision, 2026-12-13): the header's Vex key is the desk's one Show/Hide.
+   */
+  readonly corner?: boolean;
 }
 
 /** The corner key's chord, spelled for this window's platform. */
@@ -87,7 +92,7 @@ export function useKimmFirstCloseHint(open: boolean): boolean {
  * Her section, with the feature's part done: her mood, the chord, the stored
  * choice, and the first close's hint (`useKimmFirstCloseHint`).
  */
-export function VexPortraitPlate({ state, open, onHide }: VexPortraitPlateProps): JSX.Element {
+export function VexPortraitPlate({ state, open, onHide, corner = true }: VexPortraitPlateProps): JSX.Element {
   const setVexOpen = useUiStore((s) => s.setVexOpen);
   // On a page her field holds its frame (VEX Cloud runs it only in a chat).
   const pageOpen = useUiStore((s) => s.shellRoute.kind !== "none");
@@ -108,6 +113,7 @@ export function VexPortraitPlate({ state, open, onHide }: VexPortraitPlateProps)
         shortcut={KIMM_SHORTCUT}
         fieldHold={pageOpen}
         id={VEX_SECTION_ID}
+        corner={corner}
       />
       {hint ? <KimmHint keys={KIMM_HINT_KEYS} /> : null}
     </>
