@@ -8,6 +8,7 @@
  * back to the system sheet when main says the glyph cannot be shown.
  */
 
+import { StrictMode } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Result } from "@shared/ipc/result.js";
@@ -150,6 +151,30 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
     expect(lineOf(view)?.textContent).toBe("Touch ID or enter your password");
     expect(lineOf(view)?.dataset.vexUnlockTouchLine).toBe("listening");
     expect(view.container.textContent).not.toContain("Waiting");
+  });
+
+  // The status is read after mount, so the start comes after StrictMode's
+  // rehearsal unmount; this pins the outcome main sees: one start, no stop.
+  it("starts once under StrictMode: one start, no stop, no second start", async () => {
+    mockSilent.mockImplementation(listeningForever);
+    mockStatus.mockResolvedValue({ ok: true, data: READY });
+    const view = render(
+      <StrictMode>
+        <UnlockScreen />
+      </StrictMode>,
+    );
+    await waitFor(() => {
+      expect(glyph(view)?.dataset.vexUnlockTouchGlyph).toBe("listening");
+    });
+    // Past the deferred stop the rehearsal unmount schedules.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    // One start, no stop: main never sees a start, a cancel and a restart.
+    expect(mockSilent).toHaveBeenCalledTimes(1);
+    expect(mockCancel).not.toHaveBeenCalled();
+    expect(glyph(view)?.dataset.vexUnlockTouchGlyph).toBe("listening");
   });
 
   it("keeps the password and Unlock usable while it listens", async () => {
