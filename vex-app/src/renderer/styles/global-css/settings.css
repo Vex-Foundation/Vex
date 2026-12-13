@@ -389,8 +389,9 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
 .vex-pref--top {
   border-top: 1px solid var(--vex-alias-rule);
 }
-/* Settings > Vault: Lock Vex shares the Password row's rule. */
-[data-vex-settings-password] + .vex-pref--top {
+/* Settings > Vault: Password, Touch ID and Lock Vex share one rule each. */
+[data-vex-settings-password] + .vex-pref--top,
+[data-vex-settings-biometric] + .vex-pref--top {
   border-top: 0;
 }
 .vex-pref__title {
