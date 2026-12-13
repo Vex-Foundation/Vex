@@ -16,8 +16,12 @@
  * a touch ready, the key leads the column (`unlock-touch`, its unlock
  * answering "cancelled" so a press shows the cancelled line); after a launch,
  * where the password must be typed once first (`unlock-touch-launch`); after
- * five tries (`unlock-touch-paused`); and after the fingerprints changed
- * (`unlock-touch-changed`). The status is words; no seal exists here.
+ * five tries (`unlock-touch-paused`); after the fingerprints changed
+ * (`unlock-touch-changed`); and offered but off, where one quiet line under
+ * Unlock says where to turn it on (`unlock-touch-tip`). The plain `unlock`
+ * and `unlock-locked` draw it not offered (Linux, a Mac with no sensor), so
+ * they stay the screen with nothing about Touch ID on it. The status is
+ * words; no seal exists here.
  */
 
 import { createElement, type JSX } from "react";
@@ -71,6 +75,14 @@ const TOUCH_OFF: BiometricUnlockStatus = {
   notice: null,
 };
 
+/** Not offered: Linux, or a Mac with no sensor. The lock screen says nothing about it. */
+const TOUCH_NONE: BiometricUnlockStatus = {
+  ...TOUCH_OFF,
+  offered: false,
+  kind: null,
+  availability: "unavailable",
+};
+
 function withTouch(status: BiometricUnlockStatus): () => BridgeAnswers {
   return () =>
     mergeAnswers(WRONG_PASSWORD, {
@@ -96,7 +108,7 @@ export const unlockAfterLaunch: HarnessStage = {
   title: "The lock screen after a launch: Welcome back., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: withTouch(TOUCH_OFF),
+  answers: withTouch(TOUCH_NONE),
   // The launch's pipeline has handed off to the unlock.
   setup: stageVexPipelineReady,
   ready: '[data-vex-screen="unlock"]',
@@ -107,7 +119,7 @@ export const unlockAfterLock: HarnessStage = {
   title: "The lock screen after Lock Vex: Vex is locked., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: withTouch(TOUCH_OFF),
+  answers: withTouch(TOUCH_NONE),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"]',
 };
@@ -150,4 +162,14 @@ export const unlockTouchChanged: HarnessStage = {
   answers: withTouch({ ...TOUCH_OFF, notice: "fingerprints_changed" }),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-note="fingerprints_changed"]',
+};
+
+export const unlockTouchTip: HarnessStage = {
+  id: "unlock-touch-tip",
+  title: "The lock screen after Lock Vex with Touch ID offered and off: the tip under Unlock",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch(TOUCH_OFF),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-tip]',
 };

@@ -48,6 +48,20 @@ export function biometricLockNote(status: BiometricUnlockStatus): string | null 
   }
 }
 
+/**
+ * The lock screen's quiet tip under Unlock, or null when it has nothing to
+ * point at. Shown only where Settings > Vault's switch can be turned on now:
+ * offered, off, and the machine able (`available`). Not on Linux or a Mac
+ * with no sensor (not offered), not in a dev build without the addon
+ * (`needs_installed_app`), not with no finger enrolled, a system lockout or
+ * an OS error, and not while a notice already says to turn it on again.
+ */
+export function biometricLockTip(status: BiometricUnlockStatus): string | null {
+  if (!status.offered || status.enabled || status.notice !== null) return null;
+  if (status.availability !== "available") return null;
+  return `Tip: turn on ${biometricKeyLabel(status.kind)} in Settings > Vault.`;
+}
+
 /** A touch that was cancelled or did not match, with tries left. */
 export function biometricCancelledCopy(kind: BiometricKind | null): string {
   return `${biometricName(kind)} did not unlock Vex. Try again, or use your master password.`;

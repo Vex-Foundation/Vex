@@ -1299,6 +1299,14 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   margin: 0 0 24px;
   color: var(--vex-alias-label-primary);
 }
+/* Where Touch ID is turned on: one muted line under Unlock while it is offered
+ * and off. Words only, no key and no link styling: it acts on nothing. */
+.vex-unl__tip {
+  margin: 12px 0 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 18px;
+}
 /* The way to a new vault: a quiet row under the key, its arrow at the right. */
 .vex-unl__forgot {
   display: flex;

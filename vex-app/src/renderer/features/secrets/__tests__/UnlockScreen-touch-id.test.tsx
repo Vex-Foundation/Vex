@@ -8,7 +8,7 @@
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Result } from "@shared/ipc/result.js";
 import type { BiometricUnlockResult, BiometricUnlockStatus } from "@shared/schemas/biometric-unlock.js";
 import type { SecretsUnlockResult } from "@shared/schemas/secrets.js";
@@ -222,5 +222,63 @@ describe("UnlockScreen with Touch ID", () => {
     });
     expect(document.documentElement.outerHTML).not.toContain(SENTINEL);
     expect(JSON.stringify(mockTouch.mock.calls)).not.toContain(SENTINEL);
+  });
+});
+
+function tipOf(view: ReturnType<typeof render>): HTMLElement | null {
+  return view.container.querySelector<HTMLElement>("[data-vex-unlock-touch-tip]");
+}
+
+describe("the lock screen's tip to turn Touch ID on", () => {
+  it("says where to turn it on, under Unlock, while it is offered here and off", async () => {
+    const view = await renderWith(OFF);
+    await waitFor(() => {
+      expect(tipOf(view)?.textContent).toBe("Tip: turn on Unlock with Touch ID in Settings > Vault.");
+    });
+    // Under Unlock, inside the form, and before the forgot row.
+    const unlock = view.getByRole("button", { name: /^Unlock/ });
+    const tip = tipOf(view);
+    expect(tip?.previousElementSibling).toBe(unlock);
+    // Words only: no key, no link, nothing to press.
+    expect(tip?.tagName).toBe("P");
+    expect(tip?.querySelector("a, button")).toBeNull();
+    expect(touchKey(view)).toBeNull();
+  });
+
+  it("names Windows Hello on Windows", async () => {
+    const view = await renderWith({ ...OFF, kind: "windows_hello" });
+    await waitFor(() => {
+      expect(tipOf(view)?.textContent).toBe("Tip: turn on Unlock with Windows Hello in Settings > Vault.");
+    });
+  });
+
+  it.each([
+    ["on and ready", READY],
+    ["on, waiting for the password once", { ...READY, state: "needs_password" }],
+    ["not offered (Linux, no sensor)", { ...OFF, offered: false, kind: null, availability: "unavailable" }],
+    ["a dev build without the addon", { ...OFF, availability: "needs_installed_app" }],
+    ["no finger enrolled", { ...OFF, availability: "not_enrolled" }],
+    ["a system lockout", { ...OFF, availability: "lockout" }],
+    ["a notice already says to turn it on again", { ...OFF, notice: "fingerprints_changed" }],
+  ] satisfies ReadonlyArray<readonly [string, BiometricUnlockStatus]>)(
+    "is not drawn when %s",
+    async (_name, status) => {
+      mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status } });
+      const view = await renderWith(status);
+      // Let the status read land in the render before asserting the absence.
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(tipOf(view)).toBeNull();
+    },
+  );
+
+  it("is not drawn when the bridge cannot answer", async () => {
+    installBridge(false);
+    const view = render(<UnlockScreen />);
+    await waitFor(() => {
+      expect(view.getByLabelText("Master password")).toBeTruthy();
+    });
+    expect(tipOf(view)).toBeNull();
   });
 });

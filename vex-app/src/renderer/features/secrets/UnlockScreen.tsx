@@ -49,7 +49,10 @@
  * password's own success path. A cancelled touch says so under the key;
  * anything else (five tries, an OS error, a changed finger set, a fresh
  * launch where the password has not been typed yet) is one note under the
- * lead and the password field.
+ * lead and the password field. While it is offered here but off, one quiet
+ * line under Unlock says where to turn it on ("Tip: turn on Unlock with
+ * Touch ID in Settings > Vault."); never on Linux, a Mac with no sensor or a
+ * dev build without the addon (`biometricLockTip`).
  *
  * Test selectors preserved verbatim:
  *   - `data-vex-screen="unlock"` + `data-vex-onboarding="true"` (root),
@@ -80,7 +83,12 @@ import { PASSWORD_MIN_LENGTH } from "@shared/schemas/secrets.js";
 import { getErrorCopy } from "../../lib/errors/error-copy.js";
 import { cn } from "../../lib/utils.js";
 import { OpenLogsLink } from "../../components/common/OpenLogsLink.js";
-import { biometricCancelledCopy, biometricKeyLabel, biometricLockNote } from "./biometric-copy.js";
+import {
+  biometricCancelledCopy,
+  biometricKeyLabel,
+  biometricLockNote,
+  biometricLockTip,
+} from "./biometric-copy.js";
 import { useBiometricStatus } from "./useBiometricStatus.js";
 
 interface ThrottleState {
@@ -121,6 +129,7 @@ export function UnlockScreen(): JSX.Element {
   const [touchCancelled, setTouchCancelled] = useState(false);
   const touchReady = biometric.status?.state === "ready";
   const touchNote = biometric.status === null ? null : biometricLockNote(biometric.status);
+  const touchTip = biometric.status === null ? null : biometricLockTip(biometric.status);
   const touchNoteSeam =
     biometric.status === null
       ? undefined
@@ -474,6 +483,14 @@ export function UnlockScreen(): JSX.Element {
                   </>
                 )}
               </Button>
+              {/* WHERE TOUCH ID IS TURNED ON - one quiet line under Unlock while
+                it is offered here and off. Words only: no key and no link, it
+                points at Settings > Vault and does nothing itself. */}
+              {touchTip !== null ? (
+                <p className="vex-unl__tip" data-vex-unlock-touch-tip="">
+                  {touchTip}
+                </p>
+              ) : null}
             </form>
             <button
               ref={forgotRef}
