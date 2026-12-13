@@ -181,6 +181,25 @@ describe("ComposerModelMenu", () => {
     expect(button.querySelector("[data-vex-provider-mark]")).toBeNull();
   });
 
+  it("the desk's chip says the model's short name in the sans, the full id still its name (owner decision, 2026-12-13)", () => {
+    const deep = option("deepseek/deepseek-v4.1-flash", { displayName: "DeepSeek: DeepSeek V4.1 Flash", reasoning: LEVELS });
+    const { container } = mount({ face: "name", modelId: deep.modelId, options: [...OPTIONS, deep] });
+    const button = key(container);
+    expect(button.className).toContain("vex-mpk-key");
+    expect(button.querySelector("[data-vex-model-label]")?.textContent).toBe("DeepSeek V4.1 Flash");
+    expect(button.querySelector("[data-vex-model-id]")).toBeNull();
+    expect(button.querySelector(".vex-mpk-key__chev")).not.toBeNull();
+    expect(button.getAttribute("aria-label")).toContain("Model: deepseek/deepseek-v4.1-flash");
+    // The same menu behind it.
+    fireEvent.click(button);
+    expect(panel(container)).not.toBeNull();
+  });
+
+  it("the desk's chip falls back to the id without its routing prefix when the model is not listed", () => {
+    const { container } = mount({ face: "name", modelId: "acme/unlisted-9" });
+    expect(key(container).querySelector("[data-vex-model-label]")?.textContent).toBe("unlisted-9");
+  });
+
   it("rises into the composer's slot when it has one, framed on all four sides", () => {
     const host = document.createElement("div");
     document.body.append(host);

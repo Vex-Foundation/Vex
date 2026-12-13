@@ -517,6 +517,15 @@ html[data-chrome="overlay"] .vex-shell-head > [data-vex-head-cell="caption-reser
   white-space: nowrap;
 }
 
+/* The desk's promise as its icon alone (owner decision, 2026-12-13): the
+ * lock at 16 in ink 2 on a 28 square, its words its name and its tooltip;
+ * focused from the keyboard, the 2px ring inside it. */
+.vex-composer-promise--icon {
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+}
+
 /* CONTEXT, the meter and the share: the label in muted caps 11, the cell
  * meter (Cloud's ten cells 6 x 12 two apart, 8% unlit, 39% lit, the last lit
  * 60%; ui-primitives/marks.css), the share a figure in ink 2; the key is the

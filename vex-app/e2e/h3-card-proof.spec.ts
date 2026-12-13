@@ -72,7 +72,7 @@ interface Size {
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
 /** Kimm's section: the desk's, and her band's under 1024. */
 const SECTION = '[data-vex-area="kimm-section"]';
-/** Her section's own key: the desk's corner key, the band's foot row. */
+/** Her section's own key: the band's foot row. The desk has none (owner decision, 2026-12-13). */
 const KEY = '[data-vex-area="kimm-key"]';
 /** D2's panel at the chat's top right, and the header's VEX key that hides and shows it. */
 const COLUMN = '[data-vex-area="vex-sidebar"]';
@@ -83,8 +83,6 @@ const SEEK_STEP_MS = 30;
 /** Her motion's two legs (section 3.1; `DURATION_VEX_*_MS` in the renderer). */
 const OPEN_MS = 720;
 const CLOSE_MS = 420;
-/** The strip her section folds to (`--vex-h3-strip-h`), before the wide zoom. */
-const STRIP_PX = 56;
 
 /**
  * The wide zoom at a window width (docs/design/H3-DESKTOP.md section 1.11,
@@ -142,7 +140,8 @@ async function open(page: Page, size: Size, vex: "open" | "closed"): Promise<voi
 }
 
 /**
- * Press her corner key and read every seek frame of the motion it starts:
+ * Press the header's Vex key, the desk's one Show/Hide (owner decision,
+ * 2026-12-13), and read every seek frame of the motion it starts:
  * once the press has landed, every running transition in her section is
  * paused and set to the same time, and the card and her section are read
  * after each seek.
@@ -180,12 +179,12 @@ async function seekedPress(page: Page, durationMs: number, cardSelector: string 
       for (const animation of running) animation.finish();
       return frames;
     },
-    { card: cardSelector, section: SECTION, key: KEY, duration: durationMs, step: SEEK_STEP_MS },
+    { card: cardSelector, section: SECTION, key: HEAD_KEY, duration: durationMs, step: SEEK_STEP_MS },
   );
 }
 
 /**
- * Press her corner key (and, for the turn, again 80ms later) and read the
+ * Press the header's Vex key (and, for the turn, again 80ms later) and read the
  * card, her section and her clip on every painted frame until her section
  * rests as `rest`. The second press is marked with `at: -1`.
  */
@@ -239,7 +238,7 @@ async function liveFrames(
       });
       return frames;
     },
-    { card: cardSelector, section: SECTION, key: KEY, turn, rest },
+    { card: cardSelector, section: SECTION, key: HEAD_KEY, turn, rest },
   );
 }
 
@@ -421,7 +420,9 @@ test.describe("H3 card proof on the Lighter desk: the Review order never moves",
         expect(frame.card, `seek ${String(frame.at)}ms`).toEqual(card);
         expect(frame.section, `seek ${String(frame.at)}ms`).toEqual(section);
       }
-      const closedInset = section.height - STRIP_PX;
+      // Closed she folds to nothing on the desk: no strip stays (owner
+      // decision, 2026-12-13).
+      const closedInset = section.height;
       const insets = (frames: Frame[]): number[] => frames.map((f) => bottomInset(f.clip, section.height));
       expect(insets(close).at(-1)).toBeCloseTo(closedInset, 0);
       expect(insets(reopen).at(-1)).toBeCloseTo(0, 0);
@@ -473,7 +474,7 @@ async function deskRowTops(page: Page): Promise<number[]> {
   );
 }
 
-/** Presses her key and reads every row's top on every painted frame of the motion. */
+/** Presses the header's Vex key and reads every row's top on every painted frame of the motion. */
 async function deskRowFrames(page: Page): Promise<number[][]> {
   return page.evaluate(
     async ({ rows, key, ms }) => {
@@ -494,7 +495,7 @@ async function deskRowFrames(page: Page): Promise<number[][]> {
       });
       return frames;
     },
-    { rows: DESK_ROWS, key: KEY, ms: OPEN_MS + 200 },
+    { rows: DESK_ROWS, key: HEAD_KEY, ms: OPEN_MS + 200 },
   );
 }
 

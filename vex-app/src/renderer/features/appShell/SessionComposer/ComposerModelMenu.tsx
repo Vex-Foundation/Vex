@@ -7,8 +7,11 @@
  * id without its maker prefix in mono and a chevron pointing up, where the
  * panel rises, as VEX Cloud's key. Named with the full id and who serves it:
  * "Model: {id} on {provider}. Reasoning: {level}. Opens the model menu."
- * The Lighter desk keeps its approved mark-only cell (`face="cell"`,
- * section 4.9), with the same maker mark.
+ * The Lighter desk's chip (`face="name"`, owner decision 2026-12-13) is the
+ * same edged key with the model's short display name in the sans in place of
+ * the id ("DeepSeek V4.1 Flash", `modelShortName`), in the desk composer's
+ * second row; the mark-only cell (`face="cell"`) stays for any caller that
+ * asks for it.
  *
  * THE PANEL rises over the transcript across the composer's whole width
  * (into `panelHost`, a slot on the composer's top edge; without one it hangs
@@ -123,7 +126,7 @@ import {
   formatContextLength,
   formatUsdPerMillion,
 } from "../../wizard/steps/provider/formatModelMeta.js";
-import { modelDisplayName } from "./model-display-name.js";
+import { modelDisplayName, modelShortName } from "./model-display-name.js";
 import {
   ComposerModelGlyph,
   MODEL_CELL_KEY_CLASS,
@@ -150,6 +153,9 @@ export interface ComposerModelReasoning {
   readonly onChange: (effort: ReasoningEffort) => void;
 }
 
+/** How the model key is drawn: the box's chip, the desk's named chip, or the mark-only cell. */
+export type ModelKeyFace = "chip" | "name" | "cell";
+
 export interface ComposerModelMenuProps {
   /** The model the next turn runs on (pending pick, session model or default). */
   readonly modelId: string;
@@ -172,8 +178,11 @@ export interface ComposerModelMenuProps {
   readonly reasoning?: ComposerModelReasoning | null;
   /** Where the panel rises: the composer's top edge. Absent, it hangs from the key. */
   readonly panelHost?: HTMLElement | null;
-  /** `chip` (the box's edged key) or `cell` (the desk's mark-only cell). */
-  readonly face?: "chip" | "cell";
+  /**
+   * `chip` (the box's edged key, the id), `name` (the desk's edged key, the
+   * short display name) or `cell` (the mark-only cell).
+   */
+  readonly face?: ModelKeyFace;
 }
 
 /** The id a row shows: without its vendor prefix, which its maker's mark names. */
@@ -292,7 +301,15 @@ export function ComposerModelMenu({
         onClick={toggle}
         className={face === "cell" ? MODEL_CELL_KEY_CLASS : MODEL_CHIP_CLASS}
       >
-        {face === "cell" ? <ModelMakerGlyph modelId={modelId} /> : <ModelChipFace modelId={modelId} chevron />}
+        {face === "cell" ? (
+          <ModelMakerGlyph modelId={modelId} />
+        ) : (
+          <ModelChipFace
+            modelId={modelId}
+            chevron
+            {...(face === "name" ? { label: modelShortName(current?.displayName ?? modelId) } : {})}
+          />
+        )}
       </button>
       {panel !== null && panelHost !== null ? createPortal(panel, panelHost) : panel}
     </div>
@@ -311,16 +328,25 @@ export const MODEL_CHIP_CLASS =
 export function ModelChipFace({
   modelId,
   chevron,
+  label,
 }: {
   readonly modelId: string;
   readonly chevron: boolean;
+  /** The words in place of the id: the desk chip's short display name, in the sans. */
+  readonly label?: string;
 }): JSX.Element {
   return (
     <>
       <ModelMakerGlyph modelId={modelId} />
-      <span data-vex-model-id className="vex-mpk-key__id">
-        {shortModelId(modelId)}
-      </span>
+      {label === undefined ? (
+        <span data-vex-model-id className="vex-mpk-key__id">
+          {shortModelId(modelId)}
+        </span>
+      ) : (
+        <span data-vex-model-label className="vex-mpk-key__name">
+          {label}
+        </span>
+      )}
       {chevron ? <LineIcon name="chevron-up" size={14} className="vex-mpk-key__chev" /> : null}
     </>
   );

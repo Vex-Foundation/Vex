@@ -56,7 +56,10 @@
  *     [data-vex-head-cell="funds"]     Mainnet and Real funds, no chevron
  *     [data-vex-head-cell="caption-reserve"]
  *     [data-vex-head-cell="vex-key"]   H3's Vex key (`VexKey`) over her
- *                                      column, which on Windows and Linux
+ *                                      column, drawn on one line (her small
+ *                                      face, her state, Show or Hide Vex and
+ *                                      its keycaps; owner decision,
+ *                                      2026-12-13), which on Windows and Linux
  *                                      shares the column with the caption
  *                                      reserve at its top right
  *
@@ -131,7 +134,8 @@ export function ShellHeader({
         * before it keeps its place in the tree. */}
       <div data-vex-head-cell="vex-key" className="vex-shell-head__vex vex-drag">
         {vex === null ? null : desk ? (
-          <VexKey open={vex.open} onToggle={vex.onToggle} held={vex.held ?? null} />
+          // The desk's key on one line (owner decision, 2026-12-13).
+          <VexKey open={vex.open} onToggle={vex.onToggle} held={vex.held ?? null} layout="line" />
         ) : (
           <VexHeadCell open={vex.open} onToggle={vex.onToggle} held={vex.held ?? null} />
         )}

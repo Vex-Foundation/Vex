@@ -341,6 +341,26 @@ describe("KimmSection, closed: the 56px strip with Show Vex (S4-06)", () => {
 
 });
 
+describe("KimmSection on the Lighter desk: no corner key (owner decision, 2026-12-13)", () => {
+  it("draws no key of its own, open or closed: the header's Vex key is the only toggle", () => {
+    const view = render(<KimmSection mood="hi" open corner={false} onOpenChange={() => undefined} />);
+    expect(section().getAttribute("data-kimm-corner")).toBe("none");
+    expect(section().querySelector("[data-vex-area='kimm-key']")).toBeNull();
+    expect(screen.queryByRole("button")).toBeNull();
+    view.rerender(<KimmSection mood="hi" open={false} corner={false} onOpenChange={() => undefined} />);
+    expect(section().querySelector("[data-vex-area='kimm-key']")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Show Vex" })).toBeNull();
+    // Still her section: the same element the header key controls.
+    expect(section().getAttribute("data-kimm-open")).toBe("false");
+  });
+
+  it("keeps the corner key everywhere else, unless asked", () => {
+    render(<KimmSection mood="hi" open onOpenChange={() => undefined} />);
+    expect(section().hasAttribute("data-kimm-corner")).toBe(false);
+    expect(screen.getByRole("button", { name: "Hide Vex" }).getAttribute("data-vex-area")).toBe("kimm-key");
+  });
+});
+
 describe("KimmSection, Hide Vex closes her in 420ms on the clip (S4-07)", () => {
   let engine: FakeAnimations | null = null;
   afterEach(() => {

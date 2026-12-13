@@ -9,7 +9,7 @@
 
 .lit-chat-shell {
   display: flex;
-  container-type: inline-size;
+  container: lit-desk-chat / inline-size;
   min-height: 0;
   flex: 1 1 auto;
   flex-direction: column;
@@ -36,11 +36,96 @@
 .lit-chat-shell .vex-chat-prose code { font-size: 12px; }
 .lit-chat-shell .vex-reasoning-prose { font-size: 13px; line-height: 1.5; }
 .lit-chat-shell .vex-you__body { font-size: 13px; line-height: 1.5; }
-/* Her column is 300 to 520 wide, so the bubble takes its words' width, up
- * to the row less the avatar and its gap (the meta line stands over it), and
- * a short message stays on one line, as the approved desk plate draws it. */
+/* Her column is 300 to 520 wide, so the person's bubble takes its words'
+ * width and stays compact on the right, at most 85% of the row, so a long
+ * message still reads as theirs beside her full-width answers. */
 .lit-chat-shell .vex-you__stack {
-  max-width: 100%;
+  max-width: 85%;
+}
+
+/* HER ANSWER AT THE COLUMN'S FULL WIDTH (owner decision, 2026-12-13). In this
+ * narrow column her answer is plain text on the column's ground, no bubble:
+ * the bubble runs (chat-transcript.css) give way to one column of prose,
+ * 10 between its parts, a list 20 in, a quote on its 2px accent rule 12 in.
+ * A code block keeps its well and a table its card. The person's message
+ * keeps its bubble at the right. */
+.lit-chat-shell .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.lit-chat-shell .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :not(.vex-code-block, .vex-md-table) {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+}
+.lit-chat-shell .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :is(ul, ol):not(:has(> li.list-none)) {
+  padding-left: 20px;
+}
+.lit-chat-shell .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > blockquote {
+  padding-left: 12px;
+  background: linear-gradient(var(--vex-alias-accent-primary), var(--vex-alias-accent-primary)) 0 0 / 2px 100% no-repeat;
+}
+.lit-chat-shell .vex-reply :is(.vex-answer, .vex-answer-resolve) > .vex-chat-prose > :is(.vex-code-block, .vex-md-table) {
+  margin: 2px 0;
+}
+
+/* A TABLE IN A NARROW COLUMN (owner decision, 2026-12-13): under 480 each
+ * row stands as label over value, so no cell wraps to three lines. Still a
+ * table for assistive tech (the elements and the head are kept; the head is
+ * visually hidden, and each cell's label is drawn from its column's head,
+ * `data-label`, with an empty alternative so it is not read twice). Each
+ * row is a cell of its own, 10 by 12 in, on the soft rule. The row's first
+ * cell is its key, in ink, with no label; each other cell is its column's
+ * label (caps 11, muted) over its value (13 / 1.45, ink 2). A row of two
+ * cells (ITEM / OBSERVED) is its key over its value, with no labels. */
+@container lit-desk-chat (max-width: 480px) {
+  .lit-chat-shell .vex-md-table :is(table, tbody, tr, td) {
+    display: block;
+  }
+  .lit-chat-shell .vex-md-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .lit-chat-shell .vex-md-table tr {
+    padding: 10px 12px;
+    border-bottom: 1px solid var(--vex-alias-rule-soft);
+  }
+  .lit-chat-shell .vex-md-table tr:last-child {
+    border-bottom: 0;
+  }
+  .lit-chat-shell .vex-reply .vex-md-table td {
+    height: auto;
+    padding: 0;
+    border: 0;
+    font-family: var(--font-sans);
+    font-size: 13px;
+    line-height: 1.45;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .lit-chat-shell .vex-reply .vex-md-table td + td {
+    margin-top: 4px;
+  }
+  .lit-chat-shell .vex-reply .vex-md-table td:first-child:nth-last-child(2) + td {
+    margin-top: 2px;
+  }
+  .lit-chat-shell .vex-md-table td:not(:first-child, :first-child:nth-last-child(2) + td, [data-label=""])::before {
+    content: attr(data-label) / "";
+    display: block;
+    margin-bottom: 2px;
+    color: var(--vex-alias-label-tertiary);
+    font-family: var(--font-sans);
+    font-size: 11px;
+    line-height: 1.3;
+    letter-spacing: var(--tracking-label);
+    text-transform: uppercase;
+  }
 }
 
 .lit-chat-shell .vex-chat-prose [class*="text-[24px]"] { margin-top: 12px; font-size: 15px; font-weight: 600; line-height: 21px; }
@@ -273,31 +358,48 @@
 /* ---------------------------------------------------------------------------
  * THE DESK CHAT AS HER COLUMN (docs/design/H3-DESKTOP.md sections 3.6 and
  * 4.9, the approved desk plate; plan row S8-11). Top to bottom: the
- * console's top block, her section as a box over the column (216 open, 132
- * under a 1024 window, the 56 strip closed), the desk chat under the strip,
- * and its composer in the bottom row, the column's foot.
+ * console's top block (or its one quiet line), her section as a box over the
+ * column (216 open, 132 under a 1024 window; closed, nothing), the desk chat
+ * under the block, and its composer in the bottom row, the column's foot.
+ *
+ * ONE SHOW/HIDE (owner decision, 2026-12-13). The header's Vex key, on one
+ * line, is the desk's only toggle: her section draws no corner key here
+ * (`KimmSection` with `corner` false) and folds away to nothing, as her band
+ * does (`--vex-kimm-stub` 0, hidden once the close has ended), so no strip
+ * of her ground and no second SHOW VEX stand in the column.
  *
  * THE MONEY RULE. Her box is laid over the column, never a row in it: the
- * desk chat starts under the strip whatever she shows, and her open section
- * covers its top without moving a line of it. Only her clip moves
+ * desk chat starts under the console whatever she shows, and her open
+ * section covers its top without moving a line of it. Only her clip moves
  * (kimm.css). A card waiting here docks its decision row at the foot in the
  * composer's place (approval.css), out of her reach.
  * ------------------------------------------------------------------------- */
 
 /* Her box on the desk: a fixed height from the console's top block, not the
- * column's foot. */
+ * column's foot. Closed she folds to nothing. */
 .vex-vs[data-vex-vs-mode="lighter"] .vex-kimm {
+  --vex-kimm-stub: 0px;
   bottom: auto;
   height: 216px;
+}
+
+.vex-vs[data-vex-vs-mode="lighter"] .vex-kimm[data-kimm-phase="closed"] {
+  visibility: hidden;
 }
 
 @media (max-width: 1023px) {
   .vex-vs[data-vex-vs-mode="lighter"] .vex-kimm { height: 132px; }
 }
 
-/* The desk chat under her strip, the rest of the column. */
+/* The console's quiet line (owner decision, 2026-12-13): her box starts
+ * under its one 40 row. */
+.vex-vs[data-vex-vs-mode="lighter"]:has([data-vex-area="vex-console-quiet"]) {
+  --vex-console-top-h: var(--vex-console-missions-h);
+}
+
+/* The desk chat under the console, the rest of the column. */
 .vex-vs[data-vex-vs-mode="lighter"] .vex-vs__desk {
-  padding-top: var(--vex-h3-strip-h);
+  padding-top: 0;
   border-top: 0;
 }
 
@@ -311,12 +413,102 @@
 .vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell .lit-desk-scope { padding-inline: 12px; }
 
 /* The composer's cells run the column's whole width, its row on the
- * window's foot, as the shell's chat composer does (composer.css). */
+ * window's foot, as the shell's chat composer does (composer.css). Over it
+ * stands a 32 band of the column's ground, the seat's own, where the jump
+ * to the latest message waits (below): the transcript scrolls under the
+ * band, so the key never stands over a word. While a card's decision row
+ * holds the seat the composer, and its band, give way (approval.css). */
 .vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell [data-vex-composer-dock] {
   width: 100%;
   max-width: none;
   margin-inline: 0;
-  padding: 0;
+  padding: 32px 0 0;
+}
+
+/* THE JUMP TO THE LATEST MESSAGE (owner decision, 2026-12-13): a 24 square
+ * at the right edge of the chat's text, in the band just over the composer
+ * (4 above its rule), its arrow at 14. */
+.vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell [data-vex-conversation-scroll] [data-vex-latest-slot] {
+  bottom: calc(var(--vex-composer-height, 120px) - 28px);
+}
+.vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell .vex-latest {
+  width: 24px;
+  height: 24px;
+  margin-top: -24px;
+}
+.vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell .vex-latest > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* THE DESK'S COMPOSER, TWO ROWS (owner decision, 2026-12-13): the field
+ * across the column, 12 by 16 in; then one 48 row under the rule: the model
+ * chip 8 in (32 high, the short name in the sans, truncating first), the
+ * reasoning level, the promise's lock, the state's words while they last,
+ * and SEND at the right end, the row's height. */
+.vex-composer-desk > .vex-composer-field {
+  min-height: 0;
+  padding: 12px 16px;
+}
+.vex-composer-desk > .vex-composer-row {
+  align-items: stretch;
+  height: 48px;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-composer-desk > .vex-composer-row > .vex-mpk-root {
+  flex: 0 1 auto;
+  min-width: 0;
+  align-items: center;
+  padding-left: 8px;
+}
+.vex-composer-desk .vex-mpk-key {
+  height: 32px;
+  padding: 0 8px;
+  gap: 6px;
+}
+/* The strip never gives way: the chip's name truncates first. In the row
+ * it is no query container of its own (the row is), so its cells give it
+ * its width. */
+.vex-composer-desk .vex-composer-row > .vex-composer-strip {
+  flex: 1 0 auto;
+  height: auto;
+  border-top: 0;
+  container-type: normal;
+}
+.vex-composer-desk .vex-composer-strip > .vex-composer-strip__cell {
+  padding: 0 0 0 12px;
+  border-left: 0;
+}
+.vex-composer-desk .vex-composer-strip > .vex-composer-strip__model {
+  flex: none;
+  min-width: 0;
+}
+.vex-composer-desk .vex-composer-strip > .vex-composer-strip__state {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 160px;
+}
+.vex-composer-desk .vex-composer-strip > .vex-composer-strip__state:not(:empty) {
+  padding: 0 8px 0 12px;
+}
+.vex-composer-desk .vex-composer-key {
+  width: auto;
+  height: auto;
+  padding: 0 20px;
+  border-top: 0;
+}
+/* The promise's lock is a stop in the tab order for its tooltip: the kit's
+ * white focus rule, inside its square. */
+.vex-composer-desk .vex-composer-promise--icon:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+/* In the narrowest column (a 1024 window) the chip gives its maker's mark
+ * to the name, which says the maker too. */
+@container composer-row (max-width: 340px) {
+  .vex-composer-desk .vex-mpk-key > :first-child:not(.vex-mpk-key__name) {
+    display: none;
+  }
 }
 
 .vex-vs[data-vex-vs-mode="lighter"] .lit-chat-shell [data-vex-composer-seat] {
@@ -324,21 +516,13 @@
   min-height: var(--vex-h3-bottom-h);
 }
 
-/* The status strip on the desk: the model and its effort, and FUNDS REQUIRE
- * APPROVAL; no context meter. Under a 1024 window the promise is its icon. */
+/* The strip's cells on the desk: the reasoning level and the promise's
+ * lock, no context meter. The promise is its icon at every width
+ * (`ComposerPermissionSeat` with `compact`), named and explained "Funds
+ * require approval" (owner decision, 2026-12-13). */
 .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-strip__context,
 .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-strip__state:empty {
   display: none;
-}
-
-@media (min-width: 1024px) {
-  .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-promise > svg { display: none; }
-  .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-promise [data-vex-permission-label] { display: inline; }
-}
-
-@media (max-width: 1023px) {
-  .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-promise > svg { display: block; }
-  .vex-vs[data-vex-vs-mode="lighter"] .vex-composer-promise [data-vex-permission-label] { display: none; }
 }
 
 /* While a desk review waits in the ticket's place, SEND steps down to the

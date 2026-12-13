@@ -251,29 +251,45 @@ describe("composer capsule - chrome", () => {
     expect(row.textContent).not.toMatch(/image|attach/i);
   });
 
-  it("keeps the Lighter desk's composer: the strip over the row, the mark-only model cell, the field and the send cell", () => {
+  it("draws the Lighter desk's composer in two rows: the field on top, then the model chip, the strip and SEND (owner decision, 2026-12-13)", () => {
     useUiStore.setState({ runtimeMode: "lighter" });
     try {
       const { container } = render(
         <SessionComposer activeSession={agentRow()} activeSessionId={SESSION} />,
       );
-      const form = container.querySelector('[data-vex-area="chat-composer"]') as HTMLElement;
-      expect(form.className).not.toContain("vex-composer-box");
-      const [slot, ...parts] = Array.from(form.children);
+      const form = container.querySelector<HTMLElement>('[data-vex-area="chat-composer"]');
+      expect(form?.className).not.toContain("vex-composer-box");
+      expect(form?.className).toContain("vex-composer-desk");
+      const [slot, ...parts] = Array.from(form?.children ?? []);
       expect(slot?.getAttribute("data-vex-area")).toBe("composer-model-slot");
-      expect(parts.map((el) => el.getAttribute("data-vex-area"))).toEqual(["composer-strip", "composer-row"]);
-      expect(parts[0]?.className).toContain("@container");
-      const row = parts[1] as HTMLElement;
-      expect(row.className).toBe("vex-composer-row");
-      const cells = Array.from(row.children);
+      // The field first, across the column; the row under it.
+      expect(parts.map((el) => el.className.split(" ")[0])).toEqual(["vex-composer-field", "vex-composer-row"]);
+      expect(parts[0]?.contains(draftField())).toBe(true);
+      const row = parts[1];
+      expect(row?.getAttribute("data-vex-area")).toBe("composer-row");
+      const cells = Array.from(row?.children ?? []);
       expect(cells).toHaveLength(3);
-      expect(cells[0]?.matches(".vex-composer-model")).toBe(true);
-      expect(cells[1]?.className).toBe("vex-composer-field");
-      expect(cells[1]?.contains(draftField())).toBe(true);
+      // The model's key on its own (no mark-only cell, no group around it),
+      // then the strip with the reasoning level and the promise's lock, then SEND.
+      expect(cells[0]?.getAttribute("data-vex-area")).not.toBe("composer-model-group");
+      expect(cells[1]?.getAttribute("data-vex-area")).toBe("composer-strip");
+      expect(cells[1]?.querySelector('[data-vex-area="composer-permission-chip"][data-vex-permission-compact]')).not.toBeNull();
       expect(cells[2]?.getAttribute("aria-label")).toBe("Send message");
     } finally {
       useUiStore.setState({ runtimeMode: "agent" });
     }
+  });
+
+  it("raw-CSS contract: the desk's two rows, the field 12 16 in, the row 48 under its rule (owner decision, 2026-12-13)", () => {
+    const desk = readFileSync(
+      join(process.cwd(), "src/renderer/styles/global-css/lighter-chat.css"),
+      "utf8",
+    ).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(desk).toMatch(/\.vex-composer-desk > \.vex-composer-field \{[^}]*padding: 12px 16px;/);
+    expect(desk).toMatch(/\.vex-composer-desk > \.vex-composer-row \{[^}]*height: 48px;[^}]*border-top: 1px solid var\(--vex-alias-rule\);/);
+    // The chip's name truncates before the strip gives way.
+    expect(desk).toMatch(/\.vex-composer-desk > \.vex-composer-row > \.vex-mpk-root \{[^}]*min-width: 0;/);
+    expect(desk).toMatch(/\.vex-composer-desk \.vex-composer-row > \.vex-composer-strip \{[^}]*flex: 1 0 auto;/);
   });
 
   it("raw-CSS contract: the box is the card ground in the 35% control edge, the field 16 20 in, the row 56 under the rule", () => {

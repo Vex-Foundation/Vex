@@ -14,14 +14,16 @@
  *                          it lasts, CONTEXT with its meter
  *       send cell          the blue SEND, or STOP while a turn runs
  *
- * The Lighter desk keeps its approved composer (section 4.9): the status
- * strip over the row, and the row's mark-only model cell, the field and the
- * send cell at the window's foot. No focus ring on the field: in the box the
- * frame brightens while the field holds the focus; on the desk the caret
- * carries it. One component serves the welcome and the docked session stage
- * (`variant` names the stage; the textarea DOM survives a hero->docked move
- * because the parent keeps the mount position stable), and the whole seat is
- * one component, so a waiting card's decision band can take its place. Owns
+ * The Lighter desk's composer is two rows (owner decision, 2026-12-13): the
+ * field across the column's whole width on top, then one row under a 1px
+ * rule: the model chip with its short display name ("DeepSeek V4.1 Flash"),
+ * the reasoning level, the promise as its lock icon (named and explained
+ * "Funds require approval"), the composer's state while it lasts, and SEND.
+ * No focus ring on the field: in the box the frame brightens while the field
+ * holds the focus; on the desk the caret carries it. One component serves
+ * the welcome and the docked session stage (`variant` names the stage; the
+ * textarea DOM survives a hero->docked move because the parent keeps the
+ * mount position stable), and the whole seat is one component, so a waiting card's decision band can take its place. Owns
  * wiring only: drafts (per-session store), submit + queue (composer-submit),
  * slash commands (commands/), seats (SessionComposer/), and the welcome's
  * suggestions. Chrome lives in console.css, the seat, its place on the
@@ -369,7 +371,7 @@ export function SessionComposer({
   const modelCell = (
     <ComposerModelCell
       modelId={composerModel.modelId}
-      face={onLighterDesk ? "cell" : "chip"}
+      face={onLighterDesk ? "name" : "chip"}
       {...(pickerOpens && {
         menu: {
           options: composerModel.options,
@@ -392,13 +394,13 @@ export function SessionComposer({
 
   /* THE STATUS STRIP'S CELLS (docs/design/H3-DESKTOP.md sections 1.8 and
    * 6.5). In the shell they stand in the box's bottom row, between the model
-   * cell and SEND; on the Lighter desk they stay its strip over the row (its
-   * approved plate, section 4.9). Left to right:
+   * cell and SEND; on the Lighter desk they stand in its second row, between
+   * the model chip and SEND (owner decision, 2026-12-13). Left to right:
    *
    *   access  AI PERMISSION, the grant's caption (and the legacy plan seat
-   *           while a session has one); the desk's model and effort instead
+   *           while a session has one); the desk's reasoning level instead
    *   promise FUNDS REQUIRE APPROVAL in Restricted, FULL ACCESS in Full
-   *           access
+   *           access; on the desk its icon alone, named by those words
    *   state   the room left; desktop's composer states stand here while
    *           they last ("Waiting for approval", "Stopping...")
    *   context CONTEXT, its meter and the real share, where Cloud draws
@@ -423,10 +425,11 @@ export function SessionComposer({
       className={onLighterDesk ? "vex-composer-strip @container" : "vex-composer-strip"}
     >
       {onLighterDesk ? (
-        // The desk keeps its approved strip (section 4.9): the model and its
-        // effort first.
+        // The desk's second row (owner decision, 2026-12-13): the model chip
+        // before the strip names the model, so the strip leads with the
+        // reasoning level alone.
         <div className="vex-composer-strip__cell vex-composer-strip__model min-w-0">
-          <ComposerOptions modelId={composerModel.modelId} effort={effortKey} />
+          <ComposerOptions modelId={null} effort={effortKey} />
           <ComposerPlanChip
             sessionId={sessionId}
             missionStatus={runStatus}
@@ -459,6 +462,8 @@ export function SessionComposer({
             // chosen.
             (sessionId === null ? "restricted" : null)
           }
+          // The desk's second row draws the promise as its lock icon.
+          compact={onLighterDesk}
         />
       </div>
       {/* The state cell: the target swatch and "Waiting for approval" while
@@ -626,7 +631,7 @@ export function SessionComposer({
           data-vex-area="chat-composer"
           data-vex-composer-state={awaitingApproval ? "approval" : "input"}
           data-vex-drop={dropActive ? "active" : undefined}
-          className={onLighterDesk ? "vex-composer-card w-full" : "vex-composer-card vex-composer-box w-full"}
+          className={onLighterDesk ? "vex-composer-card vex-composer-desk w-full" : "vex-composer-card vex-composer-box w-full"}
           onDragOver={(event) => {
             if (!dragHasFiles(event)) return;
             event.preventDefault();
@@ -650,14 +655,15 @@ export function SessionComposer({
           />
 
           {onLighterDesk ? (
-            // The desk keeps its approved composer (section 4.9): the status
-            // strip over the row, then the mark-only model cell, the field and
-            // the send cell.
+            // THE DESK'S TWO ROWS (owner decision, 2026-12-13): the field
+            // across the column's width, then under a 1px rule the model
+            // chip, the strip's cells (the reasoning level, the lock, the
+            // state) and SEND.
             <>
-              {strip}
+              {field}
               <div data-vex-area="composer-row" className="vex-composer-row">
                 {modelCell}
-                {field}
+                {strip}
                 {sendControl}
               </div>
             </>

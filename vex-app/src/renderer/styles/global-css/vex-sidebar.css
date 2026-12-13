@@ -421,6 +421,19 @@
 .vex-console__muted {
   color: var(--vex-alias-label-tertiary);
 }
+/* THE QUIET LINE (owner decision, 2026-12-13; `VexConsoleQuiet`): on the
+ * Lighter desk, nothing waiting and no mission running fold the top block to
+ * one 40 row, the missions row's own cell and key, its words muted: "All
+ * clear · No mission running". Her section's box starts under it
+ * (`--vex-console-top-h` follows, lighter-chat.css). */
+.vex-console__top--quiet {
+  height: var(--vex-console-missions-h);
+  box-sizing: border-box;
+  border-bottom: 1px solid var(--vex-alias-rule-quiet);
+}
+.vex-console__all-clear {
+  color: var(--vex-alias-label-tertiary);
+}
 
 /* ---- the console's sections (VexConsole.tsx): Studio's This project ----
  * Each opens with a 44 head (12, 600, caps) over the rule. */

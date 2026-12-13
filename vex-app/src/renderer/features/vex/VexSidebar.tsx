@@ -23,9 +23,12 @@
  *
  * ON THE LIGHTER DESK (the owner-approved desk plate, H3-DESKTOP.md section
  * 4.9; plan row S8-11), unchanged by D2, the column is the desk chat, at the
- * desk's right: the console's top block (Needs you, the missions row), her
- * section as a box over it (216 open, 132 under a 1024 window, the 56 strip
- * closed; `VexPortraitPlate`), the desk chat under the strip, and its
+ * desk's right: the console's top block (Needs you, the missions row; one
+ * quiet "All clear · No mission running" row while nothing waits and no
+ * mission runs), her section as a box over it (216 open, 132 under a 1024
+ * window; closed it folds away to nothing, with no strip and no corner key,
+ * the header's one-line Vex key being the one Show/Hide: owner decision,
+ * 2026-12-13; `VexPortraitPlate`), the desk chat under the block, and its
  * composer in the bottom row. The column stands whatever she shows; her
  * choice is the desk's own (`vexOpenLighter`) and opens or folds her section
  * alone.
@@ -61,6 +64,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type JSX, type RefObject } from "react";
 import { LineBack } from "../../components/icons/line/index.js";
 import { cn } from "../../lib/utils.js";
+import { usePendingApprovals } from "../../lib/api/approvals.js";
 import { useLighterAnalysisStore } from "../../stores/lighterAnalysisStore.js";
 import { useUiStore, vexPageClass } from "../../stores/uiStore.js";
 import { BookInspectPanel } from "../appShell/book/inspect/BookInspectPanel.js";
@@ -68,7 +72,7 @@ import { useToolInspectStore } from "../appShell/book/inspect/inspect-store.js";
 import { LighterChatRail } from "../appShell/lighterTrading/LighterChatRail.js";
 import { TranscriptViewInsetContext } from "../appShell/SessionTranscript/transcriptViewInset.js";
 import { useAllMissions, useVexPresence } from "./useVexPresence.js";
-import { VexConsoleTop } from "./VexConsole.js";
+import { consoleQuietOf, VexConsoleQuiet, VexConsoleTop } from "./VexConsole.js";
 import { VexColumnBody } from "./VexColumn.js";
 import { VexConsoleStrip, type VexConsoleLineBand } from "./VexConsoleStrip.js";
 import { KIMM_SHORTCUT, VexPortraitPlate } from "./VexPortraitPlate.js";
@@ -311,10 +315,22 @@ function VexDeskBody({
   const missions = useAllMissions();
   const deskRef = useRef<HTMLDivElement | null>(null);
   const inset = useDeskViewInset(deskRef, plate);
+  // THE QUIET LINE (owner decision, 2026-12-13): nothing waiting and no
+  // mission running fold the top block to one muted row. A card in the desk
+  // chat keeps the full block (the chat's own pending read, the query key
+  // the frame and the chat already hold), so the block never opens after
+  // the card has drawn.
+  const activeSessionId = useUiStore((s) => s.activeSessionId);
+  const pending = usePendingApprovals(activeSessionId);
+  const cardWaiting = pending.data !== undefined && pending.data.ok && pending.data.data.length > 0;
+  const quiet = consoleQuietOf(presence.needsYou, missions, cardWaiting);
   return (
     <>
-      <VexConsoleTop needsYou={presence.needsYou} missions={missions} />
-      <VexPortraitPlate state={presence.state} open={plate} onHide={onHide} />
+      {quiet ? <VexConsoleQuiet /> : <VexConsoleTop needsYou={presence.needsYou} missions={missions} />}
+      {/* No corner key on the desk (owner decision, 2026-12-13): the
+        * header's Vex key is its one Show/Hide, and closed she folds away
+        * to nothing rather than to the strip. */}
+      <VexPortraitPlate state={presence.state} open={plate} onHide={onHide} corner={false} />
       <div ref={deskRef} data-vex-area="vex-desk-chat" data-vex-view-inset={inset} className="vex-vs__desk">
         <div ref={setVexSidebarSlot} data-vex-area="vex-sidebar-slot" className="vex-vs__slot" />
         <TranscriptViewInsetContext.Provider value={inset}>
@@ -327,8 +343,8 @@ function VexDeskBody({
 
 /**
  * Her overhang on the desk chat, in px: how far her open section reaches
- * below the top of the chat's view (her section's foot less the chat's top
- * under the strip: 216 less 56 from a 1024 window up, 132 less 56 under),
+ * below the top of the chat's view (her section's foot less the chat's top:
+ * her whole 216 from a 1024 window up, 132 under, now the desk has no strip),
  * measured, so a zoom or a new size needs no number here. 0 while she is
  * folded. Measured in a layout effect, so the transcript takes the new inset
  * in the same frame her choice changes, before anything paints.

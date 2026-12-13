@@ -183,3 +183,12 @@ html[data-vex-resizing] *::after {
   transition-delay: 0s !important;
 }
 
+
+/* The dev-only diagnostics badge (App.tsx, `import.meta.env.DEV` only): at
+ * the window's bottom left, 8 in and 8 over the bottom row, so it never
+ * covers a composer, which ends at the bottom right in the shell and on the
+ * Lighter desk (owner decision, 2026-12-13). */
+.vex-dev-diagnostics {
+  left: 8px;
+  bottom: calc(var(--vex-h3-foot, 73px) + 8px);
+}

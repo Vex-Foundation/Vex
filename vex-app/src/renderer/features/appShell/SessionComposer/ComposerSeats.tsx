@@ -9,8 +9,9 @@
  * session the panel picks the session's model; on the welcome it lists them
  * and sets the level; in a mission session the key opens Settings, Models,
  * where the default model and the keys live. Its accessible name says the
- * model and its provider in words either way. The desk keeps its mark-only
- * cell (section 4.9).
+ * model and its provider in words either way. The desk's key is the edged
+ * chip with the model's short display name (`face="name"`, owner decision
+ * 2026-12-13), in its composer's second row.
  *
  * THE OPTIONS CONTROL is the desk's "DeepSeek V4.1 Flash 1017 HIGH": the
  * model the next turn runs on, as words, then the reasoning effort as its
@@ -29,12 +30,13 @@ import { inferenceSettingsRoute } from "../../../stores/uiStore/shell-route.js";
 import { useSessionPlan } from "../../../lib/api/sessions.js";
 import { useAvailableModels } from "../../../lib/api/models.js";
 import { Tooltip } from "../../../components/ui/tooltip.js";
-import { modelDisplayName } from "./model-display-name.js";
+import { modelDisplayName, modelShortName } from "./model-display-name.js";
 import {
   ComposerModelMenu,
   MODEL_CHIP_CLASS,
   ModelChipFace,
   type ComposerModelMenuProps,
+  type ModelKeyFace,
 } from "./ComposerModelMenu.js";
 import { MODEL_CELL_KEY_CLASS, ModelMakerGlyph } from "./ComposerModelGlyph.js";
 import { servedByName } from "./served-by.js";
@@ -59,6 +61,7 @@ export { modelDisplayName };
  */
 function useModelEntry(modelId: string): {
   readonly name: string;
+  readonly shortName: string;
   readonly servedName: string | null;
 } {
   const models = useAvailableModels();
@@ -72,6 +75,7 @@ function useModelEntry(modelId: string): {
       : modelId;
   return {
     name: modelDisplayName(name),
+    shortName: modelShortName(name),
     servedName: servedByName(entry),
   };
 }
@@ -86,10 +90,10 @@ function ModelSettingsKey({
   face,
 }: {
   readonly modelId: string;
-  readonly face: "chip" | "cell";
+  readonly face: ModelKeyFace;
 }): JSX.Element {
   const setShellRoute = useUiStore((s) => s.setShellRoute);
-  const { servedName } = useModelEntry(modelId);
+  const { servedName, shortName } = useModelEntry(modelId);
   // The mark is the model maker's; the accessible name and the tooltip say
   // who serves the model in words. An unknown provider claims nothing.
   const served = servedName === null ? "" : ` on ${servedName}`;
@@ -102,7 +106,11 @@ function ModelSettingsKey({
         className={face === "cell" ? MODEL_CELL_KEY_CLASS : MODEL_CHIP_CLASS}
         onClick={() => setShellRoute(inferenceSettingsRoute(null))}
       >
-        {face === "cell" ? <ModelMakerGlyph modelId={modelId} /> : <ModelChipFace modelId={modelId} chevron={false} />}
+        {face === "cell" ? (
+          <ModelMakerGlyph modelId={modelId} />
+        ) : (
+          <ModelChipFace modelId={modelId} chevron={false} {...(face === "name" ? { label: shortName } : {})} />
+        )}
       </button>
     </Tooltip>
   );
@@ -121,8 +129,8 @@ export function ComposerModelCell({
   readonly modelId: string | null;
   /** The picker (F06); absent shows the Settings key. */
   readonly menu?: Omit<ComposerModelMenuProps, "modelId" | "face">;
-  /** `chip` (the box) or `cell` (the desk's mark-only cell). */
-  readonly face?: "chip" | "cell";
+  /** `chip` (the box), `name` (the desk's named chip) or `cell` (the mark-only cell). */
+  readonly face?: ModelKeyFace;
 }): JSX.Element {
   if (modelId === null) {
     return <div aria-hidden data-vex-area="composer-model-cell" className="vex-composer-model" />;

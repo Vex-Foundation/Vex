@@ -1041,6 +1041,44 @@ html[data-still] .vex-key__chevron > svg {
   }
 }
 
+/* ── The desk's key on one line (owner decision, 2026-12-13; VexKey.tsx,
+ * `layout="line"`): her small face, the header's circle at 32, 20 in from
+ * the column's rule; then her state, then the action and its keycaps at the
+ * right of the same line, 12 apart; then the chevron cell. No portrait cell
+ * and no second line, so the header over her column reads as one calm row.
+ * The width rules above still apply (the keycaps leave under 1440, the short
+ * word under 1280). ───────────────────────────────────────────────────── */
+.vex-key[data-vex-key-layout="line"] {
+  align-items: center;
+}
+.vex-key__face {
+  display: flex;
+  flex: none;
+  align-items: center;
+  padding-left: 20px;
+}
+.vex-key[data-vex-key-layout="line"] .vex-key__state {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 0 16px 0 12px;
+}
+.vex-key[data-vex-key-layout="line"] .vex-key__status {
+  flex: 0 1 auto;
+}
+.vex-key[data-vex-key-layout="line"] .vex-key__action {
+  flex: none;
+}
+.vex-key[data-vex-key-layout="line"] .vex-key__chevron {
+  align-self: stretch;
+}
+@media (max-width: 1439px) {
+  .vex-key__face {
+    padding-left: 16px;
+  }
+}
+
 /* ── Keycaps (docs/design/H3-DESKTOP.md section 2.4; `components/ui/keycaps.tsx`)
  * A chord as its keys, VEX Cloud's keycaps beside a label (the H3 mockup's
  * `.vk-keys kbd`, the kit's plain variant): each cap 18 high and at least 18
