@@ -97,6 +97,23 @@ let passwordChangeWindow: Promise<void> | null = null;
 let passwordGeneration = 0;
 
 /**
+ * THE RECOVERY HOLD (`recovery/service.ts`). True from the moment the
+ * recovery code is about to open the vault until the person has chosen a new
+ * master password, or the session locks. The person never typed the password
+ * the session then holds, and the lock screen forces the new one first.
+ *
+ * While it is set the session is unlocked, but the signing chokepoint is shut
+ * exactly as during a password change: the keystore-password provider
+ * answers `null` (no key can be decrypted, so nothing can sign) and
+ * `requireUnlockedMasterPassword` refuses with `secrets.recovery_pending`
+ * (no vault secret is handed out, no Lighter or MCP credential is read).
+ * Studio admission stays closed. Set BEFORE the unlock runs, so there is no
+ * moment in which the recovered session can sign. Memory only: a relaunch
+ * starts without it, and a lock clears it.
+ */
+let recoveryHold = false;
+
+/**
  * `[vault-timing]`: one line per vault operation that ran with the derived-key
  * cache (`VAULT_DERIVED_KEY_CACHE`). Numbers, the operation kind and the
  * caller's label only, never a key, password or path.
@@ -186,7 +203,7 @@ const SESSION_LOCAL_CORRELATION_ID = "secrets-session";
  * when locked → `requireKeystorePassword()` throws → signing fails closed.
  */
 const keystorePasswordProvider = (): string | null =>
-  passwordChangeWindow === null ? unlockedMasterPassword : null;
+  passwordChangeWindow === null && !recoveryHold ? unlockedMasterPassword : null;
 
 export interface SecretSessionStatus {
   readonly vaultConfigured: boolean;
@@ -217,6 +234,19 @@ function passwordChangeBusyError(): Result<never> {
     code: "secrets.change_busy",
     domain: "wallet",
     message: "Vex is changing its password. Try again in a moment.",
+    retryable: true,
+    userActionable: true,
+    redacted: true,
+    correlationId: SESSION_LOCAL_CORRELATION_ID,
+  });
+}
+
+/** The vault was opened with the recovery code; a new password comes first. */
+function recoveryPendingError(): Result<never> {
+  return err({
+    code: "secrets.recovery_pending",
+    domain: "wallet",
+    message: "Choose a new master password first. Vex opened with your recovery code.",
     retryable: true,
     userActionable: true,
     redacted: true,
@@ -573,7 +603,7 @@ function ensureStudioRecoveryRetry(): void {
  * about a session that was already unlocked before the host was configured.
  */
 export function reopenStudioHostIfSafe(): void {
-  if (!isSecretSessionUnlocked() || isStudioDispatchPoisoned()) return;
+  if (!isSecretSessionUnlocked() || isStudioDispatchPoisoned() || recoveryHold) return;
   openStudioMcpAdmission();
   // The listener is normally already bound (app-ready binds it once and only
   // quit closes it). An app-ready bind that FAILED - a stale endpoint a crashed
@@ -620,6 +650,7 @@ function scrubUnlockedRuntime(): void {
   const wasUnlocked = unlockedMasterPassword !== null;
   sessionEpoch += 1;
   unlockedMasterPassword = null;
+  recoveryHold = false;
   // Unconditional and synchronous, with the password scrub: no derived vault
   // key outlives a relock, and no read already in flight can store one again.
   dropVaultDerivedKeys();
@@ -772,7 +803,61 @@ export async function adoptUnlockedPassword(password: string): Promise<void> {
 export function requireUnlockedMasterPassword(): Result<string> {
   if (unlockedMasterPassword === null) return lockedSessionError();
   if (passwordChangeWindow !== null) return passwordChangeBusyError();
+  if (recoveryHold) return recoveryPendingError();
   return ok(unlockedMasterPassword);
+}
+
+/**
+ * Open the vault with a password the recovery code unsealed, held (see
+ * RECOVERY HOLD above): the same unlock a typed password makes, with the hold
+ * set first and cleared again if the unlock fails. The password is never
+ * returned, logged or kept anywhere but the session.
+ */
+export async function unlockSecretSessionForRecovery(
+  password: string,
+): Promise<Result<{ readonly unlocked: true }>> {
+  if (unlockedMasterPassword !== null) {
+    return err({
+      code: "permissions.denied",
+      domain: "wallet",
+      message: "Vex is already unlocked.",
+      retryable: false,
+      userActionable: true,
+      redacted: true,
+      correlationId: SESSION_LOCAL_CORRELATION_ID,
+    });
+  }
+  recoveryHold = true;
+  const result = await unlockSecretSession(password);
+  if (result.ok && unlockedMasterPassword !== null) return result;
+  // A failed unlock must not leave a recovered session open without its hold.
+  if (unlockedMasterPassword !== null) await lockSecretSession();
+  recoveryHold = false;
+  return result.ok ? lockedSessionError() : result;
+}
+
+/** Is the session unlocked and held for a new password (the recovery hold)? */
+export function isRecoveryHoldActive(): boolean {
+  return recoveryHold && unlockedMasterPassword !== null;
+}
+
+/**
+ * The password the held session opened with, for the one path that replaces
+ * it (`password-change.ts`, the recovered change). `null` unless the hold is
+ * set and the session unlocked. Never logged, never returned over IPC.
+ */
+export function recoveryHeldPassword(): string | null {
+  return recoveryHold ? unlockedMasterPassword : null;
+}
+
+/**
+ * End the hold once the new password is the session's own: the signing
+ * chokepoint opens with it, and Studio admission opens if it is safe to.
+ */
+export function releaseRecoveryHold(): void {
+  if (!recoveryHold) return;
+  recoveryHold = false;
+  reopenStudioHostIfSafe();
 }
 
 export function isPasswordChangeInProgress(): boolean {

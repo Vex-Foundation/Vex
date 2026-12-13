@@ -49,7 +49,7 @@ Grouped as the Show filter groups them (`AUDIT_GROUPS`):
 
 | Group | What |
 | --- | --- |
-| accounts | wallets created, imported, removed, restored; Lighter trading keys added, verified, activated, removed; the profile name; the time zone; the master password changed; Unlock with Touch ID or Windows Hello turned on, turned off (by the person, or by the "Vault unlock" service when the fingerprints or the password changed) and used to unlock Vex |
+| accounts | wallets created, imported, removed, restored; Lighter trading keys added, verified, activated, removed; the profile name; the time zone; the master password changed; Unlock with Touch ID or Windows Hello turned on, turned off (by the person, or by the "Vault unlock" service when the fingerprints or the password changed) and used to unlock Vex; the vault recovery code created, and the vault opened with it |
 | controls | a Studio project's Restricted or Full access; risk appetite; Lighter trading on or off; the agent's capital share; a market's leverage |
 | missions | a contract accepted, renewed or sent back to draft; a run paused, resumed or stopped |
 | approvals | an approval approved, rejected or expired |
@@ -63,6 +63,13 @@ saved or removed. Nothing records it yet.
 `vault_password` is the master password: one `changed` row (entity id
 `vault`, actor `user`) after Settings > Vault > Change password succeeds. It
 carries no from, no to and no details; the row reads "Password changed".
+
+`recovery_code` is the vault recovery code: one `created` row (entity id
+`vault`, actor `user`) each time Settings > Vault or setup makes a code,
+"Recovery code created". `vault` with `opened_with_recovery_code` is the
+lock screen opening the vault with that code, "Vault opened with recovery
+code". Neither carries details; the code, its key and the password are never
+recorded.
 
 ## What is never recorded
 

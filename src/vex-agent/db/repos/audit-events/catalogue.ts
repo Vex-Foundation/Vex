@@ -22,6 +22,10 @@ export const AUDIT_ENTITY_TYPES = [
   "touch_id",
   /** Unlock with Windows Hello (Windows): the same three events. */
   "windows_hello",
+  /** The vault recovery code (never the code): made, or made again. */
+  "recovery_code",
+  /** The vault itself, when something other than the master password opened it. */
+  "vault",
   // Permissions and trading settings
   /** A Studio project's Restricted or Full access (a chat's is fixed at creation). */
   "ai_permission",
@@ -76,6 +80,8 @@ export const AUDIT_ACTIONS = [
   "set",
   /** Touch ID or Windows Hello opened the vault. */
   "used_to_unlock",
+  /** The recovery code opened the vault (a new master password is chosen next). */
+  "opened_with_recovery_code",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -143,7 +149,7 @@ export type AuditDetails = Readonly<Partial<Record<AuditDetailKey, string>>>;
 
 /** The Show filter's groups, each a set of entity types. */
 export const AUDIT_GROUPS = {
-  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password", "touch_id", "windows_hello"],
+  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password", "touch_id", "windows_hello", "recovery_code", "vault"],
   controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage"],
   missions: ["mission"],
   approvals: ["approval"],

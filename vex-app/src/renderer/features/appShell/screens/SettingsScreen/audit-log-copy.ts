@@ -53,6 +53,8 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   vault_password: "Password",
   touch_id: "Touch ID",
   windows_hello: "Windows Hello",
+  recovery_code: "Recovery code",
+  vault: "Vault",
   ai_permission: "AI permission",
   risk_appetite: "Risk appetite",
   lighter_trading: "Lighter trading",
@@ -73,6 +75,7 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   enabled: "turned on",
   disabled: "turned off",
   used_to_unlock: "used to unlock Vex",
+  opened_with_recovery_code: "opened with recovery code",
 };
 
 /** A state, lowercase, inside the parentheses. */
