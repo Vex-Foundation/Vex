@@ -103,6 +103,8 @@ import {
   biometricWaitingCopy,
 } from "./biometric-copy.js";
 import { useBiometricStatus } from "./useBiometricStatus.js";
+import { UnlockRecovery, type UnlockRecoveryView } from "./recovery/UnlockRecovery.js";
+import { useVaultRecoveryStatus } from "./recovery/useVaultRecoveryStatus.js";
 
 /** The retry key's mark: a fingerprint on the line icons' 16 grid. Decorative. */
 function FingerprintMark(): JSX.Element {
@@ -161,6 +163,11 @@ export function UnlockScreen(): JSX.Element {
       : !biometric.status.enabled && biometric.status.notice !== null
         ? biometric.status.notice
         : biometric.status.state;
+  // THE RECOVERY CODE (section 4.26): with a code set up, "I forgot my
+  // password" opens its view in the form's place; otherwise the reset panel.
+  const recoveryStatus = useVaultRecoveryStatus().status;
+  const hasRecoveryCode = recoveryStatus?.configured === true;
+  const [recoveryView, setRecoveryView] = useState<UnlockRecoveryView | null>(null);
   // The field takes focus as it mounts (autoFocus), before her panel listens:
   // say so once her panel is there (a child's effects run before ours).
   useEffect(() => {
@@ -407,7 +414,7 @@ export function UnlockScreen(): JSX.Element {
             in for it, so a half-typed password survives a Cancel. */}
           <section
             aria-labelledby="vex-unlock-title"
-            hidden={resetOpen}
+            hidden={resetOpen || recoveryView !== null}
             className="vex-unl__form"
           >
             <h1 id="vex-unlock-title" className="vex-lock__title">
@@ -556,13 +563,33 @@ export function UnlockScreen(): JSX.Element {
               ref={forgotRef}
               type="button"
               disabled={inputsDisabled}
-              onClick={() => setResetDialogOpen(true)}
+              onClick={() => (hasRecoveryCode ? setRecoveryView("code") : setResetDialogOpen(true))}
               className="vex-unl__forgot"
             >
-              I forgot my password - set up a new vault
+              {hasRecoveryCode ? "I forgot my password" : "I forgot my password - set up a new vault"}
               <span aria-hidden>→</span>
             </button>
           </section>
+
+          {recoveryView !== null ? (
+            <UnlockRecovery
+              view={recoveryView}
+              onView={setRecoveryView}
+              onBack={() => {
+                setRecoveryView(null);
+                requestAnimationFrame(() => forgotRef.current?.focus());
+              }}
+              onNoCode={() => {
+                setRecoveryView(null);
+                setResetDialogOpen(true);
+              }}
+              onDone={() => {
+                kimmSignals.emit("unlocked");
+                stageVexUnlocked();
+                beginUnlockCurtain();
+              }}
+            />
+          ) : null}
 
           {resetOpen ? (
             <section

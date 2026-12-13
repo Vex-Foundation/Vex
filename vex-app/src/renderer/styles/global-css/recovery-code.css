@@ -1,0 +1,70 @@
+/* The vault recovery code on screen (docs/design/H3-DESKTOP.md section
+ * 4.26): setup's "Save your recovery code" step and Settings > Vault's dialog
+ * draw it the same way. The line the person must read, then the code in a
+ * field-fill cell, large in the figure face, one group to a slot so it can be
+ * copied by hand without losing a place, Copy at the right; then the field
+ * the last group is typed back into. */
+.vex-rcode {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.vex-rcode__line {
+  max-width: 560px;
+  margin: 0;
+  color: var(--vex-alias-label-secondary);
+  font-size: 14px;
+  line-height: 21px;
+}
+.vex-rcode__box {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px 16px;
+  margin: 0;
+  padding: 16px 20px 18px;
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-field);
+}
+.vex-rcode__label {
+  grid-column: 1 / -1;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+}
+.vex-rcode__code {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-mono);
+  font-size: 22px;
+  line-height: 32px;
+  letter-spacing: 0.06em;
+}
+.vex-rcode__group {
+  white-space: nowrap;
+}
+.vex-rcode__copy {
+  align-self: center;
+}
+.vex-rcode__confirm {
+  display: flex;
+  max-width: 360px;
+  flex-direction: column;
+  gap: 8px;
+}
+.vex-rcode__confirm-field {
+  font-family: var(--font-mono);
+  letter-spacing: 0.06em;
+}
+.vex-rcode__skip {
+  max-width: 560px;
+  margin: 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 19px;
+}

@@ -41,7 +41,9 @@
  *                                                Touch ID (TOUCH_STAGES), and
  *                                                stage-unlock-touch--cancelled.png
  *                                                after the prompt that opened
- *                                                by itself was cancelled
+ *                                                by itself was cancelled, and
+ *                                                the recovery code's stages
+ *                                                (RECOVERY_STAGES)
  *   approval-card.json                           the card boxes
  *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
  *                                                without and with the amount
@@ -174,6 +176,13 @@ const STATES = [
   "password-change-wrong",
   "password-change-refused",
   "password-change-done",
+  // Settings > Vault (section 4.26): the Recovery code row not set up and set
+  // up, Make a new code's dialog with the old code's warning, and the code
+  // shown once with its last group to type back.
+  "settings-recovery-row-off",
+  "settings-recovery-row-on",
+  "settings-recovery-dialog",
+  "settings-recovery-dialog-code",
   // The composer's model picker (section 1.8): closed, open on Vex
   // Inference, a model's levels, own keys, and an OpenAI-compatible default;
   // then what a chat runs on: the source switch open, a chat on a key that
@@ -229,6 +238,18 @@ const TOUCH_STAGES = [
   "unlock-touch-paused",
   "unlock-touch-changed",
   "unlock-touch-tip",
+] as const;
+
+/**
+ * The recovery code on the screens before the shell (section 4.26): setup's
+ * Save your recovery code, and the lock screen's Use your recovery code, a
+ * code main does not take, and Choose a new master password.
+ */
+const RECOVERY_STAGES = [
+  "setup-recovery-code",
+  "unlock-recovery-code",
+  "unlock-recovery-wrong",
+  "unlock-recovery-new-password",
 ] as const;
 
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
@@ -433,6 +454,15 @@ test.describe("H3 parity captures", () => {
         await page.locator('[data-vex-unlock-touch-note="cancelled"]').waitFor({ state: "visible" });
         expect(await page.evaluate(() => window.__vexH3Harness.calls())).toContain("biometricUnlock.unlock");
         await capture(page, size, `stage-${stage}--cancelled`);
+      });
+    }
+  }
+
+  for (const size of SIZES) {
+    for (const stage of RECOVERY_STAGES) {
+      test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        await open(page, size, `stage=${stage}`);
+        await capture(page, size, `stage-${stage}`);
       });
     }
   }

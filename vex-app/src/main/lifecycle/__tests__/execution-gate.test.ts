@@ -314,6 +314,7 @@ const NOT_EXECUTION: ReadonlySet<string> = new Set<string>([
   CH.updater.restartAndInstallNow,
   CH.terminal.confirmPort, // a terminal data-plane handshake
   CH.alerts.cancelPriceAlert, // marks a local alert row cancelled; no agent work, nothing signs
+  CH.vaultRecovery.recover, // opens the vault like secrets.unlock, held: nothing runs and nothing can sign
 ]);
 
 const EXECUTION_VERB =

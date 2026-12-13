@@ -247,6 +247,20 @@ export type VexErrorCode =
    * safely. Never carries a password, a path or a key.
    */
   | "secrets.change_failed"
+  /**
+   * The vault recovery code could not open the vault: no code is set up on
+   * this computer, the code's record is damaged, or the password it holds no
+   * longer opens the vault. A WRONG code is `wallet.password_invalid` (it
+   * advances the unlock throttle); this one never does. The message says
+   * which, in plain words. `retryable: false, userActionable: true`.
+   */
+  | "secrets.recovery_failed"
+  /**
+   * The vault was opened with the recovery code and is held until the person
+   * chooses a new master password: nothing can sign, and the vault's secrets
+   * are not handed out. `retryable: true, userActionable: true`.
+   */
+  | "secrets.recovery_pending"
   | "services.port_in_use"
   | "services.healthcheck_failed"
   /**

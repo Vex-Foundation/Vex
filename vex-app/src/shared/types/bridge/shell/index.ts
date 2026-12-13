@@ -20,6 +20,7 @@ import type { OnboardingBridge } from "./onboarding.js";
 import type { SearchBridge } from "./search.js";
 import type { SecretsBridge } from "./secrets.js";
 import type { BiometricUnlockBridge } from "./biometric-unlock.js";
+import type { VaultRecoveryBridge } from "./vault-recovery.js";
 import type { SettingsBridge } from "./settings.js";
 import type { ShellBackdropBridge } from "./shell-backdrop.js";
 import type { PicturesBridge } from "./pictures.js";
@@ -43,6 +44,7 @@ export type { OnboardingBridge } from "./onboarding.js";
 export type { SearchBridge } from "./search.js";
 export type { SecretsBridge } from "./secrets.js";
 export type { BiometricUnlockBridge } from "./biometric-unlock.js";
+export type { VaultRecoveryBridge } from "./vault-recovery.js";
 export type { SettingsBridge } from "./settings.js";
 export type { ShellBackdropBridge } from "./shell-backdrop.js";
 export type { PicturesBridge } from "./pictures.js";
@@ -64,6 +66,8 @@ export interface VexShellBridge {
   readonly secrets: SecretsBridge;
   /** Unlock with Touch ID / Windows Hello. */
   readonly biometricUnlock: BiometricUnlockBridge;
+  /** The vault recovery code. */
+  readonly vaultRecovery: VaultRecoveryBridge;
   readonly wallet: WalletBridge;
   readonly onboarding: OnboardingBridge;
   readonly settings: SettingsBridge;

@@ -33,6 +33,7 @@ const mockRelaunch = vi.fn();
 const mockQuit = vi.fn();
 const mockNoteTypedPasswordUnlock = vi.fn();
 const mockClearBiometricSecret = vi.fn();
+const mockClearVaultRecovery = vi.fn();
 
 vi.mock("electron", () => ({
   ipcMain: {
@@ -66,6 +67,10 @@ vi.mock("../../secrets/password-change.js", () => ({
 vi.mock("../../secrets/biometric/index.js", () => ({
   noteTypedPasswordUnlock: (password: string) => mockNoteTypedPasswordUnlock(password),
   clearBiometricSecret: () => mockClearBiometricSecret(),
+}));
+
+vi.mock("../../secrets/recovery/index.js", () => ({
+  clearVaultRecovery: () => mockClearVaultRecovery(),
 }));
 
 vi.mock("../../secrets/unlock-throttle.js", () => ({
@@ -106,6 +111,8 @@ beforeEach(() => {
   mockNoteTypedPasswordUnlock.mockResolvedValue(undefined);
   mockClearBiometricSecret.mockReset();
   mockClearBiometricSecret.mockResolvedValue(undefined);
+  mockClearVaultRecovery.mockReset();
+  mockClearVaultRecovery.mockResolvedValue(undefined);
   __resetFreshVaultFlightForTests();
 });
 
@@ -179,6 +186,11 @@ describe("vex.secrets.resetToFreshVault handler", () => {
     // A new vault: Touch ID / Windows Hello forgets the old password first.
     expect(mockClearBiometricSecret).toHaveBeenCalledTimes(1);
     expect(mockClearBiometricSecret.mock.invocationCallOrder[0]).toBeLessThan(
+      mockWriteVaultResetJournal.mock.invocationCallOrder[0] ?? 0,
+    );
+    // The recovery code's record goes with the old vault, before the journal too.
+    expect(mockClearVaultRecovery).toHaveBeenCalledTimes(1);
+    expect(mockClearVaultRecovery.mock.invocationCallOrder[0]).toBeLessThan(
       mockWriteVaultResetJournal.mock.invocationCallOrder[0] ?? 0,
     );
     expect(mockWriteVaultResetJournal).toHaveBeenCalledTimes(1);

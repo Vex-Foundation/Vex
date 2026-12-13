@@ -71,6 +71,16 @@ export const CH = {
     unlock: "vex:biometric:unlock",
   },
 
+  // The vault recovery code. Main makes the code, keeps only its public key
+  // and the password sealed to it, and opens the vault with it from the lock
+  // screen; the code crosses back once, when made, and the password never.
+  vaultRecovery: {
+    status: "vex:vaultRecovery:status",
+    create: "vex:vaultRecovery:create",
+    recover: "vex:vaultRecovery:recover",
+    setNewPassword: "vex:vaultRecovery:setNewPassword",
+  },
+
   // Wallet - sudo-style ops on existing keystores (Phase 2 feature #6)
   wallet: {
     remove: "vex:wallet:remove",

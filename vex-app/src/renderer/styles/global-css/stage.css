@@ -1430,6 +1430,51 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   min-width: 0;
   flex: 1 1 auto;
 }
+/* The recovery code (section 4.26): the code in the field's own cell, in the
+ * figure face and upper case; Back and Open vault a row of two 56-high cells;
+ * the new password's meter and second label under the first field. */
+.vex-unl__code {
+  min-width: 0;
+  height: 100%;
+  flex: 1 1 auto;
+  padding: 0 20px;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--vex-alias-label-primary);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  letter-spacing: 0;
+}
+.vex-unl__code::placeholder {
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-unl__code:disabled {
+  color: var(--vex-alias-label-tertiary);
+  cursor: not-allowed;
+}
+.vex-unl__acts {
+  display: flex;
+  align-items: stretch;
+  margin: 16px 0 0;
+}
+.vex-unl__acts > .vex-pre-key {
+  height: 56px;
+  min-width: 0;
+  flex: 0 0 136px;
+}
+.vex-unl__acts > .vex-unl__go {
+  width: auto;
+  min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+}
+.vex-unl__meter {
+  margin: 10px 0 0;
+}
+.vex-unl__lab--next {
+  margin-top: 20px;
+}
 @media (prefers-reduced-motion: reduce) {
   .vex-unl__go {
     transition: none;
