@@ -1722,16 +1722,19 @@ test("HL-1 viewer: a line that outruns the highlight budget is reported, not hid
   });
 });
 
-/* ====== RESTORE-1/RESTORE-2: the last location comes back, and focus lands ==== */
+/* ====== RESTORE-1/RESTORE-2: the last project comes back, and focus lands ===== */
 
 /**
  * THE RELAUNCH SECTION, and the only one in this file that quits the app.
  *
  * ## Why nothing short of a second process proves this
  *
- * Everything here is a claim about DISK. `runtimeMode` and `activeProjectId`
- * are persisted (uiStore v17), the open FILE TABS are persisted (v18), and the
- * terminal layout has always been. A single-launch spec can prove that each
+ * Everything here is a claim about DISK. `activeProjectId` is persisted
+ * (uiStore v17), the open FILE TABS are persisted (v18), and the terminal
+ * layout has always been. `runtimeMode` is NOT: every launch opens the Agent
+ * shell (owner decision, 2026-12-13), so each boot below asserts the Agent
+ * shell first and then switches to Studio with one click on the Studio row,
+ * the gesture a person makes. A single-launch spec can prove that each
  * writer wrote - and every one of those writes was already green while the
  * live test measured the product doing the opposite: a project left open with
  * four terminals and `.mcp.json` came back to the Agent welcome, and reopening
@@ -1756,12 +1759,13 @@ test("HL-1 viewer: a line that outruns the highlight budget is reported, not hid
  *
  * The app boots to its own setup machine, and this spec's sanctioned way past
  * it is the diagnostic tour that `VITE_VEX_SETUP_TOUR=1` bakes in - the same
- * door `enterStudio` uses on the first boot. What must NOT be repeated is the
- * runtime-mode click: the whole claim is that Studio is where the user left it,
- * so a section that clicked "Studio" again after the relaunch would prove
+ * door `enterStudio` uses on the first boot. The one click after it is the
+ * Studio row, because a relaunch opens the Agent shell; what must NOT be
+ * repeated is the PROJECT click: the claim is that Studio opens the project
+ * the user left, so a section that clicked the project again would prove
  * nothing at all.
  */
-test("RESTORE-1 restore: the last location comes back, and focus lands", async ({
+test("RESTORE-1 restore: the Agent shell opens, Studio brings back the last project, and focus lands", async ({
   vexDb,
 }: {
   vexDb: VexDatabaseFixture;
@@ -1778,6 +1782,7 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
    *
    * No runtime-mode click and no project click, so every assertion after it is
    * about what the app restored rather than about what the test just did.
+   * `openStudio` below is the one click that follows, and it names no project.
    */
   const reEnterShell = async (relaunchedPage: Page): Promise<void> => {
     await relaunchedPage.waitForLoadState("domcontentloaded");
@@ -1820,6 +1825,22 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
     ).toBeVisible();
     // As `tourTo` does: the shell's left sidebar sits under the docked tour.
     await setTourParked(relaunchedPage, true);
+  };
+
+  /**
+   * A relaunch opens the Agent shell, never Studio; one press on the Studio
+   * row of the left sidebar is the person's way in. Entering Studio unmounts
+   * the row that was pressed (Studio's sidebar draws its own nav), so focus
+   * falls to the body and Studio's centre lands it, as on any switch.
+   */
+  const openStudio = async (relaunchedPage: Page): Promise<void> => {
+    const relaunchedShell = relaunchedPage.locator('[data-vex-screen="appShell"]');
+    await expect(relaunchedShell).toHaveAttribute("data-vex-runtime-mode", "agent");
+    await relaunchedPage
+      .getByRole("navigation", { name: "Main" })
+      .getByRole("button", { name: "Studio" })
+      .click();
+    await expect(relaunchedShell).toHaveAttribute("data-vex-runtime-mode", "studio");
   };
 
   const activeElementLabel = (target: Page): Promise<string> =>
@@ -1904,7 +1925,7 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
   await expect(shell).toHaveAttribute("data-vex-runtime-mode", "studio");
   await expect(fileTab).toBeVisible({ timeout: 60_000 });
 
-  /* ---- 4: the relaunch, and what comes back with no further gesture ---- */
+  /* ---- 4: the relaunch, the Agent shell, and Studio's last project ----- */
 
   let relaunched = await relaunchApp(vexDb.app, vexDb.stack.configDir, testInfo, {
     args: [APP_DIR],
@@ -1913,10 +1934,10 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
   try {
     page = relaunched.shell;
     await reEnterShell(page);
+    // THE AGENT SHELL is what a relaunch opens, whatever mode the app was
+    // closed in; one press on the Studio row is the way in.
+    await openStudio(page);
 
-    const restoredShell = page.locator('[data-vex-screen="appShell"]');
-    // THE MODE came back, with no click on the runtime toggle.
-    await expect(restoredShell).toHaveAttribute("data-vex-runtime-mode", "studio");
     const restoredCentre = page.locator('[data-vex-area="studio-center"]');
     await expect(restoredCentre).toBeVisible();
     // THE PROJECT came back: its workspace is mounted AND shown. `hidden` is
@@ -1949,7 +1970,7 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
         timeout: 180_000,
       })
       .toBe(terminalTabCount);
-    // AND FOCUS LANDED, with no gesture at all since the tour.
+    // AND FOCUS LANDED, with no gesture since the Studio row.
     await expect
       .poll(() => activeElementLabel(page), { timeout: 60_000 })
       .toBe("textarea:Terminal input");
@@ -1975,6 +1996,7 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
     fs.rmSync(deletedFile, { force: true });
     page = relaunched.shell;
     await reEnterShell(page);
+    await openStudio(page);
 
     const afterDeleteCentre = page.locator('[data-vex-area="studio-center"]');
     await expect(
@@ -2028,11 +2050,8 @@ test("RESTORE-1 restore: the last location comes back, and focus lands", async (
     });
     page = relaunched.shell;
     await reEnterShell(page);
-
-    const negativeShell = page.locator('[data-vex-screen="appShell"]');
-    // STUDIO IS STILL THE SHELL: the mode survived, which is the half of the
-    // last location that was not invalidated.
-    await expect(negativeShell).toHaveAttribute("data-vex-runtime-mode", "studio");
+    // The Agent shell again, then Studio: the mode is never restored.
+    await openStudio(page);
     // And the selection FAILED CLOSED: the welcome, with the real project in
     // its recents, and no workspace mounted for the id nobody minted.
     await expect(

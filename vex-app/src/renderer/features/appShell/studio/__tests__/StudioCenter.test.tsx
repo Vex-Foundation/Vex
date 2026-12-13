@@ -460,10 +460,11 @@ describe("keep-alive", () => {
   });
 });
 
-describe("the last Studio location, restored", () => {
+describe("Studio's last project, restored", () => {
   /**
-   * v17 persists `runtimeMode` and `activeProjectId`, so a relaunch arrives
-   * here with a selection already in the store rather than with `null`. The
+   * `activeProjectId` is persisted (the mode is not: every launch opens the
+   * Agent shell), so switching to Studio after a relaunch arrives here with a
+   * selection already in the store rather than with `null`. The
    * store's coercion says the id is a well-formed string; only THIS component
    * can say whether it names a project that still exists, and the answer has to
    * be reached against a SETTLED list - which is why the check is the repair
@@ -472,7 +473,8 @@ describe("the last Studio location, restored", () => {
   it("opens the project the store came back holding", async () => {
     const project = makeProject({ name: "left-open" });
     projectsListMock.mockResolvedValue({ ok: true, data: [project] });
-    // The rehydrated store, before the centre ever mounts.
+    // The rehydrated project, and the switch to Studio, before the centre
+    // ever mounts.
     useUiStore.setState({ runtimeMode: "studio", activeProjectId: project.id });
 
     renderCenter();
