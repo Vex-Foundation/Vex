@@ -699,14 +699,14 @@
 
   /* SHELL GEOMETRY - the R3 column widths (docs/design/R3-MINIMAL.md
    * section 2). Theme-independent like the motion vocabulary. The left
-   * sidebar is 264 (224 from 1180 to 1359, the 56 rail under 1180); the Vex
+   * sidebar is 264 (224 from 1180 to 1359); its rail is H3's
+   * (`--vex-h3-rail-w` below, 76), R3's 56 is gone; the Vex
    * sidebar 256 (240, then 224); the transcript column at most 760. The 44px
    * head row keeps one source: `--head-h` in window-chrome.css, which this
    * name reads. */
   --vex-head-h: var(--head-h);
   --vex-left-w: 264px;
   --vex-left-w-md: 224px;
-  --vex-rail-w: 56px;
   --vex-vex-w: 256px;
   --vex-vex-w-md: 240px;
   --vex-vex-w-sm: 224px;

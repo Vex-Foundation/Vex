@@ -35,9 +35,11 @@
   flex: none;
   border-right: 1px solid var(--vex-alias-rule-quiet);
 }
-/* Under 1180 an open Vex keeps the left at its rail. */
+/* Under 1180 an open Vex keeps the left at its rail: R3's 56, the width
+ * this harness's measurements were taken at (the shell's own rail is H3's
+ * `--vex-h3-rail-w` now). */
 .vex-board-harness[data-drawer="open"] .vex-board-harness__left {
-  width: var(--vex-rail-w);
+  width: 56px;
 }
 /* The two rules below carry the same specificity as the one above on purpose
  * (`[data-drawer]` is always present), so the later, wider tier wins. */

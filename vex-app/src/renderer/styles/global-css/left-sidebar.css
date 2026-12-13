@@ -1,6 +1,6 @@
 /* THE LEFT SIDEBAR (docs/design/R3-MINIMAL.md sections 2.2 and 4): paper,
  * a quiet rule on its right, and the width of its shell track (264, 224 at
- * the medium tier, the 56px rail closed). Nothing here sets a width wider
+ * the medium tier, H3's 76 rail closed). Nothing here sets a width wider
  * than the track: every row and label truncates inside it, so the column
  * reads the same on both sides of each solver seam.
  *
