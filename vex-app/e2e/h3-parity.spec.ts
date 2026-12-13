@@ -106,6 +106,10 @@ const STATES = [
   // Market overview on its first read, and after a refresh that failed.
   "market-overview",
   "market-overview-refresh-failed",
+  // The Heatmap tab over the scale's spread (-8 to +27%), and the token
+  // modal open on its largest tile.
+  "market-heatmap",
+  "market-heatmap-detail",
   "how-vex-works",
   // Studio on a project (our approved Studio plates, H3-DESKTOP.md section
   // 4.9): one terminal, a split, and under 1024 the rail's files drawer.
@@ -227,6 +231,38 @@ async function cardBox(page: Page): Promise<Box> {
   return box as Box;
 }
 
+/**
+ * The heatmap in a real browser: no tile's words leave the tile at this
+ * size, a hovered tile is taken, and the keyboard opens the token modal
+ * (Enter and Space, a native button's own activation) and Esc closes it with
+ * focus back on the tile.
+ */
+async function heatmapChecks(page: Page, size: Size): Promise<void> {
+  const spill = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="overview-heat-tile"]')).flatMap((tile) => {
+      const box = tile.getBoundingClientRect();
+      const out = Array.from(tile.children).filter((child) => {
+        const r = child.getBoundingClientRect();
+        return r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5;
+      });
+      return out.length > 0 || tile.scrollHeight > tile.clientHeight + 1 ? [tile.dataset.base ?? "?"] : [];
+    }),
+  );
+  expect(spill).toEqual([]);
+  const tile = page.locator('[data-testid="overview-heat-tile"][data-base="ETH"]');
+  await tile.hover();
+  await capture(page, size, "market-heatmap--hover");
+  const ticker = page.locator('dialog[open] [data-testid="token-detail-ticker"]');
+  for (const key of ["Enter", " "]) {
+    await tile.focus();
+    await page.keyboard.press(key);
+    await expect(ticker).toHaveText("ETH");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(tile).toBeFocused();
+  }
+}
+
 test.skip(
   process.env.VEX_H3_SHOTS !== "1" || OUT_DIR === "",
   "H3 parity captures run only with VEX_H3_SHOTS=1 and VEX_H3_DIR set",
@@ -270,6 +306,10 @@ test.describe("H3 parity captures", () => {
             await list.locator("button").first().waitFor({ state: "visible" });
             await capture(page, size, `${state}--${menu.name}`);
           }
+          return;
+        }
+        if (state === "market-heatmap") {
+          await heatmapChecks(page, size);
           return;
         }
         if (state !== "swap-waiting") return;

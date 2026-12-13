@@ -26,7 +26,7 @@ import {
   lighterZenAsk,
   lighterZenFolded,
 } from "./lighter-desk.js";
-import { marketOverview } from "./market-overview.js";
+import { marketHeatmap, marketHeatmapDetail, marketOverview } from "./market-overview.js";
 import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js";
 import { markets } from "./markets.js";
 import { memory } from "./memory.js";
@@ -92,6 +92,9 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   markets,
   marketOverview,
   marketOverviewRefreshFailed,
+  // The Heatmap tab on the scale's spread, and the token modal open on a tile.
+  marketHeatmap,
+  marketHeatmapDetail,
   howVexWorks,
   studioProject,
   studioSplit,
