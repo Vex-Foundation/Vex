@@ -78,6 +78,8 @@ function withTouch(status: BiometricUnlockStatus): () => BridgeAnswers {
         status: () => ok(status),
         unlock: () => ok({ outcome: "cancelled", status }),
       },
+      // No recovery code: I forgot my password leads to the new-vault panel.
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
     });
 }
 

@@ -69,6 +69,12 @@ import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
 import { twoDayChat } from "./two-day-chat.js";
 import type { HarnessState } from "./types.js";
+import {
+  settingsRecoveryDialog,
+  settingsRecoveryDialogCode,
+  settingsRecoveryRowOff,
+  settingsRecoveryRowOn,
+} from "./vault-recovery.js";
 import { vaultTouchAsk, vaultTouchChanged, vaultTouchDev, vaultTouchOff, vaultTouchOn } from "./vault-touch-id.js";
 
 const shell: HarnessState = {
@@ -152,6 +158,12 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   passwordChangeWrong,
   passwordChangeRefused,
   passwordChangeDone,
+  // Settings > Vault's Recovery code row and its dialog (section 4.26): not
+  // set up, set up, Make a new code's password page, and the code shown once.
+  settingsRecoveryRowOff,
+  settingsRecoveryRowOn,
+  settingsRecoveryDialog,
+  settingsRecoveryDialogCode,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
   // key on an OpenAI-compatible provider; then the one list's lines to check

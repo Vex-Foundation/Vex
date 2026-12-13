@@ -68,6 +68,7 @@ function answers(outcome: Outcome): () => BridgeAnswers {
       settings: { listUserMcp: () => ok(NO_MCP), getSuperboardKey: () => ok({ kind: "missing" }) },
       onboarding: { getWizardState: () => ok(SET_UP) },
       biometricUnlock: { status: () => ok(TOUCH_ID_OFF) },
+      vaultRecovery: { status: () => ok({ configured: true, lapsed: false }) },
       secrets: {
         changePassword: () => {
           if (outcome === "wrong") return refusal("wallet.password_invalid", "The current password is incorrect.");
