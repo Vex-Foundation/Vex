@@ -573,16 +573,24 @@ bool ReadPlaceRect(napi_env env, napi_value value, PlaceRect* rect) {
 }
 
 // The largest control size whose glyph fits the cell (128, 64, 32 and 16
-// points, measured on macOS 26), else the smallest.
+// points, measured on macOS 26), else the smallest. Measured on views paired
+// with a throwaway context: only the one view kept is ever paired with the
+// seal's own, so no other view of that context is made and dropped.
 LAAuthenticationView* MakeAuthenticationView(LAContext* context, const PlaceRect& rect) {
   const NSControlSize sizes[] = {NSControlSizeLarge, NSControlSizeRegular, NSControlSizeSmall, NSControlSizeMini};
-  LAAuthenticationView* view = nil;
-  for (NSControlSize size : sizes) {
-    view = [[LAAuthenticationView alloc] initWithContext:context controlSize:size];
-    NSSize fitting = view.fittingSize;
-    if (fitting.width <= rect.width && fitting.height <= rect.height) return view;
+  NSControlSize chosen = NSControlSizeMini;
+  @autoreleasepool {
+    LAContext* scratch = [[LAContext alloc] init];
+    for (NSControlSize size : sizes) {
+      NSSize fitting = [[LAAuthenticationView alloc] initWithContext:scratch controlSize:size].fittingSize;
+      if (fitting.width <= rect.width && fitting.height <= rect.height) {
+        chosen = size;
+        break;
+      }
+    }
+    [scratch invalidate];
   }
-  return view;
+  return [[LAAuthenticationView alloc] initWithContext:context controlSize:chosen];
 }
 
 // Centres the glyph on the cell. The rect is top-left in the content's
