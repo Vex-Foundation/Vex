@@ -1,0 +1,268 @@
+/* The Overview's heatmap and the token modal (docs/design/H3-DESKTOP.md
+ * section 4.15).
+ *
+ * THE SCALE. A tile wears its step of the fixed diverging scale as
+ * `data-heat` ("flat", "up-1" to "up-6", "down-1" to "down-6"; heat-scale.ts)
+ * and the ink its type takes as `data-ink` ("light" or "dark"). The fills
+ * and inks are tokens (`--vex-alias-heat-*`, tokens.css); nothing here or in
+ * the page writes a colour inline. Data colours, not keys: H3's one-blue
+ * rule is about keys, so a tile may wear any step.
+ *
+ * THE TILES. Each tile's area follows its share of the volume shown
+ * (`--vex-heat-share`, 0 to 1, the one per-tile figure, set through the
+ * CSSOM). 1px of the ground between tiles, the ticker in 600, the change as
+ * the biggest figure on a large tile, and every line kept to one line: a
+ * small tile clips what does not fit with an ellipsis, never wraps. */
+
+/* The step fills, shared by the tiles, the legend and the modal's chip. */
+[data-heat="flat"] { background-color: var(--vex-alias-heat-flat); }
+[data-heat="up-1"] { background-color: var(--vex-alias-heat-up-1); }
+[data-heat="up-2"] { background-color: var(--vex-alias-heat-up-2); }
+[data-heat="up-3"] { background-color: var(--vex-alias-heat-up-3); }
+[data-heat="up-4"] { background-color: var(--vex-alias-heat-up-4); }
+[data-heat="up-5"] { background-color: var(--vex-alias-heat-up-5); }
+[data-heat="up-6"] { background-color: var(--vex-alias-heat-up-6); }
+[data-heat="down-1"] { background-color: var(--vex-alias-heat-down-1); }
+[data-heat="down-2"] { background-color: var(--vex-alias-heat-down-2); }
+[data-heat="down-3"] { background-color: var(--vex-alias-heat-down-3); }
+[data-heat="down-4"] { background-color: var(--vex-alias-heat-down-4); }
+[data-heat="down-5"] { background-color: var(--vex-alias-heat-down-5); }
+[data-heat="down-6"] { background-color: var(--vex-alias-heat-down-6); }
+[data-heat][data-ink="light"] { color: var(--vex-alias-heat-ink-light); }
+[data-heat][data-ink="dark"] { color: var(--vex-alias-heat-ink-dark); }
+
+/* The header row: the title, the breadth, and the legend at its end. */
+.vex-mk__hrow--heat {
+  flex-wrap: wrap;
+  row-gap: 8px;
+}
+.vex-mk__legend {
+  display: inline-grid;
+  gap: 4px;
+  margin-left: auto;
+  align-self: center;
+}
+.vex-mk__legend-bar {
+  display: flex;
+  gap: 1px;
+}
+.vex-mk__legend-step {
+  width: 12px;
+  height: 8px;
+}
+.vex-mk__legend-ticks {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--vex-alias-label-tertiary);
+}
+
+.vex-mk__heat {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  background: var(--vex-alias-bg-base);
+}
+.vex-mk__cell {
+  display: flex;
+  min-width: 0;
+  flex: calc(var(--vex-heat-share, 0) * 1000) 1 calc(var(--vex-heat-share, 0) * 1600px + 72px);
+  min-height: calc(var(--vex-heat-share, 0) * 480px + 56px);
+}
+.vex-mk__tile {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  gap: 2px;
+  overflow: hidden;
+  padding: 8px;
+  border: 0;
+  border-radius: 0;
+  font-family: var(--font-sans);
+  text-align: left;
+  cursor: pointer;
+}
+.vex-mk__tile > span {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vex-mk__tk {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  letter-spacing: 0.01em;
+}
+.vex-mk__pct {
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.vex-mk__share {
+  font-size: 11px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+/* A large tile: the change is the biggest figure on it. */
+.vex-mk__cell[data-size="l"] > .vex-mk__tile {
+  padding: 12px 14px;
+}
+.vex-mk__cell[data-size="l"] .vex-mk__tk {
+  font-size: 16px;
+  line-height: 20px;
+}
+.vex-mk__cell[data-size="l"] .vex-mk__pct {
+  font-size: 30px;
+  line-height: 34px;
+  letter-spacing: -0.02em;
+}
+.vex-mk__cell[data-size="l"] .vex-mk__share {
+  font-size: 12px;
+  line-height: 16px;
+}
+.vex-mk__cell[data-size="m"] .vex-mk__tk {
+  font-size: 14px;
+  line-height: 18px;
+}
+.vex-mk__cell[data-size="m"] .vex-mk__pct {
+  font-size: 18px;
+  line-height: 22px;
+}
+.vex-mk__cell[data-size="s"] > .vex-mk__tile {
+  gap: 1px;
+  padding: 6px 7px;
+}
+.vex-mk__cell[data-size="s"] .vex-mk__tk,
+.vex-mk__cell[data-size="s"] .vex-mk__pct {
+  font-size: 12px;
+  line-height: 15px;
+}
+/* Hover: the fill a touch brighter, a 1px ink outline. */
+.vex-mk__tile:hover {
+  filter: brightness(1.12);
+  outline: 1px solid var(--vex-alias-label-primary);
+  outline-offset: -1px;
+}
+/* Focus: the 2px white ring with the ground under it, so it reads on the
+   brightest fill as on the flat grey. */
+.vex-mk__tile:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+  box-shadow: inset 0 0 0 4px var(--vex-alias-bg-base);
+}
+
+/* THE TOKEN MODAL (TokenDetailDialog.tsx): the kit's dialog, its head band,
+   then the mark and the ticker, the figures in two columns on the card,
+   the venues as a ruled list, and the foot of three quiet keys. */
+.vex-tk__head {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 22px 24px 6px;
+}
+.vex-tk__mark {
+  display: inline-flex;
+  flex: none;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vex-alias-rule-chosen);
+  background: var(--vex-alias-interactive-solid);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-tk__id {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.vex-tk__source {
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 18px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-tk__figs {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px 24px;
+  margin: 0;
+}
+.vex-tk__fig {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 4px;
+}
+.vex-tk__k {
+  margin: 0;
+  font-size: 11px;
+  font-weight: 400;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-tk__v {
+  margin: 0;
+  font-size: 18px;
+  line-height: 24px;
+  font-variant-numeric: tabular-nums;
+  color: var(--vex-alias-label-primary);
+}
+.vex-tk__chip {
+  display: inline-block;
+  padding: 0 8px;
+  font-weight: 600;
+}
+.vex-tk__venues {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vex-tk__vlist {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-tk__vrow {
+  display: flex;
+  min-height: 32px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
+  font-size: 13px;
+  color: var(--vex-alias-label-primary);
+}
+.vex-tk__vfig {
+  color: var(--vex-alias-label-secondary);
+}
+.vex-tk__note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-tk__err {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-state-refusal);
+}
