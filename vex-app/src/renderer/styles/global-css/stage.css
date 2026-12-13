@@ -1418,7 +1418,6 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   font-family: var(--font-mono);
   font-size: 13px;
   letter-spacing: 0;
-  text-transform: uppercase;
 }
 .vex-unl__code::placeholder {
   color: var(--vex-alias-label-tertiary);

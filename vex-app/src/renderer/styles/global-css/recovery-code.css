@@ -60,7 +60,6 @@
 .vex-rcode__confirm-field {
   font-family: var(--font-mono);
   letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 .vex-rcode__skip {
   max-width: 560px;
