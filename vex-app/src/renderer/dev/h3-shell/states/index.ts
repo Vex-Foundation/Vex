@@ -162,7 +162,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   pickerOwner,
   pickerOwnerScrolled,
   pickerOwnerMidscroll,
-  // Settings > Preferences (sections 4.22 and 4.23): every switch on, the
+  // Settings > Preferences (sections 4.22 and 4.25): every switch on, the
   // line under When Vex needs you when the OS blocks Vex's notifications,
   // every More open, and every switch off with Ctrl/Cmd+Enter chosen.
   preferencesNotify,

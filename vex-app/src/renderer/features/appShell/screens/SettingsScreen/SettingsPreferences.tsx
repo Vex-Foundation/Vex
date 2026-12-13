@@ -375,7 +375,19 @@ export function notificationOsLine(status: NotificationStatus | null): string | 
 const NEEDS_YOU_HELP =
   "Show a system notification when an approval, a question or a stopped mission waits for you and Vex is in the background, and once more when an approval is 10 minutes from expiring. It never names the chat, the amount or the token, and it only opens Vex.";
 
-const NEEDS_YOU_HELP_MAC = `${NEEDS_YOU_HELP} If none appear, allow Vex in System Settings > Notifications.`;
+/** macOS tells an app nothing about its Notifications setting, so a Mac
+ * always shows where to allow them, under the group. */
+const MAC_ALLOW_HINT = "If none appear, allow Vex in System Settings > Notifications.";
+
+function MacAllowHint(): JSX.Element | null {
+  const status = useNotificationOsStatus();
+  if (status?.platform !== "mac") return null;
+  return (
+    <div className="vex-prf-line" data-vex-settings-notify-mac-hint="">
+      <p className="vex-prf-row__hint">{MAC_ALLOW_HINT}</p>
+    </div>
+  );
+}
 
 /**
  * Vex needs you: main raises the notification from the same reads the Needs
@@ -391,7 +403,7 @@ function NeedsYouNotificationsRow(): JSX.Element {
     <SwitchRow
       name="When Vex needs you"
       hint="An approval, a question or a stopped mission is waiting."
-      more={<p>{status?.platform === "mac" ? NEEDS_YOU_HELP_MAC : NEEDS_YOU_HELP}</p>}
+      more={<p>{NEEDS_YOU_HELP}</p>}
       note={
         line === null ? null : (
           <p className="vex-prf-row__alert" role="status" data-vex-settings-notify-os={status?.os}>
@@ -538,7 +550,7 @@ export function SettingsPreferences(): JSX.Element {
         <PrefSection title="Chat" seam="data-vex-prefs-chat" foot={<SessionPermissionLine />}>
           <SubmitKeyRow />
         </PrefSection>
-        <PrefSection title="Notifications" seam="data-vex-prefs-notifications" group>
+        <PrefSection title="Notifications" seam="data-vex-prefs-notifications" group foot={<MacAllowHint />}>
           <NeedsYouNotificationsRow />
           <NeedsYouBadgeRow />
           <NotificationsRow />

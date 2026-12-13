@@ -556,15 +556,29 @@ describe("Vex needs you switches", () => {
     expect(line.closest("[data-vex-pref-more-panel]")).toBeNull();
   });
 
-  it("says nothing while the OS reports no refusal, and on a Mac its More names where to look", async () => {
+  it("says nothing while the OS reports no refusal, and on a Mac a line under the group names where to look", async () => {
     install({
       getPreferences: vi.fn(async () => ({ ok: true, data: { notifications: ALL_ON } })),
       getNotificationStatus: vi.fn(async () => ({ ok: true, data: { os: "available", platform: "mac" } })),
     });
     renderGroup(<SettingsPreferences />);
     const where = await screen.findByText(/If none appear, allow Vex in System Settings > Notifications\./);
-    expect(where.closest("[data-vex-pref-more-panel]")).not.toBeNull();
+    // In view under the group, not behind More.
+    expect(where.closest("[data-vex-pref-more-panel]")).toBeNull();
+    expect(where.closest("[data-vex-settings-notify-mac-hint]")).not.toBeNull();
     expect(document.querySelector("[data-vex-settings-notify-os]")).toBeNull();
+  });
+
+  it("shows the Mac line on a Mac only", async () => {
+    install({
+      getPreferences: vi.fn(async () => ({ ok: true, data: { notifications: ALL_ON } })),
+      getNotificationStatus: vi.fn(async () => ({ ok: true, data: { os: "available", platform: "windows" } })),
+    });
+    renderGroup(<SettingsPreferences />);
+    await screen.findByText("When Vex needs you");
+    await Promise.resolve();
+    expect(document.querySelector("[data-vex-settings-notify-mac-hint]")).toBeNull();
+    expect(screen.queryByText(/If none appear/)).toBeNull();
   });
 
   it("words every refusal without an em dash", () => {
