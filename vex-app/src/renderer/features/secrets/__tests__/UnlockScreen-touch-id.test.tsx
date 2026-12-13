@@ -203,9 +203,9 @@ describe("UnlockScreen with Touch ID", () => {
     });
     expect(lineOf(view)?.textContent).toBe("Waiting for Touch ID…");
     expect(touchKey(view)?.disabled).toBe(true);
-    expect(view.getByLabelText<HTMLInputElement>("Master password").disabled).toBe(false);
+    expect(view.getByLabelText("Master password")).toHaveProperty("disabled", false);
     // Unlock waits, so a password and a touch never run at once.
-    expect(view.getByRole<HTMLButtonElement>("button", { name: "Unlock" }).disabled).toBe(true);
+    expect(view.getByRole("button", { name: "Unlock" })).toHaveProperty("disabled", true);
   });
 
   it("does not prompt again after a cancel; the key in the field does", async () => {
@@ -233,7 +233,7 @@ describe("UnlockScreen with Touch ID", () => {
       }),
     );
     const view = render(<UnlockScreen />);
-    const field = view.getByLabelText<HTMLInputElement>("Master password");
+    const field = view.getByLabelText("Master password");
     fireEvent.input(field, { target: { value: "typed" } });
     await act(async () => {
       answer({ ok: true, data: READY });
@@ -282,7 +282,7 @@ describe("UnlockScreen with Touch ID", () => {
     });
     expect(touchKey(view)).not.toBeNull();
     expect(mockBeginUnlockCurtain).not.toHaveBeenCalled();
-    expect(view.getByLabelText<HTMLInputElement>("Master password").disabled).toBe(false);
+    expect(view.getByLabelText("Master password")).toHaveProperty("disabled", false);
   });
 
   it("the fifth failure falls back to the password with its note and the focus", async () => {
