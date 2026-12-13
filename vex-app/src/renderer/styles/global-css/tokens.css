@@ -150,6 +150,26 @@
    * (`--vx-header-solid`, its DG-0 / EC-02): an opaque cell over Kimm's
    * ground, her section's corner key, which wears no blur. */
   --color-h3-header-solid: #010102;
+  /* THE HEATMAP SCALE (docs/design/H3-DESKTOP.md section 4.15): data
+   * colours, never a key or a status. A fixed diverging scale capped at 5%:
+   * a move of 0.1% or less is the flat grey, then one step each from 0.1,
+   * 0.5, 1, 2, 3 and 5%. Classic exchange green and red, deeper to brighter
+   * with the size of the move. The lower steps carry white type, the upper
+   * the ground's near-black; every step holds 4.5:1 with its own ink
+   * (`heat-scale-contrast.test.ts`). */
+  --color-h3-heat-flat: #383c45;
+  --color-h3-heat-up-1: #1c4a33;
+  --color-h3-heat-up-2: #1c6a40;
+  --color-h3-heat-up-3: #139f50;
+  --color-h3-heat-up-4: #14b55a;
+  --color-h3-heat-up-5: #1fca67;
+  --color-h3-heat-up-6: #3ade7e;
+  --color-h3-heat-down-1: #4e2a30;
+  --color-h3-heat-down-2: #7c2a34;
+  --color-h3-heat-down-3: #a32a37;
+  --color-h3-heat-down-4: #cc2c3d;
+  --color-h3-heat-down-5: #f23645;
+  --color-h3-heat-down-6: #ff4d5c;
 
   /* Shape. Tailwind's default radius, shadow and blur scales are killed so a
    * stray `rounded-xl`, `shadow-lg` or `backdrop-blur-md` compiles to nothing.
@@ -458,6 +478,25 @@
   --vex-alias-trade-down: var(--color-h3-loss);
   /* Type on a solid Long or Short key: the ground. */
   --vex-alias-trade-ink: var(--color-h3-ground);
+  /* The heatmap's fills, one per step of its scale (section 4.15), and the
+   * two inks its type takes by the fill's luminance: white on the deep
+   * steps, the ground on the bright ones. Data colours, not keys: a tile may
+   * wear any of them beside the one blue. */
+  --vex-alias-heat-flat: var(--color-h3-heat-flat);
+  --vex-alias-heat-up-1: var(--color-h3-heat-up-1);
+  --vex-alias-heat-up-2: var(--color-h3-heat-up-2);
+  --vex-alias-heat-up-3: var(--color-h3-heat-up-3);
+  --vex-alias-heat-up-4: var(--color-h3-heat-up-4);
+  --vex-alias-heat-up-5: var(--color-h3-heat-up-5);
+  --vex-alias-heat-up-6: var(--color-h3-heat-up-6);
+  --vex-alias-heat-down-1: var(--color-h3-heat-down-1);
+  --vex-alias-heat-down-2: var(--color-h3-heat-down-2);
+  --vex-alias-heat-down-3: var(--color-h3-heat-down-3);
+  --vex-alias-heat-down-4: var(--color-h3-heat-down-4);
+  --vex-alias-heat-down-5: var(--color-h3-heat-down-5);
+  --vex-alias-heat-down-6: var(--color-h3-heat-down-6);
+  --vex-alias-heat-ink-light: var(--color-white);
+  --vex-alias-heat-ink-dark: var(--color-h3-ground);
 
   /* Overlay masks: the dialog dim (mask-1) and the drop sheet, both the
    * ground at an alpha. No blur. */
