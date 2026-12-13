@@ -368,6 +368,15 @@ html:not([data-os="mac"]) .vex-shell-head > .vex-ls-head.vex-lights-start {
 /* All, Agent, Mission: gap 16, 13, the active one in ink with a 1px
  * underline; counts in mono 11 muted, at the figures' 0.04em. The row's words start 24 in, under the
  * field's icon. */
+/* MENU: the search mode's first row (SessionsList), the back arrow and the
+ * word on the nav's own 40 row, in a block between two rules as the nav
+ * stands, so the way back is where the sections were. */
+.vex-ls-back {
+  flex: none;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--vex-alias-rule-quiet);
+}
+
 .vex-ls-tabs {
   display: flex;
   gap: 16px;

@@ -483,7 +483,7 @@ describe("New chat and the search mode", () => {
     expect(screen.getByRole("tab", { name: "All" }).textContent).toBe("All1");
     expect(document.querySelector(".vex-ls-row__t mark")?.textContent).toBe("BTC");
     expect(screen.queryByText("Portfolio Check")).toBeNull();
-    expect(screen.getByText(/Esc closes search/)).not.toBeNull();
+    expect(screen.getByText(/Esc or Menu brings back the sections/)).not.toBeNull();
   });
 
   it("Clear search stands only while there is a query, empties it and focuses the field", () => {
@@ -542,6 +542,74 @@ describe("New chat and the search mode", () => {
     fireEvent.keyDown(screen.getByRole("searchbox"), { key: "Escape" });
     expect(useUiStore.getState().sessionModeFilter).toBe("all");
     expect(screen.getByText("Arbitrum LP Rebalance")).not.toBeNull();
+  });
+
+  const menuKey = (): HTMLElement => screen.getByRole("button", { name: "Back to menu" });
+
+  it("heads the mode with the Menu key, which brings back the sections and the focus to Missions", () => {
+    renderSidebar();
+    fireEvent.click(navRow("Missions"));
+    const key = menuKey();
+    // The word on screen, the back arrow, and the mode's first item: before
+    // the tabs, under the field.
+    expect(key.textContent).toBe("Menu");
+    expect(key.querySelector("svg")).not.toBeNull();
+    const tabs = screen.getByRole("tablist", { name: "Filter chats" });
+    expect(key.compareDocumentPosition(tabs) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(
+      screen.getByRole("searchbox").compareDocumentPosition(key) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(screen.getByText("Esc or Menu brings back the sections.")).not.toBeNull();
+
+    key.focus();
+    fireEvent.click(key);
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Back to menu" })).toBeNull();
+    expect(screen.queryByText("Esc or Menu brings back the sections.")).toBeNull();
+    // The Mission tab holds, as Escape leaves it: Missions stays selected.
+    expect(useUiStore.getState().sessionModeFilter).toBe("mission");
+    expect(navRow("Missions").getAttribute("aria-current")).toBe("page");
+    expect(document.activeElement).toBe(navRow("Missions"));
+  });
+
+  it("the Menu key after a typed query clears it and puts the focus back in the field", () => {
+    renderSidebar();
+    const field = screen.getByRole("searchbox", { name: "Search chats" });
+    field.focus();
+    fireEvent.change(field, { target: { value: "btc" } });
+    fireEvent.click(screen.getByRole("tab", { name: "Agent" }));
+    fireEvent.click(menuKey());
+    expect((field as HTMLInputElement).value).toBe("");
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(nav()).not.toBeNull();
+    // The Agent tab is a search refinement and leaves with it.
+    expect(useUiStore.getState().sessionModeFilter).toBe("all");
+    expect(document.activeElement).toBe(field);
+  });
+
+  it("Escape from what the mode takes away returns the focus to its opener; in the field it stays", () => {
+    renderSidebar();
+    fireEvent.click(navRow("Missions"));
+    const tab = screen.getByRole("tab", { name: "All" });
+    tab.focus();
+    fireEvent.keyDown(tab, { key: "Escape" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(document.activeElement).toBe(navRow("Missions"));
+
+    // From the empty field the sections come back and the focus stays put.
+    fireEvent.click(navRow("Missions"));
+    const field = screen.getByRole("searchbox", { name: "Search chats" });
+    field.focus();
+    fireEvent.keyDown(field, { key: "Escape" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(document.activeElement).toBe(field);
+
+    // From the Menu key itself, Escape does what the key does.
+    fireEvent.click(navRow("Missions"));
+    menuKey().focus();
+    fireEvent.keyDown(menuKey(), { key: "Escape" });
+    expect(screen.queryByRole("tablist")).toBeNull();
+    expect(document.activeElement).toBe(navRow("Missions"));
   });
 });
 

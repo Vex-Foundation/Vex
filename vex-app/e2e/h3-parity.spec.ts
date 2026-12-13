@@ -292,6 +292,18 @@ test.describe("H3 parity captures", () => {
     }
   });
 
+  // The chats column's search mode, entered from the Missions row (section
+  // 1.4): the Menu key heads it, the tabs under it, the hint at the list's
+  // foot. Taken at the sizes where the column stands open.
+  test("the Missions mode with its Menu key", async ({ page }) => {
+    for (const size of SIZES.filter((s) => s.width >= 1280)) {
+      await open(page, size, "state=mission-ready");
+      await page.locator('nav[aria-label="Main"] [data-vex-nav-row="missions"]').click();
+      await expect(page.getByRole("button", { name: "Back to menu" })).toBeVisible();
+      await capture(page, size, "missions-mode");
+    }
+  });
+
   // The rail beside the macOS traffic lights (section 4.7): forced under 1280
   // and folded by the user from 1280 up, at page zoom 1 and zoomed out once
   // (Cmd -, 0.833), the stand-in lights where that zoom puts them. The head
