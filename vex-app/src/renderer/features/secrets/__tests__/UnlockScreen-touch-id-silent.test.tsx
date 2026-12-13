@@ -269,8 +269,11 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
     await waitFor(() => {
       expect(glyph(view)?.dataset.vexUnlockTouchGlyph).toBe("listening");
     });
-    fireEvent(window, new Event("resize"));
+    // The resize listener attaches in an effect after "listening" renders;
+    // on a loaded machine a single resize can land before it. Resize until
+    // the glyph follows, as a person dragging the window would.
     await waitFor(() => {
+      fireEvent(window, new Event("resize"));
       expect(mockMove).toHaveBeenCalledWith({ rect: CELL });
     });
   });
