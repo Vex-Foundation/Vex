@@ -168,18 +168,22 @@ export function KeystoreStep({
         settingsTitle={vault?.name}
         settingsDescription={vault?.hint}
         footer={
-          <Button
-            onClick={() => {
-              void advanceToWallets();
-            }}
-            disabled={stepAdvance.isPending}
-          >
-            {stepAdvance.isPending
-              ? "Continuing…"
-              : flowMode === "back-edit"
-                ? "Done"
-                : "Continue"}
-          </Button>
+          // Settings has nothing for Done to save or close: the section stays
+          // open and the nav is the way out (owner decision, 2026-12-13).
+          host === "settings" ? null : (
+            <Button
+              onClick={() => {
+                void advanceToWallets();
+              }}
+              disabled={stepAdvance.isPending}
+            >
+              {stepAdvance.isPending
+                ? "Continuing…"
+                : flowMode === "back-edit"
+                  ? "Done"
+                  : "Continue"}
+            </Button>
+          )
         }
       >
         <div className="vex-wz-stack">
