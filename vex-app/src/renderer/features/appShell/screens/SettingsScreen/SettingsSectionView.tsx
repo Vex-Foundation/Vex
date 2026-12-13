@@ -29,6 +29,7 @@ import { LighterSection } from "./LighterSection.js";
 import { ModelsSection } from "../../../models/ModelsSection.js";
 import { LocalRuntimeSection } from "./LocalRuntimeSection.js";
 import { SettingsHead } from "./SettingsHead.js";
+import { SettingsBiometricRow } from "./SettingsBiometricRow.js";
 import { SettingsLockRow } from "./SettingsLockRow.js";
 import {
   localRuntimeRegisterStatus,
@@ -122,7 +123,7 @@ export function SettingsSectionView({
       ) : (
         renderSectionContent(meta, stepProps)
       )}
-      {meta.id === "vault" ? <SettingsLockRow /> : null}
+      {meta.id === "vault" ? <><SettingsBiometricRow /><SettingsLockRow /></> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
     </div>

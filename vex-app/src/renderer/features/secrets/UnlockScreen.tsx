@@ -39,6 +39,18 @@
  *     `unlockReturnView` ("wizard" | "appShell") beneath the stage and her
  *     stage lifts away in a 240ms crossfade.
  *
+ * Unlock with Touch ID (macOS) / Windows Hello (Windows), once the person
+ * turned it on in Settings > Vault: while main says a touch can open the
+ * vault now (`state: "ready"`), "Unlock with Touch ID" is the column's
+ * primary key above the password, which stays as the way in. The key asks
+ * main (`biometricUnlock.unlock`); main shows the OS prompt, opens the vault
+ * through the same session call a typed password makes, and answers only an
+ * outcome, never a secret. On `unlocked` the screen takes the typed
+ * password's own success path. A cancelled touch says so under the key;
+ * anything else (five tries, an OS error, a changed finger set, a fresh
+ * launch where the password has not been typed yet) is one note under the
+ * lead and the password field.
+ *
  * Test selectors preserved verbatim:
  *   - `data-vex-screen="unlock"` + `data-vex-onboarding="true"` (root),
  *   - `data-vex-lock="launch" | "locked"` (root: which unlock it is),
@@ -68,6 +80,8 @@ import { PASSWORD_MIN_LENGTH } from "@shared/schemas/secrets.js";
 import { getErrorCopy } from "../../lib/errors/error-copy.js";
 import { cn } from "../../lib/utils.js";
 import { OpenLogsLink } from "../../components/common/OpenLogsLink.js";
+import { biometricCancelledCopy, biometricKeyLabel, biometricLockNote } from "./biometric-copy.js";
+import { useBiometricStatus } from "./useBiometricStatus.js";
 
 interface ThrottleState {
   readonly message: string;
@@ -100,6 +114,19 @@ export function UnlockScreen(): JSX.Element {
   // away while it is shown, shakes her head on a refusal, smiles on success.
   // Guarded by `UnlockScreen-kimm-signals.test.tsx`.
   const kimmSignals = useMemo(() => createKimmLockSignals(), []);
+  // TOUCH ID / WINDOWS HELLO - words from main about what a touch can do now;
+  // nothing secret is ever in them.
+  const biometric = useBiometricStatus();
+  const [touchPending, setTouchPending] = useState(false);
+  const [touchCancelled, setTouchCancelled] = useState(false);
+  const touchReady = biometric.status?.state === "ready";
+  const touchNote = biometric.status === null ? null : biometricLockNote(biometric.status);
+  const touchNoteSeam =
+    biometric.status === null
+      ? undefined
+      : !biometric.status.enabled && biometric.status.notice !== null
+        ? biometric.status.notice
+        : biometric.status.state;
   // The field takes focus as it mounts (autoFocus), before her panel listens:
   // say so once her panel is there (a child's effects run before ours).
   useEffect(() => {
@@ -139,7 +166,7 @@ export function UnlockScreen(): JSX.Element {
     throttle !== null ? Math.max(0, throttle.retryAtMs - now) : 0;
   const throttleRemainingSeconds = Math.ceil(throttleRemainingMs / 1000);
   const throttleActive = throttle !== null && throttleRemainingMs > 0;
-  const inputsDisabled = pending || throttleActive;
+  const inputsDisabled = pending || throttleActive || touchPending;
 
   // Vex is concerned while there is something to be concerned about: a failed
   // attempt, a throttle window (with its seconds), the vault reset panel.
@@ -228,6 +255,41 @@ export function UnlockScreen(): JSX.Element {
     }
   }
 
+  async function onTouchUnlock(): Promise<void> {
+    if (touchPending || pending) return;
+    setTouchPending(true);
+    setTouchCancelled(false);
+    setError(null);
+    setErrorFromBridge(false);
+    try {
+      const result = await window.vex.biometricUnlock.unlock();
+      if (!result.ok) {
+        kimmSignals.emit("failed");
+        setError(getErrorCopy(result.error).message);
+        setErrorFromBridge(true);
+        return;
+      }
+      biometric.setStatus(result.data.status);
+      if (result.data.outcome !== "unlocked") {
+        setTouchCancelled(result.data.outcome === "cancelled");
+        // The password is the way in now: hand it the focus.
+        if (result.data.outcome === "fallback") passwordRef.current?.focus();
+        return;
+      }
+      // The same success path as a typed password.
+      if (passwordRef.current) passwordRef.current.value = "";
+      setHasInput(false);
+      kimmSignals.emit("unlocked");
+      stageVexUnlocked();
+      beginUnlockCurtain();
+    } catch {
+      setError("Vex could not reach the vault. Use your master password.");
+      setErrorFromBridge(true);
+    } finally {
+      setTouchPending(false);
+    }
+  }
+
   function setResetDialogOpen(open: boolean): void {
     if (resetPending || resetRestarting) return;
     setResetOpen(open);
@@ -288,6 +350,47 @@ export function UnlockScreen(): JSX.Element {
               Your master password decrypts the local vault on this machine. Your keys stay on
               this computer.
             </p>
+            {/* TOUCH ID / WINDOWS HELLO - the primary key while a touch can
+              open the vault now; the blue moves to Unlock once anything is
+              typed. Otherwise at most one note, and the password below. */}
+            {touchReady && biometric.status !== null ? (
+              <div className="vex-unl__touch" data-vex-unlock-touch="ready">
+                <Button
+                  type="button"
+                  variant="armed"
+                  data-armed={!hasInput}
+                  data-busy={touchPending ? "" : undefined}
+                  // Not held by the password's throttle: a touch has its own
+                  // five tries and the system's lockout.
+                  disabled={touchPending || pending}
+                  onClick={() => void onTouchUnlock()}
+                  className="vex-unl__go vex-unl__touch-key"
+                  data-vex-unlock-touch-key=""
+                >
+                  {touchPending ? (
+                    "Waiting for you…"
+                  ) : (
+                    <>
+                      {biometricKeyLabel(biometric.status.kind)}
+                      <span aria-hidden>→</span>
+                    </>
+                  )}
+                </Button>
+                {touchCancelled ? (
+                  <p role="status" className="vex-unl__touch-note" data-vex-unlock-touch-note="cancelled">
+                    {biometricCancelledCopy(biometric.status.kind)}
+                  </p>
+                ) : null}
+                <p className="vex-unl__or" aria-hidden="true">
+                  or use your master password
+                </p>
+              </div>
+            ) : touchNote !== null ? (
+              <p role="status" className="vex-unl__touch-note vex-unl__touch-note--lead" data-vex-unlock-touch-note={touchNoteSeam}>
+                <StageSquare kind="outline" />
+                <span>{touchNote}</span>
+              </p>
+            ) : null}
             <form
               onSubmit={(event) => {
                 void onSubmit(event);

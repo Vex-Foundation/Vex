@@ -1256,6 +1256,49 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   outline: 2px solid var(--vex-alias-focus);
   outline-offset: 2px;
 }
+/* Unlock with Touch ID / Windows Hello: when a touch can open the vault now,
+ * its key leads the column (the Unlock key's own cell, the one blue until
+ * anything is typed), then "or use your master password" on a rule, then the
+ * password. A note (a fresh launch, a pause, a changed finger set) is one
+ * line under the lead, an outline square beside it. */
+.vex-unl__touch {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 24px;
+}
+.vex-unl__touch > .vex-unl__touch-key {
+  margin: 0;
+}
+.vex-unl__or {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 24px 0 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 12px;
+  line-height: 16px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.vex-unl__or::after {
+  content: "";
+  flex: 1 1 auto;
+  border-top: var(--vex-pre-rule);
+}
+.vex-unl__touch-note {
+  margin: 12px 0 0;
+  color: var(--vex-alias-label-secondary);
+  font-size: 14px;
+  line-height: 20px;
+}
+.vex-unl__touch-note--lead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 24px;
+  color: var(--vex-alias-label-primary);
+}
 /* The way to a new vault: a quiet row under the key, its arrow at the right. */
 .vex-unl__forgot {
   display: flex;
