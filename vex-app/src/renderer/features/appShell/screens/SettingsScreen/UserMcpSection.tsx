@@ -333,6 +333,10 @@ export function UserMcpSection(): JSX.Element {
   return (
     <section aria-label="Tools (MCP)" data-vex-user-mcp className="vex-set__sec vex-set__stack flex flex-col gap-5">
       <p className="vex-set__note">{USER_MCP_INTRO}</p>
+      {/* Add first, the servers already connected under it (owner decision, 2026-12-13). */}
+      <div className="vex-mcp-box vex-mcp-box--add">
+        <AddServerForm atLimit={data !== null && data.servers.length >= data.maxServers} />
+      </div>
       {data !== null ? (
         <p className={noteClass} data-vex-user-mcp-count>
           {data.enabledCount} of {data.maxEnabled} tools in use. Each call asks you first unless you let a read-only tool run without asking.
@@ -347,9 +351,6 @@ export function UserMcpSection(): JSX.Element {
         </PageLoading>
       )}
       {data?.servers.map((server) => <ServerCard key={server.id} server={server} />)}
-      <div className="vex-mcp-box vex-mcp-box--add">
-        <AddServerForm atLimit={data !== null && data.servers.length >= data.maxServers} />
-      </div>
     </section>
   );
 }

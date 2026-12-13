@@ -14,6 +14,7 @@ import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
 import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
+import { toolsMcp } from "./tools-mcp.js";
 import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
@@ -129,6 +130,8 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   auditLog,
   auditLogEmpty,
   auditLogShow,
+  // Settings > Tools (MCP): Add a server first, a connected server below.
+  toolsMcp,
   // Settings > Vault's Unlock with Touch ID (section 4.24): off, the password
   // asked for, on, a dev build, and switched off after a fingerprint change.
   vaultTouchOff,

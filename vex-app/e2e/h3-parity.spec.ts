@@ -146,6 +146,8 @@ const STATES = [
   "audit-log",
   "audit-log-empty",
   "audit-log-show",
+  // Settings > Tools (MCP): Add a server first, a connected server below.
+  "tools-mcp",
   // Settings > Vault's Unlock with Touch ID (section 4.22): off, the
   // password asked for, on, a dev build ("Available in the installed app"),
   // and switched off after the fingerprints changed.

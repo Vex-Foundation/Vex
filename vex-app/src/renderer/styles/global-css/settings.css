@@ -554,7 +554,7 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
  * rule, padding 12 16; the server's note and keys 16 in; then "Tools" (11 caps
  * muted) in a 44 band and the tool rows, padding 10 16, a rule above each.
  * A tool's switches stand with their labels, 13 ink 2. The add form is a box
- * of its own. */
+ * of its own, first under the lead, the connected servers below it. */
 .vex-mcp-box {
   border: 1px solid var(--vex-alias-rule);
   background: var(--vex-alias-card);
