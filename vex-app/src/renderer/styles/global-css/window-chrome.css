@@ -26,6 +26,28 @@
    * the design doc; the live value wins when the overlay reports one). */
   --overlay-w: 0px;
   --head-h: 76px;
+  /* The page's zoom factor, written on <html> by use-window-chrome.ts. */
+  --vex-page-zoom: 1;
+  /* No traffic lights off a mac: nothing for a head cell to clear. */
+  --vex-lights-end: 0px;
+  --vex-lights-cell: 0px;
+}
+
+/* THE TRAFFIC LIGHTS AT ANY ZOOM (docs/design/H3-DESKTOP.md section 4.7).
+ * macOS draws them at window points 20 to 72 (src/shared/window-chrome.ts,
+ * TRAFFIC_LIGHTS_END); a CSS pixel is a point divided by the page's zoom, so
+ * zoomed out to 0.8 they end at 90 CSS px and a 76 cell would run its rule
+ * through the green light. `--vex-lights-end` is their right edge in this
+ * page's pixels; `--vex-lights-cell` the narrowest head cell that clears
+ * them, its rule 4 past them (TRAFFIC_LIGHTS_CELL_MARGIN): 76 at zoom 1, the
+ * rail's own width. `--vex-lights-inset` is where a head cell's content
+ * starts, 92 at zoom 1 and never less (zoomed in the lights only shrink into
+ * the page). main-window-chrome.test.ts holds the 72 and the 4 to the shared
+ * constants. */
+html[data-os="mac"] {
+  --vex-lights-end: calc(72px / var(--vex-page-zoom));
+  --vex-lights-cell: calc(var(--vex-lights-end) + 4px);
+  --vex-lights-inset: max(92px, var(--vex-lights-end) + 20px);
 }
 
 /* Windows and Linux with Window Controls Overlay. */
@@ -59,7 +81,7 @@ html .vex-overlay-end {
 
 /* macOS: the traffic lights occupy the left inset of the leftmost head. */
 html[data-os="mac"] .vex-lights-start {
-  padding-inline-start: 96px;
+  padding-inline-start: calc(var(--vex-lights-inset) + 4px);
 }
 html:not([data-os="mac"]) .vex-lights-start {
   padding-inline-start: 18px;

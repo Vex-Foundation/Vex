@@ -486,7 +486,7 @@ html[data-chrome="overlay"] .vex-shell-frame[data-vex-frame="desk"] .vex-key__ch
   user-select: none;
 }
 
-html[data-os="mac"] .lit-desk[data-zen-mode] .lit-analysis-toolbar { padding-inline-start: 92px; }
+html[data-os="mac"] .lit-desk[data-zen-mode] .lit-analysis-toolbar { padding-inline-start: var(--vex-lights-inset); }
 
 .lit-desk[data-zen-mode] .lit-analysis-toolbar :is(button, select, summary, input, a, .lit-study-popover) {
   -webkit-app-region: no-drag;

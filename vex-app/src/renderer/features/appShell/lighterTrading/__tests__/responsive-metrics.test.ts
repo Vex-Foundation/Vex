@@ -253,7 +253,7 @@ describe("Lighter desk sheets (docs/design/H3-DESKTOP.md sections 2 and 4.9)", (
     // stand; the chart's toolbar is Zen's row, the header's height.
     expect(css).toMatch(/\.vex-shell-frame\[data-lighter-zen\] > \.vex-shell-head \{ display: none; \}/);
     expect(css).toMatch(/\.lit-desk\[data-zen-mode\] \.lit-chart-body \{ --lit-chart-toolbar: var\(--head-h\); \}/);
-    expect(css).toMatch(/html\[data-os="mac"\] \.lit-desk\[data-zen-mode\] \.lit-analysis-toolbar \{ padding-inline-start: 92px; \}/);
+    expect(css).toMatch(/html\[data-os="mac"\] \.lit-desk\[data-zen-mode\] \.lit-analysis-toolbar \{ padding-inline-start: var\(--vex-lights-inset\); \}/);
     expect(css).toMatch(/\.lit-desk\[data-zen-mode\] \.lit-analysis-toolbar\s*\{[^}]*padding-inline-end: var\(--overlay-w\);[^}]*-webkit-app-region: drag;/s);
     // Folded, the chart takes the window and the row is no drag region.
     expect(css).toMatch(/\.lit-desk\[data-zen-controls="closed"\] \.lit-chart-body \{ --lit-chart-toolbar: 0px; \}/);

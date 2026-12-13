@@ -62,7 +62,7 @@
 }
 /* The mark starts after the traffic lights on a mac (section 4.7). */
 html[data-os="mac"] .vex-pre__logo {
-  padding-left: 92px;
+  padding-left: var(--vex-lights-inset);
 }
 .vex-pre__title {
   display: flex;

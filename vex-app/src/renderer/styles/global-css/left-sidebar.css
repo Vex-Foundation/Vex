@@ -1,6 +1,6 @@
 /* THE LEFT SIDEBAR (docs/design/R3-MINIMAL.md sections 2.2 and 4): paper,
  * a quiet rule on its right, and the width of its shell track (264, 224 at
- * the medium tier, the 56px rail closed). Nothing here sets a width wider
+ * the medium tier, H3's 76 rail closed). Nothing here sets a width wider
  * than the track: every row and label truncates inside it, so the column
  * reads the same on both sides of each solver seam.
  *
@@ -53,7 +53,7 @@
   border-bottom: 1px solid var(--vex-alias-rule-quiet);
 }
 html[data-os="mac"] .vex-ls-head.vex-lights-start {
-  padding-inline-start: 92px;
+  padding-inline-start: var(--vex-lights-inset);
 }
 html:not([data-os="mac"]) .vex-ls-head.vex-lights-start {
   padding-inline-start: 16px;
@@ -368,6 +368,15 @@ html:not([data-os="mac"]) .vex-shell-head > .vex-ls-head.vex-lights-start {
 /* All, Agent, Mission: gap 16, 13, the active one in ink with a 1px
  * underline; counts in mono 11 muted, at the figures' 0.04em. The row's words start 24 in, under the
  * field's icon. */
+/* MENU: the search mode's first row (SessionsList), the back arrow and the
+ * word on the nav's own 40 row, in a block between two rules as the nav
+ * stands, so the way back is where the sections were. */
+.vex-ls-back {
+  flex: none;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--vex-alias-rule-quiet);
+}
+
 .vex-ls-tabs {
   display: flex;
   gap: 16px;

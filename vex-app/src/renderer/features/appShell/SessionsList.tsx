@@ -16,7 +16,10 @@
  *            48 high, always open (VEX Cloud's), each behind its rule. A
  *            typed query enters the search mode: the All, Agent and Mission
  *            tabs take the nav's place under the field, New chat staying
- *            above it; Escape clears a query, then brings back the sections.
+ *            above it, with the MENU key (a back arrow) heading them; Menu,
+ *            or Escape once a query is cleared, brings back the sections and
+ *            puts the focus back where the mode was opened from (the
+ *            Missions row, or the field).
  *   NAV      Chat, Missions, Watchlist, Overview, Portfolio, Agent
  *            Scan, Lighter, Studio, Board, Settings: ten H3 rows on the 40
  *            pitch between two rules (`SidebarNav`; H3-DESKTOP.md section
@@ -55,7 +58,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { JSX } from "react";
-import { LineH3NewChat, LinePanelLeft, LineSearch } from "../../components/icons/line/index.js";
+import { LineBack, LineH3NewChat, LinePanelLeft, LineSearch } from "../../components/icons/line/index.js";
 import { isDialogOnScreen } from "../../components/ui/dialog.js";
 import { Tooltip } from "../../components/ui/tooltip.js";
 import { cn } from "../../lib/utils.js";
@@ -120,7 +123,11 @@ interface SessionsListProps {
 }
 
 /** Proposal copy (section 4): the search mode's closing hint. */
-const SEARCH_HINT = "Esc closes search and brings back the sections.";
+const SEARCH_HINT = "Esc or Menu brings back the sections.";
+
+/** The search mode's way back to the sections: the word on screen and the name a screen reader hears. */
+export const MENU_BACK_LABEL = "Menu";
+export const MENU_BACK_NAME = "Back to menu";
 
 /**
  * The search cell's word, H3's own (Appendix A.2): the row, its rail key's
@@ -166,6 +173,10 @@ export function SessionsList({
   // The field is always open; a typed query (or Missions) enters the mode.
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchText, setSearchText] = useState("");
+  // Where the mode was opened from, for the focus when it closes: the
+  // Missions row, or the field a query was typed in.
+  const searchOpener = useRef<"missions" | "field">("field");
+  const [restoreFocus, setRestoreFocus] = useState(false);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   // The rail's search key opens the column with the field focused.
   const [focusField, setFocusField] = useState(false);
@@ -176,10 +187,15 @@ export function SessionsList({
     setFocusField(false);
   }, [focusField, rail]);
 
-  const changeSearch = useCallback((next: string): void => {
-    setSearchText(next);
-    if (next !== "") setSearchOpen(true);
-  }, []);
+  const changeSearch = useCallback(
+    (next: string): void => {
+      setSearchText(next);
+      if (next === "" || searchOpen) return;
+      searchOpener.current = "field";
+      setSearchOpen(true);
+    },
+    [searchOpen],
+  );
   const clearSearch = useCallback((): void => setSearchText(""), []);
 
   // The agent workspace, unfiltered: the tabs count it, the search and the
@@ -265,6 +281,26 @@ export function SessionsList({
     if (sessionModeFilter === "agent") setSessionModeFilter("all");
   }, [sessionModeFilter, setSessionModeFilter]);
 
+  // Leave the mode and, when the focus stood on something the mode takes
+  // away, put it back where the mode was opened from once the nav is back.
+  const leaveSearch = useCallback(
+    (returnFocus: boolean): void => {
+      closeSearch();
+      if (returnFocus) setRestoreFocus(true);
+    },
+    [closeSearch],
+  );
+
+  useEffect((): void => {
+    if (!restoreFocus || searchOpen || rail) return;
+    setRestoreFocus(false);
+    const missionsRow =
+      searchOpener.current === "missions"
+        ? columnRef.current?.querySelector<HTMLElement>('[data-vex-nav-row="missions"]')
+        : null;
+    (missionsRow ?? searchInputRef.current)?.focus();
+  }, [restoreFocus, searchOpen, rail]);
+
   // Escape closes the search wherever the focus is, not only in its field: a
   // press on a tab, a row or the centre moved the focus out and left the
   // keycap's promise dead. A key another surface already took (a popover, the
@@ -275,11 +311,19 @@ export function SessionsList({
       if (event.key !== "Escape" || event.defaultPrevented) return;
       if (isDialogOnScreen(document)) return;
       event.preventDefault();
-      closeSearch();
+      // The focus goes back only from what the mode takes away (a tab, the
+      // Menu key, a row, or nowhere); in the field, or in the centre, it stays.
+      const active = document.activeElement;
+      const inColumn = active !== null && columnRef.current?.contains(active) === true;
+      leaveSearch(
+        active === null ||
+          active === document.body ||
+          (inColumn && active !== searchInputRef.current),
+      );
     };
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
-  }, [searchOpen, rail, closeSearch]);
+  }, [searchOpen, rail, leaveSearch]);
 
   // The rail's search key (the open column has the field itself).
   const openSearch = useCallback((): void => {
@@ -293,6 +337,7 @@ export function SessionsList({
   }, [rail, onToggleSidebar, chatsPanel]);
 
   const openMissions = useCallback((): void => {
+    searchOpener.current = "missions";
     setSearchOpen(true);
   }, []);
 
@@ -421,11 +466,25 @@ export function SessionsList({
               inputRef={searchInputRef}
             />
             {searchOpen ? (
-              <SessionModeTabs
-                value={sessionModeFilter}
-                counts={tabCounts}
-                onChange={setSessionModeFilter}
-              />
+              <>
+                {/* MENU: the mode's first row, the way back to the sections
+                  * a pointer can see (Escape is the keyboard's). */}
+                <div className="vex-ls-back">
+                  <NavKey
+                    icon={<LineBack className="vex-ls-nrow__i" />}
+                    label={MENU_BACK_LABEL}
+                    ariaLabel={MENU_BACK_NAME}
+                    rail={false}
+                    onClick={() => leaveSearch(true)}
+                    className="vex-ls-nrow--nav vex-ls-nrow--back"
+                  />
+                </div>
+                <SessionModeTabs
+                  value={sessionModeFilter}
+                  counts={tabCounts}
+                  onChange={setSessionModeFilter}
+                />
+              </>
             ) : (
               // The nav block stands between two rules, the field's and its
               // own, so no gap sets it apart.

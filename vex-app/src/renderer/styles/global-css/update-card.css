@@ -42,9 +42,10 @@
   width: 288px;
   margin: 0;
 }
-/* The rail is 56 wide: float clear of it. */
+/* The rail is H3's 76 (docs/design/H3-DESKTOP.md section 1.10): float 12
+ * clear of it. R3's 56 token left the card 8 over the rail's rule. */
 body:has([data-vex-area="sessions-sidebar"][data-rail]) .vex-upd[data-floating] {
-  left: calc(var(--vex-rail-w) + 12px);
+  left: calc(var(--vex-h3-rail-w) + 12px);
 }
 
 .vex-upd__head {

@@ -44,6 +44,12 @@
  *                            page class, the Lighter desk's included (each
  *                            state's own default otherwise)
  *   ?os=mac|win|linux        the window chrome (mac)
+ *   ?zoom=<factor>           the app's page zoom as the head row sees it
+ *                            (1): `--vex-page-zoom` on <html>, as
+ *                            `useWindowChrome` writes it, and the stand-in
+ *                            lights at their window points over a page
+ *                            zoomed that far (0.8 is Cmd - once short of
+ *                            0.833; 0.5 to 3)
  *   ?kimm=shipped|standins   Kimm's art: the art as the app ships it (VEX
  *                            Cloud's renders in public/art/kimm/, the
  *                            default, since S4-18), or the dev stand-ins
@@ -87,18 +93,14 @@ import type { NotificationInput } from "../../lib/notifications/types.js";
 import { AppShell } from "../../features/appShell/AppShell.js";
 import {
   applyWindowChrome,
+  applyZoomFactor,
   detectChrome,
   type WindowOs,
 } from "../../lib/use-window-chrome.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { applyThemeToDocument, type VexTheme } from "../../stores/uiStore/theme.js";
 import { installHarnessBridge, type HarnessBridge } from "./bridge.js";
-import {
-  STANDIN_CAPTION_OVERLAY,
-  STANDIN_LIGHT_GAP,
-  STANDIN_LIGHT_SIZE,
-  STANDIN_TRAFFIC_LIGHTS,
-} from "./chrome-standin.js";
+import { STANDIN_CAPTION_OVERLAY, standinLightBox } from "./chrome-standin.js";
 import { KIMM_STANDIN_ART } from "./kimm-standin-art.js";
 import { H3_HARNESS_MARK } from "./mark.js";
 import { HARNESS_PLATES, plateById } from "./plates/index.js";
@@ -125,6 +127,10 @@ const KIMM_ART =
   pick("kimm", ["shipped", "standins"], "shipped") === "standins" ? KIMM_STANDIN_ART : KIMM_SHIPPED_ART;
 const PLATE = plateById(params.get("plate"));
 const STAGE = stageById(params.get("stage"));
+const ZOOM = ((): number => {
+  const raw = Number(params.get("zoom") ?? "1");
+  return Number.isFinite(raw) && raw >= 0.5 && raw <= 3 ? raw : 1;
+})();
 
 /* Stamped before the first render, outside any effect: the shell's sheets
  * read both attributes from the root, and a first frame painted without them
@@ -143,6 +149,9 @@ applyWindowChrome(
 if (OS === "win") {
   document.documentElement.style.setProperty("--overlay-w", `${String(STANDIN_CAPTION_OVERLAY.width)}px`);
 }
+// The page is not zoomed here; the head row is told the factor the app's
+// would be, and the lights stand where that zoom puts them in CSS pixels.
+applyZoomFactor(document.documentElement, ZOOM === 1 ? undefined : ZOOM);
 
 /**
  * The operating system's chrome over the window, stood in for: three 12px
@@ -153,17 +162,15 @@ function WindowChromeStandin(): JSX.Element | null {
   if (OS === "mac") {
     return (
       <div aria-hidden className="vex-h3-harness__lights" data-vex-h3-standin="traffic-lights">
-        {[0, 1, 2].map((i) => (
-          <span
-            key={i}
-            style={{
-              left: STANDIN_TRAFFIC_LIGHTS.x + i * (STANDIN_LIGHT_SIZE + STANDIN_LIGHT_GAP),
-              top: STANDIN_TRAFFIC_LIGHTS.y,
-              width: STANDIN_LIGHT_SIZE,
-              height: STANDIN_LIGHT_SIZE,
-            }}
-          />
-        ))}
+        {[0, 1, 2].map((i) => {
+          const box = standinLightBox(i, ZOOM);
+          return (
+            <span
+              key={i}
+              style={{ left: box.left, top: box.top, width: box.size, height: box.size }}
+            />
+          );
+        })}
       </div>
     );
   }

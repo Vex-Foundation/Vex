@@ -127,6 +127,22 @@ export default defineConfig({
      * and for the same reason as the parity captures, but with motion on and
      * on every run: a card that moves fails the build.
      */
+    /**
+     * THE TRAFFIC LIGHTS' ZONE (docs/design/H3-DESKTOP.md section 4.7): on a
+     * mac window the head row's leftmost cell clears the lights and nothing
+     * is drawn under them, at every width, open, folded and forced to the
+     * rail, at page zoom 1 and zoomed out and in. A CI gate like the card
+     * proof, on the same harness.
+     */
+    {
+      name: "h3-window-chrome",
+      testMatch: /h3-window-chrome\.spec\.ts$/,
+      timeout: 120_000,
+      use: {
+        browserName: "chromium",
+        baseURL: H3_URL,
+      },
+    },
     {
       name: "h3-card-proof",
       testMatch: /h3-card-proof\.spec\.ts$/,

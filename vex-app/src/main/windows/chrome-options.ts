@@ -12,6 +12,7 @@
  */
 
 import type { TitleBarTheme } from "@shared/schemas/system.js";
+import { TRAFFIC_LIGHT_POSITION } from "@shared/window-chrome.js";
 
 /**
  * Height of the renderer's head row at the window's top edge (`--head-h` in
@@ -34,10 +35,11 @@ export const TITLE_BAR_OVERLAY_HEIGHT = TITLE_BAR_HEIGHT - HEAD_RULE_WIDTH;
 /**
  * macOS traffic light inset (docs/design/H3-DESKTOP.md section 4.7): 12px
  * lights 8 apart from x 20, so they span 20 to 72, and y 32 centres them on
- * the 76px head row ((76 - 12) / 2). The header's logo cell starts its mark
- * after them, at 92.
+ * the 76px head row ((76 - 12) / 2). Window points: the renderer clears them
+ * at any page zoom (`--vex-lights-end` in window-chrome.css). Declared in
+ * `@shared/window-chrome.ts`, which the renderer reads too.
  */
-export const TRAFFIC_LIGHT_POSITION = { x: 20, y: 32 } as const;
+export { TRAFFIC_LIGHT_POSITION };
 
 /**
  * Overlay colours. Constants here because tokens.css is renderer-only.

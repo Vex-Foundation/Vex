@@ -100,6 +100,7 @@ export function NavKey({
   ariaLabel,
   ariaCurrent = "page",
   className,
+  navRow,
   children,
 }: {
   readonly icon: ReactNode;
@@ -111,6 +112,8 @@ export function NavKey({
   readonly ariaLabel?: string;
   readonly ariaCurrent?: "page" | "true";
   readonly className?: string;
+  /** The nav destination the row stands for, stamped as `data-vex-nav-row` so focus can come back to it. */
+  readonly navRow?: string;
   /** Extra marks inside the row (New chat's signing stroke). */
   readonly children?: ReactNode;
 }): JSX.Element {
@@ -122,6 +125,7 @@ export function NavKey({
         aria-label={ariaLabel ?? (rail ? label : undefined)}
         aria-current={current ? ariaCurrent : undefined}
         data-selected={current || undefined}
+        data-vex-nav-row={navRow}
         className={cn("vex-ls-nrow", className)}
       >
         {icon}
@@ -252,6 +256,7 @@ export function SidebarNav({
               current={selected === destination}
               onClick={(target) => go(destination, target)}
               className="vex-ls-nrow--nav"
+              navRow={destination}
             />
             {keyed === destination ? shown?.toggle : null}
           </li>
