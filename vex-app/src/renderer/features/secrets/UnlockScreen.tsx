@@ -364,7 +364,8 @@ export function UnlockScreen(): JSX.Element {
   useEffect(() => {
     if (pending || !relistenRef.current) return;
     relistenRef.current = false;
-    if (touchReady && silent) void onSilentUnlock();
+    // The wrong-password line stays up while the glyph listens again.
+    if (touchReady && silent) void onSilentUnlock({ keepLines: true });
   });
 
   /** The success path a typed password takes, for a touch. */
@@ -376,7 +377,7 @@ export function UnlockScreen(): JSX.Element {
     beginUnlockCurtain();
   }
 
-  async function onSilentUnlock(): Promise<void> {
+  async function onSilentUnlock(options: { keepLines?: boolean } = {}): Promise<void> {
     const cell = glyphCellRef.current;
     const rect = cell === null ? null : cellRect(cell);
     if (rect === null || pending) return;
@@ -385,8 +386,10 @@ export function UnlockScreen(): JSX.Element {
     listeningRef.current = true;
     setListening(true);
     setTouchCancelled(false);
-    setError(null);
-    setErrorFromBridge(false);
+    if (options.keepLines !== true) {
+      setError(null);
+      setErrorFromBridge(false);
+    }
     try {
       const result = await window.vex.biometricUnlock.unlockEmbedded({ rect });
       // Stopped by us (a password, the screen going away) or replaced.

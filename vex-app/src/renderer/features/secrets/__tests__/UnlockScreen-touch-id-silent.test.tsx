@@ -220,6 +220,8 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
     await waitFor(() => {
       expect(glyph(view)?.dataset.vexUnlockTouchGlyph).toBe("listening");
     });
+    // Listening again does not wipe the reason the password was refused.
+    expect(view.getByText("Master password is incorrect.")).toBeTruthy();
   });
 
   it("a touch that does not unlock says so quietly; the key in the cell listens again", async () => {
