@@ -18,6 +18,10 @@ export const AUDIT_ENTITY_TYPES = [
   "time_zone",
   /** The master password that seals the vault and every wallet keystore (never its value). */
   "vault_password",
+  /** Unlock with Touch ID (macOS): turned on, off, or used to unlock the vault. */
+  "touch_id",
+  /** Unlock with Windows Hello (Windows): the same three events. */
+  "windows_hello",
   // Permissions and trading settings
   /** A Studio project's Restricted or Full access (a chat's is fixed at creation). */
   "ai_permission",
@@ -70,6 +74,8 @@ export const AUDIT_ACTIONS = [
   "enabled",
   "disabled",
   "set",
+  /** Touch ID or Windows Hello opened the vault. */
+  "used_to_unlock",
 ] as const;
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];
 
@@ -84,6 +90,12 @@ export const AUDIT_SERVICES = [
   "approval_gate",
   /** The Vex Inference poller that lapses an auto top-up rule past its end. */
   "vex_inference",
+  /**
+   * The vault unlock switching Touch ID or Windows Hello off on its own: a
+   * finger was added or removed, or the sealed password no longer opens the
+   * vault.
+   */
+  "vault_unlock",
 ] as const;
 export type AuditService = (typeof AUDIT_SERVICES)[number];
 
@@ -131,7 +143,7 @@ export type AuditDetails = Readonly<Partial<Record<AuditDetailKey, string>>>;
 
 /** The Show filter's groups, each a set of entity types. */
 export const AUDIT_GROUPS = {
-  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password"],
+  accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password", "touch_id", "windows_hello"],
   controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage"],
   missions: ["mission"],
   approvals: ["approval"],

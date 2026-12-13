@@ -29,6 +29,7 @@ import { LighterSection } from "./LighterSection.js";
 import { ModelsSection } from "../../../models/ModelsSection.js";
 import { LocalRuntimeSection } from "./LocalRuntimeSection.js";
 import { SettingsHead } from "./SettingsHead.js";
+import { SettingsBiometricRow } from "./SettingsBiometricRow.js";
 import { SettingsLockRow } from "./SettingsLockRow.js";
 import { SettingsPasswordRow } from "./password/SettingsPasswordRow.js";
 import {
@@ -123,7 +124,7 @@ export function SettingsSectionView({
       ) : (
         renderSectionContent(meta, stepProps)
       )}
-      {meta.id === "vault" ? <div><SettingsPasswordRow /><SettingsLockRow /></div> : null}
+      {meta.id === "vault" ? <div><SettingsPasswordRow /><SettingsBiometricRow /><SettingsLockRow /></div> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
     </div>

@@ -37,6 +37,10 @@
  *   <width>x<height>/swap-waiting--vex-closed.png the card with Vex hidden
  *   <width>x<height>/two-day-chat--model-menu.png the chat with the model menu open
  *   <width>x<height>/two-day-chat--account-menu.png the chat with the account menu open
+ *   <width>x<height>/stage-<stage>.png           the lock screen with Unlock with
+ *                                                Touch ID (TOUCH_STAGES), and
+ *                                                stage-unlock-touch--cancelled.png
+ *                                                after a cancelled touch
  *   approval-card.json                           the card boxes
  *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
  *                                                without and with the amount
@@ -130,6 +134,14 @@ const STATES = [
   "audit-log",
   "audit-log-empty",
   "audit-log-show",
+  // Settings > Vault's Unlock with Touch ID (section 4.22): off, the
+  // password asked for, on, a dev build ("Available in the installed app"),
+  // and switched off after the fingerprints changed.
+  "vault-touch-off",
+  "vault-touch-ask",
+  "vault-touch-on",
+  "vault-touch-dev",
+  "vault-touch-changed",
   // Settings > Models (section 4.20): the Vex Inference side, the Own key
   // side, Add key, its provider menu open, Add key on Anthropic with Claude's
   // models loaded, and Fallback on.
@@ -183,6 +195,20 @@ const STATES = [
  * harness for a look in the browser until their fixtures exist.
  */
 const HARNESS_ONLY = ["settings", "memory"] as const;
+
+/**
+ * The real lock screen (a harness stage, `?stage=`) with Unlock with Touch ID
+ * (H3-DESKTOP.md section 4.13): plain, Touch ID leading after Lock Vex, the
+ * password first after a launch, after five tries, and after the
+ * fingerprints changed.
+ */
+const TOUCH_STAGES = [
+  "unlock-locked",
+  "unlock-touch",
+  "unlock-touch-launch",
+  "unlock-touch-paused",
+  "unlock-touch-changed",
+] as const;
 
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
 
@@ -286,6 +312,19 @@ test.describe("H3 parity captures", () => {
         await open(page, size, `state=${state}&vex=closed`);
         await capture(page, size, `${state}--vex-closed`);
         cardBoxes[sizeName(size)] = { vexAsOpened, vexClosed: await cardBox(page) };
+      });
+    }
+  }
+
+  for (const size of SIZES) {
+    for (const stage of TOUCH_STAGES) {
+      test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        await open(page, size, `stage=${stage}`);
+        await capture(page, size, `stage-${stage}`);
+        if (stage !== "unlock-touch") return;
+        await page.locator("[data-vex-unlock-touch-key]").click();
+        await page.locator('[data-vex-unlock-touch-note="cancelled"]').waitFor({ state: "visible" });
+        await capture(page, size, `stage-${stage}--cancelled`);
       });
     }
   }

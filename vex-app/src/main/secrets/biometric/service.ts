@@ -1,0 +1,398 @@
+/**
+ * Unlock with Touch ID / Windows Hello: the state machine.
+ *
+ * WHAT IT GUARANTEES
+ *   - Opt-in. Turning it on needs the vault password, verified by the vault's
+ *     own KDF under the unlock throttle, then a touch. Turning it off forgets
+ *     everything sealed.
+ *   - The OS holds the gate. The password is sealed by the backend
+ *     (`backend.ts`) so that only a matching touch opens it; this module never
+ *     stores it, logs it, returns it to the renderer or sends it anywhere.
+ *   - The password once after each launch. `passwordTypedSinceLaunch` is
+ *     memory only; until the person types the password, a touch is not offered.
+ *     On macOS the sealed secret is in memory too, so a restart leaves nothing
+ *     to open in any case.
+ *   - One unlock path. A touch hands the password to `unlockSession`, which is
+ *     `unlockSecretSession`, the exact call a typed password makes.
+ *   - Fallbacks. Five cancelled or failed touches, or any OS error, pause the
+ *     touch until the next typed password. A finger added or removed switches
+ *     the feature off and leaves a notice. A sealed password that no longer
+ *     opens the vault does the same.
+ *
+ * WHAT IT DOES NOT TOUCH: approvals, signing, the approval card, its confirm
+ * steps or anything in flight. A touch only opens the vault session.
+ *
+ * The password unlock throttle is not consulted for a touch: the throttle
+ * slows password GUESSING, and a touch is not a guess at the password. The
+ * touch has its own limits (five here, and the OS's own lockout).
+ */
+
+import { err, ok, type Result } from "@shared/ipc/result.js";
+import type {
+  BiometricAvailability,
+  BiometricEnableResult,
+  BiometricKind,
+  BiometricNotice,
+  BiometricState,
+  BiometricUnlockResult,
+  BiometricUnlockStatus,
+} from "@shared/schemas/biometric-unlock.js";
+import type { BiometricBackend } from "./backend.js";
+import type { NativeBiometricStatus } from "./native.js";
+import {
+  DEFAULT_BIOMETRIC_SETTINGS,
+  readBiometricSettings,
+  writeBiometricSettings,
+  type BiometricSettings,
+} from "./settings-file.js";
+
+/** Touches that may fail or be cancelled before the password is required. */
+export const BIOMETRIC_MAX_ATTEMPTS = 5;
+
+const CORRELATION_ID = "biometric-unlock";
+
+export type BackendLoad =
+  | { readonly ok: true; readonly backend: BiometricBackend }
+  | { readonly ok: false; readonly reason: "not_offered" | "not_built" | "load_failed"; readonly kind: BiometricKind | null };
+
+export interface BiometricAuditEvent {
+  readonly kind: BiometricKind;
+  readonly action: "enabled" | "disabled" | "used_to_unlock";
+  readonly actor: "user" | "service";
+  readonly reason?: string;
+}
+
+export interface BiometricServiceDeps {
+  readonly loadBackend: () => BackendLoad;
+  /** Electron's `systemPreferences.canPromptTouchID()` on macOS; true elsewhere. */
+  readonly canPrompt: () => boolean;
+  readonly settingsFile: string;
+  readonly isSessionUnlocked: () => boolean;
+  /** Throws on a wrong password (the vault's KDF, never a cached key). */
+  readonly verifyPassword: (password: string) => Promise<void>;
+  readonly isWrongPassword: (cause: unknown) => boolean;
+  /** The unlock a typed password makes. */
+  readonly unlockSession: (password: string) => Promise<Result<{ readonly unlocked: true }>>;
+  readonly throttle: {
+    readonly check: () => { readonly allowed: true } | { readonly allowed: false; readonly retryAfterMs: number };
+    readonly failure: () => void;
+    readonly success: () => void;
+  };
+  readonly audit: (event: BiometricAuditEvent) => void;
+  readonly warn: (message: string) => void;
+}
+
+type Pause = "attempts" | "error" | null;
+
+export interface BiometricUnlockService {
+  status(): Promise<BiometricUnlockStatus>;
+  enable(password: string): Promise<Result<BiometricEnableResult>>;
+  disable(): Promise<BiometricUnlockStatus>;
+  unlock(): Promise<Result<BiometricUnlockResult>>;
+  noteTypedPasswordUnlock(password: string): Promise<void>;
+  replaceSecret(newPassword: string): Promise<void>;
+  clearSecret(): Promise<void>;
+}
+
+function retryAfterWords(ms: number): string {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  return seconds < 60 ? `${seconds}s` : `${Math.ceil(seconds / 60)}m`;
+}
+
+function availabilityOf(probe: NativeBiometricStatus, canPrompt: boolean): BiometricAvailability {
+  if (probe.available) return canPrompt ? "available" : "unavailable";
+  switch (probe.reason) {
+    case "not_enrolled":
+      return "not_enrolled";
+    case "lockout":
+      return "lockout";
+    default:
+      return "unavailable";
+  }
+}
+
+export function createBiometricUnlockService(deps: BiometricServiceDeps): BiometricUnlockService {
+  let passwordTypedSinceLaunch = false;
+  let failures = 0;
+  let pause: Pause = null;
+  /** One enable, disable, unlock or rearm at a time. */
+  let flight: Promise<unknown> = Promise.resolve();
+
+  function serial<T>(task: () => Promise<T>): Promise<T> {
+    const next = flight.then(task, task);
+    flight = next.catch(() => undefined);
+    return next;
+  }
+
+  const read = (): Promise<BiometricSettings> => readBiometricSettings(deps.settingsFile);
+  const write = (value: BiometricSettings): Promise<void> => writeBiometricSettings(deps.settingsFile, value);
+
+  async function probeOf(backend: BiometricBackend): Promise<NativeBiometricStatus> {
+    try {
+      return await backend.probe();
+    } catch {
+      return { available: false, reason: "error", kind: backend.kind, stateHash: null };
+    }
+  }
+
+  function fingerprintsChanged(settings: BiometricSettings, probe: NativeBiometricStatus): boolean {
+    return (
+      settings.enabled
+      && settings.stateHash !== null
+      && probe.stateHash !== null
+      && probe.stateHash !== settings.stateHash
+    );
+  }
+
+  /** The feature switches itself off and owes the person a notice. */
+  async function switchOff(backend: BiometricBackend, settings: BiometricSettings, notice: BiometricNotice): Promise<BiometricSettings> {
+    await backend.forget();
+    const next: BiometricSettings = { ...DEFAULT_BIOMETRIC_SETTINGS, kind: settings.kind ?? backend.kind, notice };
+    await write(next);
+    failures = 0;
+    pause = null;
+    deps.audit({ kind: backend.kind, action: "disabled", actor: "service", reason: notice });
+    return next;
+  }
+
+  async function statusOf(load: BackendLoad, settings: BiometricSettings): Promise<BiometricUnlockStatus> {
+    if (!load.ok) {
+      const offered = load.reason !== "not_offered";
+      return {
+        offered,
+        kind: load.kind,
+        availability: load.reason === "not_built" ? "needs_installed_app" : "unavailable",
+        enabled: offered && settings.enabled,
+        state: offered && settings.enabled ? "unavailable" : "off",
+        notice: offered ? settings.notice : null,
+      };
+    }
+    const { backend } = load;
+    const probe = await probeOf(backend);
+    let current = settings;
+    if (fingerprintsChanged(current, probe)) current = await switchOff(backend, current, "fingerprints_changed");
+    const availability = availabilityOf(probe, deps.canPrompt());
+    // No sensor at all: nothing to offer, unless it was on (then say why it stopped).
+    const offered = probe.reason !== "no_biometry" || current.enabled;
+    let state: BiometricState;
+    if (!current.enabled) state = "off";
+    else if (availability !== "available") state = "unavailable";
+    else if (!passwordTypedSinceLaunch) state = "needs_password";
+    else if (pause === "attempts") state = "paused_attempts";
+    else if (pause === "error") state = "paused_error";
+    else if (!(await backend.armed())) state = "needs_password";
+    else state = "ready";
+    return {
+      offered,
+      kind: backend.kind,
+      availability,
+      enabled: current.enabled,
+      state,
+      notice: current.notice,
+    };
+  }
+
+  async function status(): Promise<BiometricUnlockStatus> {
+    return statusOf(deps.loadBackend(), await read());
+  }
+
+  function lockedError(): Result<never> {
+    return err({
+      code: "wallet.keystore_locked",
+      domain: "wallet",
+      message: "Unlock Vex with your master password before changing Touch ID.",
+      retryable: false,
+      userActionable: true,
+      redacted: true,
+      correlationId: CORRELATION_ID,
+    });
+  }
+
+  async function enable(password: string): Promise<Result<BiometricEnableResult>> {
+    if (!deps.isSessionUnlocked()) return lockedError();
+    const gate = deps.throttle.check();
+    if (!gate.allowed) {
+      return err({
+        code: "secrets.unlock_throttled",
+        domain: "wallet",
+        message: `Too many failed attempts. Try again in ${retryAfterWords(gate.retryAfterMs)}.`,
+        retryable: true,
+        userActionable: true,
+        redacted: true,
+        retryAfterMs: gate.retryAfterMs,
+        correlationId: CORRELATION_ID,
+      });
+    }
+    try {
+      await deps.verifyPassword(password);
+    } catch (cause) {
+      if (deps.isWrongPassword(cause)) {
+        deps.throttle.failure();
+        return err({
+          code: "wallet.password_invalid",
+          domain: "wallet",
+          message: "Master password is incorrect.",
+          retryable: true,
+          userActionable: true,
+          redacted: true,
+          correlationId: CORRELATION_ID,
+        });
+      }
+      deps.warn("[biometric] password check failed for a reason other than the password");
+      return err({
+        code: "wallet.vault_unavailable",
+        domain: "wallet",
+        message: "Could not check the password. Try again.",
+        retryable: true,
+        userActionable: true,
+        redacted: true,
+        correlationId: CORRELATION_ID,
+      });
+    }
+    deps.throttle.success();
+
+    const load = deps.loadBackend();
+    const settings = await read();
+    if (!load.ok) return ok({ outcome: "failed", status: await statusOf(load, settings) });
+    const { backend } = load;
+    const probe = await probeOf(backend);
+    if (availabilityOf(probe, deps.canPrompt()) !== "available") {
+      return ok({ outcome: "failed", status: await statusOf(load, settings) });
+    }
+    const enrolled = await backend.enroll(password);
+    if (!enrolled.ok) {
+      await backend.forget();
+      const outcome = enrolled.code === "cancelled" || enrolled.code === "failed" ? "cancelled" : "failed";
+      if (outcome === "failed") deps.warn(`[biometric] turning on failed code=${enrolled.code}`);
+      return ok({ outcome, status: await statusOf(load, settings) });
+    }
+    const next: BiometricSettings = {
+      version: 1,
+      enabled: true,
+      kind: backend.kind,
+      stateHash: probe.stateHash,
+      notice: null,
+    };
+    await write(next);
+    passwordTypedSinceLaunch = true;
+    failures = 0;
+    pause = null;
+    deps.audit({ kind: backend.kind, action: "enabled", actor: "user" });
+    return ok({ outcome: "enabled", status: await statusOf(load, next) });
+  }
+
+  async function disable(): Promise<BiometricUnlockStatus> {
+    const load = deps.loadBackend();
+    const settings = await read();
+    if (load.ok) await load.backend.forget();
+    await write({ ...DEFAULT_BIOMETRIC_SETTINGS, kind: settings.kind });
+    failures = 0;
+    pause = null;
+    if (settings.enabled && load.ok) deps.audit({ kind: load.backend.kind, action: "disabled", actor: "user" });
+    return statusOf(load, await read());
+  }
+
+  async function unlock(): Promise<Result<BiometricUnlockResult>> {
+    const load = deps.loadBackend();
+    let settings = await read();
+    if (deps.isSessionUnlocked()) return ok({ outcome: "unlocked", status: await statusOf(load, settings) });
+    const before = await statusOf(load, settings);
+    if (before.state !== "ready" || !load.ok) return ok({ outcome: "fallback", status: before });
+    const { backend } = load;
+
+    const opened = await backend.open();
+    if (!opened.ok) {
+      switch (opened.code) {
+        case "cancelled":
+        case "failed":
+          failures += 1;
+          if (failures >= BIOMETRIC_MAX_ATTEMPTS) pause = "attempts";
+          break;
+        case "invalidated":
+          settings = await switchOff(backend, settings, "fingerprints_changed");
+          break;
+        default:
+          deps.warn(`[biometric] unlock refused by the OS code=${opened.code}`);
+          pause = "error";
+      }
+      const after = await statusOf(load, settings);
+      const outcome = after.state === "ready" ? "cancelled" : "fallback";
+      return ok({ outcome, status: after });
+    }
+
+    const secret = opened.value;
+    const unlocked = await deps.unlockSession(secret);
+    if (!unlocked.ok) {
+      if (unlocked.error.code === "wallet.password_invalid") {
+        settings = await switchOff(backend, settings, "password_changed");
+        return ok({ outcome: "fallback", status: await statusOf(load, settings) });
+      }
+      // The vault could not open for another reason (disk, runtime): keep the
+      // touch ready for the next try and report the session's own error.
+      backend.rearm(secret);
+      return unlocked;
+    }
+    failures = 0;
+    pause = null;
+    const rearmed = backend.rearm(secret);
+    if (!rearmed.ok) {
+      deps.warn(`[biometric] could not seal again after an unlock code=${rearmed.code}`);
+      pause = "error";
+    }
+    deps.audit({ kind: backend.kind, action: "used_to_unlock", actor: "user" });
+    return ok({ outcome: "unlocked", status: await statusOf(load, settings) });
+  }
+
+  /** The seal half of the typed-unlock hook; the flags are set before it queues. */
+  async function rearmAfterTypedUnlock(password: string): Promise<void> {
+    const settings = await read();
+    if (!settings.enabled) return;
+    const load = deps.loadBackend();
+    if (!load.ok) return;
+    const probe = await probeOf(load.backend);
+    if (fingerprintsChanged(settings, probe)) {
+      await switchOff(load.backend, settings, "fingerprints_changed");
+      return;
+    }
+    if (availabilityOf(probe, deps.canPrompt()) !== "available") return;
+    const rearmed = load.backend.rearm(password);
+    if (!rearmed.ok) {
+      deps.warn(`[biometric] could not seal after a password unlock code=${rearmed.code}`);
+      pause = "error";
+    }
+  }
+
+  async function replaceSecret(newPassword: string): Promise<void> {
+    const settings = await read();
+    if (!settings.enabled) return;
+    const load = deps.loadBackend();
+    if (!load.ok) return;
+    const replaced = await load.backend.replace(newPassword);
+    if (!replaced.ok) await switchOff(load.backend, settings, "password_changed");
+  }
+
+  async function clearSecret(): Promise<void> {
+    const load = deps.loadBackend();
+    if (load.ok) await load.backend.forget();
+    await write(DEFAULT_BIOMETRIC_SETTINGS);
+    failures = 0;
+    pause = null;
+  }
+
+  return {
+    status: () => serial(status),
+    enable: (password) => serial(() => enable(password)),
+    disable: () => serial(disable),
+    unlock: () => serial(unlock),
+    noteTypedPasswordUnlock: (password) => {
+      // At once, not behind a touch that may still be on screen: the password
+      // was typed, so the restart policy is met and any pause is over.
+      passwordTypedSinceLaunch = true;
+      failures = 0;
+      pause = null;
+      return serial(() => rearmAfterTypedUnlock(password));
+    },
+    replaceSecret: (newPassword) => serial(() => replaceSecret(newPassword)),
+    clearSecret: () => serial(clearSecret),
+  };
+}

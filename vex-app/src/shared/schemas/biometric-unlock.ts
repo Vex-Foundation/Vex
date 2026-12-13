@@ -1,0 +1,120 @@
+import { z } from "zod";
+import { PASSWORD_MIN_LENGTH } from "./secrets.js";
+
+/**
+ * Unlock with Touch ID (macOS) / Windows Hello (Windows): the IPC contract.
+ *
+ * Nothing here carries a secret back to the renderer. The status is words
+ * about what the machine can do and what the person chose; an unlock answers
+ * with an outcome. The only secret that ever crosses is the vault password
+ * typed into Settings to turn the feature on, renderer to main, once.
+ */
+
+export const biometricKindSchema = z.enum(["touch_id", "windows_hello"]);
+export type BiometricKind = z.infer<typeof biometricKindSchema>;
+
+/**
+ * What this machine and build can do, independent of the person's choice.
+ *
+ *   available            the hardware is there and enrolled
+ *   not_enrolled         the sensor is there, no finger (or Hello) set up
+ *   lockout              the OS locked biometrics after failed tries
+ *   needs_installed_app  this build has no biometric addon (a dev build
+ *                        without a toolchain); the installed app has one
+ *   unavailable          anything else the OS reports
+ */
+export const biometricAvailabilitySchema = z.enum([
+  "available",
+  "not_enrolled",
+  "lockout",
+  "needs_installed_app",
+  "unavailable",
+]);
+export type BiometricAvailability = z.infer<typeof biometricAvailabilitySchema>;
+
+/**
+ * Where an enabled feature stands for the NEXT unlock.
+ *
+ *   off               not turned on
+ *   ready             a touch can unlock now (the lock screen's primary key)
+ *   needs_password    turned on, but the password has not been typed since
+ *                     this launch (the restart policy)
+ *   paused_attempts   five touches failed or were cancelled; the password
+ *                     brings it back
+ *   paused_error      the OS reported an error; the password brings it back
+ *   unavailable       turned on, but the machine cannot do it right now
+ */
+export const biometricStateSchema = z.enum([
+  "off",
+  "ready",
+  "needs_password",
+  "paused_attempts",
+  "paused_error",
+  "unavailable",
+]);
+export type BiometricState = z.infer<typeof biometricStateSchema>;
+
+/**
+ * A one-time message main owes the person: the feature switched itself off.
+ * `fingerprints_changed` when a finger was added or removed (the sealed
+ * secret is invalid by design), `password_changed` when the sealed password
+ * no longer opens the vault.
+ */
+export const biometricNoticeSchema = z.enum(["fingerprints_changed", "password_changed"]);
+export type BiometricNotice = z.infer<typeof biometricNoticeSchema>;
+
+export const biometricUnlockStatusSchema = z
+  .object({
+    /** False on Linux and on hardware with no biometric sensor: show nothing. */
+    offered: z.boolean(),
+    kind: biometricKindSchema.nullable(),
+    availability: biometricAvailabilitySchema,
+    enabled: z.boolean(),
+    state: biometricStateSchema,
+    notice: biometricNoticeSchema.nullable(),
+  })
+  .strict();
+export type BiometricUnlockStatus = z.infer<typeof biometricUnlockStatusSchema>;
+
+export const biometricStatusInputSchema = z.object({}).strict();
+
+export const biometricEnableInputSchema = z
+  .object({
+    password: z.string().min(PASSWORD_MIN_LENGTH),
+  })
+  .strict();
+export type BiometricEnableInput = z.infer<typeof biometricEnableInputSchema>;
+
+/**
+ * `enabled`: on. `cancelled`: the OS prompt was dismissed, still off.
+ * `failed`: the OS refused or errored, still off.
+ */
+export const biometricEnableResultSchema = z
+  .object({
+    outcome: z.enum(["enabled", "cancelled", "failed"]),
+    status: biometricUnlockStatusSchema,
+  })
+  .strict();
+export type BiometricEnableResult = z.infer<typeof biometricEnableResultSchema>;
+
+export const biometricDisableInputSchema = z.object({}).strict();
+export const biometricDisableResultSchema = z
+  .object({ status: biometricUnlockStatusSchema })
+  .strict();
+export type BiometricDisableResult = z.infer<typeof biometricDisableResultSchema>;
+
+export const biometricUnlockInputSchema = z.object({}).strict();
+
+/**
+ * `unlocked`: the session is open, exactly as after a typed password.
+ * `cancelled`: the prompt was dismissed or the touch did not match; try again
+ * or type the password. `fallback`: use the password now (the status says
+ * why: paused, switched off, unavailable).
+ */
+export const biometricUnlockResultSchema = z
+  .object({
+    outcome: z.enum(["unlocked", "cancelled", "fallback"]),
+    status: biometricUnlockStatusSchema,
+  })
+  .strict();
+export type BiometricUnlockResult = z.infer<typeof biometricUnlockResultSchema>;

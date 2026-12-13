@@ -455,6 +455,32 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
   white-space: nowrap;
   color: var(--vex-alias-label-tertiary);
 }
+/* Settings > Vault's Unlock with Touch ID / Windows Hello: turning it on
+ * opens the master password under the row, across both columns, with Cancel
+ * and the blue Turn on beside it. The form and the notice's Dismiss stand
+ * above the row's press area. */
+.vex-pref__ask {
+  position: relative;
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+}
+.vex-pref__ask-lab {
+  display: block;
+  margin: 0 0 8px;
+}
+.vex-pref__ask-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.vex-pref__ask-row > .vex-password {
+  min-width: 0;
+  max-width: 360px;
+  flex: 1 1 auto;
+}
+.vex-pref__notice > .vex-set__link {
+  position: relative;
+}
 /* A section narrower than 560 stacks each row: the name and help, then the
  * control under them, left aligned. */
 @container (max-width: 560px) {

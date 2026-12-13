@@ -756,6 +756,15 @@ jobs:
       # the finding is FSEvents delivery itself on darwin: that is evidence for
       # a product-level darwin fallback in the watcher, not for widening a
       # timeout budget here.
+      # The Touch ID addon (native/biometric): both shipped arches compile
+      # with the runner's Xcode, and the runner's own arch loads inside
+      # Electron. A hosted runner has no Secure Enclave, so the probe reports
+      # the enclave round trip as skipped by name; the load is the proof here.
+      - name: Build the Touch ID addon (darwin arm64 + x64) and load it in Electron
+        run: |
+          pnpm run build:biometric
+          pnpm run probe:biometric
+
       - name: Test (vitest, darwin, all but the native watcher suite)
         run: pnpm run test:except-native-fs
 
@@ -849,6 +858,15 @@ jobs:
       # run red + isolated run green = somewhere else, or an interaction.
       # (`vitest --exclude` was measured NOT to drop these files under this
       # workspace config, so the full run stays whole.)
+      # The Windows Hello addon (native/biometric): x64 and arm64 compile
+      # with the runner's MSVC (C++/WinRT from the Windows SDK), and the
+      # runner's own arch loads inside Electron and answers status(). Hello
+      # itself needs a person at the machine; that check is manual.
+      - name: Build the Windows Hello addon (x64 + arm64) and load it in Electron
+        run: |
+          pnpm run build:biometric
+          pnpm run probe:biometric
+
       - name: Test (vitest, win32)
         run: pnpm test
         env:
