@@ -60,6 +60,7 @@ import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
 import { twoDayChat } from "./two-day-chat.js";
 import type { HarnessState } from "./types.js";
+import { vaultTouchAsk, vaultTouchChanged, vaultTouchDev, vaultTouchOff, vaultTouchOn } from "./vault-touch-id.js";
 
 const shell: HarnessState = {
   id: "shell",
@@ -109,6 +110,13 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   auditLog,
   auditLogEmpty,
   auditLogShow,
+  // Settings > Vault's Unlock with Touch ID (section 4.22): off, the password
+  // asked for, on, a dev build, and switched off after a fingerprint change.
+  vaultTouchOff,
+  vaultTouchAsk,
+  vaultTouchOn,
+  vaultTouchDev,
+  vaultTouchChanged,
   // Settings > Models (H3-DESKTOP.md section 4.20): both sides, Add key, its
   // provider menu open, and Fallback on.
   modelsVex,

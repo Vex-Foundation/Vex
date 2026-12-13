@@ -11,6 +11,13 @@
  * password as wrong, so a capture that types one and presses Unlock (or
  * Enter) shows the failure line; it never holds a vault, a key or a password
  * of its own.
+ *
+ * Unlock with Touch ID on the same screen (section 4.13): after Lock Vex with
+ * a touch ready, the key leads the column (`unlock-touch`, its unlock
+ * answering "cancelled" so a press shows the cancelled line); after a launch,
+ * where the password must be typed once first (`unlock-touch-launch`); after
+ * five tries (`unlock-touch-paused`); and after the fingerprints changed
+ * (`unlock-touch-changed`). The status is words; no seal exists here.
  */
 
 import { createElement, type JSX } from "react";
@@ -18,7 +25,8 @@ import { GateActs } from "../../../features/setup/ChronosGate/GateActs.js";
 import { UnlockScreen } from "../../../features/secrets/UnlockScreen.js";
 import { stageVexEnd, stageVexPipelineReady } from "../../../components/onboarding/stage-vex.js";
 import { H3_HARNESS_MARK } from "../mark.js";
-import type { BridgeAnswers } from "../bridge.js";
+import { mergeAnswers, ok, type BridgeAnswers } from "../bridge.js";
+import type { BiometricUnlockStatus } from "@shared/schemas/biometric-unlock.js";
 import type { HarnessStage } from "./types.js";
 
 /** The gate as `ChronosGate` lays it (z 50, over her column), at the launch's third stage. */
@@ -53,6 +61,26 @@ const WRONG_PASSWORD: BridgeAnswers = {
   },
 };
 
+/** Unlock with Touch ID as main would describe it, turned off by default. */
+const TOUCH_OFF: BiometricUnlockStatus = {
+  offered: true,
+  kind: "touch_id",
+  availability: "available",
+  enabled: false,
+  state: "off",
+  notice: null,
+};
+
+function withTouch(status: BiometricUnlockStatus): () => BridgeAnswers {
+  return () =>
+    mergeAnswers(WRONG_PASSWORD, {
+      biometricUnlock: {
+        status: () => ok(status),
+        unlock: () => ok({ outcome: "cancelled", status }),
+      },
+    });
+}
+
 export const wake: HarnessStage = {
   id: "wake",
   title: "The wake: the desk starting, step 3 of 5",
@@ -68,7 +96,7 @@ export const unlockAfterLaunch: HarnessStage = {
   title: "The lock screen after a launch: Welcome back., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: () => WRONG_PASSWORD,
+  answers: withTouch(TOUCH_OFF),
   // The launch's pipeline has handed off to the unlock.
   setup: stageVexPipelineReady,
   ready: '[data-vex-screen="unlock"]',
@@ -79,7 +107,47 @@ export const unlockAfterLock: HarnessStage = {
   title: "The lock screen after Lock Vex: Vex is locked., Kimm resting on her field",
   view: "unlock",
   Screen: UnlockScreen,
-  answers: () => WRONG_PASSWORD,
+  answers: withTouch(TOUCH_OFF),
   setup: stageVexEnd,
   ready: '[data-vex-screen="unlock"]',
+};
+
+export const unlockTouch: HarnessStage = {
+  id: "unlock-touch",
+  title: "The lock screen after Lock Vex with Touch ID ready: Unlock with Touch ID leads, the password under it",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch({ ...TOUCH_OFF, enabled: true, state: "ready" }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-key]',
+};
+
+export const unlockTouchLaunch: HarnessStage = {
+  id: "unlock-touch-launch",
+  title: "The lock screen after a launch with Touch ID on: the password first, with its note",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch({ ...TOUCH_OFF, enabled: true, state: "needs_password" }),
+  setup: stageVexPipelineReady,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-note="needs_password"]',
+};
+
+export const unlockTouchPaused: HarnessStage = {
+  id: "unlock-touch-paused",
+  title: "The lock screen after five Touch ID tries: the password, with its note",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch({ ...TOUCH_OFF, enabled: true, state: "paused_attempts" }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-note="paused_attempts"]',
+};
+
+export const unlockTouchChanged: HarnessStage = {
+  id: "unlock-touch-changed",
+  title: "The lock screen after the fingerprints changed: Touch ID off, the notice",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: withTouch({ ...TOUCH_OFF, notice: "fingerprints_changed" }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-note="fingerprints_changed"]',
 };

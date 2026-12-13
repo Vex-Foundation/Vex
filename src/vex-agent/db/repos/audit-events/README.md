@@ -49,7 +49,7 @@ Grouped as the Show filter groups them (`AUDIT_GROUPS`):
 
 | Group | What |
 | --- | --- |
-| accounts | wallets created, imported, removed, restored; Lighter trading keys added, verified, activated, removed; the profile name; the time zone |
+| accounts | wallets created, imported, removed, restored; Lighter trading keys added, verified, activated, removed; the profile name; the time zone; Unlock with Touch ID or Windows Hello turned on, turned off (by the person, or by the "Vault unlock" service when the fingerprints or the password changed) and used to unlock Vex |
 | controls | a Studio project's Restricted or Full access; risk appetite; Lighter trading on or off; the agent's capital share; a market's leverage |
 | missions | a contract accepted, renewed or sent back to draft; a run paused, resumed or stopped |
 | approvals | an approval approved, rejected or expired |
