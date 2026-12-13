@@ -66,7 +66,9 @@ export function moverRowLabel(row: Pick<MoverRow, "base" | "changePct24h" | "pri
     direction === undefined
       ? `flat ${changeText(row.changePct24h)}`
       : `${direction} ${Math.abs(row.changePct24h).toFixed(2)}%`;
-  return `${row.base}, ${move}, price ${priceParts(row.price).full}`;
+  // The price as the row writes it; a subscript price as its full decimal.
+  const price = priceParts(row.price);
+  return `${row.base}, ${move}, price ${price.subscript ? price.full : price.text}`;
 }
 
 function rowKey(row: Pick<MoverRow, "venue" | "symbol">): string {

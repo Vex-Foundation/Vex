@@ -150,7 +150,7 @@ describe("MoversTab", () => {
 
   it("names each row in one line and draws no Ask Vex key", () => {
     renderTab();
-    expect(moverRow("PORTO").getAttribute("aria-label")).toBe("PORTO, up 41.48%, price $0.382");
+    expect(moverRow("PORTO").getAttribute("aria-label")).toBe("PORTO, up 41.48%, price $0.3820");
     expect(moverRow("KITE").getAttribute("aria-label")).toBe("KITE, down 20.74%, price $0.1123");
     expect(moverRowLabel({ base: "MOG", changePct24h: 10, price: 0.00000004428 })).toBe("MOG, up 10.00%, price $0.00000004428");
     expect(screen.queryAllByTestId("overview-ask-vex")).toEqual([]);
