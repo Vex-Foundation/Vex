@@ -16,8 +16,10 @@
             },
             "link_settings": {
               "libraries": [
+                "-framework AppKit",
                 "-framework Foundation",
                 "-framework LocalAuthentication",
+                "-framework LocalAuthenticationEmbeddedUI",
                 "-framework Security"
               ]
             }

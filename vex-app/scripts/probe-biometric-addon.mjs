@@ -17,6 +17,12 @@
  * Secure Enclave (a hosted CI VM) proves the load and names the skipped round
  * trip.
  *
+ * On macOS it also checks the silent Touch ID entry (`unsealEmbedded`) without
+ * showing anything: handed a null window handle it must refuse with
+ * `embedded_unavailable` for want of a window, which proves it runs on the
+ * Cocoa main thread (off it, the refusal names the thread instead) and never
+ * attaches a view or starts an evaluation.
+ *
  * Exits 0 on success, non-zero with a diagnostic on any failure.
  */
 
@@ -79,9 +85,26 @@ async function probe() {
     // refuse for that reason instead, which is still a refusal.
     if (typeof code !== "string" || (status.available && code !== "not_interactive")) throw error;
     console.log(`[probe:biometric] unseal without a touch: refused (${code}), as required`);
+  }
+  try {
+    await probeEmbedded(addon, sealed);
   } finally {
     addon.discard(sealed);
   }
+}
+
+async function probeEmbedded(addon, sealed) {
+  if (typeof addon.unsealEmbedded !== "function") throw new Error("the addon has no unsealEmbedded");
+  try {
+    await addon.unsealEmbedded(sealed, Buffer.alloc(8), { x: 0, y: 0, width: 56, height: 56 });
+    throw new Error("unsealEmbedded opened the seal with no window");
+  } catch (error) {
+    const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+    const message = error instanceof Error ? error.message : String(error);
+    if (code !== "embedded_unavailable" || message !== "no window to host the view") throw error;
+    console.log("[probe:biometric] unsealEmbedded with no window: refused on the main thread, no view and no prompt");
+  }
+  addon.cancelEmbedded();
 }
 
 app.whenReady().then(async () => {
