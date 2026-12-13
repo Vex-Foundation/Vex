@@ -315,6 +315,7 @@ const NOT_EXECUTION: ReadonlySet<string> = new Set<string>([
   CH.terminal.confirmPort, // a terminal data-plane handshake
   CH.alerts.cancelPriceAlert, // marks a local alert row cancelled; no agent work, nothing signs
   CH.vaultRecovery.recover, // opens the vault like secrets.unlock, held: nothing runs and nothing can sign
+  CH.biometric.cancelEmbedded, // stops the lock screen's Touch ID glyph; opens nothing, nothing signs
 ]);
 
 const EXECUTION_VERB =
