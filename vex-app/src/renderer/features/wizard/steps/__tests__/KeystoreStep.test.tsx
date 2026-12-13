@@ -25,6 +25,15 @@ import type {
   WizardStepId,
 } from "@shared/schemas/wizard.js";
 import type { PasswordStrengthState } from "../keystore/useMasterPasswordStrength.js";
+import type {
+  VaultRecoveryCreateInput,
+  VaultRecoveryCreateResult,
+  VaultRecoveryStatus,
+} from "@shared/schemas/vault-recovery.js";
+
+const RECOVERY_CODE = "VEXR-ABCDE-FGHJK-MNPQR-STVWX-YZ234-Y0Z1A";
+const mockRecoveryStatus = vi.fn<() => Promise<Result<VaultRecoveryStatus>>>();
+const mockRecoveryCreate = vi.fn<(input: VaultRecoveryCreateInput) => Promise<Result<VaultRecoveryCreateResult>>>();
 
 const mockUseEnvState = vi.fn();
 const mockKeystoreMutate = vi.fn();
@@ -152,10 +161,21 @@ beforeEach(() => {
   // exercise only the length/confirm rules. Tests for the score gate itself
   // override this per-case.
   mockUseMasterPasswordStrength.mockReturnValue(strongStrength());
+  // Default: this install already has a recovery code, so the form flows
+  // below advance as they always did; the recovery tests turn it off.
+  mockRecoveryStatus.mockReset();
+  mockRecoveryCreate.mockReset();
+  mockRecoveryStatus.mockResolvedValue({ ok: true, data: { configured: true, lapsed: false } });
+  mockRecoveryCreate.mockResolvedValue({ ok: true, data: { code: RECOVERY_CODE } });
+  Object.defineProperty(window, "vex", {
+    configurable: true,
+    value: { vaultRecovery: { status: mockRecoveryStatus, create: mockRecoveryCreate } },
+  });
 });
 
 afterEach(() => {
   cleanup();
+  Reflect.deleteProperty(window, "vex");
 });
 
 describe("KeystoreStep", () => {
@@ -350,5 +370,120 @@ describe("KeystoreStep", () => {
       expect(mockOnAdvance).toHaveBeenCalledWith("wallets");
     });
     expect(mockKeystoreMutate).not.toHaveBeenCalled();
+  });
+
+  describe("Save your recovery code", () => {
+    function wizardAdvanced(): void {
+      mockSetWizardMutate.mockResolvedValue({
+        ok: true,
+        data: { schemaVersion: 1, currentStepId: "wallets", completedSteps: ["keystore"], completed: false },
+      });
+    }
+
+    async function submitNewVault(): Promise<ReturnType<typeof render>> {
+      mockUseEnvState.mockReturnValue(envQueryFor(false));
+      mockKeystoreMutate.mockResolvedValue({ ok: true, data: { kind: "set" } });
+      mockRecoveryStatus.mockResolvedValue({ ok: true, data: { configured: false, lapsed: false } });
+      wizardAdvanced();
+      const view = renderStep();
+      fillPasswords(view, "fresh-vault-password", "fresh-vault-password");
+      fireEvent.click(view.getByRole("button", { name: /Save and continue/i }));
+      await view.findByText("Save your recovery code");
+      return view;
+    }
+
+    it("makes a code with the password just set and shows it once the vault is sealed", async () => {
+      const view = await submitNewVault();
+      expect(mockRecoveryCreate).toHaveBeenCalledWith({ password: "fresh-vault-password" });
+      expect(mockKeystoreMutate.mock.invocationCallOrder[0]).toBeLessThan(
+        mockRecoveryCreate.mock.invocationCallOrder[0] ?? 0,
+      );
+      expect(view.container.querySelector("[data-vex-wizard-keystore='recovery']")).not.toBeNull();
+      expect(view.container.querySelector("[data-vex-recovery-code]")?.textContent).toContain(RECOVERY_CODE);
+      expect(
+        view.getByText(
+          "If you forget your master password, this code opens your vault. Anyone with this code and this computer can open it too. Write it down and keep it offline.",
+        ),
+      ).toBeTruthy();
+      expect(view.getByRole("button", { name: "Copy" })).toBeTruthy();
+      // No password field is left on the page, and none holds a value.
+      expect(view.container.querySelector("input[type='password']")).toBeNull();
+      expect(view.container.innerHTML).not.toContain("fresh-vault-password");
+      expect(mockOnAdvance).not.toHaveBeenCalled();
+    });
+
+    it("continues only once the last group is typed back", async () => {
+      const view = await submitNewVault();
+      const next = view.getByRole("button", { name: "I saved it, continue" });
+      expect(next).toHaveProperty("disabled", true);
+      const confirm = view.getByLabelText("Type the last group to confirm you saved it");
+      fireEvent.change(confirm, { target: { value: "ABCDE" } });
+      expect(view.getByText("That is not the last group of your code.")).toBeTruthy();
+      expect(next).toHaveProperty("disabled", true);
+      // Any case, the Crockford look-alikes: o for 0, l for 1.
+      fireEvent.change(confirm, { target: { value: "yozla" } });
+      await waitFor(() => {
+        expect(next).toHaveProperty("disabled", false);
+      });
+      fireEvent.click(next);
+      await waitFor(() => {
+        expect(mockOnAdvance).toHaveBeenCalledWith("wallets");
+      });
+    });
+
+    it("Skip for now advances without the confirm and says what skipping means", async () => {
+      const view = await submitNewVault();
+      expect(
+        view.getByText(
+          "Without a recovery code, a forgotten password means setting up a new vault. You can make one later in Settings > Vault.",
+        ),
+      ).toBeTruthy();
+      fireEvent.click(view.getByRole("button", { name: "Skip for now" }));
+      await waitFor(() => {
+        expect(mockOnAdvance).toHaveBeenCalledWith("wallets");
+      });
+    });
+
+    it("a code main cannot make leaves a sentence and a way on", async () => {
+      mockRecoveryCreate.mockResolvedValue({
+        ok: false,
+        error: {
+          code: "secrets.change_busy",
+          domain: "wallet",
+          message: "busy",
+          retryable: true,
+          userActionable: true,
+          redacted: true,
+          correlationId: "c1",
+        },
+      });
+      mockUseEnvState.mockReturnValue(envQueryFor(false));
+      mockKeystoreMutate.mockResolvedValue({ ok: true, data: { kind: "set" } });
+      mockRecoveryStatus.mockResolvedValue({ ok: true, data: { configured: false, lapsed: false } });
+      wizardAdvanced();
+      const view = renderStep();
+      fillPasswords(view, "fresh-vault-password", "fresh-vault-password");
+      fireEvent.click(view.getByRole("button", { name: /Save and continue/i }));
+      await view.findByText(/could not make a recovery code/);
+      expect(view.queryByRole("button", { name: "Skip for now" })).toBeNull();
+      fireEvent.click(view.getByRole("button", { name: "Continue" }));
+      await waitFor(() => {
+        expect(mockOnAdvance).toHaveBeenCalledWith("wallets");
+      });
+    });
+
+    it("an install that already has a code goes straight on", async () => {
+      mockUseEnvState.mockReturnValue(envQueryFor(false));
+      mockKeystoreMutate.mockResolvedValue({ ok: true, data: { kind: "unchanged" } });
+      wizardAdvanced();
+      const view = renderStep();
+      fillPasswords(view, "fresh-vault-password", "fresh-vault-password");
+      fireEvent.click(view.getByRole("button", { name: /Save and continue/i }));
+      await waitFor(() => {
+        expect(mockOnAdvance).toHaveBeenCalledWith("wallets");
+      });
+      expect(mockRecoveryCreate).not.toHaveBeenCalled();
+      expect(view.queryByText("Save your recovery code")).toBeNull();
+    });
   });
 });
