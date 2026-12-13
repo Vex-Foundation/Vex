@@ -192,10 +192,10 @@ export function KeystoreStep({
               <p className="vex-wz-card__p">{configuredText}</p>
             </div>
           ) : null}
-          <p className="vex-wz-text">
-            The master password can&apos;t be rotated from this screen.
-            Wallet keystores keep their current encryption - they are not
-            re-encrypted automatically if the password ever changes.
+          <p className="vex-wz-text" data-vex-wizard-keystore-change="">
+            {host === "settings"
+              ? "To change it, use Change password below. Vex seals your vault and every wallet key again under the new password."
+              : "You can change it later in Settings > Vault. Vex then seals your vault and every wallet key again under the new password."}
           </p>
           {advanceError ? (
             <p className="text-sm text-danger" role="alert">
