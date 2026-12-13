@@ -266,3 +266,165 @@
   line-height: 1.45;
   color: var(--vex-alias-state-refusal);
 }
+
+/* THE MOVERS (MoversTab.tsx; owner decision 2026-12-13). Two equal columns
+ * from a 960 wide page, stacked under it (at 1440 that is the page with Vex
+ * folded; with her open the page is 760 and the lists stack). Both lists
+ * share one row template, so their cells line up; every row is one height. */
+.vex-mv {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+@container vex-mk (width >= 960px) {
+  .vex-mv {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}
+.vex-mv__list {
+  min-width: 0;
+}
+.vex-mv__table {
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-mv__rows {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.vex-mv__item {
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
+}
+/* rank, mark, asset, 24h, price, volume */
+.vex-mv__row {
+  display: grid;
+  width: 100%;
+  grid-template-columns: 24px 28px minmax(0, 1fr) 84px 96px 64px;
+  align-items: center;
+  column-gap: 8px;
+  height: 52px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  text-align: left;
+  color: var(--vex-alias-label-primary);
+}
+button.vex-mv__row {
+  cursor: pointer;
+}
+button.vex-mv__row:hover {
+  background: var(--vex-alias-interactive-hover);
+}
+button.vex-mv__row:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-mv__row--head {
+  height: 30px;
+  font-size: 11px;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-mv__r {
+  text-align: right;
+}
+.vex-mv__rank {
+  font-size: 12px;
+  text-align: right;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-mv__mark {
+  display: inline-flex;
+  width: 28px;
+  height: 28px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vex-alias-rule-chosen);
+  background: var(--vex-alias-interactive-solid);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mv__name {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.vex-mv__tk,
+.vex-mv__sub,
+.vex-mv__price,
+.vex-mv__vol {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vex-mv__tk {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 19px;
+}
+.vex-mv__sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vex-alias-label-tertiary);
+}
+/* The change: its own column, bold, in the heatmap's fifth steps as type
+   (9.6:1 and 5.3:1 on the ground), a 3px bar under it in the same hue. */
+.vex-mv__pct {
+  position: relative;
+  align-self: stretch;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  font-size: 14px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-mv__pct[data-trade="up"] {
+  color: var(--vex-alias-heat-up-5);
+}
+.vex-mv__pct[data-trade="down"] {
+  color: var(--vex-alias-heat-down-5);
+}
+.vex-mv__pct::after {
+  content: "";
+  position: absolute;
+  right: 0;
+  bottom: 9px;
+  width: 0;
+  height: 3px;
+  background: currentColor;
+}
+.vex-mv__pct[data-bar="1"]::after { width: 5%; }
+.vex-mv__pct[data-bar="2"]::after { width: 10%; }
+.vex-mv__pct[data-bar="3"]::after { width: 15%; }
+.vex-mv__pct[data-bar="4"]::after { width: 20%; }
+.vex-mv__pct[data-bar="5"]::after { width: 25%; }
+.vex-mv__pct[data-bar="6"]::after { width: 30%; }
+.vex-mv__pct[data-bar="7"]::after { width: 35%; }
+.vex-mv__pct[data-bar="8"]::after { width: 40%; }
+.vex-mv__pct[data-bar="9"]::after { width: 45%; }
+.vex-mv__pct[data-bar="10"]::after { width: 50%; }
+.vex-mv__pct[data-bar="11"]::after { width: 55%; }
+.vex-mv__pct[data-bar="12"]::after { width: 60%; }
+.vex-mv__pct[data-bar="13"]::after { width: 65%; }
+.vex-mv__pct[data-bar="14"]::after { width: 70%; }
+.vex-mv__pct[data-bar="15"]::after { width: 75%; }
+.vex-mv__pct[data-bar="16"]::after { width: 80%; }
+.vex-mv__pct[data-bar="17"]::after { width: 85%; }
+.vex-mv__pct[data-bar="18"]::after { width: 90%; }
+.vex-mv__pct[data-bar="19"]::after { width: 95%; }
+.vex-mv__pct[data-bar="20"]::after { width: 100%; }
+.vex-mv__price,
+.vex-mv__vol {
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.vex-mv__vol {
+  color: var(--vex-alias-label-secondary);
+}

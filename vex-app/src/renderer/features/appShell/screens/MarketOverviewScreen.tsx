@@ -120,7 +120,7 @@ export function MarketOverviewScreen({
             {tab === "movers" && movers.result?.ok === true ? (
               <>
                 <VenueNotices venues={movers.result.data.venues} />
-                <MoversTab movers={movers.result.data} />
+                <MoversTab movers={movers.result.data} onOpenLookup={openLookup} />
               </>
             ) : tab === "heatmap" && heatmap.result?.ok === true ? (
               <>
