@@ -26,7 +26,7 @@ import { changeText, volumeText } from "../marketOverview/overview-format.js";
 import { HEAT_STEP_INK, heatStep } from "../marketOverview/heat-scale.js";
 import { askVexDraft, tokenQuestion } from "./ask-vex-draft.js";
 import type { PriceParts } from "../../../lib/price-subscript.js";
-import type { WatchToggle } from "./useWatchToggle.js";
+import { useWatchToggle, type WatchTarget, type WatchToggle } from "./useWatchToggle.js";
 
 export interface TokenDetailVenue {
   readonly name: string;
@@ -255,3 +255,34 @@ function TokenDetailBody({
     </>
   );
 }
+
+/**
+ * The modal with its watchlist key wired: what a page mounts. The page gives
+ * the token as it holds it and what the Watchlist could follow for it.
+ */
+export function TokenDetailModal({
+  detail,
+  target,
+  onClose,
+  onOpenLookup,
+  kicker,
+}: {
+  readonly detail: TokenDetail | null;
+  readonly target: WatchTarget | null;
+  readonly onClose: () => void;
+  readonly onOpenLookup?: (() => void) | undefined;
+  readonly kicker: string;
+}): JSX.Element {
+  const watch = useWatchToggle(target ?? NO_TARGET);
+  return (
+    <TokenDetailDialog
+      kicker={kicker}
+      detail={detail}
+      onClose={onClose}
+      watch={target === null ? null : watch}
+      onOpenLookup={onOpenLookup}
+    />
+  );
+}
+
+const NO_TARGET: WatchTarget = { kind: "none", reason: "" };

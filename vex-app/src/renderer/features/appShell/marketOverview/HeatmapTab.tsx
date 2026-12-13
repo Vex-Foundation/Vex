@@ -25,8 +25,7 @@
 import { useCallback, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import type { HeatmapCellView } from "@vex-lib/market-overview/result-schema.js";
 import type { MarketHeatmapOutput } from "@shared/schemas/market-overview.js";
-import { TokenDetailDialog } from "../tokenDetail/TokenDetailDialog.js";
-import { useWatchToggle } from "../tokenDetail/useWatchToggle.js";
+import { TokenDetailModal } from "../tokenDetail/TokenDetailDialog.js";
 import { changeText, marketWords, priceText, volumeText } from "./overview-format.js";
 import { HEAT_STEP_INK, HEAT_STEPS, heatStep, heatTileSize } from "./heat-scale.js";
 import { overviewDetail, overviewWatchTarget } from "./overview-detail.js";
@@ -109,15 +108,12 @@ function HeatDetail({
   readonly onClose: () => void;
   readonly onOpenLookup: ((query: string) => void) | undefined;
 }): JSX.Element {
-  const watch = useWatchToggle(
-    cell === null ? { kind: "none", reason: "" } : overviewWatchTarget(cell),
-  );
   return (
-    <TokenDetailDialog
+    <TokenDetailModal
       kicker="Overview"
       detail={cell === null ? null : overviewDetail(cell, cell.weight, merged)}
+      target={cell === null ? null : overviewWatchTarget(cell)}
       onClose={onClose}
-      watch={watch}
       onOpenLookup={
         onOpenLookup === undefined || cell === null
           ? undefined
