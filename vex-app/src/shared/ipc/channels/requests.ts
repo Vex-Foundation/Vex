@@ -59,6 +59,7 @@ export const CH = {
     unlock: "vex:secrets:unlock",
     lock: "vex:secrets:lock",
     resetToFreshVault: "vex:secrets:resetToFreshVault",
+    changePassword: "vex:secrets:changePassword",
   },
 
   // Wallet - sudo-style ops on existing keystores (Phase 2 feature #6)

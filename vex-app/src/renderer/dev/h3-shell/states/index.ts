@@ -51,6 +51,13 @@ import {
 import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
+import {
+  passwordChange,
+  passwordChangeDone,
+  passwordChangeRefused,
+  passwordChangeWrong,
+  vaultPassword,
+} from "./password-change.js";
 import { personalize, personalizePicture } from "./personalize.js";
 import { portfolio } from "./portfolio.js";
 import { preferencesNotify, preferencesNotifyBlocked } from "./preferences.js";
@@ -118,6 +125,14 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsProviderSelect,
   modelsAddKeyAnthropic,
   modelsFallback,
+  // Settings > Vault's Password row and its Change password dialog (section
+  // 4.23): empty, a wrong current password, refused while an approval waits,
+  // and Password changed.
+  vaultPassword,
+  passwordChange,
+  passwordChangeWrong,
+  passwordChangeRefused,
+  passwordChangeDone,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
   // key on an OpenAI-compatible provider; then the one list's lines to check

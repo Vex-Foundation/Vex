@@ -660,3 +660,54 @@ describe("restoreFromBackupArchive", () => {
     expect(message).not.toContain(secret.slice(2));
   });
 });
+
+describe("restoreFromBackupArchive after the master password was changed", () => {
+  it("a backup made before the change restores with THAT backup's password, never the new one", async () => {
+    const NEW_PASSWORD = "test-password-after-change";
+    const vault = await import("../../lib/local-secret-vault/lifecycle.js");
+    const rekey = await import("../../lib/password-rekey.js");
+    const e1 = await invCreate.createEvmWalletEntry();
+    const s1 = await invCreate.createSolanaWalletEntry();
+    await vault.createSecretVault(TEST_PASSWORD, { filePath: testVaultFile });
+    await settleAndClearBackups();
+    const archive = await backupMod.autoBackup();
+    expect(archive).not.toBeNull();
+    const archivedEvm = readFileSync(inv.derivePath("evm", e1), "utf-8");
+
+    // The master password changes: the live vault and keystores are re-sealed.
+    await rekey.rekeyFiles({
+      dir: testDir,
+      targets: rekey.planRekeyTargets({
+        vaultPath: testVaultFile,
+        walletKeystorePaths: [inv.derivePath("evm", e1), inv.derivePath("solana", s1)],
+      }),
+      oldPassword: TEST_PASSWORD,
+      newPassword: NEW_PASSWORD,
+    });
+    expect(readFileSync(inv.derivePath("evm", e1), "utf-8")).not.toBe(archivedEvm);
+
+    // The new password does not open the old backup, and nothing is written.
+    const wrong = await codeOf(() =>
+      restoreMod.restoreFromBackupArchive({ archiveDir: archive ?? "", password: NEW_PASSWORD }),
+    );
+    expect(wrong).toBe(ErrorCodes.KEYSTORE_DECRYPT_FAILED);
+
+    // The backup's own password restores it whole: keystores byte-identical,
+    // and the restored vault opens with the supplied password (the caller
+    // then adopts it as the session's password).
+    const result = await restoreMod.restoreFromBackupArchive({
+      archiveDir: archive ?? "",
+      password: TEST_PASSWORD,
+    });
+    expect(result.vaultRestored).toBe(true);
+    expect(result.vaultLocked).toBe(false);
+    expect(readFileSync(inv.derivePath("evm", e1), "utf-8")).toBe(archivedEvm);
+    const cfg = store.loadConfig();
+    const entry = cfg.wallet.solana.find((w) => w.id === s1.id);
+    expect(entry).toBeDefined();
+    if (entry !== undefined) {
+      const out = await inv.decryptExportSecret({ family: "solana", entry, password: TEST_PASSWORD });
+      expect(out.secret.length).toBeGreaterThan(0);
+    }
+  });
+});

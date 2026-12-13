@@ -155,6 +155,7 @@ export function registerRestoreHandlers(handlers: Array<() => void>): void {
               chain: input.chain,
               sourcePath,
               password: pwdCtx.password,
+              ...(input.backupPassword === undefined ? {} : { sourcePassword: input.backupPassword }),
               confirmReplace,
             });
           });

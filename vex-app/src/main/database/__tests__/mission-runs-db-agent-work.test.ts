@@ -30,7 +30,7 @@ vi.mock("../../logger/index.js", () => ({
   log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
 }));
 
-const { hasActiveAgentWork } = await import("../mission-runs-db.js");
+const { hasActiveAgentWork, passwordChangeAgentWork } = await import("../mission-runs-db.js");
 
 const CONFIG = {
   host: "127.0.0.1",
@@ -105,5 +105,52 @@ describe("hasActiveAgentWork", () => {
       active: false,
       reason: "",
     });
+  });
+});
+
+describe("passwordChangeAgentWork", () => {
+  const row = (running: boolean, armed: boolean, pending_approval: boolean) => ({
+    rows: [{ running, armed, pending_approval }],
+  });
+
+  it("none before onboarding (no database configured), without connecting", async () => {
+    buildPoolConfig.mockResolvedValue(null);
+    await expect(passwordChangeAgentWork()).resolves.toBe("none");
+    expect(connect).not.toHaveBeenCalled();
+  });
+
+  it("fails CLOSED when a configured database cannot be asked", async () => {
+    buildPoolConfig.mockResolvedValue(CONFIG);
+    connect.mockRejectedValue(new Error("ECONNREFUSED"));
+    await expect(passwordChangeAgentWork()).resolves.toBe("unverifiable");
+    connect.mockResolvedValue(undefined);
+    query.mockRejectedValue(new Error("relation does not exist"));
+    await expect(passwordChangeAgentWork()).resolves.toBe("unverifiable");
+    expect(end).toHaveBeenCalled();
+    buildPoolConfig.mockRejectedValue(new Error("config unreadable"));
+    await expect(passwordChangeAgentWork()).resolves.toBe("unverifiable");
+  });
+
+  it("names the work: running before approval before armed; none when idle", async () => {
+    buildPoolConfig.mockResolvedValue(CONFIG);
+    query.mockResolvedValue(row(true, true, true));
+    await expect(passwordChangeAgentWork()).resolves.toBe("running");
+    query.mockResolvedValue(row(false, true, true));
+    await expect(passwordChangeAgentWork()).resolves.toBe("approval");
+    query.mockResolvedValue(row(false, true, false));
+    await expect(passwordChangeAgentWork()).resolves.toBe("armed");
+    query.mockResolvedValue(row(false, false, false));
+    await expect(passwordChangeAgentWork()).resolves.toBe("none");
+  });
+
+  it("asks for live leases (turns), armed missions and pending approvals", async () => {
+    buildPoolConfig.mockResolvedValue(CONFIG);
+    query.mockResolvedValue(row(false, false, false));
+    await passwordChangeAgentWork();
+    const sql = String(query.mock.calls[0]?.[0]);
+    expect(sql).toContain("status = 'running'");
+    expect(sql).toContain("runner_leases WHERE expires_at >= NOW()");
+    expect(sql).toContain("status = 'paused_wake'");
+    expect(sql).toContain("approval_queue WHERE status = 'pending'");
   });
 });

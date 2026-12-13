@@ -3,8 +3,12 @@ import {
   secretsLockInputSchema,
   secretsUnlockInputSchema,
   resetToFreshVaultInputSchema,
+  secretsChangePasswordInputSchema,
 } from "../../shared/schemas/secrets.js";
-import type { SecretsUnlockInput } from "../../shared/schemas/secrets.js";
+import type {
+  SecretsChangePasswordInput,
+  SecretsUnlockInput,
+} from "../../shared/schemas/secrets.js";
 import type { SecretsBridge } from "../../shared/types/bridge/shell/secrets.js";
 import { invokeWithSchema, subscribe } from "../_dispatch.js";
 
@@ -26,6 +30,13 @@ export const secrets = {
       CH.secrets.resetToFreshVault,
       input,
       resetToFreshVaultInputSchema,
+    );
+  },
+  changePassword(input: SecretsChangePasswordInput) {
+    return invokeWithSchema(
+      CH.secrets.changePassword,
+      input,
+      secretsChangePasswordInputSchema,
     );
   },
 } satisfies SecretsBridge;

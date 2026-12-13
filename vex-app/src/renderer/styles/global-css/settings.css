@@ -389,6 +389,10 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
 .vex-pref--top {
   border-top: 1px solid var(--vex-alias-rule);
 }
+/* Settings > Vault: Lock Vex shares the Password row's rule. */
+[data-vex-settings-password] + .vex-pref--top {
+  border-top: 0;
+}
 .vex-pref__title {
   display: block;
   margin: 0;

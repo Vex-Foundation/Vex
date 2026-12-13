@@ -30,6 +30,7 @@ import { ModelsSection } from "../../../models/ModelsSection.js";
 import { LocalRuntimeSection } from "./LocalRuntimeSection.js";
 import { SettingsHead } from "./SettingsHead.js";
 import { SettingsLockRow } from "./SettingsLockRow.js";
+import { SettingsPasswordRow } from "./password/SettingsPasswordRow.js";
 import {
   localRuntimeRegisterStatus,
   settingsSectionStatus,
@@ -122,7 +123,7 @@ export function SettingsSectionView({
       ) : (
         renderSectionContent(meta, stepProps)
       )}
-      {meta.id === "vault" ? <SettingsLockRow /> : null}
+      {meta.id === "vault" ? <div><SettingsPasswordRow /><SettingsLockRow /></div> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
     </div>

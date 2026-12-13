@@ -231,3 +231,76 @@ export async function hasActiveAgentWork(): Promise<{
     }
   }
 }
+
+/**
+ * What stops a master-password change, from the database's side: the work
+ * that can sign with a wallet key while the change re-seals the keystores.
+ *
+ *   - `running`: a mission run in progress, or a live runner lease (a chat
+ *     turn or a mission turn holds one for as long as it runs);
+ *   - `armed`: a mission run parked until its wake (`paused_wake`), which can
+ *     start a turn on its own at any moment;
+ *   - `approval`: an approval waiting for the person's decision (a chat's or a
+ *     mission's), whose Approve would dispatch a signing tool;
+ *   - `unverifiable`: the database is configured but cannot be asked. Fail
+ *     CLOSED, like `hasActiveAgentWork`: a broken signal is never read as idle.
+ *
+ * An unconfigured database (before onboarding) is `none`: no agent can run.
+ * In-process signing already admitted is the signing lock's to refuse
+ * (`tryAcquireSigningLock`); this query covers what lives outside a call.
+ */
+export type PasswordChangeAgentWork = "none" | "running" | "armed" | "approval" | "unverifiable";
+
+export async function passwordChangeAgentWork(): Promise<PasswordChangeAgentWork> {
+  let cfg: Awaited<ReturnType<typeof buildPoolConfig>>;
+  try {
+    cfg = await buildPoolConfig();
+  } catch (cause) {
+    log.warn("[mission-runs-db] passwordChangeAgentWork: buildPoolConfig threw", cause);
+    return "unverifiable";
+  }
+  if (cfg === null) return "none";
+  const client = new Client({
+    host: cfg.host,
+    port: cfg.port,
+    database: cfg.database,
+    user: cfg.user,
+    password: cfg.password,
+    connectionTimeoutMillis: CONNECT_TIMEOUT_MS,
+    statement_timeout: QUERY_TIMEOUT_MS,
+  });
+  try {
+    await client.connect();
+  } catch (cause) {
+    log.warn("[mission-runs-db] passwordChangeAgentWork: connect failed", cause);
+    return "unverifiable";
+  }
+  try {
+    const result = await client.query<{
+      running: boolean;
+      armed: boolean;
+      pending_approval: boolean;
+    }>(
+      `SELECT
+         EXISTS(SELECT 1 FROM mission_runs WHERE status = 'running')
+           OR EXISTS(SELECT 1 FROM runner_leases WHERE expires_at >= NOW()) AS running,
+         EXISTS(SELECT 1 FROM mission_runs WHERE status = 'paused_wake')   AS armed,
+         EXISTS(SELECT 1 FROM approval_queue WHERE status = 'pending')     AS pending_approval`,
+    );
+    const row = result.rows[0];
+    if (!row) return "none";
+    if (row.running) return "running";
+    if (row.pending_approval) return "approval";
+    if (row.armed) return "armed";
+    return "none";
+  } catch (cause) {
+    log.warn("[mission-runs-db] passwordChangeAgentWork: query failed", cause);
+    return "unverifiable";
+  } finally {
+    try {
+      await client.end();
+    } catch (cause) {
+      log.warn("[mission-runs-db] passwordChangeAgentWork: client.end failed (non-fatal)", cause);
+    }
+  }
+}
