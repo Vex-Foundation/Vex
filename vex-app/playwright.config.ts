@@ -82,7 +82,7 @@ export default defineConfig({
     {
       name: "electron-smoke",
       testMatch: /.*\.spec\.ts$/,
-      testIgnore: /(board-layout|h3-parity|h3-card-proof)\.spec\.ts$/,
+      testIgnore: /(board-layout|h3-parity|h3-card-proof|h3-window-chrome)\.spec\.ts$/,
     },
     /**
      * BOARD GEOMETRY, in a real engine at real widths.
