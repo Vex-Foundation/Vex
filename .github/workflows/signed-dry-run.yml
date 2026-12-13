@@ -91,6 +91,13 @@ jobs:
       - name: Stage & verify Lighter signer for packaging
         working-directory: vex-app
         run: node scripts/stage-lighter-signer.mjs --platform mac
+      # The Touch ID addon: built here for every arch this job
+      # packages and header-checked before it is staged. electron-builder only
+      # warns on a missing extraResources source; the payload gate
+      # (check-packaged-payload.mjs) is what fails a package without it.
+      - name: Build & stage the Touch ID addon (darwin arm64 + x64)
+        working-directory: vex-app
+        run: node scripts/build-biometric-addon.mjs
       - name: Fetch & verify the native runtime (darwin arm64 + x64)
         working-directory: vex-app
         env:
@@ -259,6 +266,13 @@ jobs:
       - name: Stage & verify Lighter signer for packaging
         working-directory: vex-app
         run: node scripts/stage-lighter-signer.mjs --platform win
+      # The Windows Hello addon: built here for every arch this job
+      # packages and header-checked before it is staged. electron-builder only
+      # warns on a missing extraResources source; the payload gate
+      # (check-packaged-payload.mjs) is what fails a package without it.
+      - name: Build & stage the Windows Hello addon (win x64 + arm64)
+        working-directory: vex-app
+        run: node scripts/build-biometric-addon.mjs
       - name: Fetch & verify the native runtime (win32 x64 + arm64)
         working-directory: vex-app
         env:

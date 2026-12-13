@@ -117,6 +117,16 @@ extraResources:
   - from: resources/llama-${arch}
     to: llama
     filter: ["**/*", "!.gitignore", "!AUTHENTICODE-SHA256SUMS"]
+  # The Touch ID / Windows Hello addon (native/biometric), built and
+  # header-checked per arch by `scripts/build-biometric-addon.mjs` into
+  # resources/biometric-<arch>. Outside app.asar like every native module, and
+  # outside app.asar.unpacked because it is first-party, not a node_modules
+  # candidate. macOS and Windows only; Linux stages nothing and the payload
+  # gate fails a Linux package that carries it. The `.node` is a Mach-O on
+  # macOS, which @electron/osx-sign's walker signs with the bundle.
+  - from: resources/biometric-${arch}
+    to: biometric
+    filter: ["vex_biometric.node"]
   # The runtime's notices its trees do not carry themselves (Snowball, zlib,
   # the MSVC runtime, the Gemma terms). Committed, the same on every platform.
   - from: resources/licenses

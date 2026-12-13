@@ -97,3 +97,8 @@ vex-app/*.tsbuildinfo
 # per-target binary staged into the package by vex-app/scripts/stage-bridge.mjs
 bridge/dist/
 vex-app/resources/bridge-*/
+
+# The Touch ID / Windows Hello addon: node-gyp's build tree and the per-arch
+# `.node` staged into the package by vex-app/scripts/build-biometric-addon.mjs
+vex-app/native/biometric/build/
+vex-app/resources/biometric-*/
