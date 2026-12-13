@@ -22,6 +22,9 @@ import {
   lighterDeskReview,
   lighterDeskTwoStep,
   lighterPnlCard,
+  lighterRail,
+  lighterRailNeeds,
+  lighterRailScrolled,
   lighterZen,
   lighterZenAsk,
   lighterZenFolded,
@@ -124,6 +127,12 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   lighterZenFolded,
   lighterZenAsk,
   lighterPnlCard,
+  // The Lighter desk's calm rail (owner decision, 2026-12-13): all clear with
+  // a long chat and its table, a decision waiting in NEEDS YOU, and read up
+  // the chat with the jump to the latest message.
+  lighterRail,
+  lighterRailNeeds,
+  lighterRailScrolled,
   // Settings > Records > Audit log (section 4.21): its rows, empty, and the
   // Show filter open.
   auditLog,

@@ -42,6 +42,7 @@ import type {
   LighterTradingSnapshot,
 } from "@shared/schemas/lighter-trading.js";
 import type { MessagePage, SessionMessageDto } from "@shared/schemas/messages.js";
+import type { ModelOptionDto, ModelsListAvailableResult } from "@shared/schemas/models.js";
 import type { RuntimeStateDto } from "@shared/schemas/runtime.js";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
 import { mergeAnswers, ok, type BridgeAnswers, type HarnessBridge } from "../bridge.js";
@@ -50,6 +51,7 @@ import { fixture } from "../mark.js";
 import { plateCandles } from "../plates/lighter/sample.js";
 import { baseAnswers, EVM_WALLET, MODEL } from "./base.js";
 import { CHATS } from "./sessions.js";
+import { swapPendingAll } from "./swap-chat.js";
 
 const SECOND = 1_000;
 const FIVE_MINUTES = 5 * MINUTE;
@@ -600,5 +602,143 @@ export async function deliverDeskStreams(bridge: HarnessBridge): Promise<void> {
   bridge.emit("lighterTrading.onCandleSnapshot", live);
   await new Promise<void>((resolve) => {
     requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+  });
+}
+
+/* ── the calm rail (owner decision, 2026-12-13) ────────────────────────── */
+
+/**
+ * The model the calm rail's desk chat runs on: a catalogue name that leads
+ * with its maker ("DeepSeek: DeepSeek V4.1 Flash"), which the desk's chip
+ * draws short ("DeepSeek V4.1 Flash"), at its High level.
+ */
+export const RAIL_MODEL: ModelOptionDto = fixture("lighter-rail.model", {
+  ...MODEL,
+  modelId: "deepseek/deepseek-v4.1-flash",
+  displayName: "DeepSeek: DeepSeek V4.1 Flash",
+  brand: "DeepSeek",
+  contextLength: 128_000,
+  pricingInputPerMillion: "0.27",
+  pricingOutputPerMillion: "1.1",
+  reasoning: {
+    supportedEfforts: ["low", "medium", "high"],
+    defaultEffort: "high",
+    defaultEnabled: true,
+    mandatory: false,
+  },
+});
+
+const RAIL_MODELS: ModelsListAvailableResult = fixture("lighter-rail.models", {
+  source: "catalog",
+  models: [RAIL_MODEL, { ...MODEL, isDefault: false }],
+  fetchedAt: isoAt(-5 * MINUTE),
+});
+
+/**
+ * A long desk chat: six questions and Vex's answers, the last a markdown
+ * table (ITEM / OBSERVED) of the levels on the desk, so the narrow column's
+ * stacked rows and her full-width answers can be judged.
+ */
+const RAIL_TRANSCRIPT: MessagePage = fixture("lighter-rail.messages", {
+  items: [
+    message(801, 24 * MINUTE, "user", "How did BTC trade overnight?"),
+    message(
+      802,
+      24 * MINUTE - 12 * SECOND,
+      "assistant",
+      "Quietly. It held a 63,700.0 to 64,150.0 range for most of the night on thin volume, "
+        + "and the one push under 63,800.0 was bought back within the hour.",
+    ),
+    message(803, 18 * MINUTE, "user", "Is funding a cost for my long?"),
+    message(
+      804,
+      18 * MINUTE - 10 * SECOND,
+      "assistant",
+      "A small one. At 0.0012% an hour your 0.2 BTC long pays about 0.15 USDC an hour while longs pay shorts. "
+        + "Over a day that is under 4 USDC, a tenth of the open gain.",
+    ),
+    message(805, 13 * MINUTE, "user", "What would make you close it?"),
+    message(
+      806,
+      13 * MINUTE - 9 * SECOND,
+      "assistant",
+      "A 5m close under 63,500.0, or funding turning sharply against you. Neither is close now, "
+        + "and I would ask you before any order: nothing here signs without your approval.",
+    ),
+    message(811, 9 * MINUTE, "user", "What does the book look like right now?"),
+    message(
+      812,
+      9 * MINUTE - 11 * SECOND,
+      "assistant",
+      "Balanced near the mark. The spread is 0.1 and 55% of the size within ten ticks rests on the bid, "
+        + "so there is no pressure either way.\n\n"
+        + "The largest resting bid is 0.6001 BTC at 64,099.7, close enough to hold a quick dip.",
+    ),
+    message(813, 6 * MINUTE, "user", "Should I trim?"),
+    message(
+      814,
+      6 * MINUTE - 9 * SECOND,
+      "assistant",
+      "Hold for now. You are up 36.00 USDC with the mark at 64,100.0, and liquidation sits far below at "
+        + "51,940.0. A stop under 63,500.0 keeps most of the gain if the 5m structure breaks.",
+    ),
+    message(815, 2 * MINUTE, "user", "Give me the levels that matter for the long."),
+    message(
+      816,
+      2 * MINUTE - 14 * SECOND,
+      "assistant",
+      "These are the levels I would watch on the 5m chart, from the desk's last read:\n\n"
+        + "| Item | Observed |\n"
+        + "| --- | --- |\n"
+        + "| Mark | 64,100.0, up 1.42% on the day |\n"
+        + "| Your entry | 63,920.0, the first support under the mark |\n"
+        + "| Protective stop | 62,800.0 today; 63,500.0 keeps more of the gain |\n"
+        + "| Liquidation | 51,940.0 on the 10x cross long |\n"
+        + "| Funding | 0.0012% an hour, longs pay shorts |\n\n"
+        + "Nothing here asks for a change. If the mark closes a 5m candle under 63,500.0, I would raise the stop.",
+    ),
+  ],
+  nextCursor: null,
+  hasMore: false,
+});
+
+/** The calm rail's chats: the desk's own and the rest, with no mission running. */
+const RAIL_SESSIONS: readonly SessionListItem[] = [
+  DESK_CHAT,
+  ...CHATS.filter((row) => row.missionStatus !== "running"),
+];
+
+/** Which moment of the calm rail: all clear, or a decision waiting in another chat. */
+export type RailVariant = "calm" | "needs";
+
+/**
+ * The desk with the calm rail's reads: the long chat on the DeepSeek model
+ * at High, Restricted, her section closed; with nothing waiting and no
+ * mission running (`calm`), or with the swap waiting in its own chat, which
+ * NEEDS YOU lists (`needs`).
+ */
+export function lighterRailAnswers(variant: RailVariant): BridgeAnswers {
+  return mergeAnswers(lighterDeskAnswers("desk"), {
+    sessions: {
+      list: () => ok([...RAIL_SESSIONS]),
+      get: ({ id }) => ok(RAIL_SESSIONS.find((row) => row.id === id) ?? null),
+      getModel: () =>
+        ok({
+          sessionId: DESK_CHAT.id,
+          provider: RAIL_MODEL.providerId,
+          modelId: RAIL_MODEL.modelId,
+          source: "global_default",
+          updatedAt: null,
+          supportsReasoning: true,
+          reasoning: RAIL_MODEL.reasoning,
+        }),
+    },
+    models: { listAvailable: () => ok(RAIL_MODELS) },
+    messages: { list: () => ok(RAIL_TRANSCRIPT) },
+    approvals: { listPendingAll: () => ok(variant === "needs" ? swapPendingAll("waiting") : []) },
+    usage: {
+      getContextWindow: () => ok({ sessionId: DESK_CHAT.id, tokensUsed: 14_200, contextLimit: RAIL_MODEL.contextLength }),
+      getLastTurn: () => ok(null),
+    },
   });
 }

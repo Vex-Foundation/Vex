@@ -141,6 +141,15 @@ const STATES = [
   "lighter-zen-ask",
   // A position's PnL card over the desk, opened from its row's key.
   "lighter-pnl-card",
+  // The desk's calm rail (owner decision, 2026-12-13): the one-line Vex key,
+  // "All clear · No mission running", a long chat whose last answer is a
+  // table stacked as label over value, the two-row composer with the short
+  // model name, its level and the lock; the same rail with a decision
+  // waiting in NEEDS YOU; and read up the chat, the small jump to the latest
+  // message in the band over the composer.
+  "lighter-rail",
+  "lighter-rail-needs",
+  "lighter-rail-scrolled",
   // Settings > Records > Audit log (section 4.21): a week of rows, a new
   // install's empty log, and the Show filter open over the rows.
   "audit-log",
