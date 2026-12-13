@@ -71,6 +71,14 @@ vi.mock("../biometric/index.js", () => ({
   },
 }));
 
+const recoveryResealed: string[] = [];
+vi.mock("../recovery/index.js", () => ({
+  resealVaultRecovery: (newPassword: string) => {
+    recoveryResealed.push(newPassword);
+    return Promise.resolve();
+  },
+}));
+
 let agentWork: "none" | "running" | "armed" | "approval" | "unverifiable" = "none";
 vi.mock("../../database/mission-runs-db.js", () => ({
   passwordChangeAgentWork: () => Promise.resolve(agentWork),
@@ -125,7 +133,8 @@ const { trackInFlightSigning } = await import("@vex-agent/engine/core/in-flight-
 const { beginCriticalOp, CRITICAL_OP, __resetCriticalOpsForTests } = await import("../../updates/critical-ops.js");
 const session = await import("../session.js");
 const { checkUnlockAllowed, resetUnlockThrottle } = await import("../unlock-throttle.js");
-const { changeMasterPassword, PASSWORD_CHANGE_COPY, __resetPasswordChangeForTests } = await import("../password-change.js");
+const { changeMasterPassword, changeMasterPasswordAfterRecovery, PASSWORD_CHANGE_COPY, __resetPasswordChangeForTests } =
+  await import("../password-change.js");
 
 const VAULT_SECRETS = { JUPITER_API_KEY: "jup-test-not-a-real-key" };
 const VAULT_EXTRAS = { "lighter-trading:core:7:3": "lighter-test-not-a-real-key" };
@@ -180,6 +189,7 @@ beforeAll(async () => {
 
 beforeEach(async () => {
   biometricReplaced.length = 0;
+  recoveryResealed.length = 0;
   resetConfigDir();
   agentWork = "none";
   removalRecords = [];
@@ -219,8 +229,9 @@ describe("change password: success", () => {
     await expect(session.readUnlockedSecret("JUPITER_API_KEY")).resolves.toEqual({ ok: true, data: VAULT_SECRETS.JUPITER_API_KEY });
 
     expect(audits).toEqual([{ entityType: "vault_password", entityId: "vault", action: "changed", actor: "user" }]);
-    // Touch ID / Windows Hello is re-sealed with the new password, once.
+    // Touch ID / Windows Hello and the recovery code are re-sealed with the new password, once.
     expect(biometricReplaced).toEqual([NEW]);
+    expect(recoveryResealed).toEqual([NEW]);
     expectNoPasswordAnywhere(result);
 
     // The next unlock takes the new password only.
@@ -251,6 +262,7 @@ describe("change password: refusals change nothing", () => {
     expect(requireKeystorePassword()).toBe(OLD);
     expect(audits).toEqual([]);
     expect(biometricReplaced).toEqual([]);
+    expect(recoveryResealed).toEqual([]);
     expectNoPasswordAnywhere(result, throttled);
   });
 
@@ -421,5 +433,104 @@ describe("change password: a failure part way", () => {
       if (!result.ok) expect(result.error.code).toBe("secrets.change_failed");
       expect(image(configDir)).toEqual(before);
     }
+  });
+});
+
+describe("the recovered change: a new password after the recovery code opened the vault", () => {
+  /** Lock, then open the vault the way `recover` does: held, with the password the code unsealed. */
+  async function openWithRecoveryCode(): Promise<void> {
+    await session.lockSecretSession();
+    const opened = await session.unlockSecretSessionForRecovery(OLD);
+    expect(opened.ok).toBe(true);
+  }
+
+  function signingPassword(): string | null {
+    try {
+      return requireKeystorePassword();
+    } catch {
+      return null;
+    }
+  }
+
+  it("is refused unless the session was opened with the recovery code, and changes nothing", async () => {
+    const before = image(configDir);
+    const result = await changeMasterPasswordAfterRecovery(NEW, "corr-r1");
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error.code).toBe("permissions.denied");
+      expect(result.error.message).toBe(PASSWORD_CHANGE_COPY.notRecovered);
+    }
+    await session.lockSecretSession();
+    const locked = await changeMasterPasswordAfterRecovery(NEW, "corr-r2");
+    expect(locked.ok).toBe(false);
+    expect(image(configDir)).toEqual(before);
+    expect(recoveryResealed).toEqual([]);
+  });
+
+  it("while held, the session is open but nothing can sign and no vault secret is handed out", async () => {
+    await openWithRecoveryCode();
+    expect(session.getSecretSessionStatus().unlocked).toBe(true);
+    expect(session.isRecoveryHoldActive()).toBe(true);
+    expect(signingPassword()).toBeNull();
+    const vault = session.requireUnlockedMasterPassword();
+    expect(vault.ok).toBe(false);
+    if (!vault.ok) expect(vault.error.code).toBe("secrets.recovery_pending");
+    const read = await session.readUnlockedSecret("JUPITER_API_KEY");
+    expect(read.ok).toBe(false);
+    if (!read.ok) expect(read.error.code).toBe("secrets.recovery_pending");
+  });
+
+  it("re-seals every file under the new password from the held one, seals Touch ID and the code again, then ends the hold", async () => {
+    await openWithRecoveryCode();
+    const result = await changeMasterPasswordAfterRecovery(NEW, "corr-r4");
+    expect(result).toEqual({ ok: true, data: { changed: true } });
+    expect(await opensWith(NEW)).toBe(true);
+    expect(await opensWith(OLD)).toBe(false);
+    expect(session.isRecoveryHoldActive()).toBe(false);
+    expect(signingPassword()).toBe(NEW);
+    expect(biometricReplaced).toEqual([NEW]);
+    expect(recoveryResealed).toEqual([NEW]);
+    expect(audits).toEqual([{ entityType: "vault_password", entityId: "vault", action: "changed", actor: "user" }]);
+    expectNoPasswordAnywhere(result);
+    // A second one is refused: the hold is over.
+    const again = await changeMasterPasswordAfterRecovery("yet-another-passphrase-12", "corr-r5");
+    expect(again.ok).toBe(false);
+  });
+
+  it("running work and an unchanged password hold it back, and the hold stays", async () => {
+    await openWithRecoveryCode();
+    agentWork = "running";
+    const running = await changeMasterPasswordAfterRecovery(NEW, "corr-r6");
+    expect(running.ok).toBe(false);
+    if (!running.ok) expect(running.error.message).toBe(PASSWORD_CHANGE_COPY.running);
+    agentWork = "none";
+    const same = await changeMasterPasswordAfterRecovery(OLD, "corr-r7");
+    expect(same.ok).toBe(false);
+    if (!same.ok) expect(same.error.message).toBe(PASSWORD_CHANGE_COPY.same);
+    expect(session.isRecoveryHoldActive()).toBe(true);
+    expect(signingPassword()).toBeNull();
+  });
+
+  for (const work of ["approval", "armed"] as const) {
+    it(`a ${work === "approval" ? "waiting approval" : "armed mission"} does not hold it back (the hold already stops it signing)`, async () => {
+      await openWithRecoveryCode();
+      agentWork = work;
+      expect((await changeMasterPasswordAfterRecovery(NEW, `corr-${work}`)).ok).toBe(true);
+      expect(signingPassword()).toBe(NEW);
+    });
+  }
+
+  it("a lock ends the hold; a recovery unlock that fails leaves no hold behind", async () => {
+    await openWithRecoveryCode();
+    await session.lockSecretSession();
+    expect(session.isRecoveryHoldActive()).toBe(false);
+    const wrong = await session.unlockSecretSessionForRecovery(OTHER);
+    expect(wrong.ok).toBe(false);
+    expect((await session.unlockSecretSession(OLD)).ok).toBe(true);
+    expect(session.isRecoveryHoldActive()).toBe(false);
+    expect(signingPassword()).toBe(OLD);
+    const already = await session.unlockSecretSessionForRecovery(OLD);
+    expect(already.ok).toBe(false);
+    expect(session.isRecoveryHoldActive()).toBe(false);
   });
 });
