@@ -4,7 +4,7 @@
  *
  * TWO EQUAL COLUMNS (owner decision 2026-12-13), Gainers then Losers, on one
  * row template shared by both lists (`.vex-mv__row`, `market-heat.css`), so
- * the two tables line up cell for cell; under a 960 wide page they stack.
+ * the two tables line up cell for cell; under a 900 wide page they stack.
  * Every row is one height: the rank, the mark cell, the ticker over one
  * muted line ("Binance futures · +3 venues", never wrapping, the whole venue
  * list and the pair in its title), the 24 hour change in its own column with

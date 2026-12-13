@@ -268,16 +268,17 @@
 }
 
 /* THE MOVERS (MoversTab.tsx; owner decision 2026-12-13). Two equal columns
- * from a 960 wide page, stacked under it (at 1440 that is the page with Vex
- * folded; with her open the page is 760 and the lists stack). Both lists
- * share one row template, so their cells line up; every row is one height. */
+ * from a 900 wide page, the page's own two-column width (`.vex-mk__cols`):
+ * from a window of about 1056 up (952 at 1280); at 1000 and 1024 (844, 868)
+ * they stack. Both lists share one row template, so their cells line up;
+ * every row is one height. */
 .vex-mv {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
-@container vex-mk (width >= 960px) {
+@container vex-mk (width >= 900px) {
   .vex-mv {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   }
@@ -300,7 +301,7 @@
 .vex-mv__row {
   display: grid;
   width: 100%;
-  grid-template-columns: 24px 28px minmax(0, 1fr) 84px 96px 64px;
+  grid-template-columns: 24px 28px minmax(0, 1fr) 72px 88px 64px;
   align-items: center;
   column-gap: 8px;
   height: 52px;

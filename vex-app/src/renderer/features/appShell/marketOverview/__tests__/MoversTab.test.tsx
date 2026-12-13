@@ -82,9 +82,9 @@ describe("MoversTab", () => {
     renderTab();
     const templates = css.match(/\.vex-mv__row \{[^}]*grid-template-columns:([^;]+);/g) ?? [];
     expect(templates).toHaveLength(1);
-    expect(css).toContain("grid-template-columns: 24px 28px minmax(0, 1fr) 84px 96px 64px;");
-    // Two equal columns, from a 960 wide page.
-    expect(css).toMatch(/@container vex-mk \(width >= 960px\) \{\s*\.vex-mv \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
+    expect(css).toContain("grid-template-columns: 24px 28px minmax(0, 1fr) 72px 88px 64px;");
+    // Two equal columns, from a 900 wide page.
+    expect(css).toMatch(/@container vex-mk \(width >= 900px\) \{\s*\.vex-mv \{\s*grid-template-columns: minmax\(0, 1fr\) minmax\(0, 1fr\);/);
     for (const list of [screen.getByTestId("overview-gainers"), screen.getByTestId("overview-losers")]) {
       expect(list.querySelector(".vex-mv__row--head")?.className).toBe("vex-mv__row vex-mv__row--head");
       for (const r of within(list).getAllByTestId("overview-mover")) expect(r.className).toBe("vex-mv__row");
