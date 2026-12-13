@@ -142,6 +142,9 @@ export const settings = {
       setNotificationPreferencesInputSchema,
     );
   },
+  getNotificationStatus() {
+    return invokeWithSchema(CH.settings.getNotificationStatus, {});
+  },
   getLighterIntegration(input: GetLighterIntegrationInput) {
     return invokeWithSchema(
       CH.settings.getLighterIntegration,

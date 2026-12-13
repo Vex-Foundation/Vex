@@ -584,7 +584,11 @@ export function shellGridTemplateRows(rows: ShellRows): string {
  * where the body under it has no such column (her panel lies over the chat,
  * and a page's strip leaves it 0, while the VEX cell stays). Each cell is placed by its named lines, left to right:
  *
- *   chats    the logo cell and the sidebar key, over the chats column
+ *   chats    the logo cell and the sidebar key, over the chats column; on
+ *            a mac never narrower than `--vex-lights-cell`, the cell that
+ *            clears the traffic lights at the page's zoom (window-chrome.css):
+ *            76 at zoom 1, so the 76 rail's head cell is the rail's width,
+ *            and zoomed out the head cell alone widens past the rail below
  *   title    the chat's title and the title bar's cluster
  *   needs    NEEDS YOU and its count (the shell's; empty on the desk)
  *   funds    the static network statement (Mainnet, Real funds)
@@ -609,7 +613,7 @@ export interface ShellHeadInput {
 
 /** The header's own column template, with each cell's named lines. */
 export function shellHeadTemplateColumns(input: ShellHeadInput): string {
-  const chats = `[chats-start] ${String(input.chats)}px [chats-end title-start] minmax(0, 1fr) [title-end`;
+  const chats = `[chats-start] max(${String(input.chats)}px, var(--vex-lights-cell)) [chats-end title-start] minmax(0, 1fr) [title-end`;
   const cells = "needs-start] auto [needs-end funds-start] auto [funds-end";
   const vex = input.vex === null ? "auto" : `calc(${String(input.vex)}px - var(--overlay-w))`;
   return `${chats} ${cells} vex-start] ${vex} [vex-end reserve-start] var(--overlay-w) [reserve-end]`;

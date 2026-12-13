@@ -233,6 +233,20 @@ export type VexErrorCode =
   | "wallet.not_found"
   | "secrets.lock_busy"
   | "secrets.unlock_throttled"
+  /**
+   * The master-password change was refused because something can sign right
+   * now (a chat or mission turn, an armed mission, a waiting approval, a
+   * transaction or protected operation), or because a change is already
+   * running. Nothing changed. `retryable: true, userActionable: true`.
+   */
+  | "secrets.change_busy"
+  /**
+   * The master-password change stopped. Its message says whether nothing
+   * changed, or whether Vex locked so the next unlock (with either password)
+   * finishes it; also an interrupted change that unlock could not finish
+   * safely. Never carries a password, a path or a key.
+   */
+  | "secrets.change_failed"
   | "services.port_in_use"
   | "services.healthcheck_failed"
   /**

@@ -30,6 +30,7 @@
 import { useEffect, useState, type JSX } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import {
   useUiStore,
   type SettingsSection,
@@ -63,6 +64,7 @@ export function SettingsScreen({
   origin,
   section: initialSection,
   inferenceProvider = null,
+  addKey = null,
   onClose,
 }: {
   readonly origin: ShellScreenOrigin | null;
@@ -70,6 +72,8 @@ export function SettingsScreen({
   readonly section: SettingsSection | null;
   /** Inference only: the provider choice to show; null shows the active provider. */
   readonly inferenceProvider?: ProviderName | null;
+  /** Inference only: Add key open on this provider (the picker's Connect). */
+  readonly addKey?: OwnKeyProviderId | null;
   readonly onClose: () => void;
 }): JSX.Element {
   // null is Preferences, the page's landing section.
@@ -148,6 +152,7 @@ export function SettingsScreen({
                     completedSteps={completedSteps}
                     onReturn={() => select("preferences")}
                     inferenceProvider={inferenceProvider}
+                    addKey={addKey}
                     onInferenceChoiceChange={onInferenceChoiceChange}
                   />
                 )}

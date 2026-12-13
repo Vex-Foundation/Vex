@@ -115,6 +115,16 @@ async function toDtos(rows: readonly NonNullable<StoredRequest>[]): Promise<AskU
   return { requests };
 }
 
+/**
+ * Every question the agent is waiting on, as `listPending` answers it. The
+ * Needs you notifier reads the same answer, so it counts what the in-app
+ * list counts. The caller waits for the engine database first.
+ */
+export async function readPendingQuestions(): Promise<AskUserListResult> {
+  const repo = await import("@vex-agent/db/repos/ask-user-requests.js");
+  return toDtos(await repo.listAllPending());
+}
+
 type Settle = typeof import("@vex-agent/engine/core/ask-user-resume.js");
 
 /**
@@ -159,10 +169,7 @@ export function registerAskUserHandlers(): Array<() => void> {
       inputSchema: askUserListPendingInputSchema,
       outputSchema: askUserListResultSchema,
       handle: (_input, ctx): Promise<Result<AskUserListResult>> =>
-        withEngine(ctx, "listPending", async () => {
-          const repo = await import("@vex-agent/db/repos/ask-user-requests.js");
-          return toDtos(await repo.listAllPending());
-        }),
+        withEngine(ctx, "listPending", readPendingQuestions),
     }),
 
     registerHandler({

@@ -30,22 +30,13 @@ import { onPriceAlertFired, type PriceAlertFiredEvent } from "@vex-agent/alerts/
 import { broadcastToAllWindows } from "../lifecycle/broadcast.js";
 import { log } from "../logger/index.js";
 import { showBackgroundNotice } from "../notifications/background-notice.js";
+import { bringVexForward, type ForwardWindow } from "../notifications/bring-forward.js";
 import { preferencesStore } from "../preferences/store.js";
 import { isSecretSessionUnlocked } from "../secrets/session.js";
 import { getMainWindow, openMainWindow } from "../windows/main-window-ref.js";
 
-/** A recreated window loads before React subscribes; the route is sent again after this. */
-const REOPEN_ROUTE_DELAY_MS = 1_000;
-
 /** The part of a `BrowserWindow` the click needs; a real window satisfies it. */
-export interface WatchlistWindow {
-  isMinimized(): boolean;
-  restore(): void;
-  show(): void;
-  focus(): void;
-  isDestroyed(): boolean;
-  readonly webContents: { send(channel: string): void };
-}
+export type WatchlistWindow = ForwardWindow;
 
 export interface PriceAlertBridgeDeps {
   readonly subscribe: typeof onPriceAlertFired;
@@ -94,20 +85,7 @@ function project(event: PriceAlertFiredEvent): unknown {
 export async function openWatchlistWindow(
   deps: Pick<PriceAlertBridgeDeps, "getWindow" | "createWindow"> = DEFAULT_DEPS,
 ): Promise<void> {
-  const existing = deps.getWindow();
-  if (existing !== null) {
-    if (existing.isMinimized()) existing.restore();
-    existing.show();
-    existing.focus();
-    existing.webContents.send(EV.alerts.openWatchlist);
-    return;
-  }
-  const created = await deps.createWindow();
-  if (created === null) return;
-  created.webContents.send(EV.alerts.openWatchlist);
-  setTimeout(() => {
-    if (!created.isDestroyed()) created.webContents.send(EV.alerts.openWatchlist);
-  }, REOPEN_ROUTE_DELAY_MS);
+  await bringVexForward(deps, EV.alerts.openWatchlist);
 }
 
 async function deliver(event: PriceAlertFiredEventDto, deps: PriceAlertBridgeDeps): Promise<void> {

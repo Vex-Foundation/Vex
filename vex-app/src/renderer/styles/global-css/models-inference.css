@@ -1,27 +1,31 @@
 /*
- * Settings > Models, the Vex Inference side: the connected bar, the balance
- * card, Quick top-up and the account sections under it. H3-DESKTOP.md 4.9.
+ * Settings > Models, the Vex Inference side: the connected line, the balance,
+ * Quick top-up and the account sections under it. H3-DESKTOP.md 4.20.
  *
  * VEX Cloud's `inference.css` sections 3 to 6 (`.vx-conn`, `.vx-acct-bal`,
- * `.vx-qtop`, `.vx-tflow`) in Desktop's aliases: one rule frame on the card
- * ground per box, radius 0, no shadow; caps 12 with the label tracking;
- * figures in mono with tabular digits. The TOP UP key is the one blue on the
- * side; the presets and the balance cells never are.
+ * `.vx-qtop`, `.vx-tflow`) in Desktop's aliases, drawn calm like the Own key
+ * side: no box frames and no head bars. A section is its caps label on the
+ * page ground over rows cut by 1px rules, 40 between sections; radius 0, no
+ * shadow; figures in mono with tabular digits. The TOP UP key is the one blue
+ * on the side; the presets and the balance keys never are.
  */
 
-/* ---- the side: boxes 16 apart, at most 760 wide ---- */
+/* ---- the side: sections 40 apart on the ground, at most 760 wide ---- */
 .vex-minf {
   display: flex;
   min-width: 0;
   max-width: 760px;
   flex-direction: column;
-  gap: 16px;
+  gap: 40px;
 }
 .vex-minf-box {
   min-width: 0;
-  border: 1px solid var(--vex-alias-rule);
-  background: var(--vex-alias-card);
   color: var(--vex-alias-label-primary);
+}
+/* a note that belongs to the section above it stands 16 under it, not 40 */
+.vex-minf > .vex-minf__note,
+.vex-minf > .vex-minf__alert {
+  margin-top: -24px;
 }
 .vex-minf__msg,
 .vex-minf__note {
@@ -49,7 +53,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 6px 12px;
-  padding: 14px 16px;
+  padding: 0 0 12px;
   text-transform: uppercase;
   letter-spacing: var(--tracking-label);
   font-size: 12px;
@@ -62,7 +66,7 @@
 }
 .vex-minf-conn__line {
   margin: 0;
-  padding: 0 16px 12px;
+  padding: 0 0 12px;
   font-size: 13px;
   line-height: 1.5;
   text-wrap: pretty;
@@ -75,7 +79,7 @@
   border-top: 1px solid var(--vex-alias-rule);
 }
 .vex-minf-conn__wallets > li {
-  padding: 10px 16px;
+  padding: 10px 0;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
@@ -88,8 +92,28 @@
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  padding: 8px 8px 8px 16px;
+  padding: 8px 0;
   border-top: 1px solid var(--vex-alias-rule);
+}
+/* connected: one line, the state and the wallet, the chain and the session
+ * end, the keys at its end; a rule under it and none round it */
+.vex-minf-conn[data-vex-models-connection="connected"] {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 0 0 12px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-minf-conn[data-vex-models-connection="connected"] > .vex-minf-conn__row {
+  padding: 0;
+}
+.vex-minf-conn[data-vex-models-connection="connected"] > .vex-minf-conn__foot {
+  flex: 1;
+  min-width: 240px;
+  min-height: 0;
+  padding: 0;
+  border-top: 0;
 }
 .vex-minf-conn__said {
   flex: 1;
@@ -98,19 +122,19 @@
   color: var(--vex-alias-label-tertiary);
 }
 
-/* ---- the balance card: a 44 head with the two cells, Spendable now, the rows, the rate line ---- */
+/* ---- the balance: its label and the two keys on one line, Spendable now, the rows, the rate line ---- */
 .vex-minf-bal__h {
   display: flex;
-  min-height: 44px;
-  align-items: stretch;
+  min-height: 32px;
+  align-items: center;
   justify-content: space-between;
-  border-bottom: 1px solid var(--vex-alias-rule);
+  gap: 12px;
 }
 .vex-minf-bal__t {
   display: flex;
   align-items: center;
   margin: 0;
-  padding: 0 16px;
+  padding: 0;
   font-size: 12px;
   font-weight: 600;
   letter-spacing: var(--tracking-label);
@@ -119,19 +143,21 @@
 }
 .vex-minf-bal__keys {
   display: flex;
-  align-items: stretch;
+  align-items: center;
+  gap: 4px;
+  margin-right: -12px;
 }
+/* Deposit and Withdraw: bare keys, 32 high, the hover fill their only ground */
 .vex-minf-key {
   display: inline-flex;
-  min-width: 112px;
+  height: 32px;
   align-items: center;
   justify-content: center;
-  padding: 0 18px;
+  padding: 0 12px;
   border: 0;
-  border-left: 1px solid var(--vex-alias-rule);
   background: transparent;
   font-family: var(--font-sans);
-  font-size: 13px;
+  font-size: 12px;
   letter-spacing: var(--tracking-label);
   text-transform: uppercase;
   white-space: nowrap;
@@ -149,7 +175,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 16px;
+  padding: 16px 0 20px;
 }
 .vex-minf-bal__k,
 .vex-minf-row__k {
@@ -174,13 +200,14 @@
 .vex-minf-rows {
   margin: 0;
   border-top: 1px solid var(--vex-alias-rule);
+  border-bottom: 1px solid var(--vex-alias-rule);
 }
 .vex-minf-row {
   display: flex;
   align-items: baseline;
   justify-content: space-between;
   gap: 16px;
-  padding: 10px 16px;
+  padding: 12px 0;
 }
 .vex-minf-row + .vex-minf-row {
   border-top: 1px solid var(--vex-alias-rule);
@@ -217,24 +244,20 @@
 }
 .vex-minf-bal__rate {
   margin: 0;
-  padding: 10px 16px 12px;
-  border-top: 1px solid var(--vex-alias-rule);
+  padding: 10px 0 0;
   font-size: 12px;
   line-height: 1.45;
   color: var(--vex-alias-label-tertiary);
 }
 
-/* ---- the funds tabs: the cells row, then the chosen panel framed on the card ground ---- */
+/* ---- the funds tabs: the cells row, then the chosen panel on the ground, no frame ---- */
 .vex-minf-forms {
   min-width: 0;
 }
 .vex-minf-panel {
-  padding: 20px;
-  border: 1px solid var(--vex-alias-rule);
-  border-top: 0;
-  background: var(--vex-alias-card);
+  padding: 20px 0 0;
 }
-/* Quick top-up draws its own rules edge to edge: the panel adds no inset */
+/* Quick top-up draws its own rules edge to edge */
 .vex-minf-panel:has(> .vex-qtop) {
   padding: 0;
 }
@@ -248,8 +271,8 @@
 .vex-qtop__h {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 14px 16px;
+  gap: 6px;
+  padding: 20px 0 14px;
 }
 .vex-qtop__t {
   margin: 0;
@@ -263,7 +286,7 @@
   margin: 0;
   font-size: 13px;
   line-height: 1.45;
-  color: var(--vex-alias-label-secondary);
+  color: var(--vex-alias-label-tertiary);
 }
 .vex-qtop__cap {
   font-size: 12px;
@@ -275,7 +298,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   row-gap: 10px;
-  padding: 12px 16px;
+  padding: 14px 0;
   border-top: 1px solid var(--vex-alias-rule);
 }
 .vex-qtop__from {
@@ -314,7 +337,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  padding: 0 16px 12px;
+  padding: 0 0 12px;
 }
 .vex-qtop__amt {
   min-width: 0;
@@ -423,7 +446,7 @@
   align-items: center;
   gap: 8px;
   min-height: 56px;
-  padding: 8px 8px 8px 16px;
+  padding: 8px 0;
   border-top: 1px solid var(--vex-alias-rule);
 }
 .vex-qtop__asks {
@@ -436,7 +459,7 @@
 /* ---- the progress line (Cloud's `.vx-tflow`): Already linked, Send, Credit, Finalize ---- */
 .vex-tflow {
   margin: 0;
-  padding: 16px 16px 18px;
+  padding: 16px 0 4px;
   border-top: 1px solid var(--vex-alias-rule);
 }
 .vex-tflow__ends {
@@ -493,18 +516,16 @@
   color: var(--vex-alias-label-tertiary);
 }
 
-/* ---- which provider runs chats ---- */
+/* ---- which provider runs chats: its label on the ground, the line and the keys under it ---- */
 .vex-minf-chats__h {
   display: flex;
-  min-height: 44px;
   align-items: center;
-  border-bottom: 1px solid var(--vex-alias-rule);
 }
 .vex-minf-chats__b {
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 14px 16px 16px;
+  padding: 8px 0 0;
 }
 .vex-minf-chats__line {
   margin: 0;

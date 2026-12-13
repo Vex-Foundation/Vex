@@ -3,6 +3,7 @@ import os from "node:os";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { BackupManifestV2 } from "@vex-lib/wallet-backup.js";
+import { setAsideInterruptedRekey } from "@vex-lib/password-rekey.js";
 import {
   runVaultResetTransaction,
   type VaultResetTransactionDeps,
@@ -270,5 +271,42 @@ describe("vault reset boot transaction", () => {
     await fs.writeFile(path.join(archiveDir, ".install-id"), "install-id");
     expect(await runVaultResetTransaction(deps())).toBe("unsafe-recovery-state");
     expect(await fs.readFile(vaultFile, "utf8")).toContain("vault");
+  });
+});
+
+describe("vault reset with an interrupted password change", () => {
+  it("moves the change's journal and working copies next to the reset backup before removing anything", async () => {
+    const journal = path.join(configDir, ".password-rekey-journal.json");
+    const kept = path.join(configDir, ".secrets.vault.json.rekey-0123456789abcdef.old");
+    const fresh = path.join(configDir, ".wallet-evm_11111111-1111-4111-8111-111111111111.json.rekey-0123456789abcdef.new");
+    await fs.writeFile(journal, "{}");
+    await fs.writeFile(kept, "kept-original");
+    await fs.writeFile(fresh, "resealed-copy");
+    const d = deps({ setAsideRekey: (intoDir) => void setAsideInterruptedRekey(configDir, intoDir) });
+    expect(await runVaultResetTransaction(d)).toBe("completed");
+    const setAside = path.join(backupsDir, `${path.basename(archiveDir)}-interrupted-password-change`);
+    expect((await fs.readdir(setAside)).sort()).toEqual(
+      [path.basename(journal), path.basename(kept), path.basename(fresh)].sort(),
+    );
+    expect(await fs.readFile(path.join(setAside, path.basename(kept)), "utf8")).toBe("kept-original");
+    const left = await fs.readdir(configDir);
+    expect(left.some((name) => name.includes(".rekey-") || name.startsWith(".password-rekey-journal"))).toBe(false);
+  });
+
+  it("with no interrupted change it creates nothing", async () => {
+    const d = deps({ setAsideRekey: (intoDir) => void setAsideInterruptedRekey(configDir, intoDir) });
+    expect(await runVaultResetTransaction(d)).toBe("completed");
+    expect((await fs.readdir(backupsDir)).sort()).toEqual([path.basename(archiveDir)]);
+  });
+
+  it("a set-aside that fails stops the reset before any file is removed", async () => {
+    const d = deps({
+      setAsideRekey: () => {
+        throw new Error("disk full");
+      },
+    });
+    expect(await runVaultResetTransaction(d)).toBe("unsafe-recovery-state");
+    expect(await fs.readFile(vaultFile, "utf8")).toContain("vault");
+    expect(await fs.readFile(keystoreFile, "utf8")).toContain("wallet-evm");
   });
 });

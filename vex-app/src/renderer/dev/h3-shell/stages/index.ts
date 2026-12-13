@@ -8,13 +8,25 @@
 import { runtimeMovePending, runtimeOffline } from "./first-run.js";
 import { systemCheckBlocked, systemCheckReady } from "./system-check.js";
 import type { HarnessStage } from "./types.js";
-import { unlockAfterLaunch, unlockAfterLock, wake } from "./wake-unlock.js";
+import {
+  unlockAfterLaunch,
+  unlockAfterLock,
+  unlockTouch,
+  unlockTouchChanged,
+  unlockTouchLaunch,
+  unlockTouchPaused,
+  wake,
+} from "./wake-unlock.js";
 import { wizardPassword, wizardWallets } from "./wizard.js";
 
 export const HARNESS_STAGES: readonly HarnessStage[] = [
   wake,
   unlockAfterLaunch,
   unlockAfterLock,
+  unlockTouch,
+  unlockTouchLaunch,
+  unlockTouchPaused,
+  unlockTouchChanged,
   systemCheckReady,
   systemCheckBlocked,
   runtimeOffline,

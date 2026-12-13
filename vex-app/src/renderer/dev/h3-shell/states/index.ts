@@ -26,9 +26,10 @@ import {
   lighterZenAsk,
   lighterZenFolded,
 } from "./lighter-desk.js";
-import { marketOverview } from "./market-overview.js";
+import { marketHeatmap, marketHeatmapDetail, marketMoversDetail, marketOverview } from "./market-overview.js";
 import { marketOverviewRefreshFailed } from "./market-overview-refresh-failed.js";
 import { markets } from "./markets.js";
+import { watchlistEmpty, watchlistFormOpen, watchlistTwo, watchlistWallets } from "./watchlist.js";
 import { memory } from "./memory.js";
 import { missionReady } from "./mission-ready.js";
 import {
@@ -39,14 +40,28 @@ import {
   pickerLevels,
   pickerOpen,
   pickerOwnProvider,
-  pickerSourceAnthropic,
-  pickerSourceSwitch,
+  pickerClaudeKey,
+  pickerOwner,
+  pickerOwnerScrolled,
+  pickerOwnerMidscroll,
+  pickerSignedOut,
+  pickerUnset,
+  pickerWelcome,
   pickerStaleKey,
 } from "./model-picker.js";
 import { modelsAddKey, modelsAddKeyAnthropic, modelsFallback, modelsKeys, modelsProviderSelect, modelsVex } from "./models.js";
 import { needsElsewhere } from "./needs-elsewhere.js";
 import { newChat } from "./new-chat.js";
+import {
+  passwordChange,
+  passwordChangeDone,
+  passwordChangeRefused,
+  passwordChangeWrong,
+  vaultPassword,
+} from "./password-change.js";
+import { personalize, personalizePicture } from "./personalize.js";
 import { portfolio } from "./portfolio.js";
+import { preferencesMore, preferencesNotify, preferencesNotifyBlocked, preferencesOff } from "./preferences.js";
 import { settings } from "./settings.js";
 import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
@@ -54,6 +69,7 @@ import { thinking } from "./thinking.js";
 import { thought } from "./thought.js";
 import { twoDayChat } from "./two-day-chat.js";
 import type { HarnessState } from "./types.js";
+import { vaultTouchAsk, vaultTouchChanged, vaultTouchDev, vaultTouchOff, vaultTouchOn } from "./vault-touch-id.js";
 
 const shell: HarnessState = {
   id: "shell",
@@ -67,6 +83,9 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   shell,
   newChat,
   accountPicture,
+  // The Personalize Vex dialog: its picture row with no picture, and with one.
+  personalize,
+  personalizePicture,
   thinking,
   thought,
   swapWaiting,
@@ -80,8 +99,18 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   activity,
   board,
   markets,
+  // The calm Watchlist: two tokens, none, the follow form open, a wallet.
+  watchlistTwo,
+  watchlistEmpty,
+  watchlistFormOpen,
+  watchlistWallets,
   marketOverview,
   marketOverviewRefreshFailed,
+  // The Heatmap tab on the scale's spread, and the token modal open on a tile.
+  marketHeatmap,
+  marketHeatmapDetail,
+  // The token modal open on a mover row.
+  marketMoversDetail,
   howVexWorks,
   studioProject,
   studioSplit,
@@ -100,6 +129,13 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   auditLog,
   auditLogEmpty,
   auditLogShow,
+  // Settings > Vault's Unlock with Touch ID (section 4.24): off, the password
+  // asked for, on, a dev build, and switched off after a fingerprint change.
+  vaultTouchOff,
+  vaultTouchAsk,
+  vaultTouchOn,
+  vaultTouchDev,
+  vaultTouchChanged,
   // Settings > Models (H3-DESKTOP.md section 4.20): both sides, Add key, its
   // provider menu open, and Fallback on.
   modelsVex,
@@ -108,20 +144,42 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   modelsProviderSelect,
   modelsAddKeyAnthropic,
   modelsFallback,
+  // Settings > Vault's Password row and its Change password dialog (section
+  // 4.23): empty, a wrong current password, refused while an approval waits,
+  // and Password changed.
+  vaultPassword,
+  passwordChange,
+  passwordChangeWrong,
+  passwordChangeRefused,
+  passwordChangeDone,
   // The composer's model picker (section 1.8): closed, open, a model's
   // levels, own keys with what stands in for the default, and a default
-  // key on an OpenAI-compatible provider; then what a chat runs on: the
-  // source switch open, a chat on another key, a chat whose key went stale.
+  // key on an OpenAI-compatible provider; then the one list's lines to check
+  // or add, Vex signed out, the welcome picking, a chat on another key, a
+  // chat whose key went stale, a direct Anthropic key's own group, and the
+  // owner's setup, opened, scrolled and scrolled mid-group.
   pickerClosed,
   pickerOpen,
   pickerLevels,
   pickerKeys,
   pickerOwnProvider,
-  pickerSourceSwitch,
+  pickerUnset,
+  pickerSignedOut,
+  pickerWelcome,
   pickerChosenKey,
   pickerStaleKey,
   pickerAnthropic,
-  pickerSourceAnthropic,
+  pickerClaudeKey,
+  pickerOwner,
+  pickerOwnerScrolled,
+  pickerOwnerMidscroll,
+  // Settings > Preferences (sections 4.22 and 4.25): every switch on, the
+  // line under When Vex needs you when the OS blocks Vex's notifications,
+  // every More open, and every switch off with Ctrl/Cmd+Enter chosen.
+  preferencesNotify,
+  preferencesNotifyBlocked,
+  preferencesMore,
+  preferencesOff,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

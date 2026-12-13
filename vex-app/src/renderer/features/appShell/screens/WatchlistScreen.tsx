@@ -55,13 +55,19 @@ import type { ShellScreenOrigin } from "../../../stores/uiStore.js";
 import { EmptyBlock } from "../../../components/ui/empty-block.js";
 import { invalidateWatchlist, listenWatchlistAnnouncements, useWatchlist } from "../../../lib/api/alerts.js";
 import { FilteredRows } from "../watchlist/FilteredRows.js";
-import { FollowedWalletsSection } from "../watchlist/FollowedWalletsSection.js";
+import { FOLLOWED_WALLETS_PRIVACY, FollowedWalletsSection } from "../watchlist/FollowedWalletsSection.js";
+import { FoldedForm } from "../watchlist/FoldedForm.js";
+import { itemPriceParts, watchlistDetail, watchlistTarget } from "../watchlist/watchlist-detail.js";
+import { TokenDetailModal } from "../tokenDetail/TokenDetailDialog.js";
+import { LineBell, LineMore } from "../../../components/icons/line/index.js";
+import { Menu } from "../../../components/ui/menu.js";
 import { RowErrorLine } from "../watchlist/RowErrorLine.js";
 import { SetAlertForm } from "../watchlist/SetAlertForm.js";
 import { useRowAction } from "../watchlist/useRowAction.js";
 import { WatchlistAddRow } from "../watchlist/WatchlistAddRow.js";
 import {
   alertChainName,
+  alertConditionWords,
   alertRowWords,
   alertUnitWords,
   firedTimeText,
@@ -78,6 +84,10 @@ import { ShellScreen } from "./ShellScreen.js";
 /** The page's lead, in the footnote's own terms. */
 export const WATCHLIST_LEAD =
   "Follow tokens and get told when a price moves. An alert only tells you; it never trades.";
+
+/** The one line under the page; the rest stands behind "How this works". */
+export const WATCHLIST_FOOTLINE =
+  "Prices from DexScreener, checked every 30 seconds. Alerts only tell you; they never trade.";
 
 export const WATCHLIST_FOOTNOTE =
   "Prices come from DexScreener and are checked every 30 seconds, so a notice can arrive about a minute after the move. Lighter markets show the mark price on perps and the last trade on spot, in USDC or USDG, not USD; while Lighter is down, their alerts are not checked until it answers again. Alerts fire only while Vex is running. An alert only tells you; it never trades.";
@@ -192,62 +202,79 @@ function WatchlistPageBody(): JSX.Element {
 
 function WatchlistBody({ snapshot }: { readonly snapshot: WatchlistSnapshotDto }): JSX.Element {
   const [alertFor, setAlertFor] = useState<string | null>(null);
+  // The row the token modal is open on; its figures follow the list while
+  // it stays open, and stand as they were if the row is removed meanwhile.
+  const [opened, setOpened] = useState<WatchlistItemDto | null>(null);
   const { items, activeAlerts, firedAlerts, limits } = snapshot;
+  const current = opened === null ? null : (items.find((item) => item.assetKey === opened.assetKey) ?? opened);
   return (
-    <div className="vex-mk" data-testid="watchlist-page">
-      <div className="vex-mk__cols">
-        <div className="vex-mk__col">
-          <section aria-label="Followed tokens" className="vex-mk__sec">
-            <SectionHead title="Following" level={2}>
-              <span className="vex-mk__count" data-testid="watchlist-counts">
-                {items.length} of {limits.watchlist}
-              </span>
-            </SectionHead>
-            {items.length === 0 ? (
-              <p className="vex-mk__note" data-testid="watchlist-empty">
-                No tokens yet. Follow one below, or ask Vex in chat: "add BRETT on Base to my watchlist".
-              </p>
-            ) : (
-              <div className="vex-mk__table">
-                <div className="vex-mk__row vex-mk__row--head" aria-hidden="true">
-                  <span>Token</span>
-                  <span className="vex-mk__r">Price</span>
-                  <span />
-                </div>
-                <FilteredRows
-                  rows={items}
-                  label="followed assets"
-                  textOf={(item) => `${item.label} ${itemSubText(item)} ${item.assetKey}`}
-                  testId="watchlist-following"
-                >
-                  {(shown) =>
-                    shown.map((item) => (
-                      <TokenRow
-                        key={item.assetKey}
-                        item={item}
-                        alertOpen={alertFor === item.assetKey}
-                        onToggleAlert={() => setAlertFor(alertFor === item.assetKey ? null : item.assetKey)}
-                      />
-                    ))
-                  }
-                </FilteredRows>
-              </div>
+    <div className="vex-mk vex-wl" data-testid="watchlist-page">
+      <section aria-label="Followed tokens" className="vex-mk__sec">
+        <SectionHead title="Following" level={2}>
+          <span className="vex-mk__count" data-testid="watchlist-counts">
+            {items.length} of {limits.watchlist}
+          </span>
+        </SectionHead>
+        {items.length === 0 ? (
+          <p className="vex-mk__note" data-testid="watchlist-empty">
+            No tokens yet. Follow one below, or ask Vex in chat: "add BRETT on Base to my watchlist".
+          </p>
+        ) : (
+          <FilteredRows
+            rows={items}
+            label="followed assets"
+            textOf={(item) => `${item.label} ${itemSubText(item)} ${item.assetKey}`}
+            testId="watchlist-following"
+          >
+            {(shown) => (
+              <ul className="vex-wl__list" aria-label="Followed tokens">
+                {shown.map((item) => (
+                  <TokenRow
+                    key={item.assetKey}
+                    item={item}
+                    alerts={activeAlerts.filter((alert) => alert.assetKey === item.assetKey)}
+                    alertOpen={alertFor === item.assetKey}
+                    onToggleAlert={() => setAlertFor(alertFor === item.assetKey ? null : item.assetKey)}
+                    onOpen={() => setOpened(item)}
+                  />
+                ))}
+              </ul>
             )}
-            <div className="vex-mk__box">
-              <WatchlistAddRow full={items.length >= limits.watchlist} />
-            </div>
-          </section>
-          <FollowedWalletsSection />
-        </div>
-        <div className="vex-mk__col">
-          <ActiveAlerts alerts={activeAlerts} max={limits.activeAlerts} />
-          <FiredAlerts alerts={firedAlerts} />
-        </div>
-      </div>
+          </FilteredRows>
+        )}
+        <FoldedForm label="Follow a token" testId="watchlist-add-fold">
+          <WatchlistAddRow full={items.length >= limits.watchlist} />
+        </FoldedForm>
+      </section>
+      <FollowedWalletsSection />
+      <AlertsSection active={activeAlerts} fired={firedAlerts} max={limits.activeAlerts} />
+      <WatchlistFootnote />
+      <TokenDetailModal
+        kicker="Watchlist"
+        detail={current === null ? null : watchlistDetail(current, itemSubText(current), snapshot.pricedAt)}
+        target={current === null ? null : watchlistTarget(current)}
+        onClose={() => setOpened(null)}
+      />
+    </div>
+  );
+}
 
-      <p className="vex-mk__foot" data-testid="watchlist-footnote">
-        {WATCHLIST_FOOTNOTE}
+/** The one line under the page, and the full words behind "How this works". */
+function WatchlistFootnote(): JSX.Element {
+  return (
+    <div className="vex-wl__foot">
+      <p className="vex-wl__footline" data-testid="watchlist-footline">
+        {WATCHLIST_FOOTLINE}
       </p>
+      <details className="vex-wl__how" data-testid="watchlist-how">
+        <summary>How this works</summary>
+        <p className="vex-mk__foot" data-testid="watchlist-footnote">
+          {WATCHLIST_FOOTNOTE}
+        </p>
+        <p className="vex-mk__foot" data-testid="followed-wallets-privacy">
+          {FOLLOWED_WALLETS_PRIVACY}
+        </p>
+      </details>
     </div>
   );
 }
@@ -278,105 +305,213 @@ function changeDirection(item: WatchlistItemDto): "up" | "down" | undefined {
   return change > 0 ? "up" : "down";
 }
 
+/** The row's name for a screen reader: "WETH, $3500.25, -1.25% over 24 hours". */
+export function tokenRowLabel(item: WatchlistItemDto): string {
+  const change = itemChangeText(item);
+  return `${item.label}, ${itemPriceText(item)}${change === "n/a" ? "" : `, ${change} over 24 hours`}`;
+}
+
+/** "Alert above $3800", the words of one alert under its row. */
+export function inlineAlertWords(alert: PriceAlertDto): string {
+  return `Alert ${alertConditionWords(alert.condition, alert.value, alert)}`;
+}
+
 function TokenRow({
   item,
+  alerts,
   alertOpen,
   onToggleAlert,
+  onOpen,
 }: {
   readonly item: WatchlistItemDto;
+  readonly alerts: readonly PriceAlertDto[];
   readonly alertOpen: boolean;
   readonly onToggleAlert: () => void;
+  readonly onOpen: () => void;
 }): JSX.Element {
   const queryClient = useQueryClient();
+  const [menuOpen, setMenuOpen] = useState(false);
   const remove = useRowAction(() => window.vex.alerts.editWatchlist({ action: "remove", assetKey: item.assetKey }), {
     thrown: `Couldn't remove ${item.label}. Try again.`,
     onDone: () => invalidateWatchlist(queryClient),
   });
+  const sub = itemSubText(item);
+  const price = itemPriceParts(item);
+  const bellName =
+    alerts.length === 0
+      ? `Set alert for ${item.label}`
+      : `Set alert for ${item.label}, ${String(alerts.length)} set`;
   return (
-    <div className="vex-mk__item" data-testid="watchlist-row" data-asset-key={item.assetKey}>
-      <div className="vex-mk__row">
-        <span className="vex-mk__name">
-          <span className="vex-mk__label">{item.label}</span>
-          <span className="vex-mk__sub" data-testid="watchlist-row-sub">
-            {itemSubText(item)}
+    <li className="vex-wl__item" data-testid="watchlist-row" data-asset-key={item.assetKey}>
+      <div className="vex-wl__row">
+        <button
+          type="button"
+          className="vex-wl__open"
+          aria-label={tokenRowLabel(item)}
+          aria-haspopup="dialog"
+          onClick={(event) => {
+            event.currentTarget.focus();
+            onOpen();
+          }}
+          data-testid="watchlist-row-open"
+        >
+          <span className="vex-wl__mark" aria-hidden="true">
+            {item.label.charAt(0).toUpperCase()}
           </span>
-        </span>
-        <span className="vex-mk__r vex-mk__fig">
-          {item.quote === null ? (
-            <StatusMark
-              status={item.priceStatus === "unavailable" ? "unknown" : "running"}
-              word={itemPriceText(item)}
-            />
-          ) : (
-            <span className="vex-num vex-mk__price" data-testid="watchlist-price">
-              {itemPriceText(item)}
+          <span className="vex-wl__id">
+            <span className="vex-wl__tk">{item.label}</span>
+            <span className="vex-wl__sub" title={sub} data-testid="watchlist-row-sub">
+              {sub}
             </span>
-          )}
-          <span
-            className="vex-num vex-mk__change"
-            data-testid="watchlist-change"
-            data-trade={changeDirection(item)}
-          >
-            {itemChangeText(item)}
           </span>
-        </span>
-        <span className="vex-mk__keys">
-          <button type="button" className="vex-mk__key" onClick={onToggleAlert} aria-expanded={alertOpen}>
-            Set alert
-          </button>
+          <span className="vex-wl__fig">
+            {item.quote === null ? (
+              <StatusMark
+                status={item.priceStatus === "unavailable" ? "unknown" : "running"}
+                word={itemPriceText(item)}
+              />
+            ) : (
+              <span className="vex-num vex-wl__price" data-testid="watchlist-price" title={price.subscript ? price.full : undefined}>
+                {price.text}
+              </span>
+            )}
+            <span className="vex-num vex-wl__change" data-testid="watchlist-change" data-trade={changeDirection(item)}>
+              {itemChangeText(item)}
+            </span>
+          </span>
+        </button>
+        <span className="vex-wl__keys">
           <button
             type="button"
-            className="vex-mk__key"
-            onClick={remove.start}
-            disabled={remove.busy}
-            aria-busy={remove.busy}
+            className="vex-wl__bell"
+            onClick={onToggleAlert}
+            aria-expanded={alertOpen}
+            aria-label={bellName}
+            data-testid="watchlist-bell"
           >
-            Remove
+            <LineBell size={16} />
+            {alerts.length === 0 ? null : (
+              <span className="vex-num vex-wl__bell-n" aria-hidden="true">
+                {alerts.length}
+              </span>
+            )}
           </button>
+          <Menu
+            open={menuOpen}
+            portal
+            align="end"
+            items={[{ id: "remove", label: "Remove", disabled: remove.busy }]}
+            onSelect={(id) => {
+              setMenuOpen(false);
+              if (id === "remove") remove.start();
+            }}
+            onClose={() => setMenuOpen(false)}
+            anchor={
+              <button
+                type="button"
+                className="vex-wl__more"
+                aria-label={`More for ${item.label}`}
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                aria-busy={remove.busy}
+                onClick={() => setMenuOpen((open) => !open)}
+                data-testid="watchlist-more"
+              >
+                <LineMore size={16} />
+              </button>
+            }
+          />
         </span>
       </div>
+      {alerts.length === 0 ? null : (
+        <ul className="vex-wl__alerts" aria-label={`Alerts for ${item.label}`}>
+          {alerts.map((alert) => (
+            <InlineAlert key={alert.id} alert={alert} />
+          ))}
+        </ul>
+      )}
       <RowErrorLine words={remove.error} testId="watchlist-row-error" />
       {alertOpen ? (
-        <div className="vex-mk__form">
+        <div className="vex-wl__form">
           <SetAlertForm item={item} onDone={onToggleAlert} />
         </div>
       ) : null}
-    </div>
+    </li>
   );
 }
 
-function ActiveAlerts({
-  alerts,
+/** One alert under its row: its words and a quiet Remove (the alert's Cancel). */
+function InlineAlert({ alert }: { readonly alert: PriceAlertDto }): JSX.Element {
+  const queryClient = useQueryClient();
+  const cancel = useRowAction(() => window.vex.alerts.cancelPriceAlert({ alertId: alert.id }), {
+    thrown: `Couldn't cancel the ${alert.label} alert. Try again.`,
+    onDone: () => invalidateWatchlist(queryClient),
+  });
+  const words = inlineAlertWords(alert);
+  return (
+    <li className="vex-wl__alert" data-testid="watchlist-inline-alert">
+      <span>{words}</span>
+      <span aria-hidden="true">·</span>
+      <button
+        type="button"
+        className="vex-wl__link"
+        onClick={cancel.start}
+        disabled={cancel.busy}
+        aria-busy={cancel.busy}
+        aria-label={`Remove the alert: ${words}`}
+      >
+        Remove
+      </button>
+      <RowErrorLine words={cancel.error} testId="watchlist-inline-alert-error" />
+    </li>
+  );
+}
+
+/**
+ * Every alert, only when there is one: the waiting ones with their count in
+ * the head, then the fired ones. No section, and no empty half page, when
+ * there is none.
+ */
+function AlertsSection({
+  active,
+  fired,
   max,
 }: {
-  readonly alerts: ReadonlyArray<PriceAlertDto>;
+  readonly active: ReadonlyArray<PriceAlertDto>;
+  readonly fired: ReadonlyArray<PriceAlertDto>;
   readonly max: number;
-}): JSX.Element {
+}): JSX.Element | null {
+  if (active.length === 0 && fired.length === 0) return null;
   return (
-    <section aria-label="Active alerts" className="vex-mk__sec" data-testid="watchlist-active">
-      <SectionHead title="Active alerts" level={3}>
+    <section aria-label="Alerts" className="vex-mk__sec" data-testid="watchlist-alerts">
+      <SectionHead title="Alerts" level={2}>
         <span className="vex-mk__count" data-testid="watchlist-alert-counts">
-          {alerts.length} of {max} waiting
+          {active.length} of {max} waiting
         </span>
       </SectionHead>
-      {alerts.length === 0 ? (
-        <p className="vex-mk__note">No alerts set.</p>
-      ) : (
-        <FilteredRows
-          rows={alerts}
-          label="active alerts"
-          textOf={(alert) => `${alertRowWords(alert)} ${alert.note ?? ""}`}
-          testId="watchlist-active"
-        >
-          {(shown) => (
-            <div className="vex-mk__table">
-              {shown.map((alert) => (
-                <ActiveAlertRow key={alert.id} alert={alert} />
-              ))}
-            </div>
-          )}
-        </FilteredRows>
-      )}
+      {active.length === 0 ? null : <ActiveAlerts alerts={active} />}
+      <FiredAlerts alerts={fired} />
+    </section>
+  );
+}
+
+function ActiveAlerts({ alerts }: { readonly alerts: ReadonlyArray<PriceAlertDto> }): JSX.Element {
+  return (
+    <section aria-label="Active alerts" className="vex-wl__sub-sec" data-testid="watchlist-active">
+      <FilteredRows
+        rows={alerts}
+        label="active alerts"
+        textOf={(alert) => `${alertRowWords(alert)} ${alert.note ?? ""}`}
+        testId="watchlist-active"
+      >
+        {(shown) => (
+          <div className="vex-mk__table">
+            {shown.map((alert) => (
+              <ActiveAlertRow key={alert.id} alert={alert} />
+            ))}
+          </div>
+        )}
+      </FilteredRows>
     </section>
   );
 }

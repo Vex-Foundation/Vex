@@ -11,6 +11,7 @@
 
 import type { Result } from "@shared/ipc/result.js";
 import type { AcknowledgeFiredInput, PriceAlertDto, WatchlistSnapshotDto } from "@shared/schemas/alerts.js";
+import type { FollowedWalletsSnapshotDto } from "@shared/schemas/followed-wallets.js";
 import type { MarketHeatmapOutput, MarketMoversOutput } from "@shared/schemas/market-overview.js";
 import type { AbortableInvocation } from "@shared/types/bridge/common.js";
 import type { HeatmapCellView, MoverRow } from "@vex-lib/market-overview/result-schema.js";
@@ -124,9 +125,95 @@ export function marketsAnswers(): BridgeAnswers {
 }
 
 /**
+ * THE CALM WATCHLIST (owner decision 2026-12-13): two followed tokens, WETH
+ * with its armed alert and BRETT without one, and nothing fired; the same
+ * with no tokens at all; and one followed wallet that saw activity.
+ */
+const TWO_TOKENS: WatchlistSnapshotDto = fixture("watchlist.two", {
+  ...WATCHLIST,
+  items: WATCHLIST.items.slice(0, 2),
+  firedAlerts: [],
+  limits: { watchlist: 30, activeAlerts: 20 },
+});
+
+const NO_TOKENS: WatchlistSnapshotDto = fixture("watchlist.empty", {
+  ...WATCHLIST,
+  items: [],
+  activeAlerts: [],
+  firedAlerts: [],
+  limits: { watchlist: 30, activeAlerts: 20 },
+});
+
+const VITALIK = "0xd8da6bf26964af9d7eed9e03e53415d37aa96045";
+const WALLET_ID = "3b0f6c1e-2a4d-4e5f-8a9b-0c1d2e3f4a5b";
+const SEEN_TX = "0x9f2c4a1b7e3d5f6a8b0c2d4e6f8a1b3c5d7e9f0a2b4c6d8e0f1a3b5c7d9e1f2a";
+
+const ONE_WALLET: FollowedWalletsSnapshotDto = fixture("followed-wallets.one", {
+  wallets: [
+    {
+      id: WALLET_ID,
+      chain: "base",
+      chainId: 8453,
+      address: VITALIK,
+      label: "vitalik.eth",
+      cursor: SEEN_TX,
+      checkedAt: isoAt(-3 * MINUTE),
+      readStatus: "ok",
+      readReason: null,
+      origin: "app",
+      sessionId: null,
+      createdAt: isoAt(-30 * HOUR),
+      latestActivity: {
+        id: "4c1a7d2e-5b3f-4a6c-9d8e-1f2a3b4c5d6e",
+        walletId: WALLET_ID,
+        chain: "base",
+        chainId: 8453,
+        address: VITALIK,
+        label: "vitalik.eth",
+        latest: SEEN_TX,
+        count: 2,
+        capped: false,
+        direction: "received",
+        detectedAt: isoAt(-2 * HOUR),
+        acknowledgedAt: null,
+      },
+    },
+  ],
+  chains: {
+    available: [
+      { chain: "base", chainId: 8453, name: "Base", family: "evm", source: "blockscout" },
+      { chain: "solana", chainId: null, name: "Solana", family: "solana", source: "solana_rpc" },
+    ],
+    unavailable: [
+      { chain: "bsc", chainId: 56, name: "BNB Chain", reason: "no_keyless_source", message: "Vex has no free transaction source for BNB Chain." },
+    ],
+  },
+  limits: { wallets: 10, labelChars: 40 },
+  unacknowledged: [],
+});
+
+/** The calm Watchlist's reads: two tokens or none, and one followed wallet or none. */
+export function watchlistAnswers({
+  tokens,
+  wallet,
+}: {
+  readonly tokens: "two" | "none";
+  readonly wallet: boolean;
+}): BridgeAnswers {
+  return {
+    alerts: {
+      getWatchlist: () => ok(tokens === "two" ? TWO_TOKENS : NO_TOKENS),
+      acknowledgeFired: (input: AcknowledgeFiredInput) =>
+        ok({ ok: true as const, acknowledged: input.alertIds.length, cleared: input.clear ? input.alertIds.length : 0 }),
+    },
+    ...(wallet ? { followedWallets: { list: () => ok(ONE_WALLET) } } : {}),
+  };
+}
+
+/**
  * MARKET OVERVIEW - the movers and heatmap reads (`market.readOverviewMovers`,
  * `market.readOverviewHeatmap`) as main's handlers answer them, merged over
- * every venue with Stocks off: five gainers, five losers and twelve heatmap
+ * every venue with Stocks off: six gainers, five losers and twelve heatmap
  * tiles, every venue answering, read 20 seconds before `H3_NOW`. The prices
  * are the swap chat's ETH and plausible, invented figures for the rest.
  */
@@ -182,7 +269,10 @@ const MOVERS: MarketMoversOutput = fixture("market-overview.movers", {
   scope: "merged",
   includeStocks: false,
   minVolume24h: 1_000_000,
+  // MOG: a sub-0.0001 price ("$0.0₇4428") listed on every other venue, the
+  // longest venue line the rows hold to one line.
   gainers: [
+    mover("MOG", "binance-usdm", "perp", 0.00000004428, 41.48, 126_400_000, ["binance-spot", "bybit", "okx", "lighter", "hyperliquid"], 0.38),
     mover("WIF", "binance-usdm", "perp", 2.184, 18.42, 412_800_000, ["bybit", "okx", "hyperliquid"], 0.21),
     mover("SUI", "binance-spot", "spot", 4.912, 11.06, 688_300_000, ["bybit", "okx", "lighter"], 0.08),
     mover("ENA", "bybit", "perp", 1.0634, 9.71, 156_200_000, ["binance-usdm", "okx"], 0.12),
@@ -209,25 +299,28 @@ const HEATMAP: MarketHeatmapOutput = fixture("market-overview.heatmap", {
   scope: "merged",
   includeStocks: false,
   minVolume24h: 1_000_000,
+  // The scale's spread (owner, 2026-12-13): -8, -3, -1, -0.05, +0.5, +1,
+  // +2, +5 and +27%, with three more for the long tail; FARTCOIN is the
+  // long ticker on a small tile.
   cells: [
-    cell(mover("BTC", "binance-usdm", "perp", 96_412.5, 1.84, 18_400_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.02), 0.38),
-    cell(mover("ETH", "binance-usdm", "perp", 3500.25, -1.25, 9_800_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.02), 0.2),
-    cell(mover("SOL", "binance-usdm", "perp", 212.84, 3.42, 4_100_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.03), 0.085),
-    cell(mover("XRP", "binance-spot", "spot", 2.318, -2.05, 3_300_000_000, ["bybit", "okx"], 0.04), 0.068),
-    cell(mover("DOGE", "binance-usdm", "perp", 0.3912, -3.27, 2_400_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.03), 0.05),
-    cell(mover("SUI", "binance-spot", "spot", 4.912, 11.06, 1_900_000_000, ["bybit", "okx", "lighter"], 0.08), 0.039),
-    cell(mover("BNB", "binance-spot", "spot", 688.4, 0.62, 1_500_000_000, ["bybit", "okx"], 0.02), 0.031),
-    cell(mover("WIF", "binance-usdm", "perp", 2.184, 18.42, 1_200_000_000, ["bybit", "okx", "hyperliquid"], 0.21), 0.025),
-    cell(mover("HYPE", "hyperliquid", "perp", 41.27, 6.13, 1_050_000_000, ["bybit", "okx", "lighter"], 0.09), 0.022),
+    cell(mover("BTC", "binance-usdm", "perp", 96_412.5, 1, 18_400_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.02), 0.38),
+    cell(mover("ETH", "binance-usdm", "perp", 3500.25, 0.5, 9_800_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.02), 0.2),
+    cell(mover("SOL", "binance-usdm", "perp", 212.84, -0.05, 4_100_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.03), 0.085),
+    cell(mover("XRP", "binance-spot", "spot", 2.318, -1, 3_300_000_000, ["bybit", "okx"], 0.04), 0.068),
+    cell(mover("DOGE", "binance-usdm", "perp", 0.3912, -3, 2_400_000_000, ["bybit", "okx", "lighter", "hyperliquid"], 0.03), 0.05),
+    cell(mover("SUI", "binance-spot", "spot", 4.912, 2, 1_900_000_000, ["bybit", "okx", "lighter"], 0.08), 0.039),
+    cell(mover("BNB", "binance-spot", "spot", 688.4, 5, 1_500_000_000, ["bybit", "okx"], 0.02), 0.031),
+    cell(mover("WIF", "binance-usdm", "perp", 2.184, 27, 1_200_000_000, ["bybit", "okx", "hyperliquid"], 0.21), 0.025),
+    cell(mover("HYPE", "hyperliquid", "perp", 41.27, -8, 1_050_000_000, ["bybit", "okx", "lighter"], 0.09), 0.022),
     cell(mover("PEPE", "binance-spot", "spot", 0.00001842, -9.86, 980_000_000, ["bybit", "okx"], 0.14), 0.02),
     cell(mover("LINK", "binance-spot", "spot", 18.66, -4.31, 870_000_000, ["bybit", "okx", "hyperliquid"], 0.04), 0.018),
-    cell(mover("AVAX", "binance-usdm", "perp", 44.12, 0.04, 610_000_000, ["bybit", "okx", "lighter"], 0.05), 0.012),
+    cell(mover("FARTCOIN", "binance-usdm", "perp", 1.284, 0.04, 610_000_000, ["bybit", "okx", "lighter"], 0.05), 0.012),
   ],
   breadth: {
-    up: 7,
-    down: 5,
+    up: 6,
+    down: 6,
     flat: 0,
-    volumeWeightedChangePct: 0.86,
+    volumeWeightedChangePct: 0.75,
     totalQuoteVolume24h: 46_110_000_000,
   },
   venues: VENUES_ANSWERED,

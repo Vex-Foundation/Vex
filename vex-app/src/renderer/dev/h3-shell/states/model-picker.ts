@@ -7,16 +7,16 @@
  *     checked, its levels with the default chosen and PRICES AND LEVELS;
  *   - `picker-levels`: the panel on a model that offers LOW to MAX, XHIGH
  *     chosen, its default HIGH tagged;
- *   - `picker-keys`: the panel on the default own key (OpenRouter), with an
- *     OpenAI key standing in when it fails (Fallback's Vex Inference row
- *     follows it, under the fold of the list), and a Groq key whose check
- *     failed left out;
+ *   - `picker-keys`: ONE LIST on the default own key (OpenRouter): its rows
+ *     first, the default leading, then the OpenAI key's models under its
+ *     head, then Vex Inference (Fallback on), then the lines to check or add
+ *     (under the fold of the list);
  *   - `picker-own-provider`: the panel on a default own key from an
  *     OpenAI-compatible provider (Groq), its endpoint's models listed and
  *     pickable, the key named "on Groq";
- *   - `picker-source-switch`: the source switch open (VEX Cloud's per-chat
- *     key): the default OpenRouter key, the OpenAI key, the Groq key whose
- *     check failed disabled with why, and Vex Inference;
+ *   - `picker-unset`: the same list scrolled to its lines, one muted line
+ *     each: NEEDS A CHECK, the Groq key whose check failed (Check), then ADD
+ *     A DIRECT KEY, every hosted provider with no key (Connect);
  *   - `picker-chosen-key`: a chat on the OpenAI key, not the default: the
  *     head names it, its own models listed, the default key standing in
  *     first when it fails;
@@ -26,8 +26,23 @@
  *     model list with the price table's prices, each model's own levels (Off
  *     only where the model can switch thinking off), and one model the table
  *     does not price showing its cost as unknown;
- *   - `picker-source-anthropic`: the source switch open with a direct
- *     Anthropic key among the saved keys, its own mark and name.
+ *   - `picker-claude-key`: the OpenRouter default with a direct Anthropic
+ *     key saved: Claude's own models under "Your Anthropic key", pickable in
+ *     one step, and Anthropic gone from ADD A DIRECT KEY;
+ *   - `picker-welcome`: the welcome with the panel open: it picks like a
+ *     chat, the pick riding the new chat's first turn;
+ *   - `picker-signed-out`: Vex Inference without a sign-in, first in ADD A
+ *     DIRECT KEY with Connect;
+ *   - `picker-owner`: the owner's own setup (2026-12-12): an OpenRouter
+ *     default key with a catalogue of 160 rows, an Anthropic key of 13
+ *     models, the chat on its claude-opus-5-5, Vex Inference signed out. The
+ *     chat's source first, every row of it, its row checked, no maker heads;
+ *     then the OpenRouter default's curated short list and "Show all", then
+ *     ADD A DIRECT KEY's lines;
+ *   - `picker-owner-scrolled`: the same, scrolled to OpenRouter's head, its
+ *     makers line, its top models, Show all and the lines below;
+ *   - `picker-owner-midscroll`: the same, scrolled mid-group: the list's top
+ *     edge cuts a Claude row, and no head stands over any row.
  *
  * Every row shows its model's default level in REASONING, as Cloud's does;
  * a model without levels (Claude Haiku, Grok here) shows none.
@@ -281,8 +296,10 @@ const KEYS_WITH_CLAUDE: OwnKeysState = {
 
 interface PickerSetup {
   readonly providerId: "vexcloud" | "openrouter" | "openai-compatible" | "anthropic";
-  /** A direct Claude key saved beside the OpenRouter default (the source switch). */
+  /** A direct Claude key saved beside the OpenRouter default (its own group in the list). */
   readonly claudeKey?: boolean;
+  /** Vex Inference without a sign-in (greyed, Sign in). */
+  readonly signedOut?: boolean;
   /** The session's model: the one the key names and the panel checks. */
   readonly modelId: string;
   readonly effort?: ReasoningEffort;
@@ -290,7 +307,7 @@ interface PickerSetup {
   readonly chosen?: { readonly keyId: string; readonly stale: "key_unverified" | null };
 }
 
-function pickerAnswers({ providerId, modelId, chosen, claudeKey = false }: PickerSetup): BridgeAnswers {
+function pickerAnswers({ providerId, modelId, chosen, claudeKey = false, signedOut = false }: PickerSetup): BridgeAnswers {
   const own = providerId === "openai-compatible" && chosen === undefined;
   const claude = providerId === "anthropic";
   const models = own
@@ -314,7 +331,9 @@ function pickerAnswers({ providerId, modelId, chosen, claudeKey = false }: Picke
               ? OPENAI_CATALOGUE
               : input?.source?.kind === "key" && input.source.keyId === CLAUDE_KEY.id && !claude
                 ? ANTHROPIC_CATALOGUE
-                : models,
+                : input?.source?.kind === "vex" && providerId !== "vexcloud"
+                  ? catalogue("vexcloud", modelId, true)
+                  : models,
           ),
         ownKeysList: () =>
           ok(
@@ -326,7 +345,9 @@ function pickerAnswers({ providerId, modelId, chosen, claudeKey = false }: Picke
                   ? KEYS_WITH_CLAUDE
                   : providerId === "vexcloud"
                     ? { ...OWN_KEYS, active: "vex" as const }
-                    : OWN_KEYS,
+                    : signedOut
+                      ? { ...OWN_KEYS, fallback: { on: false, model: null, blocked: "vex_signed_out" as const } }
+                      : OWN_KEYS,
           ),
       },
       onboarding: {
@@ -446,21 +467,45 @@ export const pickerOwnProvider: HarnessState = {
   afterMount: openPicker(),
 };
 
-/** Opens the panel, then the source switch in its head. */
-async function openSourceSwitch(): Promise<void> {
+/** Scrolls the panel's own list (never the page) so `target` stands at its top. */
+function scrollListTo(target: Element | null): void {
+  const list = document.querySelector('[data-vex-area="composer-model-menu"] .vex-mpk__scroll');
+  if (list === null || target === null) return;
+  list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top;
+}
+
+/** Opens the panel, then scrolls its list to the lines to check or add. */
+async function openUnset(): Promise<void> {
   await openPicker()();
-  (await waitFor("[data-vex-model-source-head]")).click();
-  await waitFor("[data-vex-model-sources]");
+  scrollListTo(await waitFor("[data-vex-model-unset]"));
   await settle();
 }
 
-export const pickerSourceSwitch: HarnessState = {
-  id: "picker-source-switch",
-  title: "Model picker: what this chat runs on, the switch open",
+export const pickerUnset: HarnessState = {
+  id: "picker-unset",
+  title: "Model picker: NEEDS A CHECK, a failed key, then ADD A DIRECT KEY, the providers with no key",
   answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5" }),
   ui: UI,
   ready: READY,
-  afterMount: openSourceSwitch,
+  afterMount: openUnset,
+};
+
+export const pickerSignedOut: HarnessState = {
+  id: "picker-signed-out",
+  title: "Model picker: Vex Inference without a sign-in, first in ADD A DIRECT KEY",
+  answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5", signedOut: true }),
+  ui: UI,
+  ready: READY,
+  afterMount: openUnset,
+};
+
+export const pickerWelcome: HarnessState = {
+  id: "picker-welcome",
+  title: "Model picker: the welcome picks like a chat, the panel open",
+  answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5" }),
+  ui: { activeSessionId: null, shellRoute: { kind: "none" as const } },
+  ready: '[data-vex-area="welcome-opening"]',
+  afterMount: openPicker(),
 };
 
 export const pickerChosenKey: HarnessState = {
@@ -496,11 +541,160 @@ export const pickerAnthropic: HarnessState = {
   afterMount: openPicker(),
 };
 
-export const pickerSourceAnthropic: HarnessState = {
-  id: "picker-source-anthropic",
-  title: "Model picker: the source switch open with a direct Anthropic key saved",
+/** Opens the panel, then scrolls its list to the Anthropic key's group. */
+async function openClaudeGroup(): Promise<void> {
+  await openPicker()();
+  scrollListTo(
+    (await waitFor(`[data-vex-model-section="key:${CLAUDE_KEY.id}"] [data-vex-model-option]`)).closest(
+      "[data-vex-model-section]",
+    ),
+  );
+  await settle();
+}
+
+export const pickerClaudeKey: HarnessState = {
+  id: "picker-claude-key",
+  title: "Model picker: a direct Anthropic key saved beside the OpenRouter default, its own group",
   answers: () => pickerAnswers({ providerId: "openrouter", modelId: "anthropic/claude-sonnet-5", claudeKey: true }),
   ui: UI,
   ready: READY,
-  afterMount: openSourceSwitch,
+  afterMount: openClaudeGroup,
+};
+
+/**
+ * The owner's OpenRouter catalogue, 160 rows newest first as main sorts it:
+ * the default, the newest rows the old cut showed (two free, one image
+ * model), each major maker's current models, then older, smaller ones.
+ */
+function ownerCatalogue(): ModelsListAvailableResult {
+  const head = [
+    row("openrouter", "deepseek/deepseek-v4.1-flash", "0.3", "1.2", {
+      isDefault: true,
+      contextLength: 128_000,
+      reasoning: capability(["none", "high"], "high"),
+      textChat: true,
+    }),
+    row("openrouter", "muse/muse-ember-1.1:free", "0", "0", { contextLength: 131_072 }),
+    row("openrouter", "google/gemini-nano-banana-3", "0.3", "2.5", { contextLength: 32_768, textChat: false }),
+    row("openrouter", "flint/flint-v1.1:free", "0", "0", { contextLength: 65_536 }),
+    row("openrouter", "deepseek/deepseek-v4.1", "0.6", "2.4", { contextLength: 128_000 }),
+    row("openrouter", "openai/gpt-6.3-astra", "5", "40", { contextLength: 400_000 }),
+    row("openrouter", "openai/gpt-6.2-astra-pro", "15", "120", { contextLength: 400_000 }),
+    row("openrouter", "google/gemini-4-argon", "2.5", "15", { contextLength: 1_048_576 }),
+    row("openrouter", "anthropic/claude-opus-5.5", "4", "20", { contextLength: 1_000_000 }),
+    row("openrouter", "x-ai/grok-4.7", "3", "15", { contextLength: 256_000 }),
+    row("openrouter", "qwen/qwen4-max", "1.2", "6", { contextLength: 262_144 }),
+    row("openrouter", "mistralai/mistral-large-4", "2", "6", { contextLength: 256_000 }),
+    row("openrouter", "meta-llama/llama-5-405b", "0.9", "0.9", { contextLength: 131_072 }),
+  ];
+  const makers = ["openai", "google", "anthropic", "x-ai", "qwen", "mistralai", "meta-llama", "deepseek", "cohere", "nvidia"];
+  const tail = Array.from({ length: 160 - head.length }, (_, index) => {
+    const maker = makers[index % makers.length] ?? "openai";
+    return row("openrouter", `${maker}/older-${String(index + 1)}b`, "1", "4", { contextLength: 128_000 });
+  });
+  return { source: "catalog", models: [...head, ...tail], fetchedAt: isoAt(-5 * MINUTE) };
+}
+
+/** The owner's Anthropic key: thirteen models, its own model claude-opus-5-5 the key's default. */
+const OWNER_CLAUDE: ModelsListAvailableResult = {
+  ...ANTHROPIC_CATALOGUE,
+  models: [
+    ...ANTHROPIC_CATALOGUE.models.map((model) => ({ ...model, isDefault: model.modelId === "claude-opus-5-5" })),
+    row("anthropic", "claude-fable-5-2", "1", "5", { brand: "anthropic", displayName: "Claude Fable 5.2", contextLength: 1_000_000 }),
+    row("anthropic", "claude-fable-5-1", "1", "5", { brand: "anthropic", displayName: "Claude Fable 5.1", contextLength: 1_000_000 }),
+    row("anthropic", "claude-opus-5", "5", "25", { brand: "anthropic", displayName: "Claude Opus 5", contextLength: 200_000 }),
+    ...["fable-5", "sonnet-5", "haiku-5", "opus-4-7", "sonnet-4-7", "haiku-4-7"].map((name) =>
+      row("anthropic", `claude-${name}`, "1", "5", { brand: "anthropic", displayName: `claude-${name}`, contextLength: 200_000 }),
+    ),
+  ],
+};
+
+const OWNER_KEYS: OwnKeysState = {
+  keys: [
+    { ...(OWN_KEYS.keys[0] ?? CLAUDE_KEY), model: "deepseek/deepseek-v4.1-flash" },
+    { ...CLAUDE_KEY, model: "claude-opus-5-5", isDefault: false },
+  ],
+  defaultId: "k_fixture_1",
+  active: "own",
+  fallback: { on: false, model: null, blocked: "vex_signed_out" },
+};
+
+function ownerAnswers(): BridgeAnswers {
+  const catalogue = ownerCatalogue();
+  return mergeAnswers(
+    baseAnswers({ sessions: [...CHATS], pendingAll: [] }),
+    { sessions: { get: ({ id }) => ok(chatById(id)) } },
+    twoDayChatAnswers(),
+    {
+      models: {
+        listAvailable: (input) =>
+          ok(input?.source?.kind === "key" && input.source.keyId === CLAUDE_KEY.id ? OWNER_CLAUDE : catalogue),
+        ownKeysList: () => ok(OWNER_KEYS),
+      },
+      onboarding: {
+        getEnvState: () =>
+          ok({
+            ...ENV,
+            provider: {
+              configured: true,
+              name: "openrouter" as const,
+              modelLabel: "deepseek/deepseek-v4.1-flash",
+              endpointTag: null,
+            },
+          }),
+      },
+      sessions: {
+        getModel: () =>
+          ok({
+            sessionId: FUNDING_CHAT.id,
+            provider: "anthropic" as const,
+            modelId: "claude-opus-5-5",
+            source: "session" as const,
+            updatedAt: NOW,
+            supportsReasoning: true,
+            reasoning: OWNER_CLAUDE.models.find((model) => model.modelId === "claude-opus-5-5")?.reasoning ?? null,
+            pickSource: { kind: "key" as const, keyId: CLAUDE_KEY.id },
+          }),
+      },
+    },
+  );
+}
+
+export const pickerOwner: HarnessState = {
+  id: "picker-owner",
+  title: "Model picker: the owner's setup, the chat on its Anthropic key's 13 models first, then OpenRouter's top models",
+  answers: ownerAnswers,
+  ui: UI,
+  ready: READY,
+  afterMount: openPicker(),
+};
+
+/** Opens the panel, then scrolls its list so `selector` stands `offset` px under the list's top. */
+function openOwnerScrolledTo(selector: string, offset: number): () => Promise<void> {
+  return async () => {
+    await openPicker()();
+    const target = await waitFor(selector);
+    const list = document.querySelector('[data-vex-area="composer-model-menu"] .vex-mpk__scroll');
+    if (list !== null) list.scrollTop += target.getBoundingClientRect().top - list.getBoundingClientRect().top - offset;
+    await settle();
+  };
+}
+
+export const pickerOwnerScrolled: HarnessState = {
+  id: "picker-owner-scrolled",
+  title: "Model picker: the owner's setup scrolled to OpenRouter's top models and Show all, then ADD A DIRECT KEY",
+  answers: ownerAnswers,
+  ui: UI,
+  ready: READY,
+  afterMount: openOwnerScrolledTo('[data-vex-model-section="default"]', 0),
+};
+
+export const pickerOwnerMidscroll: HarnessState = {
+  id: "picker-owner-midscroll",
+  title: "Model picker: the owner's setup scrolled mid-group, a row cut by the list's top edge, no head over it",
+  answers: ownerAnswers,
+  ui: UI,
+  ready: READY,
+  // Half a row under the top: the list's edge cuts claude-fable-5-1's row.
+  afterMount: openOwnerScrolledTo('[data-vex-model-option="claude-fable-5-1"]', -18),
 };

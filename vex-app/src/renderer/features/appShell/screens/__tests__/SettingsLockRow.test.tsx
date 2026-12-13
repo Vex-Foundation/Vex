@@ -47,6 +47,7 @@ vi.mock("../../../wizard/index.js", () => ({
 vi.mock("../../../wallets/WalletRemovalSection.js", () => ({ WalletRemovalSection: () => null }));
 vi.mock("../../../wallets/ExportPrivateKeyModal.js", () => ({ ExportPrivateKeyModal: () => null }));
 vi.mock("../SettingsScreen/ChainEndpointsSection.js", () => ({ ChainEndpointsSection: () => null }));
+vi.mock("../SettingsScreen/password/SettingsPasswordRow.js", () => ({ SettingsPasswordRow: () => null }));
 vi.mock("../SettingsScreen/UserMcpSection.js", () => ({ UserMcpSection: () => null }));
 vi.mock("../SettingsScreen/SuperboardKeySection.js", () => ({ SuperboardKeySection: () => null }));
 vi.mock("../SettingsScreen/LighterSection.js", () => ({ LighterSection: () => null }));
@@ -96,7 +97,8 @@ describe("SettingsLockRow", () => {
     renderSection("vault");
     const row = document.querySelector("[data-vex-settings-lock]");
     if (!(row instanceof HTMLElement)) throw new Error("lock row missing");
-    expect(row.previousElementSibling?.hasAttribute("data-vex-step-stub")).toBe(true);
+    // It shares one block with the Password row (stubbed out here), right after the step form.
+    expect(row.parentElement?.previousElementSibling?.hasAttribute("data-vex-step-stub")).toBe(true);
     expect(row.className).toContain("vex-pref");
     expect(row.querySelector(".vex-pref__title")?.textContent).toBe("Lock Vex");
     expect(row.querySelector(".vex-pref__help")?.textContent).toBe(

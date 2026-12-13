@@ -71,3 +71,18 @@ export function canUseOwnKeys(state: OwnKeysState): boolean {
   if (state.active === "own") return false;
   return state.keys.some((key) => key.isDefault && key.status === "verified");
 }
+
+export const FALLBACK_SIGNED_OUT = "Sign in to Vex Inference to use it.";
+export const FALLBACK_OFF = "Off. Turn it on and, when every key fails, chats continue on Vex Inference, paid from your VEX balance.";
+export const FALLBACK_ON =
+  "When every key fails, chats continue on Vex Inference, paid from your VEX balance. Missions never switch.";
+
+/**
+ * Fallback's line under its switch. Without a Vex Inference sign-in the
+ * switch is held, so the line says why first; otherwise it says what on and
+ * off do.
+ */
+export function fallbackLine(state: OwnKeysState): string {
+  if (state.fallback.blocked === "vex_signed_out") return FALLBACK_SIGNED_OUT;
+  return state.fallback.on ? FALLBACK_ON : FALLBACK_OFF;
+}

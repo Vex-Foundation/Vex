@@ -10,17 +10,41 @@
  * stand-in of each over the page at the place the main process puts the real
  * one (`src/main/windows/chrome-options.ts`), and on Windows it sets
  * `--overlay-w` to the overlay's width, as Window Controls Overlay does in
- * the app. The numbers are copied, not imported (the renderer never imports
- * the main process); `src/main/windows/__tests__/main-window-chrome.test.ts`
- * fails the moment the two disagree.
+ * the app. The lights' place is the one both processes read
+ * (`@shared/window-chrome.ts`); the overlay's height is copied (the renderer
+ * never imports the main process) and
+ * `src/main/windows/__tests__/main-window-chrome.test.ts` fails the moment
+ * the two disagree.
  */
 
-/** The traffic lights' inset: `TRAFFIC_LIGHT_POSITION` in chrome-options.ts. */
-export const STANDIN_TRAFFIC_LIGHTS = { x: 20, y: 32 } as const;
+import {
+  TRAFFIC_LIGHT_GAP,
+  TRAFFIC_LIGHT_POSITION,
+  TRAFFIC_LIGHT_SIZE,
+} from "@shared/window-chrome.js";
+
+/** The traffic lights' inset, in window points. */
+export const STANDIN_TRAFFIC_LIGHTS = TRAFFIC_LIGHT_POSITION;
 
 /** Each light's diameter, and the gap between two (section 4.7). */
-export const STANDIN_LIGHT_SIZE = 12;
-export const STANDIN_LIGHT_GAP = 8;
+export const STANDIN_LIGHT_SIZE = TRAFFIC_LIGHT_SIZE;
+export const STANDIN_LIGHT_GAP = TRAFFIC_LIGHT_GAP;
+
+/**
+ * A light's box in this page's CSS pixels at a page zoom: the OS draws the
+ * lights in window points whatever the zoom, a CSS pixel is a point divided
+ * by the zoom factor.
+ */
+export function standinLightBox(
+  index: number,
+  zoom: number,
+): { readonly left: number; readonly top: number; readonly size: number } {
+  return {
+    left: (STANDIN_TRAFFIC_LIGHTS.x + index * (STANDIN_LIGHT_SIZE + STANDIN_LIGHT_GAP)) / zoom,
+    top: STANDIN_TRAFFIC_LIGHTS.y / zoom,
+    size: STANDIN_LIGHT_SIZE / zoom,
+  };
+}
 
 /**
  * The Windows caption overlay: 138 wide including its gap (the design value

@@ -67,9 +67,12 @@ function pickerOption(option: OpenAICompatibleModelOption, provider: string): Pr
 }
 
 export function AddKeyForm({
+  initialProvider = "openrouter",
   onAdded,
   onCancel,
 }: {
+  /** The provider the form opens on (the picker's Connect names one). */
+  readonly initialProvider?: OwnKeyProviderId;
   readonly onAdded: (state: OwnKeysState) => void;
   readonly onCancel: () => void;
 }): JSX.Element {
@@ -81,7 +84,7 @@ export function AddKeyForm({
     model: useId(),
     window: useId(),
   };
-  const [provider, setProvider] = useState<OwnKeyProviderId>("openrouter");
+  const [provider, setProvider] = useState<OwnKeyProviderId>(initialProvider);
   const [menuOpen, setMenuOpen] = useState(false);
   const [address, setAddress] = useState("");
   const [model, setModel] = useState("");

@@ -15,6 +15,7 @@ import {
   SETUP_COMPLETE_FILE,
   VAULT_RESET_JOURNAL_FILE,
 } from "../paths/config-dir.js";
+import { setAsideInterruptedRekey } from "@vex-lib/password-rekey.js";
 import { wizardStateStore } from "../onboarding/wizard-state-store.js";
 import {
   clearVaultResetJournal,
@@ -54,6 +55,14 @@ export interface VaultResetTransactionDeps {
   readonly createBackup: () => Promise<string | null>;
   readonly readManifest: (archiveDir: string) => BackupManifestV2 | unknown;
   readonly resetWizard: () => Promise<unknown>;
+  /**
+   * Moves an interrupted master-password change (its journal and working
+   * copies, `@vex-lib/password-rekey`) out of the config directory into
+   * `intoDir`, so the fresh vault never meets a journal about files that are
+   * gone. Moved, never deleted: with the reset backup they keep every version
+   * of every key. Optional for tests that do not exercise it.
+   */
+  readonly setAsideRekey?: (intoDir: string) => void;
   readonly afterStep?: (step: ResetStep) => void;
 }
 
@@ -71,6 +80,9 @@ const productionDeps: VaultResetTransactionDeps = {
   createBackup: () => autoBackup({ purpose: "vault-reset" }),
   readManifest: (archiveDir) => readArchiveManifest(archiveDir),
   resetWizard: () => wizardStateStore.resetForFreshVault(),
+  setAsideRekey: (intoDir) => {
+    setAsideInterruptedRekey(path.dirname(SECRETS_VAULT_FILE), intoDir);
+  },
 };
 
 function basenameOnly(value: string): boolean {
@@ -239,6 +251,11 @@ export async function runVaultResetTransaction(
     live: livePathForRole(entry, deps),
   }));
   if (entries.some(({ live }) => live === null)) return "unsafe-recovery-state";
+  try {
+    deps.setAsideRekey?.(path.join(deps.backupsDir, `${journal.backupDirName}-interrupted-password-change`));
+  } catch {
+    return "unsafe-recovery-state";
+  }
   const orderedGroups = ["wallet", "config", "env", "vault"] as const;
   const seen = new Set<string>();
   for (const group of orderedGroups) {

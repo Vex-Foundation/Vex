@@ -9,6 +9,7 @@
 
 import { useState, type JSX } from "react";
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import type { WalletChain } from "@shared/schemas/wallets.js";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
@@ -28,7 +29,9 @@ import { LighterSection } from "./LighterSection.js";
 import { ModelsSection } from "../../../models/ModelsSection.js";
 import { LocalRuntimeSection } from "./LocalRuntimeSection.js";
 import { SettingsHead } from "./SettingsHead.js";
+import { SettingsBiometricRow } from "./SettingsBiometricRow.js";
 import { SettingsLockRow } from "./SettingsLockRow.js";
+import { SettingsPasswordRow } from "./password/SettingsPasswordRow.js";
 import {
   localRuntimeRegisterStatus,
   settingsSectionStatus,
@@ -64,6 +67,7 @@ export function SettingsSectionView({
   completedSteps,
   onReturn,
   inferenceProvider = null,
+  addKey = null,
   onInferenceChoiceChange,
 }: {
   readonly meta: SectionMeta;
@@ -77,6 +81,8 @@ export function SettingsSectionView({
   readonly onReturn: () => void;
   /** Models only: the side a deep link names (null: the side chats run on). */
   readonly inferenceProvider?: ProviderName | null;
+  /** Models only: Add key open on this provider (the picker's Connect). */
+  readonly addKey?: OwnKeyProviderId | null;
   /** Models only: the side now in view, as the route's provider value. */
   readonly onInferenceChoiceChange?: (choice: ProviderName) => void;
 }): JSX.Element {
@@ -112,12 +118,13 @@ export function SettingsSectionView({
         <ModelsSection
           env={env}
           requested={inferenceProvider}
+          addKey={addKey}
           {...(onInferenceChoiceChange !== undefined && { onSideChange: onInferenceChoiceChange })}
         />
       ) : (
         renderSectionContent(meta, stepProps)
       )}
-      {meta.id === "vault" ? <SettingsLockRow /> : null}
+      {meta.id === "vault" ? <div><SettingsPasswordRow /><SettingsBiometricRow /><SettingsLockRow /></div> : null}
       {meta.id === "apiKeys" ? <ChainEndpointsSection /> : null}
       {meta.id === "wallets" ? <><WalletRemovalSection /><ExportPrivateKeySection env={env} /></> : null}
     </div>

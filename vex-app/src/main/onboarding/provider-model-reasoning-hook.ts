@@ -37,9 +37,40 @@ import {
 export interface ModelReasoningCapabilityEntry {
   readonly reasoning: ReasoningCapability | null;
   readonly supportsReasoningParameter: boolean;
+  /**
+   * Whether the row's own `endpoints` list names the chat completions
+   * endpoint. Absent when the row carries no `endpoints` list. A `:batch`
+   * variant lists only `/api/v1/batches` (OpenRouter's public `/models`,
+   * read 2026-12-12): it cannot answer a streamed chat turn.
+   */
+  readonly servesChat?: boolean;
+  /**
+   * Whether the row reads text and writes text alone: its
+   * `architecture.input_modalities` names `text` and its `output_modalities`
+   * is `["text"]`. False for a model that also writes images or audio (an
+   * image model listed for its text output). Absent when the row carries no
+   * readable `architecture`. The picker's short list passes a false one by.
+   */
+  readonly textChat?: boolean;
 }
 
-// Narrow, LENIENT row schema — only the 3 fields this feature reads. Any
+const rawArchitectureSchema = z.object({
+  input_modalities: z.array(z.string()),
+  output_modalities: z.array(z.string()),
+});
+
+/** `textChat` from a row's raw `architecture`, or `undefined` when it has no readable one. */
+export function textChatOf(architecture: unknown): boolean | undefined {
+  const parsed = rawArchitectureSchema.safeParse(architecture);
+  if (!parsed.success) return undefined;
+  const { input_modalities: input, output_modalities: output } = parsed.data;
+  return input.includes("text") && output.length === 1 && output[0] === "text";
+}
+
+/** The endpoint a chat turn is sent to, as a row's `endpoints` list names it. */
+export const CHAT_COMPLETIONS_ENDPOINT = "/api/v1/chat/completions";
+
+// Narrow, LENIENT row schema: only the fields this feature reads. Any
 // other shape drift in the raw `/models` payload is irrelevant here; a row
 // failing this schema is skipped (D1: "malformed rows skipped"). Individual
 // unrecognized effort STRINGS inside a validly-shaped array are NOT
@@ -56,6 +87,9 @@ const rawReasoningRowSchema = z.object({
     })
     .optional(),
   supported_parameters: z.array(z.string()).optional(),
+  // Read loosely: a malformed list must not cost the row its reasoning.
+  endpoints: z.unknown().optional(),
+  architecture: z.unknown().optional(),
 });
 
 const rawReasoningPayloadSchema = z.object({
@@ -100,7 +134,14 @@ export function buildReasoningCapabilityMap(
           },
     );
 
-    map.set(modelId, { reasoning, supportsReasoningParameter });
+    const endpoints = row.data.endpoints;
+    const textChat = textChatOf(row.data.architecture);
+    map.set(modelId, {
+      reasoning,
+      supportsReasoningParameter,
+      ...(Array.isArray(endpoints) && { servesChat: endpoints.includes(CHAT_COMPLETIONS_ENDPOINT) }),
+      ...(textChat !== undefined && { textChat }),
+    });
   }
   return map;
 }

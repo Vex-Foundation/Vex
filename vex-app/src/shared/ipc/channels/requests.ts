@@ -59,6 +59,16 @@ export const CH = {
     unlock: "vex:secrets:unlock",
     lock: "vex:secrets:lock",
     resetToFreshVault: "vex:secrets:resetToFreshVault",
+    changePassword: "vex:secrets:changePassword",
+  },
+
+  // Unlock with Touch ID (macOS) / Windows Hello (Windows). Main seals and
+  // opens the vault password through the OS; nothing secret comes back.
+  biometric: {
+    status: "vex:biometric:status",
+    enable: "vex:biometric:enable",
+    disable: "vex:biometric:disable",
+    unlock: "vex:biometric:unlock",
   },
 
   // Wallet - sudo-style ops on existing keystores (Phase 2 feature #6)
@@ -455,8 +465,10 @@ export const CH = {
     getPreferences: "vex:settings:getPreferences",
     setTelemetryConsent: "vex:settings:setTelemetryConsent",
     // The OS notifications main raises outside a turn (F01 price alerts,
-    // followed-wallet activity).
+    // followed-wallet activity, Vex needs you and its app icon count).
     setNotificationPreferences: "vex:settings:setNotificationPreferences",
+    // Whether the OS refused Vex's notifications, as far as Electron can tell.
+    getNotificationStatus: "vex:settings:getNotificationStatus",
     getLighterIntegration: "vex:settings:getLighterIntegration",
     setLighterIntegration: "vex:settings:setLighterIntegration",
     inspectLighterCredentialConnections:

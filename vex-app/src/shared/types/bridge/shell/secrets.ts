@@ -6,6 +6,8 @@ import type {
   SecretsUnlockResult,
   ResetToFreshVaultInput,
   ResetToFreshVaultResult,
+  SecretsChangePasswordInput,
+  SecretsChangePasswordResult,
 } from "../../../schemas/secrets.js";
 
 export interface SecretsBridge {
@@ -19,4 +21,8 @@ export interface SecretsBridge {
   readonly resetToFreshVault: (
     input: ResetToFreshVaultInput,
   ) => Promise<Result<ResetToFreshVaultResult>>;
+  /** Settings > Vault: re-seal the vault and every wallet keystore under a new password. */
+  readonly changePassword: (
+    input: SecretsChangePasswordInput,
+  ) => Promise<Result<SecretsChangePasswordResult>>;
 }

@@ -153,6 +153,13 @@ export interface UiLogEntry {
 export interface CreateSessionInitialTurn {
   readonly message: string;
   readonly reasoningEffort: ReasoningEffort | null;
+  /**
+   * The welcome's model pick, snapshotted at Send like the effort: main
+   * checks it when the chat is created and the first turn carries it. `null`
+   * for the default, and always for a mission (missions keep their model);
+   * absent means the same.
+   */
+  readonly model?: SessionModelPick | null;
 }
 
 export interface UiState {
@@ -368,6 +375,12 @@ export interface UiState {
    * successful send. NOT persisted — launch-ephemeral, like the effort.
    */
   readonly modelPickBySession: Readonly<Record<string, SessionModelPick>>;
+  /**
+   * The welcome composer's model pick (no session yet to key it on), local
+   * until a Send snapshots it into `createSessionInitialTurn`; cleared once a
+   * created chat takes it. NOT persisted (see partialize).
+   */
+  readonly welcomeModelPick: SessionModelPick | null;
   /** See `ReviewModal`. NOT persisted — see partialize. */
   readonly reviewModal: ReviewModal;
   /**
@@ -538,6 +551,7 @@ export interface UiState {
   readonly openCreateSession: (
     initialMessage?: string | null,
     reasoningEffort?: ReasoningEffort | null,
+    model?: SessionModelPick | null,
   ) => void;
   /** Arm the one-shot Lighter setup-open request (see `lighterSetupRequested`). */
   readonly requestLighterSetup: () => void;
@@ -564,6 +578,8 @@ export interface UiState {
   readonly completeSessionCreate: (
     sessionId: string,
     reasoningEffort: ReasoningEffort | null,
+    /** The MODE-GATED welcome pick (`null` for a mission); a non-null one clears `welcomeModelPick`. */
+    model?: SessionModelPick | null,
   ) => void;
   /**
    * Consumed-once clear, called by the newly-created session's composer
@@ -576,6 +592,7 @@ export interface UiState {
   ) => void;
   readonly setSessionModelPick: (sessionId: string, pick: SessionModelPick) => void;
   readonly clearSessionModelPick: (sessionId: string) => void;
+  readonly setWelcomeModelPick: (pick: SessionModelPick | null) => void;
   readonly setSigningState: (value: "idle" | "signing" | "signed") => void;
   readonly setReviewModal: (value: ReviewModal) => void;
   readonly setHideDustBalances: (value: boolean) => void;
@@ -659,6 +676,7 @@ export const useUiStore = create<UiState>()(
       signingState: "idle",
       reasoningEffortBySession: {},
       modelPickBySession: {},
+      welcomeModelPick: null,
       reviewModal: "none",
       hideDustBalances: true,
       notificationsEnabled: true,
@@ -713,27 +731,35 @@ export const useUiStore = create<UiState>()(
         set((state) => runtimeModePatch(state, runtimeMode)),
       setActiveProjectId: (activeProjectId) => set({ activeProjectId }),
       setShellRoute: (shellRoute) => set({ shellRoute }),
-      openCreateSession: (initialMessage = null, reasoningEffort = null) => {
+      openCreateSession: (initialMessage = null, reasoningEffort = null, model = null) => {
         const trimmed =
           typeof initialMessage === "string" ? initialMessage.trim() : "";
         set({
           createSessionOpen: true,
           createSessionInitialTurn:
-            trimmed.length > 0 ? { message: trimmed, reasoningEffort } : null,
+            trimmed.length > 0
+              ? { message: trimmed, reasoningEffort, ...(model !== null && { model }) }
+              : null,
         });
       },
       closeCreateSession: () =>
         set({ createSessionOpen: false, createSessionInitialTurn: null }),
       requestLighterSetup: () => set({ lighterSetupRequested: true }),
       clearLighterSetupRequest: () => set({ lighterSetupRequested: false }),
-      completeSessionCreate: (sessionId, reasoningEffort) =>
+      completeSessionCreate: (sessionId, reasoningEffort, model = null) =>
         set((state) => ({
           activeSessionId: sessionId,
           createSessionOpen: false,
           createSessionInitialTurn:
             state.createSessionInitialTurn !== null
-              ? { message: state.createSessionInitialTurn.message, reasoningEffort }
+              ? {
+                  message: state.createSessionInitialTurn.message,
+                  reasoningEffort,
+                  ...(model !== null && { model }),
+                }
               : null,
+          // The new chat took the welcome's pick: the next welcome starts on the default.
+          ...(model !== null && { welcomeModelPick: null }),
         })),
       clearCreateSessionInitialTurn: () =>
         set({ createSessionInitialTurn: null }),
@@ -754,6 +780,7 @@ export const useUiStore = create<UiState>()(
           const { [sessionId]: _cleared, ...rest } = state.modelPickBySession;
           return { modelPickBySession: rest };
         }),
+      setWelcomeModelPick: (welcomeModelPick) => set({ welcomeModelPick }),
       setSigningState: (signingState) => set({ signingState }),
       setReviewModal: (reviewModal) => set({ reviewModal }),
       setHideDustBalances: (hideDustBalances) => set({ hideDustBalances }),

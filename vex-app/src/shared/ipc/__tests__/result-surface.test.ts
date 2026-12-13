@@ -67,6 +67,8 @@ describe("result barrel surface", () => {
       "wallet.not_found",
       "secrets.lock_busy",
       "secrets.unlock_throttled",
+      "secrets.change_busy",
+      "secrets.change_failed",
       "services.port_in_use",
       "services.healthcheck_failed",
       "services.runtime_starting",

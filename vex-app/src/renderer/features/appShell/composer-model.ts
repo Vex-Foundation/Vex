@@ -6,11 +6,16 @@
  * (`uiStore.modelPickBySession`, carried by the next send and cleared after
  * it succeeds), the session's own model (`sessions.getModel`, `source:
  * "session"`), or the configured default (`isDefault` in the models list).
- * The welcome stage has no session to pick for, so it shows the default.
  *
- * `canPick` is true only for a resolved AGENT session: a mission's model is
- * its accepted contract's, so a mission session shows the name and no menu,
- * and main strips a pick for one regardless.
+ * THE WELCOME picks too. With no session to key it on, its pick is
+ * `uiStore.welcomeModelPick`: a Send snapshots it into the create hand-off,
+ * main checks it before the chat is written, and the new chat's first turn
+ * carries it (`composer-submit.ts`). A mission created from the welcome never
+ * takes it (`SessionCreator`).
+ *
+ * `canPick` is true on the welcome and for a resolved AGENT session: a
+ * mission's model is its accepted contract's, so a mission session shows the
+ * name and no menu, and main strips a pick for one regardless.
  *
  * THE SOURCE (VEX Cloud's per-chat key). A pick may carry the source it runs
  * on: one of the user's saved keys by id, or Vex Inference; none is the
@@ -69,10 +74,11 @@ export function useComposerModel(
 ): ComposerModel {
   const sessionModelQuery = useSessionModel(sessionId);
   const pendingPick = useUiStore((s) =>
-    sessionId === null ? null : (s.modelPickBySession[sessionId] ?? null),
+    sessionId === null ? s.welcomeModelPick : (s.modelPickBySession[sessionId] ?? null),
   );
   const setSessionModelPick = useUiStore((s) => s.setSessionModelPick);
   const clearSessionModelPick = useUiStore((s) => s.clearSessionModelPick);
+  const setWelcomeModelPick = useUiStore((s) => s.setWelcomeModelPick);
 
   const sessionModel =
     sessionId !== null && sessionModelQuery.data?.ok === true
@@ -100,17 +106,18 @@ export function useComposerModel(
   const modelId = pendingPick?.modelId ?? sessionModelId ?? defaultOption?.modelId ?? null;
   const option = findModelOption(modelsData, modelId);
   const options = modelsData?.ok === true ? modelsData.data.models : [];
-  const canPick = sessionId !== null && activeSession?.mode === "agent" && options.length > 0;
+  const canPick = (sessionId === null || activeSession?.mode === "agent") && options.length > 0;
 
   const pick = useCallback(
     (next: ModelOptionDto, nextSource: ModelSource | null): void => {
-      if (sessionId === null) return;
       // Picking what the session already runs drops the pending pick
       // instead of re-sending it. A session whose saved source went stale
       // sends even the default, so the stale pick is replaced.
       const runs = sessionModelId ?? (sessionSource === null ? (defaultOption?.modelId ?? null) : null);
-      if (staleSource === null && sameModelSource(nextSource, sessionSource) && next.modelId === runs) {
-        clearSessionModelPick(sessionId);
+      const same = staleSource === null && sameModelSource(nextSource, sessionSource) && next.modelId === runs;
+      if (same) {
+        if (sessionId === null) setWelcomeModelPick(null);
+        else clearSessionModelPick(sessionId);
         return;
       }
       // Every backend the list can name is pickable (OpenRouter, Vex
@@ -118,13 +125,24 @@ export function useComposerModel(
       // pick against its source's own list before the engine sees it.
       const parsed = providerNameSchema.safeParse(next.providerId);
       if (!parsed.success) return;
-      setSessionModelPick(sessionId, {
+      const chosen: SessionModelPick = {
         provider: parsed.data,
         modelId: next.modelId,
         ...(nextSource === null ? {} : { source: nextSource }),
-      });
+      };
+      if (sessionId === null) setWelcomeModelPick(chosen);
+      else setSessionModelPick(sessionId, chosen);
     },
-    [sessionId, sessionModelId, sessionSource, staleSource, defaultOption, setSessionModelPick, clearSessionModelPick],
+    [
+      sessionId,
+      sessionModelId,
+      sessionSource,
+      staleSource,
+      defaultOption,
+      setSessionModelPick,
+      clearSessionModelPick,
+      setWelcomeModelPick,
+    ],
   );
 
   return { modelId, option, defaultOption, options, pendingPick, canPick, source, staleSource, pick };

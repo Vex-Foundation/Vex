@@ -153,6 +153,45 @@ All support `--force` (auto-backup existing keystore before overwrite).
 
 ---
 
+## Changing the master password (`src/lib/password-rekey/`)
+
+One password seals the secret vault (`secrets.vault.json`) and every wallet
+keystore in the config dir (`keystore.json`, `solana-keystore.json`,
+`wallet-evm_*.json`, `wallet-sol_*.json`). Settings > Vault > Change password
+(`vex:secrets:changePassword`, main only) seals them all again under a new
+password, each with a fresh salt and the same KDF.
+
+- **Left on the old password, on purpose:** backup archives,
+  `wallet-recovery-*` copies, Export-all folders, vault-reset backups, and a
+  keystore whose wallet is removed or being removed (its removal record pins
+  the file's hash).
+- **Refused while anything can sign:** a wrong current password (counted by
+  the unlock throttle), an in-flight transaction or protected operation, the
+  signing lock held, a running mission or chat turn, an armed mission, a
+  waiting approval, a wallet mid-removal, or a database that cannot be asked.
+  While files are re-sealed the session's change window makes the keystore
+  provider return nothing and `requireUnlockedMasterPassword` return
+  `secrets.change_busy`.
+- **On disk:** each file is re-sealed into `.<name>.rekey-<id>.new` beside it,
+  flushed, reopened with the new password and compared. Only then is
+  `.password-rekey-journal.json` written; each original is kept as
+  `.<name>.rekey-<id>.old` before its `.new` is renamed over it. The journal
+  turns `committed`, then the `.old` names and the journal are removed. A
+  failure before the journal deletes the `.new` files and changes nothing.
+- **After a crash:** the next unlock resolves a leftover journal before the
+  vault opens. The new password finishes the change, the old one undoes it,
+  and a password that opens neither counts as a wrong password and moves
+  nothing. A file that matches neither version stops recovery with
+  `secrets.change_failed` and nothing is deleted. A fresh-vault reset moves the
+  journal and working files aside into `<reset-backup>-interrupted-password-change`.
+- **Old backups:** a full archive restore asks for the backup's own password.
+  A single keystore restore takes an optional `backupPassword`: main decrypts
+  the picked file with it, seals the key again under the current password,
+  proves the new file opens to the same address, then writes it. The picked
+  file is never changed.
+
+---
+
 ## Native Balances (`native-balances.ts`)
 
 Fetches native currency balance across multiple chains:

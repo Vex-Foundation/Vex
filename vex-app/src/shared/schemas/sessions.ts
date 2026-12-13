@@ -23,6 +23,7 @@
 import { z } from "zod";
 import { reasoningCapabilitySchema } from "./reasoning.js";
 import { modelSourceSchema } from "./model-source.js";
+import { sessionModelPickSchema } from "./models.js";
 
 export const VEX_APP_SESSION_SCOPE = "vex_app" as const;
 export const INITIAL_GOAL_MAX_LENGTH = 2000;
@@ -91,6 +92,13 @@ export const sessionCreateInputSchema = z.discriminatedUnion("mode", [
       selectedEvmWalletId: z.string().max(128).nullable().optional(),
       selectedSolanaWalletId: z.string().max(128).nullable().optional(),
       workspace: sessionWorkspaceSchema.optional(),
+      /**
+       * The welcome's model pick, for a chat created from the welcome's Send.
+       * Main checks it as `chat.submit` checks a pick and refuses the create
+       * before anything is written; the first turn carries it. A mission
+       * create refuses it (strict): missions keep their accepted model.
+       */
+      model: sessionModelPickSchema.optional(),
     })
     .strict(),
   z

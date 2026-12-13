@@ -77,6 +77,11 @@ import {
   wsAcceleratorPrebuildDir,
 } from "./native-payload-contract.mjs";
 import {
+  BIOMETRIC_ADDON_FILE,
+  biometricAddonShipsOn,
+  PACKAGED_BIOMETRIC_SUBPATH,
+} from "./biometric-addon-artifact.mjs";
+import {
   assertPackagedWindowsSignerBytes,
   builtLighterSignerDir,
   lighterSignerBinaryName,
@@ -232,6 +237,21 @@ function inspectPayload(payload) {
       continue;
     }
     assertArtifact(file, `${packageName} ${binary}`, target, issues);
+  }
+
+  // 1d. The Touch ID / Windows Hello addon (first-party, `native/biometric`):
+  // present and arch-correct where it ships, ABSENT where it is not offered.
+  // electron-builder only warns on a missing extraResources source, so this
+  // is what turns a forgotten `build:biometric` into a red build rather than a
+  // Vault switch that silently never appears.
+  const biometricDir = path.join(resources, PACKAGED_BIOMETRIC_SUBPATH);
+  if (biometricAddonShipsOn(target.platform)) {
+    assertArtifact(path.join(biometricDir, BIOMETRIC_ADDON_FILE), `biometric ${BIOMETRIC_ADDON_FILE}`, target, issues);
+  } else if (existsSync(biometricDir) && walkFiles(biometricDir).length > 0) {
+    issues.push(
+      `${PACKAGED_BIOMETRIC_SUBPATH}/: the biometric addon is not offered on ${target.platform}, `
+        + `but the payload carries ${walkFiles(biometricDir).join(", ")}`
+    );
   }
 
   // 2. The EXCLUDED candidates are absent from BOTH halves of the payload.

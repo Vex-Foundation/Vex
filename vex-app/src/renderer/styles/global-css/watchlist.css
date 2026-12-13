@@ -1,0 +1,286 @@
+/* The Watchlist (docs/design/H3-DESKTOP.md section 4.14), owner decision
+ * 2026-12-13, "calm, like Settings > Models": one column at the reading
+ * width, sections on the ground with ruled lists and no boxes. Following,
+ * then Followed wallets, then Alerts only when there is one; the follow
+ * forms folded behind a quiet "+" key; one footnote line over a "How this
+ * works" disclosure. Layout only: every key, form and limit is the old one. */
+
+.vex-mk.vex-wl {
+  max-width: 760px;
+  gap: 32px;
+}
+
+/* A followed token: the row opens the token modal; its keys sit at its end. */
+.vex-wl__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--vex-alias-rule);
+}
+.vex-wl__item {
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
+}
+.vex-wl__row {
+  display: flex;
+  min-height: 56px;
+  align-items: stretch;
+}
+.vex-wl__open {
+  display: grid;
+  flex: 1;
+  min-width: 0;
+  grid-template-columns: 32px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 12px;
+  padding: 8px 12px 8px 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  text-align: left;
+  color: var(--vex-alias-label-primary);
+  cursor: pointer;
+}
+.vex-wl__open:hover {
+  background: var(--vex-alias-interactive-hover);
+}
+.vex-wl__open:focus-visible,
+.vex-wl__bell:focus-visible,
+.vex-wl__more:focus-visible,
+.vex-wl__add:focus-visible,
+.vex-wl__link:focus-visible,
+.vex-wl__how > summary:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -2px;
+}
+.vex-wl__mark {
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--vex-alias-rule-chosen);
+  background: var(--vex-alias-interactive-solid);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-wl__id {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+}
+.vex-wl__tk,
+.vex-wl__sub {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vex-wl__tk {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px;
+}
+.vex-wl__sub {
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-wl__fig {
+  display: flex;
+  align-items: baseline;
+  justify-content: flex-end;
+  gap: 14px;
+  white-space: nowrap;
+}
+.vex-wl__price {
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.vex-wl__change {
+  min-width: 64px;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--vex-alias-label-secondary);
+}
+/* The change in the heatmap's green and red (its fifth steps, 9.6:1 and
+   5.3:1 on the ground), as type. */
+.vex-wl [data-trade="up"] {
+  color: var(--vex-alias-heat-up-5);
+}
+.vex-wl [data-trade="down"] {
+  color: var(--vex-alias-heat-down-5);
+}
+.vex-wl__keys {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding-left: 4px;
+}
+.vex-wl__bell,
+.vex-wl__more {
+  position: relative;
+  display: inline-flex;
+  width: 36px;
+  height: 36px;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  color: var(--vex-alias-label-tertiary);
+  cursor: pointer;
+}
+.vex-wl__bell:hover,
+.vex-wl__more:hover {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+.vex-wl__bell[aria-expanded="true"],
+.vex-wl__more[aria-expanded="true"] {
+  background: var(--vex-alias-interactive-active);
+  color: var(--vex-alias-label-primary);
+}
+.vex-wl__bell-n {
+  position: absolute;
+  top: 3px;
+  right: 2px;
+  min-width: 14px;
+  height: 14px;
+  padding: 0 3px;
+  background: var(--vex-alias-label-primary);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 14px;
+  text-align: center;
+  color: var(--vex-alias-bg-base);
+}
+
+/* A token's alerts, under its row, as small muted lines. */
+.vex-wl__alerts {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: -6px 0 0;
+  padding: 0 0 10px 48px;
+  list-style: none;
+}
+.vex-wl__alert {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 18px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-wl__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-size: 12px;
+  text-decoration: underline;
+  text-decoration-color: var(--vex-alias-rule-chosen);
+  text-underline-offset: 3px;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-wl__link:hover {
+  color: var(--vex-alias-label-primary);
+}
+
+/* A form in place: under its row (Set alert) or its fold, on the ground. */
+.vex-wl__form {
+  padding: 12px 0 16px;
+}
+.vex-wl__item > .vex-wl__form {
+  padding-left: 48px;
+}
+.vex-wl__fold {
+  display: flex;
+  flex-direction: column;
+}
+.vex-wl__add {
+  display: inline-flex;
+  height: 36px;
+  align-items: center;
+  align-self: flex-start;
+  gap: 8px;
+  padding: 0 4px;
+  border: 0;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: 13px;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-wl__add:hover,
+.vex-wl__add[aria-expanded="true"] {
+  color: var(--vex-alias-label-primary);
+}
+.vex-wl__add[aria-expanded="true"] > .vex-wl__add-i {
+  transform: rotate(45deg);
+}
+
+/* The wallets and the alerts keep their rows; on this page they stand on the
+   ground as ruled lists too, their keys quiet words. */
+.vex-wl .vex-mk__table {
+  border: 0;
+  border-top: 1px solid var(--vex-alias-rule);
+  background: transparent;
+}
+.vex-wl .vex-mk__item {
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
+}
+.vex-wl .vex-mk__item + .vex-mk__item {
+  border-top: 0;
+}
+.vex-wl .vex-mk__row {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  padding-left: 4px;
+}
+.vex-wl .vex-mk__label {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.vex-wl .vex-mk__alert {
+  padding-left: 4px;
+}
+.vex-wl .vex-mk__key {
+  padding: 0 12px;
+  border-left: 0;
+  font-size: 12px;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-wl .vex-mk__key:hover {
+  background: var(--vex-alias-interactive-hover);
+  color: var(--vex-alias-label-primary);
+}
+
+/* The footnote: one muted line, the full words behind the disclosure. */
+.vex-wl__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.vex-wl__footline {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-wl__how > summary {
+  width: max-content;
+  font-size: 12px;
+  text-decoration: underline;
+  text-decoration-color: var(--vex-alias-rule-chosen);
+  text-underline-offset: 3px;
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-wl__how > p {
+  margin-top: 8px;
+}

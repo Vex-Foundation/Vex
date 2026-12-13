@@ -31,6 +31,8 @@ const mockShowMessageBox = vi.fn();
 const mockWriteVaultResetJournal = vi.fn();
 const mockRelaunch = vi.fn();
 const mockQuit = vi.fn();
+const mockNoteTypedPasswordUnlock = vi.fn();
+const mockClearBiometricSecret = vi.fn();
 
 vi.mock("electron", () => ({
   ipcMain: {
@@ -54,6 +56,16 @@ vi.mock("../../secrets/session.js", () => ({
   getSecretSessionStatus: () => mockGetSecretSessionStatus(),
   lockSecretSession: () => mockLockSecretSession(),
   unlockSecretSession: (password: string) => mockUnlockSecretSession(password),
+}));
+
+const mockChangeMasterPassword = vi.fn();
+vi.mock("../../secrets/password-change.js", () => ({
+  changeMasterPassword: (input: unknown, correlationId: string) => mockChangeMasterPassword(input, correlationId),
+}));
+
+vi.mock("../../secrets/biometric/index.js", () => ({
+  noteTypedPasswordUnlock: (password: string) => mockNoteTypedPasswordUnlock(password),
+  clearBiometricSecret: () => mockClearBiometricSecret(),
 }));
 
 vi.mock("../../secrets/unlock-throttle.js", () => ({
@@ -90,6 +102,10 @@ beforeEach(() => {
   mockQuit.mockReset();
   mockLockSecretSession.mockResolvedValue(undefined);
   mockWriteVaultResetJournal.mockResolvedValue(undefined);
+  mockNoteTypedPasswordUnlock.mockReset();
+  mockNoteTypedPasswordUnlock.mockResolvedValue(undefined);
+  mockClearBiometricSecret.mockReset();
+  mockClearBiometricSecret.mockResolvedValue(undefined);
   __resetFreshVaultFlightForTests();
 });
 
@@ -160,6 +176,11 @@ describe("vex.secrets.resetToFreshVault handler", () => {
     expect(second).toEqual({ ok: true, data: { scheduled: true } });
     expect(mockShowMessageBox).toHaveBeenCalledTimes(1);
     expect(mockLockSecretSession).toHaveBeenCalledTimes(1);
+    // A new vault: Touch ID / Windows Hello forgets the old password first.
+    expect(mockClearBiometricSecret).toHaveBeenCalledTimes(1);
+    expect(mockClearBiometricSecret.mock.invocationCallOrder[0]).toBeLessThan(
+      mockWriteVaultResetJournal.mock.invocationCallOrder[0] ?? 0,
+    );
     expect(mockWriteVaultResetJournal).toHaveBeenCalledTimes(1);
     expect(mockRelaunch).not.toHaveBeenCalled();
     await new Promise<void>((resolve) => setImmediate(resolve));
@@ -305,6 +326,8 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     expect(result.ok).toBe(true);
     expect(mockRecordUnlockSuccess).toHaveBeenCalledTimes(1);
     expect(mockRecordUnlockFailure).not.toHaveBeenCalled();
+    // The typed password meets the restart policy and arms the next touch.
+    expect(mockNoteTypedPasswordUnlock).toHaveBeenCalledWith("correct-password");
   });
 
   it("on wrong-password failure: records failure + propagates error", async () => {
@@ -331,6 +354,7 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     expect(result.error.code).toBe("wallet.password_invalid");
     expect(mockRecordUnlockFailure).toHaveBeenCalledTimes(1);
     expect(mockRecordUnlockSuccess).not.toHaveBeenCalled();
+    expect(mockNoteTypedPasswordUnlock).not.toHaveBeenCalled();
   });
 
   it("on non-password failure (IO/corrupt): does NOT bump throttle counter", async () => {
@@ -383,5 +407,54 @@ describe("vex.secrets.unlock handler - session interaction", () => {
     expect(result.error.code).toBe("wallet.vault_not_configured");
     expect(mockRecordUnlockFailure).not.toHaveBeenCalled();
     expect(mockRecordUnlockSuccess).not.toHaveBeenCalled();
+  });
+});
+
+describe("vex.secrets.changePassword handler", () => {
+  function invoke(payload: unknown): Promise<unknown> {
+    const fn = handlers.get(CH.secrets.changePassword);
+    if (fn === undefined) throw new Error("changePassword handler is not registered");
+    return fn(trustedSender, { requestId: "11111111-1111-4111-8111-111111111111", payload });
+  }
+
+  beforeEach(async () => {
+    mockChangeMasterPassword.mockReset();
+    // The channel waits for the runtime like the signers it excludes.
+    const gate = await import("../../lifecycle/execution-gate.js");
+    gate.__resetExecutionGateForTests();
+    gate.openExecutionGate();
+    registerSecretsHandlers();
+  });
+
+  it("passes a valid request to the change and returns only that it happened", async () => {
+    mockChangeMasterPassword.mockResolvedValue({ ok: true, data: { changed: true } });
+    const result = await invoke({ currentPassword: "current-test-pass", newPassword: "next-test-passphrase" });
+    expect(result).toEqual({ ok: true, data: { changed: true } });
+    expect(mockChangeMasterPassword).toHaveBeenCalledWith(
+      { currentPassword: "current-test-pass", newPassword: "next-test-passphrase" },
+      "11111111-1111-4111-8111-111111111111",
+    );
+  });
+
+  it("refuses extra fields, a short new password and a missing field before anything runs, echoing no value", async () => {
+    for (const payload of [
+      { currentPassword: "current-test-pass", newPassword: "next-test-passphrase", confirm: "next-test-passphrase" },
+      { currentPassword: "current-test-pass", newPassword: "short" },
+      { newPassword: "next-test-passphrase" },
+    ]) {
+      const result = await invoke(payload);
+      expect(result).toMatchObject({ ok: false, error: { code: "validation.invalid_input" } });
+      const text = JSON.stringify(result);
+      expect(text).not.toContain("current-test-pass");
+      expect(text).not.toContain("next-test-passphrase");
+    }
+    expect(mockChangeMasterPassword).not.toHaveBeenCalled();
+  });
+
+  it("an output that is more than the result code is refused, never forwarded", async () => {
+    mockChangeMasterPassword.mockResolvedValue({ ok: true, data: { changed: true, password: "next-test-passphrase" } });
+    const result = await invoke({ currentPassword: "current-test-pass", newPassword: "next-test-passphrase" });
+    expect(result).toMatchObject({ ok: false, error: { code: "internal.contract_violation" } });
+    expect(JSON.stringify(result)).not.toContain("next-test-passphrase");
   });
 });

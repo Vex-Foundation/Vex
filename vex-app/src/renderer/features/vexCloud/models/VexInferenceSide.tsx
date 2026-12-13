@@ -7,12 +7,15 @@
  * div[data-vex-models-inference]
  *   signed out, expired, unreadable, loading   the sign-in consent (the account panel's logic)
  *   signed in
- *     section[data-vex-models-connected]   CONNECTED, the wallet, Robinhood Chain, the session end, DISCONNECT
- *     section[data-vex-models-balance]     BALANCE with DEPOSIT and WITHDRAW cells, Spendable now, the rows, the rate line
+ *     section[data-vex-models-connected]   one line: CONNECTED, the wallet, Robinhood Chain, DISCONNECT (desktop does not know the session's end, so it is not shown)
+ *     section[data-vex-models-balance]     BALANCE with DEPOSIT and WITHDRAW keys, Spendable now, the rows, the rate line
  *     the Needs you line, withdrawal notices, the paused line
  *     tabs                                 Deposit (Quick top-up), Withdraw, Cashback, Auto top-up, History
  *     section[data-vex-models-chats]       which provider runs chats, and the switch to Vex Inference
  * ```
+ *
+ * Every section stands on the page ground, its label over rows cut by
+ * rules, with no box frame or head bar (H3-DESKTOP.md section 4.20).
  *
  * Money: Quick top-up is `DepositTab`'s own form drawn in Cloud's layout;
  * its press prepares through main and opens the EXISTING approval card
@@ -269,14 +272,14 @@ function SignedInSide({
         </div>
         <div className="vex-minf-conn__foot">
           <span className="vex-minf-conn__said" data-vex-models-session-end="">
-            Robinhood Chain · session end {NOT_AVAILABLE}
+            Robinhood Chain
           </span>
           {unlinkedLocal.length > 0 ? (
-            <Button type="button" variant="ghost" disabled={busy} onClick={onLink}>
+            <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onLink}>
               {unlinkedLocal.length === 1 ? "Link this wallet" : "Link these wallets"}
             </Button>
           ) : null}
-          <Button type="button" variant="ghost" disabled={busy} onClick={onSignOut} data-vex-models-disconnect="">
+          <Button type="button" variant="ghost" size="sm" disabled={busy} onClick={onSignOut} data-vex-models-disconnect="">
             Disconnect
           </Button>
         </div>
@@ -531,7 +534,7 @@ function ChatsProvider({ signedIn }: { readonly signedIn: boolean }): JSX.Elemen
                   Cancel
                 </Button>
               ) : null}
-              <Button type="submit" disabled={submitting || model.trim().length === 0}>
+              <Button type="submit" variant="quiet" disabled={submitting || model.trim().length === 0}>
                 {submitting ? "Checking..." : active ? "Use this model" : USE_FOR_CHATS}
               </Button>
             </div>

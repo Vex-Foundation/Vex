@@ -1,9 +1,11 @@
+import { webFrame } from "electron";
 import { CH, EV } from "../../shared/ipc/channels.js";
 import {
   runtimeMigrationProgressSchema,
   runtimeMigrationRemoveOldDataInputSchema,
 } from "../../shared/schemas/runtime-migration.js";
 import { nativeRuntimeStatusSchema, runtimeResetInputSchema } from "../../shared/schemas/system.js";
+import { needsYouOpenEventSchema } from "../../shared/schemas/needs-you.js";
 import type { SystemBridge } from "../../shared/types/bridge/shell/system.js";
 import { invokeWithSchema, subscribe } from "../_dispatch.js";
 
@@ -56,10 +58,16 @@ export const system = {
   onRuntimeMigrationProgress(cb) {
     return subscribe(EV.system.runtimeMigrationProgress, runtimeMigrationProgressSchema, cb);
   },
+  onOpenNeedsYou(cb) {
+    return subscribe(EV.system.openNeedsYou, needsYouOpenEventSchema, cb);
+  },
   notifyTurnComplete(input) {
     return invokeWithSchema(CH.system.notifyTurnComplete, input);
   },
   setTitleBarOverlay(input) {
     return invokeWithSchema(CH.system.setTitleBarOverlay, input);
+  },
+  zoomFactor() {
+    return webFrame.getZoomFactor();
   },
 } satisfies SystemBridge;

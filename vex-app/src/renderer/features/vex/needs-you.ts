@@ -58,9 +58,22 @@ import {
   approvalSentence,
   isNoFundsApproval,
 } from "../appShell/ApprovalCard/approval-sentence.js";
+import {
+  approvalNeedsYouKey,
+  approvalsNewestFirst,
+  missionNeedsYouKey,
+  missionNeedsYouKindOf,
+  questionNeedsYouKey,
+  questionWaits,
+  withdrawalNeedsYouKey,
+  type NeedsYouKind,
+} from "@shared/needs-you-entries.js";
 import { formatNeedsYouTime } from "./needs-you-words.js";
 
-export type NeedsYouKind = "approval" | "recover" | "contract" | "form" | "withdrawal" | "question";
+// What counts, and each item's key, are the shared rules main's notifier and
+// the app icon's count read too (`@shared/needs-you-entries.ts`): the words
+// are this module's, the membership is theirs.
+export type { NeedsYouKind } from "@shared/needs-you-entries.js";
 
 export interface NeedsYouItem {
   /** Stable React key: `approval:{id}`, `mission:{sessionId}`, `withdrawal:{id}` or `question:{id}`. */
@@ -206,7 +219,7 @@ function approvalMeta(
 export function approvalNeedsYouItem(row: ApprovalPendingGlobalDto, nowMs: number): NeedsYouItem {
   const { where, groupKey } = whereOf(row);
   return {
-    key: `approval:${row.id}`,
+    key: approvalNeedsYouKey(row.id),
     kind: "approval",
     title: approvalSentence(row),
     ...approvalMeta(row, approvalPlaceLead(row, where), nowMs),
@@ -237,9 +250,9 @@ export function missionNeedsYouItem(row: SessionListItem): NeedsYouItem | null {
     createdAt: null,
     expiresAt: null,
   } as const;
-  const key = `mission:${row.id}`;
-  switch (row.missionStatus) {
-    case "paused_error":
+  const key = missionNeedsYouKey(row.id);
+  switch (missionNeedsYouKindOf(row.missionStatus)) {
+    case "recover":
       return {
         ...shared,
         key,
@@ -249,7 +262,7 @@ export function missionNeedsYouItem(row: SessionListItem): NeedsYouItem | null {
         metaTime: null,
         go: "Recover",
       };
-    case "paused_plan_acceptance":
+    case "contract":
       return {
         ...shared,
         key,
@@ -259,7 +272,7 @@ export function missionNeedsYouItem(row: SessionListItem): NeedsYouItem | null {
         metaTime: null,
         go: "Review",
       };
-    case "paused_user_form":
+    case "form":
       return {
         ...shared,
         key,
@@ -269,7 +282,7 @@ export function missionNeedsYouItem(row: SessionListItem): NeedsYouItem | null {
         metaTime: null,
         go: "Open",
       };
-    default:
+    case null:
       return null;
   }
 }
@@ -295,7 +308,7 @@ export const VEX_INFERENCE_WHERE = "Vex Inference";
 export function withdrawalNoticeNeedsYouItem(notice: VexCloudWithdrawalNotice, nowMs: number): NeedsYouItem {
   const at = formatNeedsYouTime(notice.releaseAt, nowMs);
   return {
-    key: `withdrawal:${notice.withdrawalId}`,
+    key: withdrawalNeedsYouKey(notice.withdrawalId),
     kind: "withdrawal",
     title: "Check a withdrawal you did not start",
     metaLead: at === null ? VEX_INFERENCE_WHERE : `${VEX_INFERENCE_WHERE} · releases`,
@@ -324,7 +337,7 @@ export function questionNeedsYouItem(
   const where = sessionTitle !== null && sessionTitle.trim().length > 0 ? sessionTitle : "Untitled chat";
   const at = formatNeedsYouTime(request.expiresAt, nowMs);
   return {
-    key: `question:${request.id}`,
+    key: questionNeedsYouKey(request.id),
     kind: "question",
     title: "Answer Vex's question",
     metaLead: at === null ? where : `${where} · expires`,
@@ -347,7 +360,7 @@ export function questionNeedsYouItems(
   nowMs: number,
 ): readonly NeedsYouItem[] {
   return questions
-    .filter((request) => request.status === "pending")
+    .filter(questionWaits)
     .map((request) => {
       const session = sessions?.find((row) => row.id === request.sessionId) ?? null;
       return questionNeedsYouItem(request, session === null ? null : getSessionTitle(session), nowMs);
@@ -459,9 +472,7 @@ export function needsYouModelOf(input: NeedsYouInput): NeedsYouModel {
   const approvals =
     rows === null
       ? []
-      : [...rows]
-          .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-          .map((row) => approvalNeedsYouItem(row, input.nowMs));
+      : approvalsNewestFirst(rows).map((row) => approvalNeedsYouItem(row, input.nowMs));
   const items = [...approvals, ...missions];
 
   const approvalsUnknown =

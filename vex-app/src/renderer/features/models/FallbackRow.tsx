@@ -5,6 +5,10 @@
  * held off and says why. When on, the row names the Vex Inference model that
  * fallback runs.
  *
+ * Drawn as one row under a small FALLBACK label on the page ground, the
+ * switch at its right, with a short line for each state: signed out (the
+ * reason the switch is held), off, and on.
+ *
  * What it does (the engine's key failover): a chat turn that none of the
  * verified keys could serve, each refusing in a way that charged nothing,
  * continues on Vex Inference and the turn says so. A mission never moves.
@@ -12,6 +16,7 @@
 
 import { useId, type JSX } from "react";
 import type { OwnKeysState } from "@shared/schemas/own-model-keys.js";
+import { fallbackLine } from "./own-key-view.js";
 
 export function FallbackRow({
   state,
@@ -27,21 +32,17 @@ export function FallbackRow({
   const blocked = state.fallback.blocked === "vex_signed_out";
   const on = state.fallback.on;
   return (
-    <section className="vex-mdl-box" aria-labelledby={`${id}-title`} data-vex-models-fallback="">
-      <header className="vex-mdl-box__head">
-        <h3 id={`${id}-title`} className="vex-mdl-box__title">
-          Fallback
-        </h3>
-      </header>
+    <section className="vex-mdl-sec" aria-labelledby={`${id}-title`} data-vex-models-fallback="">
+      <h3 id={`${id}-title`} className="vex-mdl-sec__title">
+        Fallback
+      </h3>
       <div className="vex-mdl-fallback">
         <div className="vex-mdl-fallback__text">
           <label htmlFor={id} className="vex-mdl-fallback__name">
             Use the built-in model when my keys fail
           </label>
           <p className="vex-mdl-help" id={helpId}>
-            {blocked
-              ? "Sign in to Vex Inference on its side of this page to turn this on. The built-in model runs there."
-              : "Off by default. When on and none of your keys works, chats continue on Vex Inference, paid from your VEX balance, and are sent to that provider instead. Missions never switch."}
+            {fallbackLine(state)}
           </p>
           {on && state.fallback.model !== null ? (
             <p className="vex-mdl-help" data-vex-models-fallback-model="">

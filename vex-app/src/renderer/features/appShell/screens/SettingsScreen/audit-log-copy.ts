@@ -50,6 +50,9 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   model_key: "Model key",
   profile: "Profile name",
   time_zone: "Time zone",
+  vault_password: "Password",
+  touch_id: "Touch ID",
+  windows_hello: "Windows Hello",
   ai_permission: "AI permission",
   risk_appetite: "Risk appetite",
   lighter_trading: "Lighter trading",
@@ -69,6 +72,7 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
 const ACTION_LABELS: Readonly<Record<string, string>> = {
   enabled: "turned on",
   disabled: "turned off",
+  used_to_unlock: "used to unlock Vex",
 };
 
 /** A state, lowercase, inside the parentheses. */
@@ -95,6 +99,7 @@ const SERVICE_LABELS: Readonly<Record<string, string>> = {
   approval_sweep: "Approval expiry",
   approval_gate: "Approval check",
   vex_inference: "Vex Inference",
+  vault_unlock: "Vault unlock",
 };
 
 /** Network codes as the person knows them (Lighter's two mainnets have names). */

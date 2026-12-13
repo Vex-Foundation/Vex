@@ -86,6 +86,29 @@
   width: 64px;
   height: 64px;
 }
+/* The "Personalize Vex" dialog's picture row (VexSetupDialog,
+ * ProfilePictureField's `dialog` layout): the 64 circle, 16 before a column
+ * of the field label, its one line (or the error line) and the keys under
+ * them, 8 apart, so the row fits the dialog's 512 column without crowding. */
+.vex-setup-pic {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.vex-setup-pic__text {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+}
+.vex-setup-pic__keys {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 2px;
+}
 .vex-prof__disc {
   fill: var(--vex-alias-avatar);
   stroke: var(--vex-alias-rule-chosen);

@@ -183,6 +183,24 @@ function normalizeModel(model: {
 }
 
 /**
+ * A row OpenRouter serves only through its Batch API, such as
+ * `openai/gpt-6.3-astra:batch`: its raw `endpoints` list is
+ * `["/api/v1/batches"]`, without `/api/v1/chat/completions`, so it cannot
+ * answer a streamed chat turn with tools. It is left out of the catalogue,
+ * which is the list the picker offers, the setup step offers and the pick
+ * check reads, the way a row without tool support is. The row's own
+ * `endpoints` decides; a row without one (or a catalogue whose raw body
+ * could not be read) falls back to the `:batch` suffix.
+ */
+export function isBatchOnlyModel(
+  modelId: string,
+  metadata: Pick<ModelReasoningCapabilityEntry, "servesChat"> | undefined,
+): boolean {
+  if (metadata?.servesChat !== undefined) return !metadata.servesChat;
+  return modelId.endsWith(":batch");
+}
+
+/**
  * Newest first. `created` (unix seconds) descending is the primary key so the
  * wizard's first screenful is the current generation of models rather than
  * whatever sorts alphabetically first.
@@ -238,11 +256,15 @@ async function fetchCatalogue(
       }
     }
   }
+  const modelMetadata = capability.read();
   return {
     catalog: {
-      models: [...unique.values()].sort(compareModels).slice(0, PROVIDER_MODEL_CATALOG_MAX),
+      models: [...unique.values()]
+        .filter((model) => !isBatchOnlyModel(model.modelId, modelMetadata?.get(model.modelId)))
+        .sort(compareModels)
+        .slice(0, PROVIDER_MODEL_CATALOG_MAX),
     },
-    modelMetadata: capability.read(),
+    modelMetadata,
   };
 }
 

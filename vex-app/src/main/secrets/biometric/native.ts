@@ -1,0 +1,163 @@
+/**
+ * The Touch ID / Windows Hello addon (`native/biometric`), loaded and checked.
+ *
+ * Main process only. The addon is first-party and ships outside the asar at
+ * `<resources>/biometric/vex_biometric.node` (packaged) or
+ * `vex-app/resources/biometric-<arch>/vex_biometric.node` (dev, built by
+ * `pnpm dev`'s predev). `scripts/biometric-addon-artifact.mjs` owns those
+ * names; `native.test.ts` pins these copies to it.
+ *
+ * What a load can come back as:
+ *   - `not_offered`  Linux, or any platform the addon is not built for
+ *   - `not_built`    a dev tree whose predev build was skipped (no toolchain)
+ *   - `load_failed`  the file is there and would not load or has the wrong shape
+ *
+ * Every exported function is checked for type before the module is used, so a
+ * stale or foreign file fails closed here instead of at the first unlock.
+ */
+
+import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
+import path from "node:path";
+import { log } from "../../logger/index.js";
+
+export const BIOMETRIC_ADDON_FILE = "vex_biometric.node";
+export const PACKAGED_BIOMETRIC_SUBPATH = "biometric";
+
+/** An addon refusal, as the addon codes it. */
+export type BiometricNativeCode =
+  | "cancelled"
+  | "failed"
+  | "lockout"
+  | "invalidated"
+  | "unavailable"
+  | "not_interactive"
+  | "busy"
+  | "invalid_argument"
+  | "seal_failed"
+  | "error";
+
+const NATIVE_CODES: ReadonlySet<string> = new Set<BiometricNativeCode>([
+  "cancelled",
+  "failed",
+  "lockout",
+  "invalidated",
+  "unavailable",
+  "not_interactive",
+  "busy",
+  "invalid_argument",
+  "seal_failed",
+  "error",
+]);
+
+/** The code on an addon error, or `error` for anything else. */
+export function nativeCodeOf(cause: unknown): BiometricNativeCode {
+  if (typeof cause === "object" && cause !== null && "code" in cause) {
+    const code = cause.code;
+    if (typeof code === "string" && NATIVE_CODES.has(code)) {
+      // The set holds exactly the union's members.
+      return code as BiometricNativeCode;
+    }
+  }
+  return "error";
+}
+
+export interface NativeBiometricStatus {
+  readonly available: boolean;
+  readonly reason: string | null;
+  readonly kind: "touch_id" | "windows_hello";
+  readonly stateHash: string | null;
+}
+
+/** An opaque native handle: the Secure Enclave key and its ciphertext. */
+export interface SealedHandle {
+  readonly __sealed: unique symbol;
+}
+
+export interface MacBiometricAddon {
+  readonly platform: "darwin";
+  status(): NativeBiometricStatus;
+  seal(secret: string, reason: string, options?: { readonly interactive: boolean }): SealedHandle;
+  unseal(sealed: SealedHandle): Promise<string>;
+  discard(sealed: SealedHandle): void;
+}
+
+export interface WinBiometricAddon {
+  readonly platform: "win32";
+  status(): Promise<NativeBiometricStatus>;
+  enroll(secret: string): Promise<Uint8Array>;
+  unseal(record: Uint8Array): Promise<string>;
+  remove(): Promise<void>;
+}
+
+export type BiometricAddon = MacBiometricAddon | WinBiometricAddon;
+
+export type BiometricAddonLoad =
+  | { readonly ok: true; readonly addon: BiometricAddon }
+  | { readonly ok: false; readonly reason: "not_offered" | "not_built" | "load_failed" };
+
+export interface AddonLocation {
+  readonly platform: NodeJS.Platform;
+  readonly arch: string;
+  readonly packaged: boolean;
+  readonly resourcesPath: string;
+  readonly appPath: string;
+}
+
+export function biometricAddonPath(location: AddonLocation): string {
+  return location.packaged
+    ? path.join(location.resourcesPath, PACKAGED_BIOMETRIC_SUBPATH, BIOMETRIC_ADDON_FILE)
+    : path.join(location.appPath, "resources", `biometric-${location.arch}`, BIOMETRIC_ADDON_FILE);
+}
+
+function hasFunctions(value: object, names: ReadonlyArray<string>): boolean {
+  return names.every((name) => name in value && typeof Reflect.get(value, name) === "function");
+}
+
+/** The module's shape, checked: the platform tag and every function it must export. */
+export function asBiometricAddon(value: unknown, platform: NodeJS.Platform): BiometricAddon | null {
+  if (typeof value !== "object" || value === null) return null;
+  const tag = Reflect.get(value, "platform");
+  if (platform === "darwin" && tag === "darwin" && hasFunctions(value, ["status", "seal", "unseal", "discard"])) {
+    // Shape checked above: the tag and the four functions the type names.
+    return value as MacBiometricAddon;
+  }
+  if (platform === "win32" && tag === "win32" && hasFunctions(value, ["status", "enroll", "unseal", "remove"])) {
+    return value as WinBiometricAddon;
+  }
+  return null;
+}
+
+let cached: BiometricAddonLoad | null = null;
+
+export function loadBiometricAddon(location: AddonLocation): BiometricAddonLoad {
+  if (cached !== null) return cached;
+  cached = loadUncached(location);
+  return cached;
+}
+
+function loadUncached(location: AddonLocation): BiometricAddonLoad {
+  if (location.platform !== "darwin" && location.platform !== "win32") return { ok: false, reason: "not_offered" };
+  const file = biometricAddonPath(location);
+  if (!existsSync(file)) {
+    if (location.packaged) log.warn("[biometric] the packaged addon is missing");
+    return { ok: false, reason: location.packaged ? "load_failed" : "not_built" };
+  }
+  try {
+    const required: unknown = createRequire(import.meta.url)(file);
+    const addon = asBiometricAddon(required, location.platform);
+    if (addon === null) {
+      log.warn("[biometric] the addon has an unexpected shape");
+      return { ok: false, reason: "load_failed" };
+    }
+    return { ok: true, addon };
+  } catch (cause) {
+    log.warn("[biometric] the addon did not load", cause instanceof Error ? cause.message : String(cause));
+    return { ok: false, reason: "load_failed" };
+  }
+}
+
+/** Tests only. */
+export function resetBiometricAddonForTests(): void {
+  cached = null;
+}

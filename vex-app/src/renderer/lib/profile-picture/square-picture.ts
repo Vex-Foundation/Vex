@@ -67,3 +67,18 @@ export async function squareJpeg(file: Blob): Promise<Uint8Array> {
   );
   return new Uint8Array(await blob.arrayBuffer());
 }
+
+/**
+ * A cut square as a `data:` URL, for the circle to draw before it is stored
+ * (the "Personalize Vex" dialog's preview). The page's CSP allows `data:`
+ * pictures only, so no object URL is made. Built in chunks, so a large file
+ * never overflows the argument list.
+ */
+export function jpegDataUrl(bytes: Uint8Array): string {
+  const CHUNK = 0x8000;
+  let binary = "";
+  for (let at = 0; at < bytes.length; at += CHUNK) {
+    binary += String.fromCharCode(...bytes.subarray(at, at + CHUNK));
+  }
+  return `data:image/jpeg;base64,${btoa(binary)}`;
+}

@@ -107,6 +107,18 @@ function renderPage(): QueryClient {
   return client;
 }
 
+/** Open the folded follow form ("+ Follow a token") and give its token field. */
+async function followField(): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: "Follow a token" }));
+  return screen.getByTestId("watchlist-add-address");
+}
+
+/** Open a row's More menu and choose Remove. */
+function removeFromMenu(row: HTMLElement): void {
+  fireEvent.click(within(row).getByRole("button", { name: /^More for / }));
+  fireEvent.click(screen.getByRole("menuitem", { name: "Remove" }));
+}
+
 beforeEach(() => {
   for (const fn of Object.values(alerts)) fn.mockReset();
   alerts.getWatchlist.mockResolvedValue({ ok: true, data: SNAPSHOT });
@@ -132,7 +144,7 @@ describe("WatchlistPage", () => {
       data: { ok: false, reason: "invalid_address", message: "That is not a Base token address." },
     });
     renderPage();
-    const field = await screen.findByTestId("watchlist-add-address");
+    const field = await followField();
     fireEvent.change(field, { target: { value: PASTED } });
     fireEvent.click(screen.getByRole("button", { name: "Follow" }));
     expect((await screen.findByTestId("watchlist-add-refusal")).textContent).toBe("That is not a Base token address.");
@@ -148,7 +160,7 @@ describe("WatchlistPage", () => {
     });
     alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "add", item: SNAPSHOT.items[0], created: true } });
     renderPage();
-    const field = await screen.findByTestId("watchlist-add-address");
+    const field = await followField();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "BRETT" } });
     // A ticker alone is not an address: Follow waits for a pick.
@@ -177,7 +189,7 @@ describe("WatchlistPage", () => {
       data: { ok: true, chain: "base", query: "ZZZQ", source: "chain_search", tokens: [] },
     });
     renderPage();
-    const field = await screen.findByTestId("watchlist-add-address");
+    const field = await followField();
     fireEvent.focus(field);
     fireEvent.change(field, { target: { value: "ZZZQ" } });
     await waitFor(() =>
@@ -190,7 +202,7 @@ describe("WatchlistPage", () => {
   it("sets an alert from a row with the token's identity", async () => {
     alerts.setPriceAlert.mockResolvedValue({ ok: true, data: { ok: true, status: "created", alert: alert({}), price: "3500.25", quoteAsset: "USD", priceUsd: "3500.25" } });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Set alert" }));
+    fireEvent.click(await screen.findByRole("button", { name: /^Set alert for WETH/ }));
     fireEvent.change(screen.getByTestId("watchlist-alert-value"), { target: { value: "4200" } });
     fireEvent.click(within(screen.getByTestId("watchlist-alert-form")).getByRole("button", { name: "Set alert" }));
     await waitFor(() => expect(alerts.setPriceAlert).toHaveBeenCalled());
@@ -238,8 +250,8 @@ describe("WatchlistPage", () => {
 
   it("draws the follow and alert fields as the kit Input, figures in mono", async () => {
     renderPage();
-    const token = await screen.findByTestId("watchlist-add-address");
-    fireEvent.click(screen.getByRole("button", { name: "Set alert" }));
+    const token = await followField();
+    fireEvent.click(screen.getByRole("button", { name: /^Set alert for WETH/ }));
     const value = screen.getByTestId("watchlist-alert-value");
     const note = screen.getByLabelText("Note (optional)");
     for (const field of [token, value, note]) {
@@ -280,13 +292,13 @@ describe("WatchlistPage - a row key that fails says so", () => {
     });
     renderPage();
     const row = await screen.findByTestId("watchlist-row");
-    const remove = within(row).getByRole("button", { name: "Remove" });
-    fireEvent.click(remove);
+    const more = within(row).getByRole("button", { name: "More for WETH" });
+    removeFromMenu(row);
     const line = await within(row).findByTestId("watchlist-row-error");
     expect(line.getAttribute("role")).toBe("alert");
     expect(line.textContent).toBe("WETH on Base is not on your watchlist.");
     expect(line.querySelector("[data-s='error']")).not.toBeNull();
-    expect(remove).toHaveProperty("disabled", false);
+    expect(more.getAttribute("aria-busy")).toBe("false");
     expect(screen.getByTestId("watchlist-row")).toBe(row);
     expect(alerts.getWatchlist).toHaveBeenCalledTimes(1);
   });
@@ -324,7 +336,7 @@ describe("WatchlistPage - a row key that fails says so", () => {
   it("a Remove that goes through refreshes the list", async () => {
     alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "remove", assetKey: `base:${WETH}` } });
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: "Remove" }));
+    removeFromMenu(await screen.findByTestId("watchlist-row"));
     await waitFor(() => expect(alerts.getWatchlist).toHaveBeenCalledTimes(2));
     expect(screen.queryByTestId("watchlist-row-error")).toBeNull();
   });
@@ -354,13 +366,15 @@ describe("WatchlistPage - Cloud's built watchlist as the plate (owner decision 2
     await screen.findByText("$3500.25");
     const following = screen.getByRole("region", { name: "Followed tokens" });
     expect(within(following).getByTestId("watchlist-counts").textContent).toBe("1 of 30");
-    const active = screen.getByRole("region", { name: "Active alerts" });
-    expect(within(active).getByTestId("watchlist-alert-counts").textContent).toBe("1 of 20 waiting");
+    const alertsRegion = screen.getByRole("region", { name: "Alerts" });
+    expect(within(alertsRegion).getByTestId("watchlist-alert-counts").textContent).toBe("1 of 20 waiting");
   });
 
-  it("stands the follow form in Following, under the rows", async () => {
+  it("stands the follow form in Following, under the rows, once its key opens it", async () => {
     renderPage();
     await screen.findByText("$3500.25");
+    expect(screen.queryByTestId("watchlist-add")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Follow a token" }));
     const following = screen.getByRole("region", { name: "Followed tokens" });
     const form = within(following).getByTestId("watchlist-add");
     const row = within(following).getByTestId("watchlist-row");
@@ -520,7 +534,7 @@ describe("WatchlistPage - Lighter markets", () => {
     renderPage();
     const row = (await screen.findAllByTestId("watchlist-row")).find((node) => node.getAttribute("data-asset-key") === "lighter:core:4");
     if (row === undefined) throw new Error("no 1000PEPE row");
-    fireEvent.click(within(row).getByRole("button", { name: "Set alert" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Set alert for / }));
     const form = screen.getByTestId("watchlist-alert-form");
     expect(within(form).getByText("Price (USDC)")).toBeTruthy();
     const value = screen.getByTestId("watchlist-alert-value");
@@ -543,7 +557,7 @@ describe("WatchlistPage - Lighter markets", () => {
     renderPage();
     const row = (await screen.findAllByTestId("watchlist-row")).find((node) => node.getAttribute("data-asset-key") === "lighter:core:4");
     if (row === undefined) throw new Error("no 1000PEPE row");
-    fireEvent.click(within(row).getByRole("button", { name: "Set alert" }));
+    fireEvent.click(within(row).getByRole("button", { name: /^Set alert for / }));
     fireEvent.click(screen.getByRole("combobox", { name: "When" }));
     fireEvent.click(screen.getByRole("option", { name: "Rises by %" }));
     expect(within(screen.getByTestId("watchlist-alert-form")).getByText("Value")).toBeTruthy();
@@ -604,7 +618,8 @@ describe("WatchlistPage - follow a Lighter market", () => {
   it("switches to Lighter, picks an environment and an active market, and follows it by symbol", async () => {
     alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "add", item: SNAPSHOT.items[0], created: true } });
     renderPage();
-    fireEvent.click(await screen.findByRole("combobox", { name: "Venue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Follow a token" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Venue" }));
     fireEvent.click(screen.getByRole("option", { name: "Lighter market" }));
     fireEvent.click(screen.getByRole("combobox", { name: "Environment" }));
     fireEvent.click(screen.getByRole("option", { name: "RHC (USDG)" }));
@@ -627,7 +642,8 @@ describe("WatchlistPage - follow a Lighter market", () => {
   it("lists spot markets too, and shows a refusal by name", async () => {
     alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: false, reason: "market_inactive", message: "ETH/USDG on Lighter RHC is not active." } });
     renderPage();
-    fireEvent.click(await screen.findByRole("combobox", { name: "Venue" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Follow a token" }));
+    fireEvent.click(screen.getByRole("combobox", { name: "Venue" }));
     fireEvent.click(screen.getByRole("option", { name: "Lighter market" }));
     const field = screen.getByTestId("watchlist-add-market");
     fireEvent.focus(field);
@@ -654,5 +670,136 @@ describe("WatchlistScreen - followed wallets", () => {
     renderPage();
     expect(await screen.findByTestId("followed-wallets-empty")).toBeTruthy();
     expect(screen.getByRole("heading", { level: 2, name: "Followed wallets" })).toBeTruthy();
+  });
+});
+
+describe("WatchlistPage - the calm one-column layout (owner decision 2026-12-13)", () => {
+  it("orders Following, Followed wallets and Alerts in one column, with no framed box", async () => {
+    renderPage();
+    await screen.findByText("$3500.25");
+    const page = screen.getByTestId("watchlist-page");
+    expect(page.className).toContain("vex-wl");
+    expect(page.querySelector(".vex-mk__cols")).toBeNull();
+    expect(page.querySelector(".vex-mk__box")).toBeNull();
+    const sections = Array.from(page.querySelectorAll(":scope > section")).map((s) => s.getAttribute("aria-label"));
+    expect(sections).toEqual(["Followed tokens", "Alerts"]);
+  });
+
+  it("draws a row as the mark, the bold ticker over one muted line that never wraps, then the price and the change", async () => {
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    expect(row.tagName).toBe("LI");
+    const open = within(row).getByTestId("watchlist-row-open");
+    expect(open.tagName).toBe("BUTTON");
+    expect(open.getAttribute("aria-label")).toBe("WETH, $3500.25, -1.25% over 24 hours");
+    expect(open.querySelector(".vex-wl__mark")?.textContent).toBe("W");
+    expect(open.querySelector(".vex-wl__tk")?.textContent).toBe("WETH");
+    const sub = within(row).getByTestId("watchlist-row-sub");
+    expect(sub.className).toBe("vex-wl__sub");
+    expect(sub.getAttribute("title")).toBe("Base · uniswap");
+    const order = Array.from(open.querySelectorAll(".vex-wl__fig > span")).map((n) => n.getAttribute("data-testid"));
+    expect(order).toEqual(["watchlist-price", "watchlist-change"]);
+  });
+
+  it("ends a row in a bell named Set alert for the token, with its alert count, and a More menu with Remove", async () => {
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    const bell = within(row).getByRole("button", { name: "Set alert for WETH, 1 set" });
+    expect(bell.querySelector(".vex-wl__bell-n")?.textContent).toBe("1");
+    expect(bell.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(bell);
+    expect(bell.getAttribute("aria-expanded")).toBe("true");
+    expect(within(row).getByTestId("watchlist-alert-form")).toBeTruthy();
+    const more = within(row).getByRole("button", { name: "More for WETH" });
+    expect(more.getAttribute("aria-haspopup")).toBe("menu");
+    fireEvent.click(more);
+    expect(more.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("menu")).toBeTruthy();
+    expect(screen.getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Remove"]);
+  });
+
+  it("shows a token's alerts under its row as small lines, each with Remove", async () => {
+    alerts.cancelPriceAlert.mockResolvedValue({ ok: true, data: { ok: true, alert: alert({ status: "cancelled" }) } });
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    const line = within(row).getByTestId("watchlist-inline-alert");
+    expect(line.textContent).toBe("Alert above $4000·Remove");
+    fireEvent.click(within(line).getByRole("button", { name: "Remove the alert: Alert above $4000" }));
+    await waitFor(() => expect(alerts.cancelPriceAlert).toHaveBeenCalledWith({ alertId: ACTIVE_ID }));
+  });
+
+  it("opens the shared token modal from a row click, fed from the watchlist, with In watchlist and Remove", async () => {
+    alerts.editWatchlist.mockResolvedValue({ ok: true, data: { ok: true, action: "remove", assetKey: `base:${WETH}` } });
+    renderPage();
+    const open = await screen.findByTestId("watchlist-row-open");
+    fireEvent.click(open);
+    const dialog = screen.getByTestId("token-detail");
+    expect(dialog.hasAttribute("open")).toBe(true);
+    const inside = within(dialog);
+    expect(inside.getByTestId("token-detail-ticker").textContent).toBe("WETH");
+    expect(inside.getByTestId("token-detail-source").textContent).toBe("Base · uniswap");
+    expect(inside.getByTestId("token-detail-price").textContent).toBe("Last price$3500.25");
+    expect(inside.getByTestId("token-detail-change").textContent).toBe("24h change-1.25%");
+    expect(inside.queryByTestId("token-detail-volume")).toBeNull();
+    expect(inside.queryByTestId("token-detail-lookup")).toBeNull();
+    expect(inside.getByTestId("token-detail-watch").textContent).toBe("In watchlist");
+    await act(async () => {
+      fireEvent.click(inside.getByRole("button", { name: "Remove" }));
+    });
+    expect(alerts.editWatchlist).toHaveBeenCalledWith({ action: "remove", assetKey: `base:${WETH}` });
+    fireEvent(dialog, new Event("cancel", { cancelable: true }));
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(document.activeElement).toBe(open);
+  });
+
+  it("opens no modal from the bell or the More key", async () => {
+    renderPage();
+    const row = await screen.findByTestId("watchlist-row");
+    fireEvent.click(within(row).getByRole("button", { name: /^Set alert for WETH/ }));
+    fireEvent.click(within(row).getByRole("button", { name: "More for WETH" }));
+    expect(screen.getByTestId("token-detail").hasAttribute("open")).toBe(false);
+  });
+
+  it("draws no Alerts section when nothing waits or fired", async () => {
+    alerts.getWatchlist.mockResolvedValue({ ok: true, data: { ...SNAPSHOT, activeAlerts: [], firedAlerts: [] } });
+    renderPage();
+    await screen.findByText("$3500.25");
+    expect(screen.queryByTestId("watchlist-alerts")).toBeNull();
+    expect(screen.queryByText("No alerts set.")).toBeNull();
+    expect(screen.getByRole("button", { name: "Set alert for WETH" })).toBeTruthy();
+  });
+
+  it("writes a tiny price with its zero count, the exact decimal in its title", async () => {
+    const tiny = { ...SNAPSHOT.items[0], quote: { source: "dex" as const, price: "0.00000004428", quoteAsset: "USD" as const, priceKind: "dex" as const, priceUsd: "0.00000004428", change24hPct: 3.1, pairAddress: "0xpool", dexId: "uniswap" } };
+    alerts.getWatchlist.mockResolvedValue({ ok: true, data: { ...SNAPSHOT, items: [tiny] } });
+    renderPage();
+    const price = await screen.findByTestId("watchlist-price");
+    expect(price.textContent).toBe("$0.0₇4428");
+    expect(price.getAttribute("title")).toBe("$0.00000004428");
+  });
+
+  it("folds the follow form: one quiet key opens and closes it in place", async () => {
+    renderPage();
+    const key = await screen.findByRole("button", { name: "Follow a token" });
+    expect(key.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("watchlist-add")).toBeNull();
+    fireEvent.click(key);
+    expect(key.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByRole("button", { name: "Follow" }).getAttribute("data-vex-button")).toBe("primary");
+    fireEvent.click(key);
+    expect(screen.queryByTestId("watchlist-add")).toBeNull();
+  });
+
+  it("says one footnote line and keeps the full words behind How this works", async () => {
+    renderPage();
+    expect((await screen.findByTestId("watchlist-footline")).textContent).toBe(
+      "Prices from DexScreener, checked every 30 seconds. Alerts only tell you; they never trade.",
+    );
+    const how = screen.getByTestId("watchlist-how");
+    expect(how.tagName).toBe("DETAILS");
+    expect(how.hasAttribute("open")).toBe(false);
+    expect(within(how).getByText("How this works").tagName).toBe("SUMMARY");
+    expect(within(how).getByTestId("watchlist-footnote").textContent).toContain("while Lighter is down");
+    expect(within(how).getByTestId("followed-wallets-privacy").textContent).toContain("only with that chain's own explorer or RPC");
   });
 });

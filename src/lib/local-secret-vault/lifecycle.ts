@@ -69,6 +69,23 @@ function withVaultFileLock<T>(filePath: string, fn: () => Promise<T>): Promise<T
   return result;
 }
 
+/**
+ * Run `fn` holding the SAME per-file queue every vault read and write uses.
+ *
+ * For the master-password change (`src/lib/password-rekey/`): while it holds
+ * the queue no unlock, read, write or KDF-upgrade rewrite of this vault can
+ * run, so nothing can decrypt or rewrite the vault between the moment its
+ * re-encrypted copy is renamed into place and the moment the session holds
+ * the new password. A read already queued behind it runs after it, against
+ * the finished file.
+ */
+export function withSecretVaultFileLock<T>(
+  options: LocalSecretVaultOptions,
+  fn: () => Promise<T>,
+): Promise<T> {
+  return withVaultFileLock(resolveVaultPath(options), fn);
+}
+
 let atomicWriteSeq = 0;
 
 function atomicWriteJson(filePath: string, value: unknown): void {

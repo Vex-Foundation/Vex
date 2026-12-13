@@ -232,7 +232,7 @@ describe("signed out", () => {
 });
 
 describe("connected bar and balance card", () => {
-  it("draws Connected, the first linked wallet, the chain, the session end as Not available, and Disconnect", async () => {
+  it("draws Connected, the first linked wallet, the chain, and Disconnect, with no session end", async () => {
     bridge.signOut.mockResolvedValue({ ok: true, data: { signedOut: true } });
     const { container } = renderSide();
     const bar = await waitFor(() => {
@@ -242,7 +242,8 @@ describe("connected bar and balance card", () => {
     });
     expect(bar.textContent).toContain("Connected");
     expect(bar.textContent).toContain("0x1111…1111");
-    expect(bar.textContent).toContain("Robinhood Chain · session end Not available");
+    expect(bar.textContent).toContain("Robinhood Chain");
+    expect(bar.textContent).not.toContain("session end");
     fireEvent.click(within(bar).getByRole("button", { name: "Disconnect" }));
     await waitFor(() => expect(bridge.signOut).toHaveBeenCalledTimes(1));
   });

@@ -23,6 +23,7 @@ import type {
   SetTitleBarOverlayInput,
   SetTitleBarOverlayResult,
 } from "../../../schemas/system.js";
+import type { NeedsYouOpenEvent } from "../../../schemas/needs-you.js";
 
 export interface SystemBridge {
   readonly health: () => Promise<Result<HealthReport>>;
@@ -89,6 +90,11 @@ export interface SystemBridge {
   /** Every step of a move. Returns idempotent unsubscribe; keep the highest `seq`. */
   readonly onRuntimeMigrationProgress: (cb: (progress: RuntimeMigrationProgress) => void) => () => void;
   /**
+   * A click on the "Vex needs you" system notification: open the item it
+   * names, or the Needs you page. Returns the unsubscribe.
+   */
+  readonly onOpenNeedsYou: (cb: (event: NeedsYouOpenEvent) => void) => () => void;
+  /**
    * OS-native turn-complete notification (A34). Main shows it only while no
    * app window has focus - it checks focus itself and reports the outcome.
    */
@@ -99,4 +105,11 @@ export interface SystemBridge {
   readonly setTitleBarOverlay: (
     input: SetTitleBarOverlayInput,
   ) => Promise<Result<SetTitleBarOverlayResult>>;
+  /**
+   * This page's zoom factor (1 unzoomed, under 1 zoomed out). Synchronous: the
+   * preload reads its own frame, no IPC. The macOS traffic lights stand in
+   * window points, so the head row divides their place by it to clear them
+   * (`useWindowChrome`, `--vex-page-zoom`).
+   */
+  readonly zoomFactor: () => number;
 }

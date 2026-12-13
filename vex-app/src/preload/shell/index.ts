@@ -24,6 +24,7 @@ import { studio } from "./studio.js";
 import { onboarding } from "./onboarding.js";
 import { search } from "./search.js";
 import { secrets } from "./secrets.js";
+import { biometricUnlock } from "./biometric-unlock.js";
 import { settings } from "./settings.js";
 import { shellBackdrop } from "./shell-backdrop.js";
 import { pictures } from "./pictures.js";
@@ -42,6 +43,7 @@ export const shellBridge = {
   system,
   database,
   secrets,
+  biometricUnlock,
   wallet,
   onboarding,
   settings,

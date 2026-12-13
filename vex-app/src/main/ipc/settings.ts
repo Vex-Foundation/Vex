@@ -67,6 +67,7 @@ import { registerChainEndpointSettingsHandlers } from "./settings-chain-endpoint
 import { registerUserMcpSettingsHandlers } from "./settings-user-mcp.js";
 import { registerLighterTradingSettingsHandlers } from "./settings-lighter-trading.js";
 import { registerProfilePictureSettingsHandlers } from "./settings-profile-picture.js";
+import { registerNotificationStatusSettingsHandler } from "./settings-notification-status.js";
 import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
 
 const empty = z.object({}).strict();
@@ -182,6 +183,7 @@ export function registerSettingsHandlers(): Array<() => void> {
     ...registerUserMcpSettingsHandlers(),
     ...registerLighterTradingSettingsHandlers(),
     ...registerProfilePictureSettingsHandlers(),
+    registerNotificationStatusSettingsHandler(),
   ];
 
   handlers.push(
@@ -404,6 +406,8 @@ export function registerSettingsHandlers(): Array<() => void> {
           notifications: {
             priceAlertsOs: input.priceAlertsOs ?? notifications.priceAlertsOs,
             walletActivityOs: input.walletActivityOs ?? notifications.walletActivityOs,
+            needsYouOs: input.needsYouOs ?? notifications.needsYouOs,
+            needsYouBadge: input.needsYouBadge ?? notifications.needsYouBadge,
           },
         });
         return ok(next);

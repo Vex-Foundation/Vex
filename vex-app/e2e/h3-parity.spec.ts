@@ -37,6 +37,10 @@
  *   <width>x<height>/swap-waiting--vex-closed.png the card with Vex hidden
  *   <width>x<height>/two-day-chat--model-menu.png the chat with the model menu open
  *   <width>x<height>/two-day-chat--account-menu.png the chat with the account menu open
+ *   <width>x<height>/stage-<stage>.png           the lock screen with Unlock with
+ *                                                Touch ID (TOUCH_STAGES), and
+ *                                                stage-unlock-touch--cancelled.png
+ *                                                after a cancelled touch
  *   approval-card.json                           the card boxes
  *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
  *                                                without and with the amount
@@ -75,6 +79,10 @@ const STATES = [
   // The member's picture in the account cell's disc (Settings > Profile,
   // Cloud's PLAN D47); on the rail, the disc alone.
   "account-picture",
+  // The Personalize Vex dialog over it: the picture row first, with no
+  // picture and with the member's.
+  "personalize",
+  "personalize-picture",
   "thinking",
   "thought",
   "swap-waiting",
@@ -99,9 +107,21 @@ const STATES = [
   // 2026-12-10), here with no board to bind.
   "board",
   "markets",
+  // The calm Watchlist (section 4.14): two tokens, one with an alert; none;
+  // the follow form open; and one followed wallet.
+  "watchlist",
+  "watchlist-empty",
+  "watchlist-form-open",
+  "watchlist-wallets",
   // Market overview on its first read, and after a refresh that failed.
   "market-overview",
   "market-overview-refresh-failed",
+  // The Heatmap tab over the scale's spread (-8 to +27%), and the token
+  // modal open on its largest tile.
+  "market-heatmap",
+  "market-heatmap-detail",
+  // The Movers tab's token modal, open on MOG (a sub-0.0001 price).
+  "market-movers-detail",
   "how-vex-works",
   // Studio on a project (our approved Studio plates, H3-DESKTOP.md section
   // 4.9): one terminal, a split, and under 1024 the rail's files drawer.
@@ -126,6 +146,14 @@ const STATES = [
   "audit-log",
   "audit-log-empty",
   "audit-log-show",
+  // Settings > Vault's Unlock with Touch ID (section 4.22): off, the
+  // password asked for, on, a dev build ("Available in the installed app"),
+  // and switched off after the fingerprints changed.
+  "vault-touch-off",
+  "vault-touch-ask",
+  "vault-touch-on",
+  "vault-touch-dev",
+  "vault-touch-changed",
   // Settings > Models (section 4.20): the Vex Inference side, the Own key
   // side, Add key, its provider menu open, Add key on Anthropic with Claude's
   // models loaded, and Fallback on.
@@ -135,6 +163,14 @@ const STATES = [
   "models-provider-select",
   "models-add-key-anthropic",
   "models-fallback",
+  // Settings > Vault (section 4.23): the Password row, then its Change
+  // password dialog empty, with a wrong current password, refused while an
+  // approval waits, and Password changed.
+  "vault-password",
+  "password-change",
+  "password-change-wrong",
+  "password-change-refused",
+  "password-change-done",
   // The composer's model picker (section 1.8): closed, open on Vex
   // Inference, a model's levels, own keys, and an OpenAI-compatible default;
   // then what a chat runs on: the source switch open, a chat on a key that
@@ -145,11 +181,24 @@ const STATES = [
   "picker-levels",
   "picker-keys",
   "picker-own-provider",
-  "picker-source-switch",
+  "picker-unset",
+  "picker-signed-out",
+  "picker-welcome",
   "picker-chosen-key",
   "picker-stale-key",
   "picker-anthropic",
-  "picker-source-anthropic",
+  "picker-claude-key",
+  "picker-owner",
+  "picker-owner-scrolled",
+  "picker-owner-midscroll",
+  // Settings > Preferences, calm (sections 4.22 and 4.25): every switch on,
+  // "When Vex needs you" and "Count on the app icon" among them; the line
+  // under When Vex needs you when the OS blocks Vex's notifications; every
+  // More open; and every switch off with Ctrl/Cmd+Enter chosen.
+  "preferences-notify",
+  "preferences-notify-blocked",
+  "preferences-more",
+  "preferences-off",
 ] as const;
 
 /**
@@ -161,6 +210,20 @@ const STATES = [
  * harness for a look in the browser until their fixtures exist.
  */
 const HARNESS_ONLY = ["settings", "memory"] as const;
+
+/**
+ * The real lock screen (a harness stage, `?stage=`) with Unlock with Touch ID
+ * (H3-DESKTOP.md section 4.13): plain, Touch ID leading after Lock Vex, the
+ * password first after a launch, after five tries, and after the
+ * fingerprints changed.
+ */
+const TOUCH_STAGES = [
+  "unlock-locked",
+  "unlock-touch",
+  "unlock-touch-launch",
+  "unlock-touch-paused",
+  "unlock-touch-changed",
+] as const;
 
 const CARD = '[data-vex-area="approvals-region"] [data-vex-area="approval-card"]';
 
@@ -177,7 +240,8 @@ interface Box {
   readonly height: number;
 }
 
-type Size = (typeof SIZES)[number];
+/** One of the contract sizes, or another a single capture is taken at. */
+type Size = { readonly width: number; readonly height: number };
 
 const sizeName = (size: Size): string => `${String(size.width)}x${String(size.height)}`;
 
@@ -211,6 +275,74 @@ async function cardBox(page: Page): Promise<Box> {
   const box = await page.locator(CARD).boundingBox();
   expect(box).not.toBeNull();
   return box as Box;
+}
+
+/**
+ * The heatmap in a real browser: no tile's words leave the tile at this
+ * size, a hovered tile is taken, and the keyboard opens the token modal
+ * (Enter and Space, a native button's own activation) and Esc closes it with
+ * focus back on the tile.
+ */
+async function heatmapChecks(page: Page, size: Size): Promise<void> {
+  const spill = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="overview-heat-tile"]')).flatMap((tile) => {
+      const box = tile.getBoundingClientRect();
+      const out = Array.from(tile.children).filter((child) => {
+        const r = child.getBoundingClientRect();
+        return r.right > box.right + 0.5 || r.bottom > box.bottom + 0.5 || r.left < box.left - 0.5;
+      });
+      return out.length > 0 || tile.scrollHeight > tile.clientHeight + 1 ? [tile.dataset.base ?? "?"] : [];
+    }),
+  );
+  expect(spill).toEqual([]);
+  const tile = page.locator('[data-testid="overview-heat-tile"][data-base="ETH"]');
+  await tile.hover();
+  await capture(page, size, "market-heatmap--hover");
+  const ticker = page.locator('dialog[open] [data-testid="token-detail-ticker"]');
+  for (const key of ["Enter", " "]) {
+    await tile.focus();
+    await page.keyboard.press(key);
+    await expect(ticker).toHaveText("ETH");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(tile).toBeFocused();
+  }
+}
+
+/**
+ * The Movers tab's rows: every row one height, no line wrapping or spilling
+ * its cell, the two lists' columns the same widths, and a row that opens the
+ * token modal on Enter and on Space and takes focus back. Captured again with
+ * Vex folded, where the page is wide enough for the two columns.
+ */
+async function moversChecks(page: Page, size: Size, state: string): Promise<void> {
+  const rows = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="overview-mover"]')).map((row) => ({
+      base: row.dataset.base ?? "?",
+      height: Math.round(row.getBoundingClientRect().height),
+      spills: Array.from(row.querySelectorAll<HTMLElement>(".vex-mv__tk, .vex-mv__sub, .vex-mv__pct, .vex-mv__price, .vex-mv__vol"))
+        .filter((cell) => cell.scrollHeight > cell.clientHeight + 1)
+        .map((cell) => cell.className),
+      cells: Array.from(row.children).map((cell) => Math.round(cell.getBoundingClientRect().width)),
+    })),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  // One height for every row (52, times the wide zoom from 1920 up).
+  expect(new Set(rows.map((r) => r.height)).size).toBe(1);
+  expect(rows.filter((r) => r.spills.length > 0)).toEqual([]);
+  expect(new Set(rows.map((r) => r.cells.join(","))).size).toBe(1);
+  const mog = page.locator('[data-testid="overview-mover"][data-base="MOG"]');
+  const ticker = page.locator('dialog[open] [data-testid="token-detail-ticker"]');
+  for (const key of ["Enter", " "]) {
+    await mog.focus();
+    await page.keyboard.press(key);
+    await expect(ticker).toHaveText("MOG");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(mog).toBeFocused();
+  }
+  await open(page, size, `state=${state}&vex=closed`);
+  await capture(page, size, `${state}--vex-closed`);
 }
 
 test.skip(
@@ -258,11 +390,32 @@ test.describe("H3 parity captures", () => {
           }
           return;
         }
+        if (state === "market-heatmap") {
+          await heatmapChecks(page, size);
+          return;
+        }
+        if (state === "market-overview") {
+          await moversChecks(page, size, state);
+          return;
+        }
         if (state !== "swap-waiting") return;
         const vexAsOpened = await cardBox(page);
         await open(page, size, `state=${state}&vex=closed`);
         await capture(page, size, `${state}--vex-closed`);
         cardBoxes[sizeName(size)] = { vexAsOpened, vexClosed: await cardBox(page) };
+      });
+    }
+  }
+
+  for (const size of SIZES) {
+    for (const stage of TOUCH_STAGES) {
+      test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        await open(page, size, `stage=${stage}`);
+        await capture(page, size, `stage-${stage}`);
+        if (stage !== "unlock-touch") return;
+        await page.locator("[data-vex-unlock-touch-key]").click();
+        await page.locator('[data-vex-unlock-touch-note="cancelled"]').waitFor({ state: "visible" });
+        await capture(page, size, `stage-${stage}--cancelled`);
       });
     }
   }
@@ -279,6 +432,34 @@ test.describe("H3 parity captures", () => {
       expect(bytes.length).toBeGreaterThan(0);
       fs.mkdirSync(OUT_DIR, { recursive: true });
       fs.writeFileSync(path.join(OUT_DIR, `${name}.png`), Buffer.from(bytes));
+    }
+  });
+
+  // The chats column's search mode, entered from the Missions row (section
+  // 1.4): the Menu key heads it, the tabs under it, the hint at the list's
+  // foot. Taken at the sizes where the column stands open.
+  test("the Missions mode with its Menu key", async ({ page }) => {
+    for (const size of SIZES.filter((s) => s.width >= 1280)) {
+      await open(page, size, "state=mission-ready");
+      await page.locator('nav[aria-label="Main"] [data-vex-nav-row="missions"]').click();
+      await expect(page.getByRole("button", { name: "Back to menu" })).toBeVisible();
+      await capture(page, size, "missions-mode");
+    }
+  });
+
+  // The rail beside the macOS traffic lights (section 4.7): forced under 1280
+  // and folded by the user from 1280 up, at page zoom 1 and zoomed out once
+  // (Cmd -, 0.833), the stand-in lights where that zoom puts them. The head
+  // cell over the rail is the rail's 76 at zoom 1 and widens past the lights
+  // zoomed out (`h3-window-chrome.spec.ts` measures it; these are to look at).
+  test("the rail beside the traffic lights, at zoom 1 and zoomed out", async ({ page }) => {
+    for (const size of [{ width: 1204, height: 800 }, { width: 1440, height: 900 }] as const) {
+      for (const [suffix, zoom] of [["", "1"], ["--zoom-0.83", "0.8333"]] as const) {
+        await open(page, size, `state=new-chat&zoom=${zoom}`);
+        if (size.width >= 1280) await page.getByRole("button", { name: /Collapse/ }).first().click();
+        await expect(page.locator('[data-vex-area="sessions-sidebar"][data-rail]')).toHaveCount(1);
+        await capture(page, size, `rail-folded${suffix}`);
+      }
     }
   });
 

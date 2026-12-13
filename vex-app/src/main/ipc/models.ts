@@ -42,6 +42,7 @@ import {
 import { backendOfOwnKey, ownModelKeysFromEnv, type OwnModelKey } from "@vex-agent/inference/own-keys.js";
 import { chatSourceState, endpointOfKey } from "../models/chat-source.js";
 import type { ProviderModelOption } from "@shared/schemas/provider.js";
+import type { ModelReasoningCapabilityEntry } from "../onboarding/provider-model-reasoning-hook.js";
 import { log } from "../logger/index.js";
 import { registerHandler } from "./register-handler.js";
 import { resolveReasoningCapability } from "./reasoning-capability-resolver.js";
@@ -81,6 +82,7 @@ function catalogOption(
   backend: string,
   reasoning: ModelOptionDto["reasoning"],
   isDefault: boolean,
+  textChat?: boolean,
 ): ModelOptionDto {
   return {
     providerId: backend,
@@ -92,6 +94,7 @@ function catalogOption(
     pricingOutputPerMillion: row.pricingOutputPerMillion,
     reasoning,
     isDefault,
+    ...(textChat !== undefined && { textChat }),
   };
 }
 
@@ -265,15 +268,14 @@ async function buildCatalogResult(
   signal: AbortSignal,
 ): Promise<ModelsListAvailableResult> {
   let rows: readonly ProviderModelOption[];
-  let capabilityOf: (modelId: string) => Promise<ModelOptionDto["reasoning"]>;
+  let metadataOf: (modelId: string) => Promise<ModelReasoningCapabilityEntry | null>;
   try {
     const { loadProviderModelCatalog, getModelReasoningCapability } = await import(
       "../onboarding/provider-model-catalog.js"
     );
     rows = (await loadProviderModelCatalog({ source: backend, signal })).models;
     // The same snapshot the list came from: a cached map read per row.
-    capabilityOf = async (modelId) =>
-      (await getModelReasoningCapability(modelId, { source: backend, signal }))?.reasoning ?? null;
+    metadataOf = (modelId) => getModelReasoningCapability(modelId, { source: backend, signal });
   } catch (cause) {
     if (cause instanceof Error && cause.name === "AbortError") throw cause;
     log.warn("[ipc:vex:models:listAvailable] catalogue unavailable; default only", cause);
@@ -285,18 +287,20 @@ async function buildCatalogResult(
   }
 
   const defaultRow = rows.find((row) => row.modelId === model);
-  const firstReasoning = defaultReasoning === undefined ? await capabilityOf(model) : defaultReasoning;
+  const firstMetadata = await metadataOf(model);
+  const firstReasoning = defaultReasoning === undefined ? (firstMetadata?.reasoning ?? null) : defaultReasoning;
   const others: ModelOptionDto[] = [];
   for (const row of rows) {
     if (row.modelId === model) continue;
-    others.push(catalogOption(row, backend, await capabilityOf(row.modelId), false));
+    const metadata = await metadataOf(row.modelId);
+    others.push(catalogOption(row, backend, metadata?.reasoning ?? null, false, metadata?.textChat));
   }
   // The default first, from its catalogue row when listed; a default the
   // catalogue no longer lists still shows (the engine names it when it fails).
   const first =
     defaultRow === undefined
       ? envOption(backend, model, firstReasoning)
-      : catalogOption(defaultRow, backend, firstReasoning, true);
+      : catalogOption(defaultRow, backend, firstReasoning, true, firstMetadata?.textChat);
   return {
     source: "catalog",
     models: [first, ...others],

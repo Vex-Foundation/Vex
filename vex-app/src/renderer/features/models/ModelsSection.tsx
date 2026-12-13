@@ -3,7 +3,8 @@
  * how chats are paid for, on one page with two sides.
  *
  * ```
- * head          "Models", the status word, the lead
+ * head          "Models" and the lead (the switch names the side, so the head
+ *               draws no status word; the Settings nav row keeps it)
  * switch        VEX INFERENCE (RECOMMENDED tag) | OWN KEY (the default key's mark)
  * tabpanel      VexInferenceSide: the account, balance, Quick top-up, the sections
  *               OwnKeysSide: Your API keys, Add key, Fallback
@@ -22,11 +23,11 @@
 import { useId, useRef, useState, type JSX, type KeyboardEvent } from "react";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { ProviderName } from "@shared/schemas/provider.js";
+import type { OwnKeyProviderId } from "@shared/schemas/own-model-keys.js";
 import { ProviderMark } from "../../components/common/ProviderMark.js";
 import { Tag } from "../../components/ui/stamp.js";
 import { useOwnKeys } from "../../lib/api/own-keys.js";
 import { SettingsHead } from "../appShell/screens/SettingsScreen/SettingsHead.js";
-import { settingsSectionStatus } from "../appShell/screens/SettingsScreen/settings-sections.js";
 import { VexInferenceSide } from "../vexCloud/models/VexInferenceSide.js";
 import { OwnKeyMark } from "./OwnKeyMark.js";
 import { OwnKeysSide } from "./OwnKeysSide.js";
@@ -39,15 +40,18 @@ const SIDES: readonly ModelsSide[] = ["vex", "keys"];
 export function ModelsSection({
   env,
   requested,
+  addKey = null,
   onSideChange,
 }: {
   readonly env: EnvState | null;
   /** The provider a deep link named; `null` opens the side chats run on. */
   readonly requested: ProviderName | null;
+  /** Opens Add key on this provider (the picker's Connect), on the Own key side. */
+  readonly addKey?: OwnKeyProviderId | null;
   readonly onSideChange?: (provider: ProviderName) => void;
 }): JSX.Element {
   const active = env?.provider.configured === true ? env.provider.name : null;
-  const [side, setSide] = useState<ModelsSide>(() => initialSide(requested, active));
+  const [side, setSide] = useState<ModelsSide>(() => (addKey !== null ? "keys" : initialSide(requested, active)));
   const ownKeys = useOwnKeys();
   const defaultKey = ownKeys.data?.ok === true ? ownKeys.data.data.keys.find((key) => key.isDefault) : undefined;
   const baseId = useId();
@@ -77,7 +81,7 @@ export function ModelsSection({
 
   return (
     <div className="vex-mdl" data-vex-models="" data-vex-models-side={side}>
-      <SettingsHead title="Models" status={settingsSectionStatus("inference", env)} lead={MODELS_LEAD} />
+      <SettingsHead title="Models" status={null} lead={MODELS_LEAD} />
       <div role="tablist" aria-label="Models source" className="vex-mdl-switch" onKeyDown={onKeyDown}>
         <button
           ref={(node) => {
@@ -95,7 +99,7 @@ export function ModelsSection({
         >
           <ProviderMark provider="vexcloud" size={16} />
           <span>Vex Inference</span>
-          <Tag>Recommended</Tag>
+          <Tag className="vex-mdl-tag">Recommended</Tag>
         </button>
         <button
           ref={(node) => {
@@ -116,7 +120,7 @@ export function ModelsSection({
         </button>
       </div>
       <div role="tabpanel" id={panelId} aria-labelledby={tabId(side)} className="vex-mdl-panel">
-        {side === "vex" ? <VexInferenceSide /> : <OwnKeysSide />}
+        {side === "vex" ? <VexInferenceSide /> : <OwnKeysSide addKey={addKey} />}
       </div>
     </div>
   );

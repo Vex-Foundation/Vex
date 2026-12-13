@@ -112,7 +112,7 @@ Families: `--font-sans` Instrument Sans (variable 400 to 700) for every word; `-
 The micro-label register (`.vex-micro-label`, `.vex-micro`, `.vex-eyebrow`, the `--wide` modifier) is Instrument Sans in sentence case at 12 or 13 px; the `--tr-*` caps tracking tokens stay for tags only. Measured on 2026-10-17 the three classes had 162 uses in 89 TSX files, plus 213 `font-mono` and 183 `uppercase` uses in 126 TSX files and 84 `var(--font-mono)` and 101 `text-transform: uppercase` rules in CSS; redefining the classes converts the first group at once and each screen converts the rest in its own files. Placeholder text takes the muted token. The renderer preloads Instrument Sans (not Inter Tight) and `departure-mono-regular.woff2` leaves `src/renderer/public/fonts/`.
 
 ### 1.4 Geometry tokens
-`--vex-left-w 264px`, `--vex-left-w-md 224px`, `--vex-rail-w 56px`, `--vex-vex-w 256px`, `--vex-vex-w-md 240px`, `--vex-vex-w-sm 224px`, `--vex-transcript-max 760px`, `--vex-head-h 44px` (one source, shared with `window-chrome.css`). The centre never goes under the app's 640 floor.
+`--vex-left-w 264px`, `--vex-left-w-md 224px`, `--vex-rail-w 56px` (retired: the rail is H3's `--vex-h3-rail-w`, 76), `--vex-vex-w 256px`, `--vex-vex-w-md 240px`, `--vex-vex-w-sm 224px`, `--vex-transcript-max 760px`, `--vex-head-h 44px` (one source, shared with `window-chrome.css`). The centre never goes under the app's 640 floor.
 
 ### 1.5 Component sizes
 | Part | Size |

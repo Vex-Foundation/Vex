@@ -3,7 +3,10 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM"],
     "types": ["node"],
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@vex-lib/*": ["../src/lib/*"]
+    }
   },
   "include": ["e2e/**/*"]
 }

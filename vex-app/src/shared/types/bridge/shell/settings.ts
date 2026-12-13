@@ -10,7 +10,11 @@ import type {
 } from "../../../schemas/user-mcp.js";
 import type { Result } from "../../../ipc/result.js";
 import type { AbortableInvocation } from "../common.js";
-import type { Preferences, SetNotificationPreferencesInput } from "../../../schemas/preferences.js";
+import type {
+  NotificationStatus,
+  Preferences,
+  SetNotificationPreferencesInput,
+} from "../../../schemas/preferences.js";
 import type { SuperboardKeyStatus } from "../../../schemas/superboard-key.js";
 import type { UserProfile, UserProfilePatch } from "../../../schemas/user-profile.js";
 import type { ProfilePictureView, SetProfilePictureInput } from "../../../schemas/profile-picture.js";
@@ -53,10 +57,16 @@ export interface SettingsBridge {
   readonly setTelemetryConsent: (input: {
     readonly enabled: boolean;
   }) => Promise<Result<Preferences>>;
-  /** The OS notifications main raises outside a turn: price alerts and followed-wallet activity. Either switch, or both. */
+  /**
+   * The OS notifications main raises outside a turn: price alerts,
+   * followed-wallet activity, Vex needs you and its app icon count. One
+   * switch or several.
+   */
   readonly setNotificationPreferences: (
     input: SetNotificationPreferencesInput,
   ) => Promise<Result<Preferences>>;
+  /** Whether the OS refused Vex's notifications, as far as Electron can tell, and the platform. */
+  readonly getNotificationStatus: () => Promise<Result<NotificationStatus>>;
   readonly getLighterIntegration: (
     input: GetLighterIntegrationInput,
   ) => Promise<Result<LighterIntegrationState>>;
