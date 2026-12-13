@@ -13,12 +13,16 @@
  * of its own.
  *
  * Unlock with Touch ID on the same screen (section 4.13): after Lock Vex with
- * a touch ready, the Mac login's way (`unlock-touch`): the prompt opens by
- * itself once the window has focus, and this stage's unlock answers
- * "cancelled", so the screen settles on the line "Touch ID or enter your
- * password", the cancelled line under it and the fingerprint key in the
- * password's cell; while the prompt is still open (`unlock-touch-waiting`,
- * an unlock that never answers: "Waiting for Touch ID…"); after a launch,
+ * a touch ready, the Mac login's way, silently (`unlock-touch`): the silent
+ * unlock starts by itself once the window has focus, and this stage's
+ * `unlockEmbedded` answers "cancelled", so the screen settles on the line
+ * "Touch ID or enter your password", the cancelled line under it and the
+ * fingerprint key in the password's cell; while it listens
+ * (`unlock-touch-listening`, an `unlockEmbedded` that never answers: the
+ * cell is the empty placeholder the system's glyph is drawn over in the app,
+ * which a browser cannot draw, and no "Waiting" line); the system sheet's
+ * fallback, where main answers "sheet" and the sheet is still open
+ * (`unlock-touch-waiting`: "Waiting for Touch ID…"); after a launch,
  * where the password must be typed once first (`unlock-touch-launch`); after
  * five tries (`unlock-touch-paused`); after the fingerprints changed
  * (`unlock-touch-changed`); and offered but off, where one quiet line under
@@ -90,12 +94,20 @@ const TOUCH_NONE: BiometricUnlockStatus = {
   availability: "unavailable",
 };
 
+/** The silent glyph's move and stop: nothing to answer but that they happened. */
+const GLYPH_ACKS = {
+  moveEmbedded: () => ok({}),
+  cancelEmbedded: () => ok({}),
+} as const;
+
 function withTouch(status: BiometricUnlockStatus): () => BridgeAnswers {
   return () =>
     mergeAnswers(WRONG_PASSWORD, {
       biometricUnlock: {
         status: () => ok(status),
         unlock: () => ok({ outcome: "cancelled", status }),
+        unlockEmbedded: () => ok({ outcome: "cancelled", status }),
+        ...GLYPH_ACKS,
       },
       // No recovery code: I forgot my password leads to the new-vault panel.
       vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
@@ -135,7 +147,7 @@ export const unlockAfterLock: HarnessStage = {
 
 export const unlockTouch: HarnessStage = {
   id: "unlock-touch",
-  title: "The lock screen after Lock Vex with Touch ID ready: the prompt opens by itself, the line and the key in the field",
+  title: "The lock screen after Lock Vex with Touch ID ready: it listens by itself, silently, the line and the key in the field",
   view: "unlock",
   Screen: UnlockScreen,
   answers: withTouch(TOUCH_READY),
@@ -143,17 +155,39 @@ export const unlockTouch: HarnessStage = {
   ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-key]',
 };
 
-export const unlockTouchWaiting: HarnessStage = {
-  id: "unlock-touch-waiting",
-  title: "The lock screen after Lock Vex with the Touch ID prompt open: Waiting for Touch ID…",
+export const unlockTouchListening: HarnessStage = {
+  id: "unlock-touch-listening",
+  title: "The lock screen after Lock Vex with Touch ID listening silently: the glyph's empty cell, no Waiting line",
   view: "unlock",
   Screen: UnlockScreen,
   answers: () =>
     mergeAnswers(WRONG_PASSWORD, {
       biometricUnlock: {
         status: () => ok(TOUCH_READY),
+        // The glyph is on screen and nobody has touched the sensor yet.
+        unlockEmbedded: () => new Promise(() => undefined),
+        ...GLYPH_ACKS,
+      },
+      vaultRecovery: { status: () => ok({ configured: false, lapsed: false }) },
+    }),
+  setup: stageVexEnd,
+  ready: '[data-vex-screen="unlock"] [data-vex-unlock-touch-glyph="listening"]',
+};
+
+export const unlockTouchWaiting: HarnessStage = {
+  id: "unlock-touch-waiting",
+  title: "The lock screen after Lock Vex with the Touch ID sheet open (the glyph's fallback): Waiting for Touch ID…",
+  view: "unlock",
+  Screen: UnlockScreen,
+  answers: () =>
+    mergeAnswers(WRONG_PASSWORD, {
+      biometricUnlock: {
+        status: () => ok(TOUCH_READY),
+        // No glyph here: main answers "sheet", the screen opens the sheet.
+        unlockEmbedded: () => ok({ outcome: "sheet", status: TOUCH_READY }),
         // The OS prompt is open and nobody has touched the sensor yet.
         unlock: () => new Promise(() => undefined),
+        ...GLYPH_ACKS,
       },
     }),
   setup: stageVexEnd,

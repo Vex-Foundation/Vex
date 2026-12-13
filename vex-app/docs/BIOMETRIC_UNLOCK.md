@@ -57,9 +57,23 @@ code). When the person turns it on, or types the password after a launch:
    already holds while unlocked, and it is cleared on lock as before.
 
 To unlock, the enclave decrypts, which it does only after Touch ID matches
-the current finger set. The prompt reads "Vex is trying to unlock your
-vault". A successful decrypt spends that seal; main seals again at once, so
-every unlock needs a fresh touch.
+the current finger set. A successful decrypt spends that seal; main seals
+again at once, so every unlock needs a fresh touch.
+
+**Silently, on the lock screen.** The lock screen asks for Apple's embedded
+Touch ID view (`LAAuthenticationView`, LocalAuthenticationEmbeddedUI, macOS
+12) over its fingerprint cell, inside Vex's own window. Main pairs the view
+with the key's own LocalAuthentication context and evaluates the key's
+access control on it (`UseKeyKeyExchange`: an ECIES decrypt with an enclave
+key is an ECDH key exchange inside the enclave). With a view paired, the
+system draws the glyph there and shows no sheet; after the match the decrypt
+runs on that now-authenticated context without another prompt. Stopping it
+(the person types the password, the lock screen goes) takes the view away
+and spends nothing: the evaluation is left to be ended by the next one on
+the same context or by the next seal, which invalidates the old context. If
+such a left-over evaluation ever matched, its seal is spent at once, as a
+success would spend it. Where the view cannot be shown, the system sheet
+stands in; it reads "Vex is trying to unlock your vault".
 
 **Nothing is written to disk on macOS** except `biometric-unlock.json` in the
 config folder (mode 0600): whether it is on, which kind, the SHA-256 of the
