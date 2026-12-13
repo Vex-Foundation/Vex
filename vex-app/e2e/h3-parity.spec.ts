@@ -314,7 +314,7 @@ test.describe("H3 parity captures", () => {
       for (const [suffix, zoom] of [["", "1"], ["--zoom-0.83", "0.8333"]] as const) {
         await open(page, size, `state=new-chat&zoom=${zoom}`);
         if (size.width >= 1280) await page.getByRole("button", { name: /Collapse/ }).first().click();
-        await expect(page.locator(".vex-ls[data-rail]")).toHaveCount(1);
+        await expect(page.locator('[data-vex-area="sessions-sidebar"][data-rail]')).toHaveCount(1);
         await capture(page, size, `rail-folded${suffix}`);
       }
     }

@@ -105,7 +105,12 @@ async function read(page: Page, zone: Zone): Promise<Reading> {
     return {
       cell: first?.getAttribute("data-vex-head-cell") ?? null,
       cellWidth: first?.getBoundingClientRect().width ?? 0,
-      rail: document.querySelector(".vex-ls[data-rail]") !== null,
+      // The chats column, or Studio's in Studio: never the account cell,
+      // which carries the same mark in the bottom row.
+      rail:
+        document.querySelector(
+          ':is([data-vex-area="sessions-sidebar"], [data-vex-area="studio-sidebar"])[data-rail]',
+        ) !== null,
       marks,
       rules,
     };
