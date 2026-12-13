@@ -8,11 +8,7 @@
 
 import type { BookTab, UiState } from "../uiStore.js";
 import { coerceThemePreference, VEX_THEME, type VexTheme } from "./theme.js";
-import {
-  coerceRuntimeMode,
-  DEFAULT_RUNTIME_MODE,
-  persistRuntimeMode,
-} from "./runtime-mode.js";
+import { DEFAULT_RUNTIME_MODE } from "./runtime-mode.js";
 import {
   coerceBooleanPreference,
   coerceBookWidth,
@@ -91,20 +87,25 @@ const MAX_PROJECT_ID_LENGTH = 64;
  * Adding a slot here is the ONLY way to make it persist. A slot that is absent
  * is ephemeral in both directions by construction.
  *
- * ## `runtimeMode` and `activeProjectId` ARE on the list, and why that is safe
+ * ## `runtimeMode` is NOT on the list: every launch opens the Agent shell
  *
- * They used to be the named example above of what must never come back from
+ * Owner decision, 2026-12-13: a relaunch always opens the normal chat screen
+ * with the full sidebar, never Studio. An older payload that still carries
+ * `runtimeMode` is ignored. `activeProjectId` stays, so switching to Studio
+ * lands on the last project.
+ *
+ * ## `activeProjectId` IS on the list, and why that is safe
+ *
+ * It used to be the named example above of what must never come back from
  * storage, and the reason was correct as stated: the merge used to spread the
  * whole payload, so ANY slot could be injected into, unvalidated. That is what
- * the whitelist plus the per-key coercion below answers. Studio's welcome copy
- * promises "Studio is where you left it when you come back", and a mode plus a
- * project id are exactly the LAST LOCATION that promise is about.
+ * the whitelist plus the per-key coercion below answers. The project id is
+ * Studio's last location, used when the person switches to Studio.
  *
- * Both are validated rather than trusted, in two stages:
+ * It is validated rather than trusted, in two stages:
  *
- *  - here, on the way in: the mode is narrowed to its closed union
- *    (`coerceRuntimeMode`) and the id to a bounded plain string
- *    (`coerceActiveProjectId`). Nothing else can reach either slot.
+ *  - here, on the way in: the id is narrowed to a bounded plain string
+ *    (`coerceActiveProjectId`). Nothing else can reach the slot.
  *  - and by EXISTENCE, in `StudioCenter`'s stale-selection repair, which runs
  *    against a SETTLED project list and gives up a selection naming a project
  *    that is not in it. So a hand-written or stale id opens nothing: Studio
@@ -119,7 +120,6 @@ const MAX_PROJECT_ID_LENGTH = 64;
  * checks and the same main-side validation as a click on the rail.
  */
 export const PERSISTED_UI_KEYS = [
-  "runtimeMode",
   "activeProjectId",
   "themePreference",
   "sidebarOpen",
@@ -149,8 +149,6 @@ export type PersistedUiKey = (typeof PERSISTED_UI_KEYS)[number];
 export function partializeUiState(state: UiState): Record<string, unknown> {
   const payload: Record<string, unknown> = {};
   for (const key of PERSISTED_UI_KEYS) payload[key] = state[key];
-  // The Lighter desk is entered, never resumed into: see `persistRuntimeMode`.
-  payload["runtimeMode"] = persistRuntimeMode(state.runtimeMode);
   return payload;
 }
 
@@ -249,14 +247,15 @@ export function coerceBookTab(value: unknown): BookTab {
 //       ids. Seed [] - the same "no custom order, use the default" a fresh
 //       install gets. Expand-only like every hop above: an older payload
 //       gains the key, nothing is rewritten.
-//   v17: `runtimeMode` and `activeProjectId` added - the LAST STUDIO LOCATION,
-//       so a relaunch returns to the project the user left open instead of the
-//       Agent welcome. Expand-only like every hop above: an older payload
-//       gains the two keys seeded with the values a fresh install has (agent
-//       mode, no project), and nothing already stored is rewritten. A reader
-//       from before this hop simply ignores two keys it does not whitelist,
-//       which is what makes the rollout reader-before-writer safe within one
-//       deploy.
+//   v17: `activeProjectId` added - Studio's last project, so switching to
+//       Studio lands on the project the user left open. The hop used to seed
+//       `runtimeMode` too; the mode left the whitelist on 2026-12-13 (every
+//       launch opens the Agent shell), so the hop seeds the id alone and a
+//       `runtimeMode` an older payload still carries is ignored by the merge.
+//       Expand-only like every hop above: an older payload gains the key
+//       seeded with the value a fresh install has (no project), and nothing
+//       already stored is rewritten. A reader from before this hop simply
+//       ignores a key it does not whitelist.
 //   v18: `studioFileTabs` added - the OPEN FILE TABS' own persisted home, per
 //       project. The terminal snapshot deliberately carries no file tab
 //       (`toPersistedLayout`) and its restore channel answers null for a
@@ -349,12 +348,8 @@ export function migrateUiState(persisted: unknown, version: number): unknown {
       studioRailExplorerShare: STUDIO_RAIL_EXPLORER_SHARE_DEFAULT,
     };
   }
-  if (version < 17 && !("runtimeMode" in next)) {
-    next = {
-      ...next,
-      runtimeMode: DEFAULT_RUNTIME_MODE,
-      activeProjectId: null,
-    };
+  if (version < 17 && !("activeProjectId" in next)) {
+    next = { ...next, activeProjectId: null };
   }
   if (version < 18 && !("studioFileTabs" in next)) {
     next = { ...next, studioFileTabs: {} };
@@ -490,11 +485,13 @@ export function mergeUiState(persisted: unknown, current: UiState): UiState {
     bookSectionOrder,
     studioBookSectionOrder,
     bookTab: coerceBookTab(incoming?.bookTab),
-    // THE LAST STUDIO LOCATION, narrowed before it reaches the shell's
-    // top-level mode dispatch and the centre's selection. See the whitelist
-    // note: the id is a candidate here and is confirmed against the settled
-    // project list by `StudioCenter` before anything is opened.
-    runtimeMode: coerceRuntimeMode(incoming?.runtimeMode),
+    // Every launch opens the Agent shell (owner decision, 2026-12-13): the
+    // mode is never restored, whatever an older payload still carries.
+    // Studio keeps its last project, narrowed here before it reaches the
+    // centre's selection; see the whitelist note: the id is a candidate and
+    // is confirmed against the settled project list by `StudioCenter` before
+    // anything is opened.
+    runtimeMode: DEFAULT_RUNTIME_MODE,
     activeProjectId: coerceActiveProjectId(incoming?.activeProjectId),
     sidebarWidth: coerceSidebarWidth(incoming?.sidebarWidth),
     bookWidth: coerceBookWidth(incoming?.bookWidth),
