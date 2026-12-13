@@ -13,8 +13,9 @@
  *
  * Linux is not offered. The script stages nothing there and exits 0.
  *
- * node-gyp is the copy npm bundles with Node (or the one pnpm names in
- * `npm_config_node_gyp`); no dependency is added for it. Every built file's
+ * node-gyp is the lockfile's own copy (hoisted, a dependency of
+ * @electron/rebuild), else the one pnpm names in `npm_config_node_gyp`, else
+ * the copy npm bundles with Node; no dependency is added for it. Every built file's
  * own header is checked against the arch it was built for before it is staged.
  */
 
@@ -58,6 +59,10 @@ function electronVersion() {
 
 function nodeGypScript() {
   const candidates = [
+    // The lockfile's own copy (hoisted; @electron/rebuild depends on it).
+    // First, because pnpm's bundled node-gyp (11.5 under pnpm 10.32) does not
+    // know Visual Studio 2026, the only one on GitHub's windows-latest image.
+    path.join(appRoot, "node_modules", "node-gyp", "bin", "node-gyp.js"),
     process.env.npm_config_node_gyp,
     // npm's bundled copy, beside the running Node.
     path.join(path.dirname(process.execPath), "..", "lib", "node_modules", "npm", "node_modules", "node-gyp", "bin", "node-gyp.js"),
