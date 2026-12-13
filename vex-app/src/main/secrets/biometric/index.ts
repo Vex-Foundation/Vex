@@ -28,9 +28,16 @@ import { macBackend, winBackend } from "./backend.js";
 import { loadBiometricAddon } from "./native.js";
 import { createBiometricUnlockService, type BackendLoad, type BiometricUnlockService } from "./service.js";
 
-export const BIOMETRIC_SETTINGS_FILE = path.join(CONFIG_DIR, "biometric-unlock.json");
+// Resolved when first used, not at import: the secrets IPC imports this module,
+// and nothing about the config folder should be read before the feature is.
+/** On, which kind, the biometric state's hash and the pending notice. No secret. */
+export function biometricSettingsFile(): string {
+  return path.join(CONFIG_DIR, "biometric-unlock.json");
+}
 /** Windows only: the DPAPI-wrapped, Hello-sealed record. Never written on macOS. */
-export const BIOMETRIC_WINDOWS_RECORD_FILE = path.join(CONFIG_DIR, "biometric-unlock.win.bin");
+export function biometricWindowsRecordFile(): string {
+  return path.join(CONFIG_DIR, "biometric-unlock.win.bin");
+}
 
 function platformKind(): BiometricKind | null {
   if (process.platform === "darwin") return "touch_id";
@@ -54,7 +61,7 @@ function loadBackend(): BackendLoad {
   } else if (loaded.addon.platform === "darwin") {
     backendLoad = { ok: true, backend: macBackend(loaded.addon) };
   } else {
-    backendLoad = { ok: true, backend: winBackend(loaded.addon, BIOMETRIC_WINDOWS_RECORD_FILE) };
+    backendLoad = { ok: true, backend: winBackend(loaded.addon, biometricWindowsRecordFile()) };
   }
   return backendLoad;
 }
@@ -68,7 +75,7 @@ function service(): BiometricUnlockService {
     // One more signal, from Electron itself: on macOS a Mac that cannot show
     // the Touch ID sheet is not offered a Touch ID unlock.
     canPrompt: () => (process.platform === "darwin" ? systemPreferences.canPromptTouchID() : true),
-    settingsFile: BIOMETRIC_SETTINGS_FILE,
+    settingsFile: biometricSettingsFile(),
     isSessionUnlocked: isSecretSessionUnlocked,
     verifyPassword: (password) => verifySecretVaultPassword(password, { filePath: SECRETS_VAULT_FILE }),
     isWrongPassword: (cause) => cause instanceof LocalSecretVaultError && cause.code === "invalid_password",
