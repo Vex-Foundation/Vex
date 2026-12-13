@@ -12,6 +12,8 @@
 @import "./global-css/onboarding.css";
 @import "./global-css/shell.css";
 @import "./global-css/book.css";
+@import "./global-css/market-heat.css";
+@import "./global-css/watchlist.css";
 @import "./global-css/type.css";
 @import "./global-css/motion-primitives.css";
 @import "./global-css/chronos-motion.css";

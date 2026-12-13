@@ -62,6 +62,11 @@ export function MarketOverviewScreen({
   const heatmap = useOverviewHeatmap({ venue, includeStocks }, tab === "heatmap");
   const [lookupQuery, setLookupQuery] = useState<string | null>(null);
   const lookup = useOverviewLookup(tab === "lookup" ? lookupQuery : null);
+  // The token modal's Open in Lookup: the Lookup tab, read on that coin.
+  const openLookup = (query: string): void => {
+    setLookupQuery(query);
+    setTab("lookup");
+  };
   const current: OverviewPollState<unknown> & { readonly refresh: () => Promise<void> } =
     tab === "movers" ? movers : tab === "heatmap" ? heatmap : lookup;
 
@@ -115,12 +120,12 @@ export function MarketOverviewScreen({
             {tab === "movers" && movers.result?.ok === true ? (
               <>
                 <VenueNotices venues={movers.result.data.venues} />
-                <MoversTab movers={movers.result.data} />
+                <MoversTab movers={movers.result.data} onOpenLookup={openLookup} />
               </>
             ) : tab === "heatmap" && heatmap.result?.ok === true ? (
               <>
                 <VenueNotices venues={heatmap.result.data.venues} />
-                <HeatmapTab heatmap={heatmap.result.data} />
+                <HeatmapTab heatmap={heatmap.result.data} onOpenLookup={openLookup} />
               </>
             ) : tab === "lookup" && lookup.result?.ok === true ? (
               <LookupResult lookup={lookup.result.data} />

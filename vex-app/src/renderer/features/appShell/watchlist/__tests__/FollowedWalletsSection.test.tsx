@@ -142,8 +142,21 @@ describe("FollowedWalletsSection", () => {
     expect(key).toHaveProperty("disabled", false);
   });
 
-  it("offers only the available chains and lists the others with their reasons", async () => {
+  it("folds the follow form behind + Follow a wallet, and opens and closes it in place", async () => {
     renderSection();
+    const key = await screen.findByRole("button", { name: "Follow a wallet" });
+    expect(key.getAttribute("aria-expanded")).toBe("false");
+    expect(screen.queryByTestId("follow-wallet-address")).toBeNull();
+    fireEvent.click(key);
+    expect(key.getAttribute("aria-expanded")).toBe("true");
+    expect(screen.getByTestId("follow-wallet-address")).toBeTruthy();
+    fireEvent.click(key);
+    expect(screen.queryByTestId("follow-wallet-address")).toBeNull();
+  });
+
+  it("offers only the available chains and lists the others with their reasons, inside the fold", async () => {
+    renderSection();
+    fireEvent.click(await screen.findByRole("button", { name: "Follow a wallet" }));
     const unavailable = await screen.findByTestId("follow-wallet-unavailable");
     expect(unavailable.textContent).toContain("BNB Chain: Vex has no free transaction source for BNB Chain.");
   });
@@ -154,17 +167,20 @@ describe("FollowedWalletsSection", () => {
       data: { ok: false, reason: "invalid_address", message: "That is not a Solana address." },
     });
     renderSection();
-    fireEvent.change(await screen.findByTestId("follow-wallet-address"), { target: { value: "  nope  " } });
+    fireEvent.click(await screen.findByRole("button", { name: "Follow a wallet" }));
+    fireEvent.change(screen.getByTestId("follow-wallet-address"), { target: { value: "  nope  " } });
     fireEvent.change(screen.getByTestId("follow-wallet-label"), { target: { value: "Mine" } });
     fireEvent.click(screen.getByRole("button", { name: "Follow wallet" }));
     expect((await screen.findByTestId("follow-wallet-refusal")).textContent).toBe("That is not a Solana address.");
     expect(followedWallets.follow).toHaveBeenCalledWith({ chain: "solana", address: "nope", label: "Mine" });
   });
 
-  it("says where an address goes and that following never moves funds", async () => {
+  it("leaves the privacy words to the page's How this works, and says where an address goes", async () => {
     renderSection();
-    expect((await screen.findByTestId("followed-wallets-privacy")).textContent).toBe(FOLLOWED_WALLETS_PRIVACY);
+    await screen.findByTestId("followed-wallet-row");
+    expect(screen.queryByTestId("followed-wallets-privacy")).toBeNull();
     expect(FOLLOWED_WALLETS_PRIVACY).toContain("only with that chain's own explorer or RPC");
+    expect(FOLLOWED_WALLETS_PRIVACY).toContain("never signs, sends or approves");
   });
 
   it("stands its first read as the word over cover rows", () => {

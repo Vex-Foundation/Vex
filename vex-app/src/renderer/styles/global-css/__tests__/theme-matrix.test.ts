@@ -187,7 +187,7 @@ function oklchToHex(lightness: number, chroma: number, hue: number): string {
 
 /**
  * The primitives, and nothing else: white and black (Tailwind's kill list
- * re-declares them), the candle pair and the H3 set. R3's colours retired
+ * re-declares them), the candle pair, the H3 set and the heatmap's scale. R3's colours retired
  * once no alias, sheet or component read them.
  */
 const PRIMITIVES: Readonly<Record<string, string>> = {
@@ -216,16 +216,32 @@ const PRIMITIVES: Readonly<Record<string, string>> = {
   "--color-h3-hud": "#ebebeb",
   "--color-h3-err-text": "#ff7a6e",
   "--color-h3-header-solid": "#010102",
+  // The heatmap's diverging scale (section 4.15, owner decision 2026-12-13):
+  // Vex's own fills, neither H3's sheet nor its captures, so outside the h3
+  // set; their contrast is pinned by heat-scale-contrast.test.ts.
+  "--color-heat-flat": "#383c45",
+  "--color-heat-up-1": "#1c4a33",
+  "--color-heat-up-2": "#1c6a40",
+  "--color-heat-up-3": "#139f50",
+  "--color-heat-up-4": "#14b55a",
+  "--color-heat-up-5": "#1fca67",
+  "--color-heat-up-6": "#3ade7e",
+  "--color-heat-down-1": "#4e2a30",
+  "--color-heat-down-2": "#7c2a34",
+  "--color-heat-down-3": "#a32a37",
+  "--color-heat-down-4": "#cc2c3d",
+  "--color-heat-down-5": "#f23645",
+  "--color-heat-down-6": "#ff4d5c",
 };
 
 describe("the static tier", () => {
-  it("holds exactly the 25 primitives, at their values", () => {
+  it("holds exactly the 38 primitives, at their values", () => {
     const colours = new Map(
       [...declarations(staticTier)].filter(([name, value]) =>
         name.startsWith("--color-") && /^#[0-9a-f]{6}$/i.test(value),
       ),
     );
-    expect(Object.keys(PRIMITIVES)).toHaveLength(25);
+    expect(Object.keys(PRIMITIVES)).toHaveLength(38);
     expect(Object.fromEntries(colours)).toEqual(PRIMITIVES);
   });
 
