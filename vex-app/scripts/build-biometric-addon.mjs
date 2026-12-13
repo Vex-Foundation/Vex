@@ -19,7 +19,7 @@
  */
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -69,6 +69,46 @@ function nodeGypScript() {
   return fail("node-gyp not found (looked for npm's bundled copy beside Node)");
 }
 
+/**
+ * Windows: name the Visual Studio install for node-gyp up front. node-gyp's
+ * own search runs PowerShell's VSSetup module, whose JSON on a CI runner with
+ * many Visual Studio components overflows node-gyp's child-process buffer
+ * (ERR_CHILD_PROCESS_STDIO_MAXBUFFER) and it then reports no Visual Studio at
+ * all. node-gyp first honours a Developer Command Prompt's VCINSTALLDIR,
+ * VSCMD_VER and WindowsSDKVersion, so the script sets them from vswhere when
+ * they are not set already. Anywhere else, or when vswhere is missing, it
+ * changes nothing and node-gyp searches as before.
+ */
+function msvcEnv() {
+  if (process.platform !== "win32" || process.env.VCINSTALLDIR) return {};
+  const programFilesX86 = process.env["ProgramFiles(x86)"] ?? "C:\\Program Files (x86)";
+  const vswhere = path.join(programFilesX86, "Microsoft Visual Studio", "Installer", "vswhere.exe");
+  if (!existsSync(vswhere)) return {};
+  const ask = (property) => {
+    const result = spawnSync(
+      vswhere,
+      ["-latest", "-products", "*", "-requires", "Microsoft.VisualStudio.Component.VC.Tools.x86.x64", "-property", property],
+      { encoding: "utf8", maxBuffer: 16 * 1024 * 1024 },
+    );
+    if (result.status !== 0 || typeof result.stdout !== "string") return "";
+    return result.stdout.trim().split(/\r?\n/)[0] ?? "";
+  };
+  const installationPath = ask("installationPath");
+  const installationVersion = ask("installationVersion");
+  if (installationPath.length === 0 || installationVersion.length === 0) return {};
+  const env = { VCINSTALLDIR: `${path.join(installationPath, "VC")}${path.sep}`, VSCMD_VER: installationVersion };
+  const sdkInclude = path.join(programFilesX86, "Windows Kits", "10", "Include");
+  if (existsSync(sdkInclude)) {
+    const sdks = readdirSync(sdkInclude)
+      .filter((name) => /^10\.0\.\d+\.\d+$/.test(name))
+      .sort((a, b) => Number(a.split(".")[2]) - Number(b.split(".")[2]));
+    const latest = sdks.at(-1);
+    if (latest !== undefined) env.WindowsSDKVersion = `${latest}\\`;
+  }
+  console.log(`[biometric-addon] Visual Studio ${installationVersion} at ${installationPath}${env.WindowsSDKVersion ? `, SDK ${env.WindowsSDKVersion}` : ""}`);
+  return env;
+}
+
 function buildOne(arch, gyp, electron) {
   console.log(`[biometric-addon] building ${process.platform}-${arch} against Electron ${electron}`);
   const result = spawnSync(
@@ -82,7 +122,7 @@ function buildOne(arch, gyp, electron) {
       "--dist-url=https://electronjs.org/headers",
       `--arch=${arch}`,
     ],
-    { stdio: "inherit", env: { ...process.env, npm_config_arch: arch } },
+    { stdio: "inherit", env: { ...process.env, ...msvcEnv(), npm_config_arch: arch } },
   );
   if (result.status !== 0) fail(`node-gyp failed for ${process.platform}-${arch} (exit ${result.status ?? "signal"})`);
 
