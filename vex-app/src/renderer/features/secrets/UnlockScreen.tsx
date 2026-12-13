@@ -40,16 +40,26 @@
  *     stage lifts away in a 240ms crossfade.
  *
  * Unlock with Touch ID (macOS) / Windows Hello (Windows), once the person
- * turned it on in Settings > Vault: while main says a touch can open the
- * vault now (`state: "ready"`), "Unlock with Touch ID" is the column's
- * primary key above the password, which stays as the way in. The key asks
- * main (`biometricUnlock.unlock`); main shows the OS prompt, opens the vault
- * through the same session call a typed password makes, and answers only an
- * outcome, never a secret. On `unlocked` the screen takes the typed
- * password's own success path. A cancelled touch says so under the key;
- * anything else (five tries, an OS error, a changed finger set, a fresh
- * launch where the password has not been typed yet) is one note under the
- * lead and the password field. While it is offered here but off, one quiet
+ * turned it on in Settings > Vault, works the Mac login's way (owner request
+ * 2026-12-13: "it detects it without having to click a button"). macOS
+ * reads the sensor only while its own prompt is open, so while main says a
+ * touch can open the vault now (`state: "ready"`) the screen opens that
+ * prompt by itself, ONCE per lock screen: as it mounts with the window
+ * focused, or at the window's first focus if it was not (a hidden window
+ * never pops the OS sheet). Not again after a cancel or a failure, and not
+ * if a password is already typed or on its way. Under the lead one line
+ * says both ways in ("Touch ID or enter your password"; "Waiting for Touch
+ * ID…" while the prompt is open), and a small fingerprint key in the
+ * password's cell, beside Show, opens the prompt again ("Unlock with Touch
+ * ID" to a screen reader). The password field stays usable throughout; only
+ * Unlock waits while the prompt is open, so the two never run at once.
+ * The prompt asks main (`biometricUnlock.unlock`); main shows the OS prompt,
+ * opens the vault through the same session call a typed password makes,
+ * and answers only an outcome, never a secret. On `unlocked` the screen
+ * takes the typed password's own success path. A cancelled touch says so
+ * quietly under the line; anything else (five tries, an OS error, a changed
+ * finger set, a fresh launch where the password has not been typed yet)
+ * takes the line and the key away and is one note under the lead. While it is offered here but off, one quiet
  * line under Unlock says where to turn it on ("Tip: turn on Unlock with
  * Touch ID in Settings > Vault."); never on Linux, a Mac with no sensor or a
  * dev build without the addon (`biometricLockTip`).
@@ -78,6 +88,7 @@ import {
 } from "../../components/onboarding/stage-vex.js";
 import { KimmPanel } from "../../components/vex/kimm/KimmPanel.js";
 import { createKimmLockSignals } from "../../components/vex/kimm/kimm-lock-signals.js";
+import { LineSvg } from "../../components/icons/line/LineSvg.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { PASSWORD_MIN_LENGTH } from "@shared/schemas/secrets.js";
 import { getErrorCopy } from "../../lib/errors/error-copy.js";
@@ -86,10 +97,24 @@ import { OpenLogsLink } from "../../components/common/OpenLogsLink.js";
 import {
   biometricCancelledCopy,
   biometricKeyLabel,
+  biometricLockLine,
   biometricLockNote,
   biometricLockTip,
+  biometricWaitingCopy,
 } from "./biometric-copy.js";
 import { useBiometricStatus } from "./useBiometricStatus.js";
+
+/** The retry key's mark: a fingerprint on the line icons' 16 grid. Decorative. */
+function FingerprintMark(): JSX.Element {
+  return (
+    <LineSvg size={20}>
+      <path d="M3.5 12.5A6.5 6.5 0 0 1 2.5 9V7a5.5 5.5 0 0 1 11 0v1" />
+      <path d="M6 14a6 6 0 0 1-1-3.5V7a3 3 0 0 1 6 0v3.5a8 8 0 0 1-.5 3" />
+      <path d="M8 7v3.5a6 6 0 0 0 .5 2.5" />
+      <path d="M13.5 10.5v.5a8 8 0 0 1-.5 2.5" />
+    </LineSvg>
+  );
+}
 
 interface ThrottleState {
   readonly message: string;
@@ -176,6 +201,9 @@ export function UnlockScreen(): JSX.Element {
   const throttleRemainingSeconds = Math.ceil(throttleRemainingMs / 1000);
   const throttleActive = throttle !== null && throttleRemainingMs > 0;
   const inputsDisabled = pending || throttleActive || touchPending;
+  // The password field is held only by its own unlock and the throttle: it
+  // stays usable while the Touch ID prompt is open (Unlock waits).
+  const fieldDisabled = pending || throttleActive;
 
   // Vex is concerned while there is something to be concerned about: a failed
   // attempt, a throttle window (with its seconds), the vault reset panel.
@@ -299,6 +327,36 @@ export function UnlockScreen(): JSX.Element {
     }
   }
 
+  // THE PROMPT OPENS BY ITSELF, the Mac login's way: once per lock screen,
+  // the first time a touch can open the vault. The ref outlives StrictMode's
+  // second mount and every re-render, and it is never cleared, so a cancel or
+  // a failure is not followed by another automatic prompt: the key in the
+  // field and the password are the ways on from there. An unfocused window
+  // waits for its first focus, so a hidden window never pops the OS sheet.
+  const autoPromptedRef = useRef(false);
+  const touchUnlockRef = useRef(onTouchUnlock);
+  useEffect(() => {
+    touchUnlockRef.current = onTouchUnlock;
+  });
+  useEffect(() => {
+    if (!touchReady || autoPromptedRef.current) return;
+    const prompt = (): void => {
+      if (autoPromptedRef.current) return;
+      autoPromptedRef.current = true;
+      // A password already typed or on its way is the person's choice.
+      if ((passwordRef.current?.value.length ?? 0) > 0) return;
+      void touchUnlockRef.current();
+    };
+    if (document.hasFocus()) {
+      prompt();
+      return;
+    }
+    window.addEventListener("focus", prompt);
+    return () => {
+      window.removeEventListener("focus", prompt);
+    };
+  }, [touchReady]);
+
   function setResetDialogOpen(open: boolean): void {
     if (resetPending || resetRestarting) return;
     setResetOpen(open);
@@ -359,40 +417,26 @@ export function UnlockScreen(): JSX.Element {
               Your master password decrypts the local vault on this machine. Your keys stay on
               this computer.
             </p>
-            {/* TOUCH ID / WINDOWS HELLO - the primary key while a touch can
-              open the vault now; the blue moves to Unlock once anything is
-              typed. Otherwise at most one note, and the password below. */}
+            {/* TOUCH ID / WINDOWS HELLO - while a touch can open the vault,
+              one line says both ways in (the prompt opens by itself) and a
+              cancelled touch is a quiet line under it; the retry key stands
+              in the password's cell. Otherwise at most one note. */}
             {touchReady && biometric.status !== null ? (
               <div className="vex-unl__touch" data-vex-unlock-touch="ready">
-                <Button
-                  type="button"
-                  variant="armed"
-                  data-armed={!hasInput}
-                  data-busy={touchPending ? "" : undefined}
-                  // Not held by the password's throttle: a touch has its own
-                  // five tries and the system's lockout.
-                  disabled={touchPending || pending}
-                  onClick={() => void onTouchUnlock()}
-                  className="vex-unl__go vex-unl__touch-key"
-                  data-vex-unlock-touch-key=""
+                <p
+                  aria-live="polite"
+                  className="vex-unl__touch-line"
+                  data-vex-unlock-touch-line={touchPending ? "waiting" : "ready"}
                 >
-                  {touchPending ? (
-                    "Waiting for you…"
-                  ) : (
-                    <>
-                      {biometricKeyLabel(biometric.status.kind)}
-                      <span aria-hidden>→</span>
-                    </>
-                  )}
-                </Button>
-                {touchCancelled ? (
+                  {touchPending
+                    ? biometricWaitingCopy(biometric.status.kind)
+                    : biometricLockLine(biometric.status.kind)}
+                </p>
+                {touchCancelled && !touchPending ? (
                   <p role="status" className="vex-unl__touch-note" data-vex-unlock-touch-note="cancelled">
                     {biometricCancelledCopy(biometric.status.kind)}
                   </p>
                 ) : null}
-                <p className="vex-unl__or" aria-hidden="true">
-                  or use your master password
-                </p>
               </div>
             ) : touchNote !== null ? (
               <p role="status" className="vex-unl__touch-note vex-unl__touch-note--lead" data-vex-unlock-touch-note={touchNoteSeam}>
@@ -416,7 +460,7 @@ export function UnlockScreen(): JSX.Element {
                   autoComplete="current-password"
                   autoFocus
                   aria-invalid={error !== null ? true : undefined}
-                  disabled={inputsDisabled}
+                  disabled={fieldDisabled}
                   onInput={(event) => {
                     setHasInput(event.currentTarget.value.length > 0);
                     kimmSignals.emit("typing");
@@ -431,6 +475,22 @@ export function UnlockScreen(): JSX.Element {
                     kimmSignals.emit("blur");
                   }}
                 />
+                {/* THE RETRY KEY, beside Show: opens the Touch ID prompt again.
+                  Not held by the password's throttle: a touch has its own five
+                  tries and the system's lockout. */}
+                {touchReady && biometric.status !== null ? (
+                  <button
+                    type="button"
+                    aria-label={biometricKeyLabel(biometric.status.kind)}
+                    title={biometricKeyLabel(biometric.status.kind)}
+                    disabled={touchPending || pending}
+                    onClick={() => void onTouchUnlock()}
+                    className="vex-unl__touch-key"
+                    data-vex-unlock-touch-key=""
+                  >
+                    <FingerprintMark />
+                  </button>
+                ) : null}
                 {/* SIGNATURE STROKE - rests at scale 0 on the field's foot;
                   while the unlock IPC is in flight the ink travels it
                   (.vex-sign-stroke--signing, the sanctioned in-flight loop). */}

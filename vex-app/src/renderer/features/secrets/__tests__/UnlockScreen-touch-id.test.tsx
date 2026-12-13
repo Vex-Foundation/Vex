@@ -1,13 +1,16 @@
 /**
  * UnlockScreen with Unlock with Touch ID / Windows Hello, in every state main
- * can describe: off or not offered (the screen as it was), ready (the touch
- * key leads and the password stays), the restart policy's note, the pauses,
+ * can describe: off or not offered (the screen as it was), ready (the prompt
+ * opens by itself once, the Mac login's way: one line says both ways in, a
+ * small key in the field opens it again, and the password stays usable), the
+ * restart policy's note, the pauses,
  * a changed finger set, a cancelled touch, a touch that unlocks (the typed
  * password's own success path), and a bridge that cannot answer. Nothing
  * secret ever reaches the DOM.
  */
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { StrictMode } from "react";
 import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react";
 import type { Result } from "@shared/ipc/result.js";
 import type { BiometricUnlockResult, BiometricUnlockStatus } from "@shared/schemas/biometric-unlock.js";
@@ -73,6 +76,10 @@ function touchKey(view: ReturnType<typeof render>): HTMLButtonElement | null {
   return view.container.querySelector<HTMLButtonElement>("[data-vex-unlock-touch-key]");
 }
 
+function lineOf(view: ReturnType<typeof render>): HTMLElement | null {
+  return view.container.querySelector<HTMLElement>("[data-vex-unlock-touch-line]");
+}
+
 beforeEach(() => {
   mockUnlock.mockReset();
   mockStatus.mockReset();
@@ -105,34 +112,160 @@ describe("UnlockScreen with Touch ID", () => {
     expect(touchKey(view)).toBeNull();
   });
 
-  it("leads with Unlock with Touch ID when a touch can open the vault, the password kept under it", async () => {
+  it("asks for Touch ID on its own: one line, the key in the field, no big key and no divider", async () => {
+    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
     const view = await renderWith(READY);
     await waitFor(() => {
-      expect(touchKey(view)).not.toBeNull();
+      expect(mockTouch).toHaveBeenCalledTimes(1);
     });
-    expect(touchKey(view)?.textContent).toContain("Unlock with Touch ID");
-    expect(touchKey(view)?.dataset.armed).toBe("true");
-    expect(view.getByText("or use your master password")).toBeTruthy();
+    await waitFor(() => {
+      expect(lineOf(view)?.dataset.vexUnlockTouchLine).toBe("ready");
+    });
+    expect(lineOf(view)?.textContent).toBe("Touch ID or enter your password");
+    // The key is the small one in the password's cell, beside Show, named for
+    // a screen reader; nothing else on the screen says "Unlock with Touch ID".
+    const key = touchKey(view);
+    expect(key?.getAttribute("aria-label")).toBe("Unlock with Touch ID");
+    expect(key?.closest(".vex-unl__field")).not.toBeNull();
+    expect(view.queryByText("Unlock with Touch ID")).toBeNull();
+    expect(view.queryByText("or use your master password")).toBeNull();
+    // The rest of the screen is as it was.
+    expect(view.getByRole("heading", { name: /Vex is locked\.|Welcome back\./ })).toBeTruthy();
     expect(view.getByLabelText("Master password")).toBeTruthy();
-    // Typing moves the blue to the password's own key.
-    fireEvent.input(view.getByLabelText("Master password"), { target: { value: "typed" } });
-    expect(touchKey(view)?.dataset.armed).toBe("false");
+    expect(view.getByRole("button", { name: "Show password" })).toBeTruthy();
+    expect(view.getByRole("button", { name: "Unlock" })).toBeTruthy();
+    expect(view.getByRole("button", { name: /I forgot my password/ })).toBeTruthy();
   });
 
   it("names Windows Hello on Windows", async () => {
-    const view = await renderWith({ ...READY, kind: "windows_hello" });
+    const hello: BiometricUnlockStatus = { ...READY, kind: "windows_hello" };
+    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: hello } });
+    const view = await renderWith(hello);
     await waitFor(() => {
-      expect(touchKey(view)?.textContent).toContain("Unlock with Windows Hello");
+      expect(lineOf(view)?.textContent).toBe("Windows Hello or enter your password");
+    });
+    expect(touchKey(view)?.getAttribute("aria-label")).toBe("Unlock with Windows Hello");
+    expect(view.getByText("Windows Hello did not unlock Vex. Try again, or use your master password.")).toBeTruthy();
+  });
+
+  it("prompts exactly once when the window is focused, through StrictMode and re-renders", async () => {
+    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
+    mockStatus.mockResolvedValue({ ok: true, data: READY });
+    const view = render(
+      <StrictMode>
+        <UnlockScreen />
+      </StrictMode>,
+    );
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-vex-unlock-touch-note="cancelled"]')).not.toBeNull();
+    });
+    view.rerender(
+      <StrictMode>
+        <UnlockScreen />
+      </StrictMode>,
+    );
+    fireEvent.focus(window);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockTouch).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits for the window's first focus when it is not focused, then prompts once", async () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    try {
+      mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
+      const view = await renderWith(READY);
+      await waitFor(() => {
+        expect(touchKey(view)).not.toBeNull();
+      });
+      // A hidden or unfocused window never pops the OS sheet.
+      expect(mockTouch).not.toHaveBeenCalled();
+      fireEvent.focus(window);
+      await waitFor(() => {
+        expect(mockTouch).toHaveBeenCalledTimes(1);
+      });
+      fireEvent.focus(window);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockTouch).toHaveBeenCalledTimes(1);
+    } finally {
+      hasFocus.mockRestore();
+    }
+  });
+
+  it("says it is waiting while the prompt is open; the key waits, the password field does not", async () => {
+    mockTouch.mockReturnValue(new Promise<Result<BiometricUnlockResult>>(() => undefined));
+    const view = await renderWith(READY);
+    await waitFor(() => {
+      expect(lineOf(view)?.dataset.vexUnlockTouchLine).toBe("waiting");
+    });
+    expect(lineOf(view)?.textContent).toBe("Waiting for Touch ID…");
+    expect(touchKey(view)?.disabled).toBe(true);
+    expect(view.getByLabelText<HTMLInputElement>("Master password").disabled).toBe(false);
+    // Unlock waits, so a password and a touch never run at once.
+    expect(view.getByRole<HTMLButtonElement>("button", { name: "Unlock" }).disabled).toBe(true);
+  });
+
+  it("does not prompt again after a cancel; the key in the field does", async () => {
+    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
+    const view = await renderWith(READY);
+    await waitFor(() => {
+      expect(view.container.querySelector('[data-vex-unlock-touch-note="cancelled"]')).not.toBeNull();
+    });
+    fireEvent.focus(window);
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(mockTouch).toHaveBeenCalledTimes(1);
+    fireEvent.click(touchKey(view) ?? document.body);
+    await waitFor(() => {
+      expect(mockTouch).toHaveBeenCalledTimes(2);
     });
   });
 
-  it("a touch that unlocks takes the typed password's success path, with no password sent", async () => {
-    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "unlocked", status: READY } });
-    const view = await renderWith(READY);
+  it("does not prompt when a password is already typed as the status arrives", async () => {
+    let answer: (value: Result<BiometricUnlockStatus>) => void = () => undefined;
+    mockStatus.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    const view = render(<UnlockScreen />);
+    const field = view.getByLabelText<HTMLInputElement>("Master password");
+    fireEvent.input(field, { target: { value: "typed" } });
+    await act(async () => {
+      answer({ ok: true, data: READY });
+      await Promise.resolve();
+    });
     await waitFor(() => {
       expect(touchKey(view)).not.toBeNull();
     });
-    fireEvent.click(touchKey(view) ?? document.body);
+    expect(mockTouch).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["off", OFF],
+    ["on, waiting for the password once", { ...READY, state: "needs_password" }],
+    ["paused after five tries", { ...READY, state: "paused_attempts" }],
+    ["unavailable", { ...READY, state: "unavailable", availability: "lockout" }],
+  ] satisfies ReadonlyArray<readonly [string, BiometricUnlockStatus]>)(
+    "does not prompt and draws no key when it is %s",
+    async (_name, status) => {
+      const view = await renderWith(status);
+      await act(async () => {
+        await Promise.resolve();
+      });
+      expect(mockTouch).not.toHaveBeenCalled();
+      expect(touchKey(view)).toBeNull();
+      expect(lineOf(view)).toBeNull();
+    },
+  );
+
+  it("a touch that unlocks takes the typed password's success path, with no password sent", async () => {
+    mockTouch.mockResolvedValue({ ok: true, data: { outcome: "unlocked", status: READY } });
+    await renderWith(READY);
     await waitFor(() => {
       expect(mockBeginUnlockCurtain).toHaveBeenCalledTimes(1);
     });
@@ -141,18 +274,15 @@ describe("UnlockScreen with Touch ID", () => {
     expect(getStageVex().unlocked).toBe(true);
   });
 
-  it("a cancelled touch says so and keeps the key; the password still works", async () => {
+  it("a cancelled touch says so quietly and keeps the key; the password still works", async () => {
     mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
     const view = await renderWith(READY);
-    await waitFor(() => {
-      expect(touchKey(view)).not.toBeNull();
-    });
-    fireEvent.click(touchKey(view) ?? document.body);
     await waitFor(() => {
       expect(view.getByText("Touch ID did not unlock Vex. Try again, or use your master password.")).toBeTruthy();
     });
     expect(touchKey(view)).not.toBeNull();
     expect(mockBeginUnlockCurtain).not.toHaveBeenCalled();
+    expect(view.getByLabelText<HTMLInputElement>("Master password").disabled).toBe(false);
   });
 
   it("the fifth failure falls back to the password with its note and the focus", async () => {
@@ -160,13 +290,10 @@ describe("UnlockScreen with Touch ID", () => {
     mockTouch.mockResolvedValue({ ok: true, data: { outcome: "fallback", status: paused } });
     const view = await renderWith(READY);
     await waitFor(() => {
-      expect(touchKey(view)).not.toBeNull();
-    });
-    fireEvent.click(touchKey(view) ?? document.body);
-    await waitFor(() => {
       expect(view.getByText("Touch ID is paused after 5 tries. Use your master password.")).toBeTruthy();
     });
     expect(touchKey(view)).toBeNull();
+    expect(lineOf(view)).toBeNull();
     expect(document.activeElement).toBe(view.getByLabelText("Master password"));
   });
 
@@ -200,23 +327,24 @@ describe("UnlockScreen with Touch ID", () => {
     });
     const view = await renderWith(READY);
     await waitFor(() => {
-      expect(touchKey(view)).not.toBeNull();
-    });
-    fireEvent.click(touchKey(view) ?? document.body);
-    await waitFor(() => {
       expect(view.container.querySelector('[data-vex-unlock-alert="error"]')).not.toBeNull();
     });
     expect(view.getByLabelText("Master password")).toBeTruthy();
+    // No second automatic prompt after a failure either.
+    expect(mockTouch).toHaveBeenCalledTimes(1);
   });
 
   it("never puts a typed password in the DOM around a touch", async () => {
     mockTouch.mockResolvedValue({ ok: true, data: { outcome: "cancelled", status: READY } });
     const view = await renderWith(READY);
     await waitFor(() => {
-      expect(touchKey(view)).not.toBeNull();
+      expect(view.container.querySelector('[data-vex-unlock-touch-note="cancelled"]')).not.toBeNull();
     });
     fireEvent.input(view.getByLabelText("Master password"), { target: { value: SENTINEL } });
     fireEvent.click(touchKey(view) ?? document.body);
+    await waitFor(() => {
+      expect(mockTouch).toHaveBeenCalledTimes(2);
+    });
     await waitFor(() => {
       expect(view.container.querySelector('[data-vex-unlock-touch-note="cancelled"]')).not.toBeNull();
     });

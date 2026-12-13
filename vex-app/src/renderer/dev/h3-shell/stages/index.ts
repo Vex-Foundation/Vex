@@ -16,6 +16,7 @@ import {
   unlockTouchLaunch,
   unlockTouchPaused,
   unlockTouchTip,
+  unlockTouchWaiting,
   wake,
 } from "./wake-unlock.js";
 import { wizardPassword, wizardWallets } from "./wizard.js";
@@ -25,6 +26,7 @@ export const HARNESS_STAGES: readonly HarnessStage[] = [
   unlockAfterLaunch,
   unlockAfterLock,
   unlockTouch,
+  unlockTouchWaiting,
   unlockTouchLaunch,
   unlockTouchPaused,
   unlockTouchChanged,

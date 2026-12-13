@@ -11,9 +11,22 @@ export function biometricName(kind: BiometricKind | null): string {
   return kind === "windows_hello" ? "Windows Hello" : "Touch ID";
 }
 
-/** The lock screen's key and the Settings switch's name. */
+/** The lock screen's retry key's name and the Settings switch's name. */
 export function biometricKeyLabel(kind: BiometricKind | null): string {
   return `Unlock with ${biometricName(kind)}`;
+}
+
+/**
+ * The lock screen's line while a touch can open the vault: the OS prompt
+ * opens by itself, so the line says both ways in, as the Mac login does.
+ */
+export function biometricLockLine(kind: BiometricKind | null): string {
+  return `${biometricName(kind)} or enter your password`;
+}
+
+/** The same line while the OS prompt is open. */
+export function biometricWaitingCopy(kind: BiometricKind | null): string {
+  return `Waiting for ${biometricName(kind)}…`;
 }
 
 /** The one-time notice after the feature switched itself off. */

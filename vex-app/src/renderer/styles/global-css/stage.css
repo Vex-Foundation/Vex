@@ -1256,35 +1256,54 @@ html[data-still] .vex-pre-sq[data-sq="running"] {
   outline: 2px solid var(--vex-alias-focus);
   outline-offset: 2px;
 }
-/* Unlock with Touch ID / Windows Hello: when a touch can open the vault now,
- * its key leads the column (the Unlock key's own cell, the one blue until
- * anything is typed), then "or use your master password" on a rule, then the
- * password. A note (a fresh launch, a pause, a changed finger set) is one
- * line under the lead, an outline square beside it. */
+/* Unlock with Touch ID / Windows Hello, the Mac login's way: when a touch can
+ * open the vault now the OS prompt opens by itself, and one line under the
+ * lead says both ways in ("Touch ID or enter your password", "Waiting for
+ * Touch ID…" while the prompt is open), a cancelled touch quietly under it.
+ * The retry key is a fingerprint cell in the password's field, beside Show.
+ * A note (a fresh launch, a pause, a changed finger set) is one line under
+ * the lead, an outline square beside it. */
 .vex-unl__touch {
   display: flex;
   flex-direction: column;
-  margin: 0 0 24px;
+  margin: -8px 0 24px;
 }
-.vex-unl__touch > .vex-unl__touch-key {
+.vex-unl__touch-line {
   margin: 0;
+  color: var(--vex-alias-label-primary);
+  font-size: 14px;
+  line-height: 20px;
 }
-.vex-unl__or {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  margin: 24px 0 0;
+.vex-unl__touch > .vex-unl__touch-note {
+  margin: 4px 0 0;
   color: var(--vex-alias-label-tertiary);
-  font-size: 12px;
-  line-height: 16px;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-  white-space: nowrap;
+  font-size: 13px;
+  line-height: 18px;
 }
-.vex-unl__or::after {
-  content: "";
-  flex: 1 1 auto;
-  border-top: var(--vex-pre-rule);
+.vex-unl__touch-key {
+  display: flex;
+  width: 56px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-left: var(--vex-pre-rule);
+  background: var(--vex-alias-interactive-solid);
+  color: var(--vex-alias-label-secondary);
+  cursor: pointer;
+}
+.vex-unl__touch-key:enabled:hover {
+  background: var(--vex-alias-interactive-active);
+  color: var(--vex-alias-label-primary);
+}
+.vex-unl__touch-key:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: -4px;
+}
+.vex-unl__touch-key:disabled {
+  color: var(--vex-alias-label-tertiary);
+  cursor: progress;
 }
 .vex-unl__touch-note {
   margin: 12px 0 0;

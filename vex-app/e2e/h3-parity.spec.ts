@@ -40,7 +40,8 @@
  *   <width>x<height>/stage-<stage>.png           the lock screen with Unlock with
  *                                                Touch ID (TOUCH_STAGES), and
  *                                                stage-unlock-touch--cancelled.png
- *                                                after a cancelled touch
+ *                                                after the prompt that opened
+ *                                                by itself was cancelled
  *   approval-card.json                           the card boxes
  *   pnl-picture.png, pnl-picture--amount.png     the PnL card's saved picture,
  *                                                without and with the amount
@@ -213,13 +214,15 @@ const HARNESS_ONLY = ["settings", "memory"] as const;
 
 /**
  * The real lock screen (a harness stage, `?stage=`) with Unlock with Touch ID
- * (H3-DESKTOP.md section 4.13): plain, Touch ID leading after Lock Vex, the
- * password first after a launch, after five tries, after the fingerprints
+ * (H3-DESKTOP.md section 4.13): plain, Touch ID ready after Lock Vex (its
+ * prompt opening by itself) and waiting on the prompt, the password first
+ * after a launch, after five tries, after the fingerprints
  * changed, and offered but off with the tip under Unlock.
  */
 const TOUCH_STAGES = [
   "unlock-locked",
   "unlock-touch",
+  "unlock-touch-waiting",
   "unlock-touch-launch",
   "unlock-touch-paused",
   "unlock-touch-changed",
@@ -411,11 +414,22 @@ test.describe("H3 parity captures", () => {
   for (const size of SIZES) {
     for (const stage of TOUCH_STAGES) {
       test(`stage ${stage} at ${sizeName(size)}`, async ({ page }) => {
+        // Touch ID ready opens its prompt by itself once the window has
+        // focus. Taken first as an unfocused window shows it (the line, the
+        // key, nothing asked yet), then focused: the prompt opens, the stage
+        // answers "cancelled", and the cancelled line stands under the line.
+        if (stage === "unlock-touch") {
+          await page.addInitScript(() => {
+            document.hasFocus = () => false;
+          });
+        }
         await open(page, size, `stage=${stage}`);
         await capture(page, size, `stage-${stage}`);
         if (stage !== "unlock-touch") return;
-        await page.locator("[data-vex-unlock-touch-key]").click();
+        expect(await page.evaluate(() => window.__vexH3Harness.calls())).not.toContain("biometricUnlock.unlock");
+        await page.evaluate(() => window.dispatchEvent(new Event("focus")));
         await page.locator('[data-vex-unlock-touch-note="cancelled"]').waitFor({ state: "visible" });
+        expect(await page.evaluate(() => window.__vexH3Harness.calls())).toContain("biometricUnlock.unlock");
         await capture(page, size, `stage-${stage}--cancelled`);
       });
     }
