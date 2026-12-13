@@ -21,7 +21,9 @@
  * showing anything: handed a null window handle it must refuse with
  * `embedded_unavailable` for want of a window, which proves it runs on the
  * Cocoa main thread (off it, the refusal names the thread instead) and never
- * attaches a view or starts an evaluation.
+ * attaches a view or starts an evaluation: `embeddedPending` stays false
+ * before and after. The refusal without a touch must carry the raw LAError
+ * (`laDomain`, `laCode` -1004), the detail main logs for every silent touch.
  *
  * Exits 0 on success, non-zero with a diagnostic on any failure.
  */
@@ -84,7 +86,12 @@ async function probe() {
     // the one that says "a touch was needed"; a Mac without biometrics may
     // refuse for that reason instead, which is still a refusal.
     if (typeof code !== "string" || (status.available && code !== "not_interactive")) throw error;
-    console.log(`[probe:biometric] unseal without a touch: refused (${code}), as required`);
+    const laDomain = Reflect.get(error, "laDomain");
+    const laCode = Reflect.get(error, "laCode");
+    if (status.available && (laDomain !== "com.apple.LocalAuthentication" || laCode !== -1004)) {
+      throw new Error(`the refusal does not carry its LAError (laDomain=${String(laDomain)} laCode=${String(laCode)})`);
+    }
+    console.log(`[probe:biometric] unseal without a touch: refused (${code}, laDomain=${String(laDomain)} laCode=${String(laCode)}), as required`);
   }
   try {
     await probeEmbedded(addon, sealed);
@@ -95,6 +102,8 @@ async function probe() {
 
 async function probeEmbedded(addon, sealed) {
   if (typeof addon.unsealEmbedded !== "function") throw new Error("the addon has no unsealEmbedded");
+  if (typeof addon.embeddedPending !== "function") throw new Error("the addon has no embeddedPending");
+  if (addon.embeddedPending(sealed) !== false) throw new Error("a fresh seal reports an evaluation pending");
   try {
     await addon.unsealEmbedded(sealed, Buffer.alloc(8), { x: 0, y: 0, width: 56, height: 56 });
     throw new Error("unsealEmbedded opened the seal with no window");
@@ -104,6 +113,8 @@ async function probeEmbedded(addon, sealed) {
     if (code !== "embedded_unavailable" || message !== "no window to host the view") throw error;
     console.log("[probe:biometric] unsealEmbedded with no window: refused on the main thread, no view and no prompt");
   }
+  if (addon.embeddedPending(sealed) !== false) throw new Error("a refused unsealEmbedded left an evaluation pending");
+  console.log("[probe:biometric] embeddedPending: false before and after the refusal (no evaluation started)");
   addon.cancelEmbedded();
 }
 

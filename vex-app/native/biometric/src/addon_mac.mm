@@ -42,20 +42,32 @@
 // runs on it without another touch; the success then consumes the seal, as
 // `unseal` does.
 //
-// CANCELLING DOES NOT SPEND THE SEAL. LocalAuthentication has one public way
-// to stop an evaluation, `-[LAContext invalidate]`, and that would kill the
-// key's context for good. So `cancelEmbedded` takes the view away and answers
-// the waiting promise `cancelled` at once, and leaves the evaluation itself
-// to end on its own terms: the next evaluation on the same context ends it
-// with LAErrorSystemCancel ("Canceled by another authentication"), and
-// `discard` (a re-seal after a typed password, or turning the feature off)
-// invalidates the context, which ends it with LAErrorAppCancel. Either way
-// the context stays usable until then (a probe on a throwaway key, 2026-12-13:
-// after the view was removed a non-interactive decrypt answered
-// LAErrorNotInteractive, not LAErrorInvalidContext, and a second view's
-// evaluation on the same context started). If that orphaned evaluation ever
-// matched a finger with nobody waiting, its context would be authenticated:
-// the seal is then spent (invalidated and released), exactly as a success.
+// ONE EVALUATION PER SEAL. LocalAuthentication has one public way to stop an
+// evaluation, `-[LAContext invalidate]`, and that kills the key's context for
+// good. And a second evaluation on the same context does not run beside the
+// first: one of them ends with LAErrorSystemCancel ("Canceled by another
+// authentication"), and a probe on a throwaway key (2026-12-13) saw the NEW
+// one end that way too. So the seal keeps one LAAuthenticationView and at most
+// one pending evaluation, and every start after the first ADOPTS it:
+//   - `unsealEmbedded` on a seal whose evaluation is still pending does not
+//     evaluate again. It shows the seal's view over the new rect and hands the
+//     new promise the evaluation already running.
+//   - `cancelEmbedded` answers the waiting promise `cancelled` and HIDES the
+//     view (`setHidden:`). The evaluation stays pending, for the next start to
+//     adopt. LAAuthenticationView.h says nothing about hidden views; the probe
+//     saw an evaluation outlive its view's removal from the window (a later
+//     evaluation still had to cancel it), and hiding is less than removal. If
+//     the system ever ended a hidden evaluation, its reply clears it and the
+//     next start begins one: still never two.
+//   - `discard` (a re-seal after a typed password, the feature off) is the one
+//     place that invalidates; the evaluation ends with LAErrorAppCancel.
+//   - An evaluation that ends by itself (a failed finger, the system's cancel)
+//     answers its promise, if any, with the code and the raw LAError domain
+//     and code (`laDomain`, `laCode`, not secret), and the next start begins a
+//     new one.
+// A finger that matches while nobody waits (the view hidden) authenticates the
+// context with no one to hand the password to: the seal is spent (invalidated
+// and released) and nothing is decrypted, exactly as before.
 //
 // The plaintext crosses this boundary twice: in through `seal`, out through
 // `unseal` or `unsealEmbedded`. Native copies are wiped before they are
@@ -78,19 +90,36 @@ namespace {
 
 const napi_type_tag kSealedTag = {0x5665785365616c65ULL, 0x6454696431763031ULL};
 
-struct EmbeddedAttempt;
+struct Evaluation;
 
 struct Sealed {
   SecKeyRef key = nullptr;               // retained; the Secure Enclave private key
   CFDataRef ciphertext = nullptr;        // retained; ECIES output
   CFTypeRef context = nullptr;           // retained LAContext bound to `key`
   SecAccessControlRef access = nullptr;  // retained; the key's access control, for the embedded evaluation
-  bool busy = false;                     // an unseal is in flight
-  EmbeddedAttempt* embedded = nullptr;   // the embedded unseal waiting on this seal, if any
+  bool busy = false;                     // a sheet unseal (`unseal`) is in flight
+  CFTypeRef view = nullptr;              // retained LAAuthenticationView paired with `context`; main thread only
+  Evaluation* evaluation = nullptr;      // the embedded evaluation pending on `context`, if any
 };
+
+// Takes the view out of its window and lets it go, on the main thread.
+void DropView(CFTypeRef view) {
+  if (view == nullptr) return;
+  if ([NSThread isMainThread]) {
+    [(__bridge NSView*)view removeFromSuperview];
+    CFRelease(view);
+    return;
+  }
+  dispatch_async(dispatch_get_main_queue(), ^{
+    [(__bridge NSView*)view removeFromSuperview];
+    CFRelease(view);
+  });
+}
 
 void ReleaseSealed(Sealed* sealed) {
   if (sealed == nullptr) return;
+  DropView(sealed->view);
+  sealed->view = nullptr;
   if (sealed->context != nullptr) {
     LAContext* context = (__bridge LAContext*)sealed->context;
     [context invalidate];
@@ -347,7 +376,8 @@ Sealed* SealedFrom(napi_env env, napi_value value) {
   return static_cast<Sealed*>(data);
 }
 
-void CancelEmbeddedAttempt(napi_env env, EmbeddedAttempt* attempt);
+void AnswerCancelled(napi_env env, Evaluation* evaluation);
+Evaluation* WaitingOn(Sealed* sealed);
 
 // discard(sealed): drops the key and the ciphertext now rather than at GC.
 napi_value Discard(napi_env env, napi_callback_info info) {
@@ -356,10 +386,10 @@ napi_value Discard(napi_env env, napi_callback_info info) {
   napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
   if (argc >= 1) {
     Sealed* sealed = SealedFrom(env, argv[0]);
-    // An embedded unseal waiting on this seal is answered `cancelled` and its
-    // view taken away; the release below invalidates the context, which ends
-    // its evaluation.
-    if (sealed != nullptr && sealed->embedded != nullptr) CancelEmbeddedAttempt(env, sealed->embedded);
+    // A promise waiting on this seal's evaluation is answered `cancelled`; the
+    // release below invalidates the context, which ends the evaluation
+    // (LAErrorAppCancel), and drops the view. The one place that invalidates.
+    if (sealed != nullptr) AnswerCancelled(env, WaitingOn(sealed));
     // In flight, the worker owns the key until it completes; the completion
     // releases it on success, and the caller discards again after a failure.
     if (sealed != nullptr && !sealed->busy) ReleaseSealed(sealed);
@@ -369,6 +399,14 @@ napi_value Discard(napi_env env, napi_callback_info info) {
   return undefined;
 }
 
+// The raw error behind a refusal, for the main process's log: a domain and a
+// number (an LAError such as -4, or an OSStatus). Never secret.
+struct ErrorDetail {
+  bool present = false;
+  std::string domain;
+  long code = 0;
+};
+
 struct UnsealWork {
   napi_async_work work = nullptr;
   napi_deferred deferred = nullptr;
@@ -376,6 +414,7 @@ struct UnsealWork {
   Sealed* sealed = nullptr;
   std::vector<char> plain;
   const char* code = nullptr;  // null on success
+  ErrorDetail detail;
 };
 
 const char* CodeForLAError(NSError* ns) {
@@ -411,6 +450,26 @@ const char* CodeForDecryptError(CFErrorRef error) {
   return CodeForLAError((__bridge NSError*)error);
 }
 
+void RecordError(ErrorDetail* detail, NSError* ns) {
+  if (ns == nil) return;
+  detail->present = true;
+  detail->domain = ns.domain != nil ? std::string(ns.domain.UTF8String) : std::string();
+  detail->code = static_cast<long>(ns.code);
+}
+
+napi_value MakeDetailedError(napi_env env, const char* code, const char* message, const ErrorDetail& detail) {
+  napi_value error = MakeCodedError(env, code, message);
+  if (detail.present) {
+    napi_value domain;
+    napi_value number;
+    napi_create_string_utf8(env, detail.domain.c_str(), detail.domain.size(), &domain);
+    napi_create_int64(env, static_cast<int64_t>(detail.code), &number);
+    napi_set_named_property(env, error, "laDomain", domain);
+    napi_set_named_property(env, error, "laCode", number);
+  }
+  return error;
+}
+
 void ExecuteUnseal(napi_env, void* data) {
   UnsealWork* work = static_cast<UnsealWork*>(data);
   @autoreleasepool {
@@ -423,6 +482,7 @@ void ExecuteUnseal(napi_env, void* data) {
         work->sealed->ciphertext, &cfError);
     if (plain == nullptr) {
       work->code = CodeForDecryptError(cfError);
+      RecordError(&work->detail, (__bridge NSError*)cfError);
     } else {
       const UInt8* bytes = CFDataGetBytePtr(plain);
       CFIndex length = CFDataGetLength(plain);
@@ -446,7 +506,7 @@ void CompleteUnseal(napi_env env, napi_status status, void* data) {
       napi_reject_deferred(env, work->deferred, MakeCodedError(env, "error", "unseal failed"));
     }
   } else {
-    napi_reject_deferred(env, work->deferred, MakeCodedError(env, work->code, "unseal failed"));
+    napi_reject_deferred(env, work->deferred, MakeDetailedError(env, work->code, "unseal failed", work->detail));
   }
   Wipe(work->plain.data(), work->plain.size());
   work->sealed->busy = false;
@@ -463,23 +523,27 @@ void CompleteUnseal(napi_env env, napi_status status, void* data) {
 // Electron's main-process JavaScript (and so every call here) runs.
 // ---------------------------------------------------------------------------
 
-struct EmbeddedAttempt {
-  napi_deferred deferred = nullptr;  // null once answered (settled or cancelled)
-  napi_ref sealedRef = nullptr;      // keeps the external alive until the evaluation ends
-  napi_threadsafe_function tsfn = nullptr;
+struct Evaluation {
   Sealed* sealed = nullptr;
-  SecKeyRef key = nullptr;           // retained copy, so a discard cannot pull it from under the decrypt
-  CFDataRef ciphertext = nullptr;    // retained copy
-  CFTypeRef view = nullptr;          // retained LAAuthenticationView; main thread only
-  std::atomic<bool> cancelled{false};
-  // Written by the reply's thread before it calls the tsfn, read in CallEmbedded.
-  bool staleSuccess = false;         // the evaluation matched after the attempt was cancelled
-  const char* code = nullptr;        // null on success
+  napi_ref sealedRef = nullptr;          // keeps the external alive until the reply is handled
+  napi_threadsafe_function tsfn = nullptr;
+  SecKeyRef key = nullptr;               // retained copy, so a discard cannot pull it from under the decrypt
+  CFDataRef ciphertext = nullptr;        // retained copy
+  napi_deferred waiter = nullptr;        // the promise waiting on it; main thread only
+  std::atomic<bool> waiting{false};      // `waiter != nullptr`, for the reply's thread
+  // Written on the reply's thread before it calls the tsfn, read in CallEvaluation.
+  bool matched = false;                  // a finger matched: the context is authenticated
+  const char* code = nullptr;            // null on success
+  ErrorDetail detail;
   std::vector<char> plain;
 };
 
-// The one embedded unseal whose promise is still waiting, if any.
-EmbeddedAttempt* g_live = nullptr;
+// The one evaluation whose promise is waiting, if any, across every seal.
+Evaluation* g_waiting = nullptr;
+
+Evaluation* WaitingOn(Sealed* sealed) {
+  return g_waiting != nullptr && g_waiting->sealed == sealed ? g_waiting : nullptr;
+}
 
 struct PlaceRect {
   double x = 0;
@@ -533,53 +597,94 @@ void PlaceView(NSView* view, NSView* host, const PlaceRect& rect) {
   view.frame = NSMakeRect(round(centerX - width / 2), round(centerY - height / 2), width, height);
 }
 
-void RemoveAttemptView(EmbeddedAttempt* attempt) {
-  if (attempt->view == nullptr) return;
-  NSView* view = (__bridge NSView*)attempt->view;
-  [view removeFromSuperview];
-  CFRelease(attempt->view);
-  attempt->view = nullptr;
+void HideView(Sealed* sealed) {
+  if (sealed->view != nullptr) [(__bridge NSView*)sealed->view setHidden:YES];
 }
 
-// Ends the waiting side of an attempt: the view goes, the seal is free again.
-void DetachAttempt(EmbeddedAttempt* attempt) {
-  RemoveAttemptView(attempt);
-  attempt->deferred = nullptr;
-  if (attempt->sealed->embedded == attempt) {
-    attempt->sealed->embedded = nullptr;
-    attempt->sealed->busy = false;
+// The seal's one view, made the first time, over `rect` in `host` and shown.
+void ShowView(Sealed* sealed, NSView* host, const PlaceRect& rect) {
+  if (sealed->view == nullptr) {
+    sealed->view = CFBridgingRetain(MakeAuthenticationView((__bridge LAContext*)sealed->context, rect));
   }
-  if (g_live == attempt) g_live = nullptr;
+  NSView* view = (__bridge NSView*)sealed->view;
+  // Above the web contents' own view, so the glyph draws over its cell.
+  if (view.superview != host) [host addSubview:view positioned:NSWindowAbove relativeTo:nil];
+  PlaceView(view, host, rect);
+  [view setHidden:NO];
 }
 
-void CancelEmbeddedAttempt(napi_env env, EmbeddedAttempt* attempt) {
-  if (attempt == nullptr || attempt->deferred == nullptr) return;
-  attempt->cancelled.store(true);
-  napi_reject_deferred(env, attempt->deferred, MakeCodedError(env, "cancelled", "unseal cancelled"));
-  DetachAttempt(attempt);
+void Wait(Evaluation* evaluation, napi_deferred deferred) {
+  evaluation->waiter = deferred;
+  evaluation->waiting.store(true);
+  g_waiting = evaluation;
 }
 
-void FinalizeEmbedded(napi_env env, void* data, void*) {
-  EmbeddedAttempt* attempt = static_cast<EmbeddedAttempt*>(data);
-  if (attempt->key != nullptr) CFRelease(attempt->key);
-  if (attempt->ciphertext != nullptr) CFRelease(attempt->ciphertext);
-  if (attempt->sealedRef != nullptr && env != nullptr) napi_delete_reference(env, attempt->sealedRef);
-  Wipe(attempt->plain.data(), attempt->plain.size());
-  delete attempt;
+// Takes the waiting promise off an evaluation; the evaluation itself goes on.
+napi_deferred Unwait(Evaluation* evaluation) {
+  napi_deferred deferred = evaluation->waiter;
+  evaluation->waiter = nullptr;
+  evaluation->waiting.store(false);
+  if (g_waiting == evaluation) g_waiting = nullptr;
+  return deferred;
 }
 
-// On the JS thread, once the evaluation (and on a match, the decrypt) is over.
-void CallEmbedded(napi_env env, napi_value, void* context, void*) {
-  EmbeddedAttempt* attempt = static_cast<EmbeddedAttempt*>(context);
+// The waiting promise answers `cancelled` (Vex's own stop, so no LAError) and
+// the view hides. The evaluation stays pending, for the next start to adopt.
+void AnswerCancelled(napi_env env, Evaluation* evaluation) {
+  if (evaluation == nullptr || evaluation->waiter == nullptr) return;
+  napi_deferred deferred = Unwait(evaluation);
+  HideView(evaluation->sealed);
+  napi_reject_deferred(env, deferred, MakeCodedError(env, "cancelled", "unseal cancelled"));
+}
+
+// The decrypt on an authenticated context: no prompt.
+void DecryptInto(Evaluation* evaluation) {
+  @autoreleasepool {
+    CFErrorRef cfError = nullptr;
+    CFDataRef plain = SecKeyCreateDecryptedData(evaluation->key,
+                                                kSecKeyAlgorithmECIESEncryptionCofactorVariableIVX963SHA256AESGCM,
+                                                evaluation->ciphertext, &cfError);
+    if (plain == nullptr) {
+      evaluation->code = CodeForDecryptError(cfError);
+      RecordError(&evaluation->detail, (__bridge NSError*)cfError);
+    } else {
+      const UInt8* bytes = CFDataGetBytePtr(plain);
+      CFIndex length = CFDataGetLength(plain);
+      evaluation->plain.assign(reinterpret_cast<const char*>(bytes), reinterpret_cast<const char*>(bytes) + length);
+      Wipe(const_cast<UInt8*>(bytes), static_cast<size_t>(length));
+      CFRelease(plain);
+      if (evaluation->plain.empty()) evaluation->code = "error";
+    }
+    if (cfError != nullptr) CFRelease(cfError);
+  }
+}
+
+void FinalizeEvaluation(napi_env env, void* data, void*) {
+  Evaluation* evaluation = static_cast<Evaluation*>(data);
+  if (g_waiting == evaluation) g_waiting = nullptr;
+  if (evaluation->key != nullptr) CFRelease(evaluation->key);
+  if (evaluation->ciphertext != nullptr) CFRelease(evaluation->ciphertext);
+  if (evaluation->sealedRef != nullptr && env != nullptr) napi_delete_reference(env, evaluation->sealedRef);
+  Wipe(evaluation->plain.data(), evaluation->plain.size());
+  delete evaluation;
+}
+
+// On the JS thread, once the evaluation (and on a match with a promise
+// waiting, the decrypt) is over.
+void CallEvaluation(napi_env env, napi_value, void* context, void*) {
+  Evaluation* evaluation = static_cast<Evaluation*>(context);
   if (env == nullptr) return;  // the environment is going away; the finalizer cleans up
-  Sealed* sealed = attempt->sealed;
-  const bool sameSeal = sealed->key != nullptr && sealed->key == attempt->key;
-  if (attempt->deferred != nullptr) {
-    napi_deferred deferred = attempt->deferred;
-    DetachAttempt(attempt);
-    if (attempt->code == nullptr) {
+  Sealed* sealed = evaluation->sealed;
+  const bool sameSeal = sealed->key != nullptr && sealed->key == evaluation->key;
+  if (sealed->evaluation == evaluation) sealed->evaluation = nullptr;
+  if (evaluation->waiter != nullptr) {
+    // A finger matched just as a start adopted this evaluation: the reply's
+    // thread saw nobody waiting and left the decrypt to here.
+    if (evaluation->matched && evaluation->code == nullptr && evaluation->plain.empty()) DecryptInto(evaluation);
+    napi_deferred deferred = Unwait(evaluation);
+    if (evaluation->code == nullptr) {
       napi_value value;
-      if (napi_create_string_utf8(env, attempt->plain.data(), attempt->plain.size(), &value) == napi_ok) {
+      if (napi_create_string_utf8(env, evaluation->plain.data(), evaluation->plain.size(), &value) == napi_ok) {
         napi_resolve_deferred(env, deferred, value);
       } else {
         napi_reject_deferred(env, deferred, MakeCodedError(env, "error", "unseal failed"));
@@ -587,51 +692,33 @@ void CallEmbedded(napi_env env, napi_value, void* context, void*) {
       // A success consumed the context's one touch: drop it with the key.
       if (sameSeal) ReleaseSealed(sealed);
     } else {
-      napi_reject_deferred(env, deferred, MakeCodedError(env, attempt->code, "unseal failed"));
+      if (sameSeal) HideView(sealed);
+      napi_reject_deferred(env, deferred, MakeDetailedError(env, evaluation->code, "unseal failed", evaluation->detail));
     }
-  } else if (attempt->staleSuccess && sameSeal) {
-    // Matched after it was cancelled: the context is authenticated with
-    // nobody waiting, so the seal is spent, as a success would spend it.
-    if (sealed->embedded != nullptr) CancelEmbeddedAttempt(env, sealed->embedded);
+  } else if (evaluation->matched && sameSeal) {
+    // Matched while nobody waited: the context is authenticated with no one
+    // to hand the password to, so the seal is spent, as a success spends it.
     if (!sealed->busy) ReleaseSealed(sealed);
   }
-  Wipe(attempt->plain.data(), attempt->plain.size());
-  attempt->plain.clear();
-  if (attempt->sealedRef != nullptr) {
-    napi_delete_reference(env, attempt->sealedRef);
-    attempt->sealedRef = nullptr;
+  Wipe(evaluation->plain.data(), evaluation->plain.size());
+  evaluation->plain.clear();
+  if (evaluation->sealedRef != nullptr) {
+    napi_delete_reference(env, evaluation->sealedRef);
+    evaluation->sealedRef = nullptr;
   }
 }
 
-// On the evaluation's reply queue: decrypt on a match, then hand over to JS.
-void FinishEmbedded(EmbeddedAttempt* attempt, BOOL success, NSError* error) {
+// On a global queue after the reply: decrypt on a match if a promise is
+// waiting, then hand over to JS.
+void FinishEvaluation(Evaluation* evaluation, BOOL success, NSError* error) {
   if (!success) {
-    attempt->code = CodeForLAError(error);
-  } else if (attempt->cancelled.load()) {
-    attempt->staleSuccess = true;
-    attempt->code = "cancelled";
+    evaluation->code = CodeForLAError(error);
+    RecordError(&evaluation->detail, error);
   } else {
-    @autoreleasepool {
-      CFErrorRef cfError = nullptr;
-      // The context was just authenticated by the touch on the view, so this
-      // runs without another prompt.
-      CFDataRef plain = SecKeyCreateDecryptedData(
-          attempt->key, kSecKeyAlgorithmECIESEncryptionCofactorVariableIVX963SHA256AESGCM, attempt->ciphertext,
-          &cfError);
-      if (plain == nullptr) {
-        attempt->code = CodeForDecryptError(cfError);
-      } else {
-        const UInt8* bytes = CFDataGetBytePtr(plain);
-        CFIndex length = CFDataGetLength(plain);
-        attempt->plain.assign(reinterpret_cast<const char*>(bytes), reinterpret_cast<const char*>(bytes) + length);
-        Wipe(const_cast<UInt8*>(bytes), static_cast<size_t>(length));
-        CFRelease(plain);
-        if (attempt->plain.empty()) attempt->code = "error";
-      }
-      if (cfError != nullptr) CFRelease(cfError);
-    }
+    evaluation->matched = true;
+    if (evaluation->waiting.load()) DecryptInto(evaluation);
   }
-  napi_threadsafe_function tsfn = attempt->tsfn;
+  napi_threadsafe_function tsfn = evaluation->tsfn;
   napi_call_threadsafe_function(tsfn, nullptr, napi_tsfn_nonblocking);
   napi_release_threadsafe_function(tsfn, napi_tsfn_release);
 }
@@ -647,11 +734,13 @@ napi_value RejectedPromise(napi_env env, const char* code, const char* message) 
 // unsealEmbedded(sealed, contentView: Buffer, rect): Promise<string>.
 // `contentView` is `BrowserWindow.getNativeWindowHandle()` (the NSView*), the
 // rect is where the glyph goes, in that view's points from its top-left. No
-// system sheet: the view over the rect is the prompt. A success consumes
-// `sealed`; a failure or a cancel leaves it for another try. Rejects
-// `embedded_unavailable` when the view cannot be used here (the caller falls
-// back to `unseal`), `busy` while another unseal of this seal is in flight.
-// A second call while one waits cancels the first.
+// system sheet: the seal's view over the rect is the prompt. A success
+// consumes `sealed`; a failure or a cancel leaves it for another try. With an
+// evaluation still pending on this seal (one a cancel hid), this ADOPTS it and
+// never evaluates again (see ONE EVALUATION PER SEAL). A newer call answers
+// the promise before it `cancelled`. Rejects `embedded_unavailable` when the
+// view cannot be used here (the caller falls back to `unseal`), `busy` while a
+// sheet unseal of this seal is in flight.
 napi_value UnsealEmbedded(napi_env env, napi_callback_info info) {
   size_t argc = 3;
   napi_value argv[3];
@@ -673,10 +762,6 @@ napi_value UnsealEmbedded(napi_env env, napi_callback_info info) {
   }
   PlaceRect rect;
   if (!ReadPlaceRect(env, argv[2], &rect)) return RejectedPromise(env, "invalid_argument", "unsealEmbedded expects a rect");
-
-  // One waiting at a time: a new request (a click on the glyph, a remount)
-  // replaces the one before it.
-  CancelEmbeddedAttempt(env, g_live);
   if (sealed->busy) return RejectedPromise(env, "busy", "an unseal is in flight");
 
   void* raw = nullptr;
@@ -686,44 +771,61 @@ napi_value UnsealEmbedded(napi_env env, napi_callback_info info) {
     return RejectedPromise(env, "embedded_unavailable", "no window to host the view");
   }
 
+  // One promise waiting at a time: a newer request (a click on the glyph, a
+  // remount) answers the older one. Its evaluation is not touched.
+  AnswerCancelled(env, g_waiting);
+  ShowView(sealed, host, rect);
   napi_value promise;
-  EmbeddedAttempt* attempt = new EmbeddedAttempt();
-  napi_create_promise(env, &attempt->deferred, &promise);
+  napi_deferred deferred;
+  napi_create_promise(env, &deferred, &promise);
+  if (sealed->evaluation != nullptr) {
+    Wait(sealed->evaluation, deferred);
+    return promise;
+  }
+
+  Evaluation* evaluation = new Evaluation();
   napi_value name;
   napi_create_string_utf8(env, "vex_biometric_unseal_embedded", NAPI_AUTO_LENGTH, &name);
-  if (napi_create_threadsafe_function(env, nullptr, nullptr, name, 0, 1, attempt, FinalizeEmbedded, attempt,
-                                      CallEmbedded, &attempt->tsfn) != napi_ok) {
-    napi_reject_deferred(env, attempt->deferred, MakeCodedError(env, "embedded_unavailable", "no callback"));
-    delete attempt;
+  if (napi_create_threadsafe_function(env, nullptr, nullptr, name, 0, 1, evaluation, FinalizeEvaluation, evaluation,
+                                      CallEvaluation, &evaluation->tsfn) != napi_ok) {
+    delete evaluation;
+    HideView(sealed);
+    napi_reject_deferred(env, deferred, MakeCodedError(env, "embedded_unavailable", "no callback"));
     return promise;
   }
   // Never keeps the process alive: a quit while the glyph waits just quits.
-  napi_unref_threadsafe_function(env, attempt->tsfn);
-  napi_create_reference(env, argv[0], 1, &attempt->sealedRef);
-  attempt->sealed = sealed;
-  attempt->key = (SecKeyRef)CFRetain(sealed->key);
-  attempt->ciphertext = (CFDataRef)CFRetain(sealed->ciphertext);
+  napi_unref_threadsafe_function(env, evaluation->tsfn);
+  napi_create_reference(env, argv[0], 1, &evaluation->sealedRef);
+  evaluation->sealed = sealed;
+  evaluation->key = (SecKeyRef)CFRetain(sealed->key);
+  evaluation->ciphertext = (CFDataRef)CFRetain(sealed->ciphertext);
+  sealed->evaluation = evaluation;
+  Wait(evaluation, deferred);
 
   LAContext* context = (__bridge LAContext*)sealed->context;
-  NSString* reason = context.localizedReason;
-  LAAuthenticationView* view = MakeAuthenticationView(context, rect);
-  PlaceView(view, host, rect);
-  // Above the web contents' own view, so the glyph draws over its cell.
-  [host addSubview:view positioned:NSWindowAbove relativeTo:nil];
-  attempt->view = CFBridgingRetain(view);
-  sealed->busy = true;
-  sealed->embedded = attempt;
-  g_live = attempt;
   [context evaluateAccessControl:sealed->access
                        operation:LAAccessControlOperationUseKeyKeyExchange
-                 localizedReason:reason
+                 localizedReason:context.localizedReason
                            reply:^(BOOL success, NSError* error) {
                              // Off LocalAuthentication's queue before the decrypt.
                              dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
-                               FinishEmbedded(attempt, success, error);
+                               FinishEvaluation(evaluation, success, error);
                              });
                            }];
   return promise;
+}
+
+// embeddedPending(sealed): boolean. True while an evaluation is pending on
+// this seal, so the next `unsealEmbedded` adopts it rather than starting one.
+// For the main process's log; never prompts.
+napi_value EmbeddedPending(napi_env env, napi_callback_info info) {
+  size_t argc = 1;
+  napi_value argv[1];
+  napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
+  Sealed* sealed = argc >= 1 ? SealedFrom(env, argv[0]) : nullptr;
+  napi_value result;
+  napi_get_boolean(env, sealed != nullptr && sealed->evaluation != nullptr, &result);
+  return result;
 }
 
 // moveEmbedded(rect): the glyph follows its cell (a resize, a zoom, a layout
@@ -733,9 +835,9 @@ napi_value MoveEmbedded(napi_env env, napi_callback_info info) {
   napi_value argv[1];
   napi_get_cb_info(env, info, &argc, argv, nullptr, nullptr);
   PlaceRect rect;
-  if ([NSThread isMainThread] && argc >= 1 && g_live != nullptr && g_live->view != nullptr &&
+  if ([NSThread isMainThread] && argc >= 1 && g_waiting != nullptr && g_waiting->sealed->view != nullptr &&
       ReadPlaceRect(env, argv[0], &rect)) {
-    NSView* view = (__bridge NSView*)g_live->view;
+    NSView* view = (__bridge NSView*)g_waiting->sealed->view;
     if (view.superview != nil) PlaceView(view, view.superview, rect);
   }
   napi_value undefined;
@@ -743,10 +845,10 @@ napi_value MoveEmbedded(napi_env env, napi_callback_info info) {
   return undefined;
 }
 
-// cancelEmbedded(): the waiting embedded unseal is answered `cancelled` and
-// its view taken away. The seal stays (see CANCELLING at the top).
+// cancelEmbedded(): the waiting promise answers `cancelled` and the view
+// hides; the evaluation and the seal stay (see ONE EVALUATION PER SEAL).
 napi_value CancelEmbedded(napi_env env, napi_callback_info) {
-  CancelEmbeddedAttempt(env, g_live);
+  AnswerCancelled(env, g_waiting);
   napi_value undefined;
   napi_get_undefined(env, &undefined);
   return undefined;
@@ -766,7 +868,9 @@ napi_value Unseal(napi_env env, napi_callback_info info) {
     napi_reject_deferred(env, deferred, MakeCodedError(env, "invalid_argument", "nothing sealed"));
     return promise;
   }
-  if (sealed->busy) {
+  // A pending embedded evaluation is on the same context: a decrypt now would
+  // present through its (hidden) view, not the sheet.
+  if (sealed->busy || sealed->evaluation != nullptr) {
     napi_reject_deferred(env, deferred, MakeCodedError(env, "busy", "an unseal is in flight"));
     return promise;
   }
@@ -793,6 +897,7 @@ napi_value Init(napi_env env, napi_value exports) {
       {"unsealEmbedded", nullptr, UnsealEmbedded, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"moveEmbedded", nullptr, MoveEmbedded, nullptr, nullptr, nullptr, napi_default, nullptr},
       {"cancelEmbedded", nullptr, CancelEmbedded, nullptr, nullptr, nullptr, napi_default, nullptr},
+      {"embeddedPending", nullptr, EmbeddedPending, nullptr, nullptr, nullptr, napi_default, nullptr},
   };
   napi_define_properties(env, exports, sizeof(props) / sizeof(props[0]), props);
   napi_value platform;
