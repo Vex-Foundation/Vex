@@ -213,7 +213,7 @@ export function watchlistAnswers({
 /**
  * MARKET OVERVIEW - the movers and heatmap reads (`market.readOverviewMovers`,
  * `market.readOverviewHeatmap`) as main's handlers answer them, merged over
- * every venue with Stocks off: five gainers, five losers and twelve heatmap
+ * every venue with Stocks off: six gainers, five losers and twelve heatmap
  * tiles, every venue answering, read 20 seconds before `H3_NOW`. The prices
  * are the swap chat's ETH and plausible, invented figures for the rest.
  */
@@ -269,7 +269,10 @@ const MOVERS: MarketMoversOutput = fixture("market-overview.movers", {
   scope: "merged",
   includeStocks: false,
   minVolume24h: 1_000_000,
+  // MOG: a sub-0.0001 price ("$0.0₇4428") listed on every other venue, the
+  // longest venue line the rows hold to one line.
   gainers: [
+    mover("MOG", "binance-usdm", "perp", 0.00000004428, 41.48, 126_400_000, ["binance-spot", "bybit", "okx", "lighter", "hyperliquid"], 0.38),
     mover("WIF", "binance-usdm", "perp", 2.184, 18.42, 412_800_000, ["bybit", "okx", "hyperliquid"], 0.21),
     mover("SUI", "binance-spot", "spot", 4.912, 11.06, 688_300_000, ["bybit", "okx", "lighter"], 0.08),
     mover("ENA", "bybit", "perp", 1.0634, 9.71, 156_200_000, ["binance-usdm", "okx"], 0.12),

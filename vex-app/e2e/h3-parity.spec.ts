@@ -116,6 +116,8 @@ const STATES = [
   // modal open on its largest tile.
   "market-heatmap",
   "market-heatmap-detail",
+  // The Movers tab's token modal, open on MOG (a sub-0.0001 price).
+  "market-movers-detail",
   "how-vex-works",
   // Studio on a project (our approved Studio plates, H3-DESKTOP.md section
   // 4.9): one terminal, a split, and under 1024 the rail's files drawer.
@@ -269,6 +271,41 @@ async function heatmapChecks(page: Page, size: Size): Promise<void> {
   }
 }
 
+/**
+ * The Movers tab's rows: every row one height, no line wrapping or spilling
+ * its cell, the two lists' columns the same widths, and a row that opens the
+ * token modal on Enter and on Space and takes focus back. Captured again with
+ * Vex folded, where the page is wide enough for the two columns.
+ */
+async function moversChecks(page: Page, size: Size, state: string): Promise<void> {
+  const rows = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-testid="overview-mover"]')).map((row) => ({
+      base: row.dataset.base ?? "?",
+      height: Math.round(row.getBoundingClientRect().height),
+      spills: Array.from(row.querySelectorAll<HTMLElement>(".vex-mv__tk, .vex-mv__sub, .vex-mv__pct, .vex-mv__price, .vex-mv__vol"))
+        .filter((cell) => cell.scrollHeight > cell.clientHeight + 1)
+        .map((cell) => cell.className),
+      cells: Array.from(row.children).map((cell) => Math.round(cell.getBoundingClientRect().width)),
+    })),
+  );
+  expect(rows.length).toBeGreaterThan(0);
+  expect(new Set(rows.map((r) => r.height))).toEqual(new Set([52]));
+  expect(rows.filter((r) => r.spills.length > 0)).toEqual([]);
+  expect(new Set(rows.map((r) => r.cells.join(","))).size).toBe(1);
+  const mog = page.locator('[data-testid="overview-mover"][data-base="MOG"]');
+  const ticker = page.locator('dialog[open] [data-testid="token-detail-ticker"]');
+  for (const key of ["Enter", " "]) {
+    await mog.focus();
+    await page.keyboard.press(key);
+    await expect(ticker).toHaveText("MOG");
+    await page.keyboard.press("Escape");
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    await expect(mog).toBeFocused();
+  }
+  await open(page, size, `state=${state}&vex=closed`);
+  await capture(page, size, `${state}--vex-closed`);
+}
+
 test.skip(
   process.env.VEX_H3_SHOTS !== "1" || OUT_DIR === "",
   "H3 parity captures run only with VEX_H3_SHOTS=1 and VEX_H3_DIR set",
@@ -316,6 +353,10 @@ test.describe("H3 parity captures", () => {
         }
         if (state === "market-heatmap") {
           await heatmapChecks(page, size);
+          return;
+        }
+        if (state === "market-overview") {
+          await moversChecks(page, size, state);
           return;
         }
         if (state !== "swap-waiting") return;

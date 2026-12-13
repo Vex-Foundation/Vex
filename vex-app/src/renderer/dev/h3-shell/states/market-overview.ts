@@ -3,7 +3,7 @@
  * no chat selected (docs/design/H3-DESKTOP.md section 4.9, the page frame).
  *
  * The real `MarketOverviewScreen` through `ShellScreens`, over the overview
- * fixtures (`fixtures/markets.ts`): five gainers and five losers merged over
+ * fixtures (`fixtures/markets.ts`): six gainers and five losers merged over
  * every venue, all six venues answering. The Heatmap tab is answered too, so
  * choosing it in the browser shows its tiles. H3 draws no plate for this page.
  */
@@ -74,6 +74,24 @@ export const marketHeatmapDetail: HarnessState = {
     const btc = await untilFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="overview-heat-tile"][data-base="BTC"]'));
     btc.focus();
     btc.click();
+    await untilFrame(() => document.querySelector("dialog[open]"));
+  },
+};
+
+/**
+ * STATE: MARKET MOVERS, TOKEN MODAL - the Movers tab with the token modal
+ * open on its first gainer, MOG (a sub-0.0001 price and five other venues),
+ * opened by its row's own click.
+ */
+export const marketMoversDetail: HarnessState = {
+  ...marketOverview,
+  id: "market-movers-detail",
+  title: "Overview: the token modal open on a mover",
+  ready: 'dialog[open] [data-testid="token-detail-ticker"]',
+  afterMount: async () => {
+    const mog = await untilFrame(() => document.querySelector<HTMLButtonElement>('[data-testid="overview-mover"][data-base="MOG"]'));
+    mog.focus();
+    mog.click();
     await untilFrame(() => document.querySelector("dialog[open]"));
   },
 };
