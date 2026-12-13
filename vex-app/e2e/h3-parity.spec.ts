@@ -159,11 +159,14 @@ const STATES = [
   "picker-owner",
   "picker-owner-scrolled",
   "picker-owner-midscroll",
-  // Settings > Preferences (section 4.22): "Notify me when Vex needs you" and
-  // "Show a count on the app icon", both on; then the line under them when
-  // the OS blocks Vex's notifications.
+  // Settings > Preferences, calm (sections 4.22 and 4.23): every switch on,
+  // "When Vex needs you" and "Count on the app icon" among them; the line
+  // under When Vex needs you when the OS blocks Vex's notifications; every
+  // More open; and every switch off with Ctrl/Cmd+Enter chosen.
   "preferences-notify",
   "preferences-notify-blocked",
+  "preferences-more",
+  "preferences-off",
 ] as const;
 
 /**
