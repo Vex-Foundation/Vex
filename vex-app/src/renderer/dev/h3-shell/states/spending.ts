@@ -7,8 +7,17 @@
  *   - `settings-spending-paused`      the same with Pause all on;
  *   - `settings-spending-reauth`      Per trade raised to $250: main asks
  *                                     who is asking, and "Confirm it's you"
- *                                     is open, Touch ID started by itself
- *                                     and waiting on the finger;
+ *                                     is open, Touch ID started by itself and
+ *                                     listening silently: the fingerprint
+ *                                     cell after Show is the glyph's empty
+ *                                     ground (a browser cannot draw the
+ *                                     system's glyph), no Waiting key and no
+ *                                     USE TOUCH ID in the foot;
+ *   - `settings-spending-reauth-sheet` the same on Windows, where Windows
+ *                                     Hello always shows its own prompt: the
+ *                                     sheet's fallback, USE WINDOWS HELLO in
+ *                                     the foot reading "Waiting for Windows
+ *                                     Hello…" while the prompt is open;
  *   - `spending-full-access-confirm`  the new-session sheet with Full access
  *                                     chosen before the limits were ever
  *                                     confirmed: "Spending limits for Full
@@ -57,6 +66,9 @@ const TOUCH_ID_ON: BiometricUnlockStatus = {
   notice: null,
 };
 
+/** Windows Hello on and ready: no silent glyph, the system's prompt instead. */
+const HELLO_ON: BiometricUnlockStatus = { ...TOUCH_ID_ON, kind: "windows_hello" };
+
 const PAUSED: SpendLimitsView = { ...SPEND_LIMITS, paused: true };
 const NEVER_CONFIRMED: SpendLimitsView = { ...SPEND_LIMITS, confirmedAt: null, usedLast24hUsd: 0 };
 
@@ -76,7 +88,7 @@ function reauthRequired(): Promise<Result<SpendLimitsView>> {
   });
 }
 
-function settingsAnswers(view: SpendLimitsView): () => BridgeAnswers {
+function settingsAnswers(view: SpendLimitsView, touch: BiometricUnlockStatus = TOUCH_ID_ON): () => BridgeAnswers {
   return () =>
     mergeAnswers(baseAnswers({ sessions: [...CHATS], pendingAll: [] }), {
       sessions: { get: ({ id }) => ok(chatById(id)) },
@@ -95,13 +107,15 @@ function settingsAnswers(view: SpendLimitsView): () => BridgeAnswers {
             (view.dailyUsd !== null && input.dailyUsd > view.dailyUsd);
           if (raises && input.reauth === undefined) return reauthRequired();
           // A touch waits on a finger the harness does not have: held open,
-          // the way the dialog looks while the system's sheet is up.
+          // the way the dialog looks while the glyph (or the system's
+          // prompt) listens.
           if (input.reauth?.kind === "biometric") return new Promise<Result<SpendLimitsView>>(() => undefined);
           return ok({ ...view, perTradeUsd: input.perTradeUsd, dailyUsd: input.dailyUsd, revision: view.revision + 1 });
         },
       },
       onboarding: { getWizardState: () => ok(SET_UP) },
-      biometricUnlock: { status: () => ok(TOUCH_ID_ON) },
+      // The silent glyph's move and stop: nothing to answer but that they happened.
+      biometricUnlock: { status: () => ok(touch), moveEmbedded: () => ok({}), cancelEmbedded: () => ok({}) },
     });
 }
 
@@ -150,19 +164,40 @@ export const settingsSpendingPaused: HarnessState = {
   ready: `${PAGE} [data-vex-settings-spending="paused"]`,
 };
 
+/** Per trade's Edit key, 250 typed, Save pressed: main asks who is asking. */
+async function raisePerTrade(): Promise<void> {
+  (await waitFor(() => document.querySelector<HTMLElement>(`${PAGE} [data-vex-spend-edit-key="perTrade"]`), "the Per trade Edit key")).click();
+  const dialog = await waitFor(() => document.querySelector<HTMLElement>('[data-vex-spend-edit="perTrade"]'), "the edit dialog");
+  type(await waitFor(() => dialog.querySelector<HTMLInputElement>("[data-vex-spend-amount-input]"), "the amount"), "250");
+  await settle();
+  (await waitFor(() => dialog.querySelector<HTMLElement>("[data-vex-spend-edit-save]:not(:disabled)"), "Save")).click();
+}
+
+const LISTENING = '[data-vex-spend-reauth="open"] [data-vex-spend-reauth-glyph="listening"]';
+const SHEET_WAITING = '[data-vex-spend-reauth="busy"] [data-vex-spend-reauth-touch]';
+
 export const settingsSpendingReauth: HarnessState = {
   id: "settings-spending-reauth",
-  title: "Settings > Spending: Per trade raised to $250, Confirm it's you",
+  title: "Settings > Spending: Per trade raised to $250, Confirm it's you, Touch ID listening silently",
   answers: settingsAnswers(SPEND_LIMITS),
   ui: settingsUi,
-  ready: '[data-vex-spend-reauth="busy"] [data-vex-spend-reauth-touch]',
+  ready: LISTENING,
   afterMount: async () => {
-    (await waitFor(() => document.querySelector<HTMLElement>(`${PAGE} [data-vex-spend-edit-key="perTrade"]`), "the Per trade Edit key")).click();
-    const dialog = await waitFor(() => document.querySelector<HTMLElement>('[data-vex-spend-edit="perTrade"]'), "the edit dialog");
-    type(await waitFor(() => dialog.querySelector<HTMLInputElement>("[data-vex-spend-amount-input]"), "the amount"), "250");
+    await raisePerTrade();
+    await waitFor(() => document.querySelector(LISTENING), "Confirm it's you, Touch ID listening silently");
     await settle();
-    (await waitFor(() => dialog.querySelector<HTMLElement>("[data-vex-spend-edit-save]:not(:disabled)"), "Save")).click();
-    await waitFor(() => document.querySelector('[data-vex-spend-reauth="busy"] [data-vex-spend-reauth-touch]'), "Confirm it's you, Touch ID waiting");
+  },
+};
+
+export const settingsSpendingReauthSheet: HarnessState = {
+  id: "settings-spending-reauth-sheet",
+  title: "Settings > Spending: Per trade raised to $250, Confirm it's you, Windows Hello's own prompt open",
+  answers: settingsAnswers(SPEND_LIMITS, HELLO_ON),
+  ui: settingsUi,
+  ready: SHEET_WAITING,
+  afterMount: async () => {
+    await raisePerTrade();
+    await waitFor(() => document.querySelector(SHEET_WAITING), "Confirm it's you, Windows Hello waiting");
     await settle();
   },
 };
