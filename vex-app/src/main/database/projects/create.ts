@@ -37,6 +37,13 @@
  * cannot open, and deleting the row would then be a destructive fix for a
  * successful write. Claiming first makes the only compensating action the
  * removal of an empty directory we just made.
+ *
+ * FULL ACCESS WAITS FOR THE SPENDING LIMITS (owner decision, 2026-12-14). A
+ * Full-access project is refused with `spend.confirmation_required` until the
+ * person has confirmed the limits once, or while they cannot be read. That
+ * check is the FIRST step, before the projects root is resolved (which may
+ * create it) and before the directory claim, so a refusal writes nothing on
+ * disk or in the database (`spend-limits/full-access-confirmation.ts`).
  */
 
 import { mkdir, rmdir } from "node:fs/promises";
@@ -69,6 +76,7 @@ import {
   resolveProjectDirectory,
   resolveProjectsRoot,
 } from "../../studio/projects-root.js";
+import { fullAccessConfirmationRefusal } from "../../spend-limits/full-access-confirmation.js";
 import { dbError, withClient } from "../sessions/connection.js";
 import {
   PROJECT_ROW_COLUMNS,
@@ -216,6 +224,16 @@ export async function createProject(
   walletRefs: ProjectWalletRefs,
   correlationId: string,
 ): Promise<Result<ProjectDto, VexError>> {
+  if (input.permission === "full") {
+    const refused = await withClient(async (client) =>
+      ok(await fullAccessConfirmationRefusal(client, "projects", correlationId)),
+    );
+    // A database that cannot be reached is its own refusal; a reachable one
+    // answers whether the limits were confirmed.
+    if (!refused.ok) return refused;
+    if (refused.data !== null) return err(refused.data);
+  }
+
   const derived = deriveProjectSlug(input.name);
   if (derived.kind === "refused") {
     return err(

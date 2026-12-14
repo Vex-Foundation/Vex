@@ -8,11 +8,17 @@
  *      after the conversational setup flow refines the contract.
  * Steps 1+2 run inside a single BEGIN/COMMIT — a crash after step 1 must NOT
  * leave a mission session without its missions row.
+ *
+ * Full access waits for the spending limits (owner decision, 2026-12-14): a
+ * Full-access create, agent or mission, is refused with
+ * `spend.confirmation_required` before anything is written until the person
+ * has confirmed the limits once (`spend-limits/full-access-confirmation.ts`).
+ * Restricted creates are unchanged.
  */
 
 import type { Client } from "pg";
 import { randomUUID } from "node:crypto";
-import { ok, type Result, type VexError } from "@shared/ipc/result.js";
+import { err, ok, type Result, type VexError } from "@shared/ipc/result.js";
 import {
   VEX_APP_SESSION_SCOPE,
   type SessionCreateInput,
@@ -22,6 +28,7 @@ import {
 } from "@shared/schemas/sessions.js";
 import { log } from "../../logger/index.js";
 import type { WalletRef } from "../../ipc/_wallet-refs.js";
+import { fullAccessConfirmationRefusal } from "../../spend-limits/full-access-confirmation.js";
 import { dbError, withClient } from "./connection.js";
 import { SESSION_ROW_COLUMNS, type SessionRow, toListItem } from "./mappers.js";
 
@@ -32,8 +39,11 @@ import { SESSION_ROW_COLUMNS, type SessionRow, toListItem } from "./mappers.js";
  * cache without a follow-up `vex.sessions.list` roundtrip.
  *
  * Side effects:
- *   - INSERT into sessions (always)
+ *   - INSERT into sessions (always, unless refused)
  *   - INSERT into missions (mission mode only — status='draft', goal=NULL)
+ *
+ * A Full-access create reads the spending limits first and is refused,
+ * with nothing written, while they were never confirmed or cannot be read.
  *
  * NO LLM calls. The first turn of the mission setup flow runs later, when
  * the renderer opens the session and the engine's `processMissionSetupTurn`
@@ -44,9 +54,15 @@ export async function createSessionWithClient(
   id: string,
   input: SessionCreateInput,
   walletRefs: { evm: WalletRef | null; solana: WalletRef | null },
+  correlationId: string = randomUUID(),
 ): Promise<Result<SessionListItem, VexError>> {
   const mode: SessionMode = input.mode;
   const permission: SessionPermission = input.permission;
+  if (permission === "full") {
+    // Before BEGIN: a refusal leaves no transaction to unwind.
+    const refused = await fullAccessConfirmationRefusal(client, "internal", correlationId);
+    if (refused !== null) return err(refused);
+  }
   const title: string = input.name;
   const initialGoal: string | null = null;
   const workspace = input.mode === "agent" ? (input.workspace ?? null) : null;
@@ -95,11 +111,12 @@ export async function createSessionWithClient(
 export async function createSession(
   input: SessionCreateInput,
   walletRefs: { evm: WalletRef | null; solana: WalletRef | null } = { evm: null, solana: null },
+  correlationId: string = randomUUID(),
 ): Promise<Result<SessionListItem, VexError>> {
   const id = randomUUID();
   return withClient(async (client) => {
     try {
-      return await createSessionWithClient(client, id, input, walletRefs);
+      return await createSessionWithClient(client, id, input, walletRefs, correlationId);
     } catch (cause) {
       try {
         await client.query("ROLLBACK");

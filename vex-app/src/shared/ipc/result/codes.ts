@@ -95,6 +95,7 @@ export const VEX_ERROR_CODES = [
   "spend.reauth_failed",
   "spend.revision_conflict",
   "spend.invalid",
+  "spend.confirmation_required",
   "internal.contract_violation",
   "internal.cancelled",
   "internal.unexpected",

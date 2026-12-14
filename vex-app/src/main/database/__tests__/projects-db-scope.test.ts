@@ -73,9 +73,36 @@ interface ScriptedResult {
   rowCount?: number;
 }
 
+/**
+ * The spending limits as the scripted database holds them. Confirmed by
+ * default: switching a project INTO Full access waits for the person's first
+ * confirmation (owner decision, 2026-12-14), and these suites are about the
+ * scope edit, so their setup confirms the limits, as a person who chose Full
+ * access before has. The suite about that rule sets the other answers.
+ */
+let spendLimits: "confirmed" | "unconfirmed" | "missing" | "throws" = "confirmed";
+
+function spendLimitsAnswer(): ScriptedResult | Error {
+  if (spendLimits === "throws") return new Error("spend_limits is unreachable");
+  if (spendLimits === "missing") return { rows: [] };
+  return {
+    rows: [
+      {
+        per_trade_usd: "100",
+        daily_usd: "500",
+        paused: false,
+        confirmed_at: spendLimits === "confirmed" ? new Date("2026-12-14T09:00:00.000Z") : null,
+        revision: 1,
+        updated_at: new Date("2026-12-14T09:00:00.000Z"),
+      },
+    ],
+  };
+}
+
 function scriptClient(responder: (sql: string) => ScriptedResult | Error) {
   const query = vi.fn(async (sql: unknown) => {
-    const outcome = responder(String(sql));
+    const text = String(sql);
+    const outcome = text.includes("FROM spend_limits") ? spendLimitsAnswer() : responder(text);
     if (outcome instanceof Error) throw outcome;
     return {
       rows: outcome.rows ?? [],
@@ -127,6 +154,7 @@ const BASE_INPUT: ProjectUpdateScopeInput = {
 
 beforeEach(async () => {
   vi.clearAllMocks();
+  spendLimits = "confirmed";
   root = await realpath(await mkdtemp(path.join(tmpdir(), "vex-projects-scope-")));
   mocks.loadConfig.mockReturnValue({ projectsRoot: root });
   mocks.getWalletById.mockReturnValue(null);
@@ -663,5 +691,121 @@ describe("updateProjectScope - the global lock order and the Studio refusal", ()
     // No session id means no lock is taken; the guarded UPDATE still answers.
     const statements = query.mock.calls.map((c) => String(c[0]));
     expect(statements.some((s) => s.includes("pg_advisory_xact_lock"))).toBe(false);
+  });
+});
+
+/**
+ * Owner decision 2026-12-14: main refuses to switch a project INTO Full
+ * access until the person has confirmed the spending limits once, and limits
+ * it cannot read refuse too. A refusal happens inside the transaction before
+ * the lock, the Studio refusals and the bump, so nothing is written and no
+ * pending approval is refused. A project already in Full access keeps
+ * working: saving it again as Full access is not asked. Restricted edits
+ * never read the limits.
+ */
+describe("updateProjectScope - switching INTO Full access waits for the spending limits", () => {
+  function scriptWithPrior(prior: "restricted" | "full" | null) {
+    return scriptClient((sql) => {
+      if (sql.includes("FROM studio_settings")) return { rows: [{ projects_root: root }] };
+      if (sql.includes("SELECT backing_session_id FROM projects")) {
+        return { rows: [{ backing_session_id: SESSION_ID }] };
+      }
+      if (sql.includes("SELECT permission FROM projects")) {
+        return { rows: prior === null ? [] : [{ permission: prior }] };
+      }
+      if (sql.includes("pg_advisory_xact_lock")) return { rows: [], rowCount: 1 };
+      if (sql.includes("FROM approval_intents")) {
+        return { rows: [{ approval_id: "approval-1", project_id: PROJECT_ID }] };
+      }
+      if (sql.includes("UPDATE approval_queue")) return { rows: [{ id: "q" }] };
+      if (sql.includes("UPDATE approval_intents")) return { rows: [{ approval_id: "i" }], rowCount: 1 };
+      if (sql.includes("UPDATE sessions")) return { rowCount: 1 };
+      if (sql.includes("UPDATE projects")) return { rows: [projectRow()] };
+      if (sql.includes("FROM project_wallets")) return { rows: walletRows() };
+      return { rows: [] };
+    });
+  }
+
+  function expectNothingTouched(query: ReturnType<typeof vi.fn>): void {
+    const statements = query.mock.calls.map((c) => String(c[0]));
+    expect(statements.some((s) => s.includes("pg_advisory_xact_lock"))).toBe(false);
+    expect(statements.some((s) => s.includes("FROM approval_intents"))).toBe(false);
+    expect(statements.some((s) => /\b(UPDATE|INSERT|DELETE)\b/.test(s))).toBe(false);
+    expect(statements.some((s) => s.includes("COMMIT"))).toBe(false);
+    expect(statements.filter((s) => s.includes("ROLLBACK"))).toHaveLength(1);
+  }
+
+  for (const [limits, reason] of [
+    ["unconfirmed", "unconfirmed"],
+    ["missing", "unreadable"],
+    ["throws", "unreadable"],
+  ] as const) {
+    it(`refuses Restricted -> Full with spend.confirmation_required (${limits}) and touches nothing`, async () => {
+      spendLimits = limits;
+      const query = scriptWithPrior("restricted");
+      const outcome = await updateProjectScope(BASE_INPUT, null, CORR);
+      expect(outcome).toEqual({
+        ok: false,
+        error: expect.objectContaining({
+          code: "spend.confirmation_required",
+          domain: "projects",
+          correlationId: CORR,
+          details: { reason },
+        }),
+      });
+      expectNothingTouched(query);
+    });
+  }
+
+  it("refuses when the prior permission could not be read under the version (fail closed)", async () => {
+    spendLimits = "unconfirmed";
+    const query = scriptWithPrior(null);
+    const outcome = await updateProjectScope(BASE_INPUT, null, CORR);
+    expect(outcome).toMatchObject({ ok: false, error: { code: "spend.confirmation_required" } });
+    expectNothingTouched(query);
+  });
+
+  it("switches Restricted -> Full once the limits were confirmed", async () => {
+    spendLimits = "confirmed";
+    const query = scriptWithPrior("restricted");
+    const outcome = await updateProjectScope(BASE_INPUT, null, CORR);
+    expect(outcome).toMatchObject({ ok: true, data: { permission: "full" } });
+    expect(callsMatching(query, "FROM spend_limits")).toHaveLength(1);
+    expect(callsMatching(query, "UPDATE projects")).toHaveLength(1);
+    expect(callsMatching(query, "COMMIT")).toHaveLength(1);
+  });
+
+  it("a project already in Full access is saved again as Full access without reading the limits", async () => {
+    spendLimits = "unconfirmed";
+    mocks.getWalletById.mockReturnValue(EVM);
+    const query = scriptWithPrior("full");
+    const outcome = await updateProjectScope(
+      { ...BASE_INPUT, wallets: { evm: EVM.id, solana: null } },
+      { evm: EVM, solana: null },
+      CORR,
+    );
+    expect(outcome.ok).toBe(true);
+    expect(callsMatching(query, "spend_limits")).toHaveLength(0);
+    expect(callsMatching(query, "COMMIT")).toHaveLength(1);
+  });
+
+  it("a Restricted edit, or one that leaves the permission alone, never reads the limits", async () => {
+    spendLimits = "unconfirmed";
+    for (const input of [
+      { ...BASE_INPUT, permission: "restricted" as const },
+      { projectId: PROJECT_ID, expectedScopeVersion: 1, agents: ["claude-code" as const] },
+    ]) {
+      const query = scriptClient((sql) => {
+        if (sql.includes("FROM studio_settings")) return { rows: [{ projects_root: root }] };
+        if (sql.includes("SELECT permission FROM projects")) return { rows: [{ permission: "full" }] };
+        if (sql.includes("UPDATE sessions")) return { rowCount: 1 };
+        if (sql.includes("UPDATE projects")) return { rows: [projectRow({ permission: "restricted" })] };
+        if (sql.includes("FROM project_wallets")) return { rows: walletRows() };
+        return { rows: [] };
+      });
+      const outcome = await updateProjectScope(input, null, CORR);
+      expect(outcome.ok).toBe(true);
+      expect(callsMatching(query, "spend_limits")).toHaveLength(0);
+    }
   });
 });
