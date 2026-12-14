@@ -19,6 +19,7 @@
  */
 
 import { z } from "zod";
+import { biometricEmbeddedRectSchema } from "./biometric-unlock.js";
 
 /** The highest limit a person may set, in US dollars. */
 export const SPEND_LIMIT_MAX_USD = 1_000_000;
@@ -49,9 +50,20 @@ export const spendLimitsViewSchema = z
   .strict();
 
 /**
+ * Where "Confirm it's you" listens silently (macOS): its fingerprint cell, in
+ * the page's CSS pixels, as the lock screen sends it
+ * (`biometricUnlock.unlockEmbedded`). Main finds the window and its zoom from
+ * the sender, never from the payload.
+ */
+export const spendReauthPlaceSchema = z.object({ rect: biometricEmbeddedRectSchema }).strict();
+
+/**
  * How the person proves a widening change. `password` is the vault password,
- * verified in main under the unlock throttle; `biometric` asks main to raise
- * Touch ID or Windows Hello, whose result never leaves main.
+ * verified in main under the unlock throttle; `biometric` asks main to ask
+ * Touch ID or Windows Hello, whose result never leaves main. With a `place`
+ * the touch is silent, the system's glyph over that cell and no sheet; with
+ * none (or null) it is the system's sheet, as on Windows. Main uses the sheet
+ * where the glyph cannot be shown.
  */
 export const spendReauthSchema = z.discriminatedUnion("kind", [
   z
@@ -60,7 +72,7 @@ export const spendReauthSchema = z.discriminatedUnion("kind", [
       password: z.string().min(1).max(1024),
     })
     .strict(),
-  z.object({ kind: z.literal("biometric") }).strict(),
+  z.object({ kind: z.literal("biometric"), place: spendReauthPlaceSchema.nullable().optional() }).strict(),
 ]);
 
 export const getSpendLimitsInputSchema = z.object({}).strict();
@@ -86,6 +98,7 @@ export const setSpendPauseInputSchema = z
 
 export type SpendLimitsView = z.infer<typeof spendLimitsViewSchema>;
 export type SpendReauth = z.infer<typeof spendReauthSchema>;
+export type SpendReauthPlace = z.infer<typeof spendReauthPlaceSchema>;
 export type GetSpendLimitsInput = z.infer<typeof getSpendLimitsInputSchema>;
 export type UpdateSpendLimitsInput = z.infer<typeof updateSpendLimitsInputSchema>;
 export type SetSpendPauseInput = z.infer<typeof setSpendPauseInputSchema>;

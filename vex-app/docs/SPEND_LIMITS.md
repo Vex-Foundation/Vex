@@ -130,7 +130,7 @@ export async function readSpendLimits(): Promise<SpendLimitsView>;
     dailyUsd: number | null;
     expectedRevision: number;
     confirm?: boolean;
-    reauth?: { kind: "password"; password: string } | { kind: "biometric" };
+    reauth?: { kind: "password"; password: string } | { kind: "biometric"; place?: { rect: BiometricEmbeddedRect } | null };
   }
   ```
 
@@ -147,6 +147,7 @@ export async function readSpendLimits(): Promise<SpendLimitsView>;
 - **Re-auth in main:**
   - The password goes through `verifySecretVaultPassword` under the unlock throttle.
   - Biometric: the backend's prompt (`BiometricBackend.open()`), then the returned password is verified, with the reason "change your spending limits" if the backend takes a reason.
+  - Silent on a Mac (owner request 2026-12-14): `reauth: { kind: "biometric", place: { rect } }` carries the dialog's fingerprint cell, and main draws the system's Touch ID glyph there (`reauthenticateEmbedded`, the lock screen's embedded view) instead of the sheet. Only from an unlocked, ready vault; one evaluation per seal, never the lock screen's; a lock stops it; a password first stops it; a cancelled or failed touch counts toward the five-try pause, the app's own stop does not. With no place (Windows) or where the glyph cannot be shown, the sheet.
   - The renderer never sees the sealed password.
 
 ### UI

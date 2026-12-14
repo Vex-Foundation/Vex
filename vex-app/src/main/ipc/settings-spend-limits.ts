@@ -9,14 +9,21 @@
  * re-auth, compare-and-set write, audit). The engine modules load on first
  * use, never at registration.
  *
+ * Re-auth with a touch: with the dialog's fingerprint cell (`reauth.place`)
+ * the touch is silent in the sender's own window (`withEmbeddedTouch`, the
+ * lock screen's window half: the zoom, a closed window, a reload or a crashed
+ * renderer); without one, the system's sheet.
+ *
  * Start-up gate: `updateSpendLimits` is gated (it can widen what Vex may spend,
  * like the Vex Inference auto top-up rule); `setSpendPause` is exempt because
  * Pause on is a brake, and the service refuses Pause OFF itself while the gate
  * is closed.
  */
 
+import type { WebContents } from "electron";
 import { CH } from "@shared/ipc/channels.js";
 import { err, type Result, type VexError } from "@shared/ipc/result.js";
+import type { BiometricEmbeddedRect } from "@shared/schemas/biometric-unlock.js";
 import {
   getSpendLimitsInputSchema,
   setSpendPauseInputSchema,
@@ -30,7 +37,12 @@ import { ensureEngineDbUrl } from "../database/engine-db-readiness.js";
 import { executionGateRefusal, isExecutionGateOpen } from "../lifecycle/execution-gate.js";
 import { log } from "../logger/index.js";
 import { SECRETS_VAULT_FILE } from "../paths/config-dir.js";
-import { reauthenticateWithBiometrics } from "../secrets/biometric/index.js";
+import {
+  cancelBiometricEmbedded,
+  reauthenticateWithBiometrics,
+  reauthenticateWithBiometricsEmbedded,
+} from "../secrets/biometric/index.js";
+import type { BiometricReauthOutcome } from "../secrets/biometric/service.js";
 import { checkUnlockAllowed, recordUnlockFailure, recordUnlockSuccess } from "../secrets/unlock-throttle.js";
 import { verifySpendReauth } from "../spend-limits/reauth.js";
 import {
@@ -39,13 +51,22 @@ import {
   updateSpendLimits,
   type SpendLimitsServiceDeps,
 } from "../spend-limits/service.js";
+import { withEmbeddedTouch } from "./biometric-unlock.js";
 import { registerHandler } from "./register-handler.js";
 
 async function repo(): Promise<typeof import("@vex-agent/db/repos/spend-limits.js")> {
   return import("@vex-agent/db/repos/spend-limits.js");
 }
 
-async function serviceDeps(): Promise<SpendLimitsServiceDeps> {
+/** The touch for a change sent from `sender`: silent over `rect`, or the sheet. */
+function touchFor(sender: WebContents): (rect: BiometricEmbeddedRect | null) => Promise<BiometricReauthOutcome> {
+  return (rect) =>
+    rect === null
+      ? reauthenticateWithBiometrics()
+      : withEmbeddedTouch(sender, rect, "reauth", (place) => reauthenticateWithBiometricsEmbedded(place));
+}
+
+async function serviceDeps(sender: WebContents): Promise<SpendLimitsServiceDeps> {
   const spendLimits = await repo();
   return {
     readRow: () => spendLimits.readSpendLimits(),
@@ -59,7 +80,8 @@ async function serviceDeps(): Promise<SpendLimitsServiceDeps> {
         verifyPassword: (secret) => verifySecretVaultPassword(secret, { filePath: SECRETS_VAULT_FILE }),
         isWrongPassword: (cause) => cause instanceof LocalSecretVaultError && cause.code === "invalid_password",
         isVaultMissing: (cause) => cause instanceof LocalSecretVaultError && cause.code === "missing",
-        reauthenticateWithBiometrics,
+        reauthenticateWithBiometrics: touchFor(sender),
+        cancelTouch: () => cancelBiometricEmbedded("password_reauth", "reauth"),
         warn: (message) => log.warn(message),
       }),
     audit: (event) => recordAuditAfterCommit(event),
@@ -93,7 +115,7 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await readSpendLimitsView(await serviceDeps());
+          return await readSpendLimitsView(await serviceDeps(ctx.event.sender));
         } catch {
           return err(unexpected("getSpendLimits", ctx.requestId));
         }
@@ -109,7 +131,7 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await updateSpendLimits(input, await serviceDeps(), ctx.requestId);
+          return await updateSpendLimits(input, await serviceDeps(ctx.event.sender), ctx.requestId);
         } catch {
           return err(unexpected("updateSpendLimits", ctx.requestId));
         }
@@ -125,7 +147,7 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await setSpendPause(input, await serviceDeps(), ctx.requestId);
+          return await setSpendPause(input, await serviceDeps(ctx.event.sender), ctx.requestId);
         } catch {
           return err(unexpected("setSpendPause", ctx.requestId));
         }

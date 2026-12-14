@@ -97,7 +97,10 @@ export function installSpendBridge(
           return () => listeners.delete(cb);
         },
       },
-      biometricUnlock: { status: biometricStatus },
+      biometricUnlock: {
+        ...((extra.biometricUnlock as Record<string, unknown> | undefined) ?? {}),
+        status: biometricStatus,
+      },
     },
   });
   return {

@@ -533,6 +533,33 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
   color: var(--vex-alias-label-primary);
   cursor: pointer;
 }
+/* "Confirm it's you" on a Mac (SpendReauthDialog, section 4.27): the lock
+ * screen's fingerprint cell, 56 wide behind its own 1px rule, inside the
+ * password's field after Show (`.vex-unl__touch-key` draws it). While Touch
+ * ID listens main draws the system's glyph over it, so it is the key's empty
+ * ground. Main's sentence after a touch that did not confirm is one quiet
+ * line under the field. */
+.vex-spend-reauth__field {
+  position: relative;
+}
+.vex-spend-reauth__field[data-vex-spend-reauth-field="touch"] .vex-password > input {
+  padding-right: 128px;
+}
+.vex-spend-reauth__field[data-vex-spend-reauth-field="touch"] .vex-password__show {
+  right: 68px;
+}
+.vex-spend-reauth__cell {
+  position: absolute;
+  top: 1px;
+  right: 1px;
+  bottom: 1px;
+}
+.vex-spend-reauth__touch-note {
+  margin: 0;
+  color: var(--vex-alias-label-tertiary);
+  font-size: 13px;
+  line-height: 18px;
+}
 
 /* A section narrower than 560 stacks each row: the name and help, then the
  * control under them, left aligned. */

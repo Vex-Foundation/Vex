@@ -4,21 +4,42 @@
  *
  * Opened by `useSpendChange` when main answers `spend.reauth_required`: the
  * change widens what Vex may spend (a limit raised or turned off, Pause all
- * turned off). The master password field, and "Use Touch ID" ("Use Windows
- * Hello" on Windows) where the biometric status says it is offered, on and
- * ready; submitting sends the SAME change again with `reauth`.
+ * turned off). The master password field, and Touch ID ("Windows Hello" on
+ * Windows) where the biometric status says it is offered, on and ready;
+ * submitting sends the SAME change again with `reauth`.
  *
  * TOUCH ID STARTS BY ITSELF, as on the lock screen: once per opening, as soon
  * as it is offered and the window has focus (an unfocused window waits for
- * its first focus, so a hidden window never pops the system sheet). A
- * password already being typed is the person's choice and wins. A failed or
- * cancelled touch is not followed by another automatic prompt: the key and
- * the password are the ways on from there.
+ * its first focus). A failed or cancelled touch is not followed by another
+ * automatic start: the fingerprint key and the password are the ways on.
+ *
+ * SILENT ON A MAC, the lock screen's way (owner request 2026-12-14: "like the
+ * lock screen, no popup, just touch the sensor"): main draws the system's own
+ * Touch ID glyph over the fingerprint cell in the password's field, after
+ * Show, and the sensor listens with no system sheet (`useSpendChange`'s
+ * `listen`, `reauth.place`). The cell is the key's empty ground while the
+ * glyph is there, so nothing draws twice; it follows the cell through a
+ * resize or a zoom (`moveEmbedded`). It waits for the dialog's rise to
+ * settle, so the glyph lands where the cell rests. The password stays fully
+ * usable: Confirm first stops the glyph (`cancelEmbedded`, which spends
+ * nothing) and waits for its answer, so a password and a touch never both
+ * count, and a wrong password puts the glyph back. After a cancel, a failure
+ * or an error the cell holds the fingerprint key and main's sentence is one
+ * quiet line under the field; a press listens again. There is no "Waiting"
+ * key and no USE TOUCH ID in the foot: the glyph is the cue and the cell is
+ * the key.
+ *
+ * THE SHEET (Windows Hello, which always shows its own prompt, and a bridge
+ * without the silent touch): USE TOUCH ID in the foot, "Waiting for Touch
+ * ID…" while the system's prompt is open, and not started by itself when a
+ * password is already being typed. On a Mac where the glyph cannot be shown
+ * (an older addon, a view the system refused) main shows the sheet itself,
+ * in the same call.
  *
  * THE PASSWORD lives only in its uncontrolled field: a length boolean is the
  * only state, the value is read once at submit, handed to the bridge and the
  * field is wiped when the call returns, after a wrong one and on close. A
- * touch carries nothing: main raises the system prompt itself.
+ * touch carries nothing but where its cell is: main asks the OS itself.
  *
  * Cancel, Esc and Close leave the limits as they were: nothing was written.
  * While main works the keys are held and Esc is ignored. The dialog's `cancel`
@@ -26,7 +47,7 @@
  * it was opened from.
  */
 
-import { useEffect, useRef, useState, type JSX } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
 import { PASSWORD_MIN_LENGTH } from "@shared/schemas/secrets.js";
 import { Button } from "../../components/ui/button.js";
 import {
@@ -42,6 +63,12 @@ import { Label } from "../../components/ui/label.js";
 import { PasswordField } from "../../components/common/PasswordField.js";
 import { useLiveAnnouncer } from "../../components/ui/live-region.js";
 import { biometricName } from "../secrets/biometric-copy.js";
+import {
+  embeddedCellRect,
+  FingerprintMark,
+  hasSilentTouchBridge,
+  useGlyphFollowsCell,
+} from "../secrets/embedded-touch.js";
 import { useBiometricStatus } from "../secrets/useBiometricStatus.js";
 import {
   CANCEL_KEY,
@@ -53,7 +80,7 @@ import {
   reauthTouchBusy,
   reauthTouchKey,
 } from "./spend-copy.js";
-import type { SpendReauthModel } from "./useSpendChange.js";
+import type { SpendReauthModel, SpendTouchOutcome } from "./useSpendChange.js";
 
 const FORM_ID = "vex-spend-reauth-form";
 const PASSWORD_ID = "vex-spend-reauth-password";
@@ -82,6 +109,18 @@ export function SpendReauthDialog({ model }: { readonly model: SpendReauthModel 
   );
 }
 
+/** Resolves once the dialog's rise has settled (at once where nothing animates). */
+async function settled(node: Element | null): Promise<void> {
+  const dialog = node?.closest("dialog") ?? null;
+  if (dialog === null || typeof dialog.getAnimations !== "function") return;
+  await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
+}
+
+/** Stops a silent touch for this dialog; spends nothing. Never throws. */
+function cancelGlyph(): Promise<unknown> {
+  return Promise.resolve(window.vex?.biometricUnlock?.cancelEmbedded?.({ purpose: "reauth" })).catch(() => undefined);
+}
+
 function ReauthForm({
   model,
   onClose,
@@ -89,7 +128,8 @@ function ReauthForm({
   readonly model: SpendReauthModel;
   readonly onClose: () => void;
 }): JSX.Element {
-  const { status } = useBiometricStatus();
+  const biometric = useBiometricStatus();
+  const { status } = biometric;
   const passwordRef = useRef<HTMLInputElement | null>(null);
   const [longEnough, setLongEnough] = useState(false);
   const [touching, setTouching] = useState(false);
@@ -98,7 +138,22 @@ function ReauthForm({
   // Offered on this machine, turned on, and able to answer now.
   const touch = status !== null && status.offered && status.enabled && status.state === "ready";
   const touchName = touch ? biometricName(status.kind) : null;
+  // THE SILENT TOUCH (macOS): the system's glyph over the field's cell.
+  const silent = touch && status.kind === "touch_id" && hasSilentTouchBridge();
   const kind = model.change?.kind === "pause" ? "resume" : "limits";
+
+  const [listening, setListening] = useState(false);
+  const listeningRef = useRef(false);
+  // Bumped by every start and every stop of our own: an answer for an older
+  // attempt is ignored.
+  const attemptRef = useRef(0);
+  const listenCallRef = useRef<Promise<SpendTouchOutcome> | null>(null);
+  const [touchLine, setTouchLine] = useState<string | null>(null);
+  const cellRef = useRef<HTMLElement | null>(null);
+  const holdCell = useCallback((node: HTMLElement | null): void => {
+    cellRef.current = node;
+  }, []);
+  useGlyphFollowsCell(listening, cellRef, "reauth");
 
   const wipe = (): void => {
     if (passwordRef.current !== null) passwordRef.current.value = "";
@@ -114,8 +169,8 @@ function ReauthForm({
     };
   }, []);
 
-  // A wrong password, the throttle or a failed touch: said, and the field
-  // cleared and focused for the next try.
+  // A wrong password, the throttle or a failed sheet touch: said, and the
+  // field cleared and focused for the next try.
   useEffect(() => {
     if (model.error === null) return;
     wipe();
@@ -123,17 +178,91 @@ function ReauthForm({
     passwordRef.current?.focus();
   }, [model.error, announce]);
 
+  /** After a touch that did not confirm: the status may have moved (five tries, an OS error). */
+  function rereadStatus(): void {
+    void Promise.resolve(window.vex?.biometricUnlock?.status?.())
+      .then((result) => {
+        if (result?.ok === true) biometric.setStatus(result.data);
+      })
+      .catch(() => undefined);
+  }
+
+  async function listenSilently(): Promise<void> {
+    if (model.busy || listeningRef.current) return;
+    await settled(cellRef.current);
+    const cell = cellRef.current;
+    const rect = cell === null ? null : embeddedCellRect(cell);
+    if (rect === null || model.busy || listeningRef.current) return;
+    attemptRef.current += 1;
+    const attempt = attemptRef.current;
+    listeningRef.current = true;
+    setListening(true);
+    setTouchLine(null);
+    const call = model.listen({ rect });
+    listenCallRef.current = call;
+    const outcome = await call;
+    // Stopped by us (a password, the dialog going away) or replaced.
+    if (attempt !== attemptRef.current) return;
+    listeningRef.current = false;
+    listenCallRef.current = null;
+    setListening(false);
+    if (outcome.kind === "refused" && outcome.line.length > 0) {
+      setTouchLine(outcome.line);
+      announce("info", outcome.line);
+      rereadStatus();
+    }
+  }
+
+  /** Stops the glyph if it listens and waits for its answer; null when nothing listened. */
+  async function stopListening(): Promise<SpendTouchOutcome | null> {
+    if (!listeningRef.current) return null;
+    attemptRef.current += 1;
+    listeningRef.current = false;
+    setListening(false);
+    const call = listenCallRef.current;
+    listenCallRef.current = null;
+    await cancelGlyph();
+    return call === null ? null : call;
+  }
+
+  // The glyph goes when the dialog does. Deferred a task, so StrictMode's
+  // rehearsal unmount (which remounts at once) does not stop a glyph that
+  // stays.
+  const mountedRef = useRef(false);
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      window.setTimeout(() => {
+        if (!mountedRef.current && listeningRef.current) {
+          listeningRef.current = false;
+          attemptRef.current += 1;
+          void cancelGlyph();
+        }
+      }, 0);
+    };
+  }, []);
+
   // Touch ID, once per opening (this form mounts fresh for each one).
   const autoPromptedRef = useRef(false);
   const touchRef = useRef(confirmWithTouch);
+  const silentListenRef = useRef(listenSilently);
+  const silentRef = useRef(silent);
   useEffect(() => {
     touchRef.current = confirmWithTouch;
+    silentListenRef.current = listenSilently;
+    silentRef.current = silent;
   });
   useEffect(() => {
     if (!touch || autoPromptedRef.current) return;
     const prompt = (): void => {
       if (autoPromptedRef.current) return;
       autoPromptedRef.current = true;
+      // The glyph is not modal: it listens even beside a typed password.
+      if (silentRef.current) {
+        void silentListenRef.current();
+        return;
+      }
       if ((passwordRef.current?.value.length ?? 0) > 0) return;
       void touchRef.current();
     };
@@ -147,9 +276,26 @@ function ReauthForm({
     };
   }, [touch]);
 
+  // After a wrong password the glyph listens again, as it did before Confirm
+  // (a right one closes the dialog in the same render, so this never runs).
+  const relistenRef = useRef(false);
+  useEffect(() => {
+    if (model.busy || !relistenRef.current) return;
+    relistenRef.current = false;
+    if (silent) void listenSilently();
+  });
+
   async function submitPassword(): Promise<void> {
     const password = passwordRef.current?.value ?? "";
     if (model.busy || password.length < PASSWORD_MIN_LENGTH) return;
+    // One of the two: the glyph stops first. A touch that landed as it
+    // stopped already confirmed the change, and the password is not sent.
+    const stopped = await stopListening();
+    if (stopped !== null && stopped.kind !== "refused") {
+      wipe();
+      return;
+    }
+    relistenRef.current = stopped !== null;
     try {
       await model.submit({ kind: "password", password });
     } finally {
@@ -188,20 +334,53 @@ function ReauthForm({
           }}
         >
           <Label htmlFor={PASSWORD_ID}>{REAUTH_PASSWORD_LABEL}</Label>
-          <PasswordField
-            id={PASSWORD_ID}
-            ref={passwordRef}
-            autoComplete="current-password"
-            autoFocus
-            disabled={model.busy}
-            aria-invalid={model.error !== null ? true : undefined}
-            aria-describedby={model.error !== null ? `${PASSWORD_ID}-error` : undefined}
-            onChange={(event) => setLongEnough(event.target.value.length >= PASSWORD_MIN_LENGTH)}
-            data-vex-spend-reauth-password=""
-          />
+          <div className="vex-spend-reauth__field" data-vex-spend-reauth-field={silent ? "touch" : "password"}>
+            <PasswordField
+              id={PASSWORD_ID}
+              ref={passwordRef}
+              autoComplete="current-password"
+              autoFocus
+              disabled={model.busy}
+              aria-invalid={model.error !== null ? true : undefined}
+              aria-describedby={model.error !== null ? `${PASSWORD_ID}-error` : undefined}
+              onChange={(event) => setLongEnough(event.target.value.length >= PASSWORD_MIN_LENGTH)}
+              data-vex-spend-reauth-password=""
+            />
+            {/* THE SILENT GLYPH'S CELL, after Show (macOS), drawn as the lock
+              screen's: while the sensor listens main draws the system's own
+              Touch ID glyph over this empty cell; otherwise the fingerprint
+              key in the same cell listens again. */}
+            {silent ? (
+              listening ? (
+                <span
+                  ref={holdCell}
+                  aria-hidden="true"
+                  className="vex-unl__touch-key vex-unl__touch-glyph vex-spend-reauth__cell"
+                  data-vex-spend-reauth-glyph="listening"
+                />
+              ) : (
+                <button
+                  ref={holdCell}
+                  type="button"
+                  aria-label={reauthTouchKey(biometricName(status.kind))}
+                  title={reauthTouchKey(biometricName(status.kind))}
+                  disabled={model.busy}
+                  onClick={() => void listenSilently()}
+                  className="vex-unl__touch-key vex-spend-reauth__cell"
+                  data-vex-spend-reauth-glyph="idle"
+                >
+                  <FingerprintMark />
+                </button>
+              )
+            ) : null}
+          </div>
           {model.error !== null ? (
             <p id={`${PASSWORD_ID}-error`} className="text-xs text-danger" data-vex-spend-reauth-error="">
               {model.error}
+            </p>
+          ) : touchLine !== null ? (
+            <p className="vex-spend-reauth__touch-note" data-vex-spend-reauth-touch-note="">
+              {touchLine}
             </p>
           ) : null}
         </form>
@@ -210,7 +389,7 @@ function ReauthForm({
         <Button type="button" variant="quiet" onClick={onClose} disabled={model.busy} data-vex-spend-reauth-cancel="">
           {CANCEL_KEY}
         </Button>
-        {touchName !== null ? (
+        {touchName !== null && !silent ? (
           <Button
             type="button"
             variant="quiet"

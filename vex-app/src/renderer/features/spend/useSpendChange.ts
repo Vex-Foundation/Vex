@@ -19,6 +19,15 @@
  * the same query the api module's hooks own (`spendLimitsKey`), with the same
  * rule: an older revision never replaces a newer one.
  *
+ * THE SILENT TOUCH (macOS). `listen` sends the same change with a touch whose
+ * glyph main draws over the dialog's fingerprint cell (`reauth.place`). It is
+ * not a write in flight the way a password is: the keys stay usable and the
+ * password can still be typed, so it holds neither `busy` nor the one-write
+ * guard. The dialog stops it (`cancelEmbedded`) and waits for its answer
+ * before it sends a password, so the two never both count. Its refusal is
+ * handed back to the dialog rather than put under the field, because a
+ * password being typed beside it must not be wiped.
+ *
  * REFUSALS. `spend.revision_conflict` re-reads the limits and says "The
  * limits changed elsewhere. Check them and try again." in the host's notice;
  * `spend.invalid` is main's own sentence; `spend.reauth_failed` keeps the
@@ -28,7 +37,7 @@
 import { useCallback, useRef, useState } from "react";
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { Result, VexError } from "@shared/ipc/result.js";
-import type { SpendLimitsView, SpendReauth } from "@shared/schemas/spend-limits.js";
+import type { SpendLimitsView, SpendReauth, SpendReauthPlace } from "@shared/schemas/spend-limits.js";
 import { spendLimitsKey } from "../../lib/api/spend-limits.js";
 import { getErrorCopy } from "../../lib/errors/error-copy.js";
 import { REAUTH_WRONG, reauthThrottled, SPENDING_CONFLICT, SPENDING_SAVE_FAILED } from "./spend-copy.js";
@@ -55,6 +64,15 @@ export type SpendSendOutcome =
   /** Refused with a sentence the caller shows where the change was made. */
   | { readonly kind: "refused"; readonly message: string };
 
+/** How a silent touch ended, for the dialog. */
+export type SpendTouchOutcome =
+  /** Written: the dialog closes. */
+  | { readonly kind: "done" }
+  /** A newer revision stood: the change was dropped and the surface says so. */
+  | { readonly kind: "conflict" }
+  /** Not confirmed (cancelled, failed, unavailable, or stopped by the dialog): main's sentence. */
+  | { readonly kind: "refused"; readonly line: string };
+
 /** What the re-auth dialog draws and calls. */
 export interface SpendReauthModel {
   readonly open: boolean;
@@ -64,6 +82,8 @@ export interface SpendReauthModel {
   /** The line under the password: wrong, the throttle, a failed touch, main's sentence. */
   readonly error: string | null;
   readonly submit: (reauth: SpendReauth) => Promise<void>;
+  /** The silent touch over the dialog's fingerprint cell; see THE SILENT TOUCH. */
+  readonly listen: (place: SpendReauthPlace) => Promise<SpendTouchOutcome>;
   readonly cancel: () => void;
 }
 
@@ -250,6 +270,35 @@ export function useSpendChange(): SpendChangeHandle {
     [queryClient, settle, waiting],
   );
 
+  const listen = useCallback(
+    async (place: SpendReauthPlace): Promise<SpendTouchOutcome> => {
+      if (waiting === null) return { kind: "refused", line: "" };
+      try {
+        const result = await sendToMain(waiting.change, waiting.revision, { kind: "biometric", place });
+        if (result.ok) {
+          storeSpendView(queryClient, result.data);
+          setWaiting(null);
+          waiting.onDone?.(result.data);
+          return { kind: "done" };
+        }
+        switch (result.error.code) {
+          case "spend.revision_conflict":
+            setWaiting(null);
+            setNotice(SPENDING_CONFLICT);
+            return { kind: "conflict" };
+          case "spend.reauth_failed":
+          case "spend.reauth_required":
+            return { kind: "refused", line: reauthFailedLine(result.error) };
+          default:
+            return { kind: "refused", line: refusalSentence(result.error) };
+        }
+      } finally {
+        settle();
+      }
+    },
+    [queryClient, settle, waiting],
+  );
+
   const clearNotice = useCallback((): void => setNotice(null), []);
 
   return {
@@ -263,6 +312,7 @@ export function useSpendChange(): SpendChangeHandle {
       busy: reauthBusy,
       error: reauthError,
       submit,
+      listen,
       cancel,
     },
   };

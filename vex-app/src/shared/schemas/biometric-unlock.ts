@@ -153,11 +153,25 @@ export const biometricEmbeddedUnlockResultSchema = z
   .strict();
 export type BiometricEmbeddedUnlockResult = z.infer<typeof biometricEmbeddedUnlockResultSchema>;
 
+/**
+ * What a silent touch is for: the lock screen's unlock, or "Confirm it's you"
+ * (a spending-limits change, `spend-limits.ts`) while the vault is open. A
+ * move or a cancel that names one leaves a glyph for the other alone;
+ * omitted, it applies to whichever is listening.
+ */
+export const biometricEmbeddedPurposeSchema = z.enum(["unlock", "reauth"]);
+export type BiometricEmbeddedPurpose = z.infer<typeof biometricEmbeddedPurposeSchema>;
+
 /** The cell moved (a resize, a zoom, a layout change): the glyph follows. */
-export const biometricEmbeddedMoveInputSchema = z.object({ rect: biometricEmbeddedRectSchema }).strict();
+export const biometricEmbeddedMoveInputSchema = z
+  .object({ rect: biometricEmbeddedRectSchema, purpose: biometricEmbeddedPurposeSchema.optional() })
+  .strict();
 export type BiometricEmbeddedMoveInput = z.infer<typeof biometricEmbeddedMoveInputSchema>;
 
 /** Stop listening: the password is about to be used, or the screen went away. */
-export const biometricEmbeddedCancelInputSchema = z.object({}).strict();
+export const biometricEmbeddedCancelInputSchema = z
+  .object({ purpose: biometricEmbeddedPurposeSchema.optional() })
+  .strict();
+export type BiometricEmbeddedCancelInput = z.infer<typeof biometricEmbeddedCancelInputSchema>;
 export const biometricEmbeddedAckSchema = z.object({}).strict();
 export type BiometricEmbeddedAck = z.infer<typeof biometricEmbeddedAckSchema>;

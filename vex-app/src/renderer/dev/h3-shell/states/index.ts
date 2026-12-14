@@ -72,6 +72,7 @@ import {
   settingsSpending,
   settingsSpendingPaused,
   settingsSpendingReauth,
+  settingsSpendingReauthSheet,
   spendingFullAccessConfirm,
 } from "./spending.js";
 import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
@@ -218,6 +219,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   settingsSpending,
   settingsSpendingPaused,
   settingsSpendingReauth,
+  settingsSpendingReauthSheet,
   spendingFullAccessConfirm,
   headerPaused,
   // Harness-only below: their reads are not stood in, so the parity spec

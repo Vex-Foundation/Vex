@@ -9,12 +9,18 @@
  *    unreadable vault is not a guess. Modelled on the wallet export.
  *  - Touch: the biometric unlock service opens the sealed password, verifies
  *    it the same way and seals it again. The password never leaves that
- *    service, and the renderer never sees it.
+ *    service, and the renderer never sees it. With the dialog's fingerprint
+ *    cell (`place`) the touch is silent, the system's glyph over the cell;
+ *    without one it is the system's sheet.
+ *  - One of the two: a password first stops a silent touch for this dialog
+ *    that is still listening (`cancelTouch`), so a password and a touch
+ *    never both count. The dialog stops it too before it sends the password.
  *
  * FAIL CLOSED: every outcome other than a verified password or touch is a
  * refusal. Nothing here logs or returns the password.
  */
 
+import type { BiometricEmbeddedRect } from "@shared/schemas/biometric-unlock.js";
 import type { SpendReauth } from "@shared/schemas/spend-limits.js";
 import type { BiometricReauthOutcome } from "../secrets/biometric/service.js";
 
@@ -41,11 +47,15 @@ export interface SpendReauthDeps {
   readonly verifyPassword: (password: string) => Promise<void>;
   readonly isWrongPassword: (cause: unknown) => boolean;
   readonly isVaultMissing: (cause: unknown) => boolean;
-  readonly reauthenticateWithBiometrics: () => Promise<BiometricReauthOutcome>;
+  /** The touch: silent over `rect` (the dialog's cell), the sheet when null. */
+  readonly reauthenticateWithBiometrics: (rect: BiometricEmbeddedRect | null) => Promise<BiometricReauthOutcome>;
+  /** Stops a silent touch for this dialog that is still listening; spends nothing. */
+  readonly cancelTouch: () => void;
   readonly warn: (message: string) => void;
 }
 
 async function verifyPassword(password: string, deps: SpendReauthDeps): Promise<SpendReauthOutcome> {
+  deps.cancelTouch();
   const gate = deps.throttle.check();
   if (!gate.allowed) {
     return { ok: false, reason: "throttled", retryAfterMs: gate.retryAfterMs };
@@ -68,10 +78,10 @@ async function verifyPassword(password: string, deps: SpendReauthDeps): Promise<
   return { ok: true, method: "password" };
 }
 
-async function verifyBiometric(deps: SpendReauthDeps): Promise<SpendReauthOutcome> {
+async function verifyBiometric(rect: BiometricEmbeddedRect | null, deps: SpendReauthDeps): Promise<SpendReauthOutcome> {
   let outcome: BiometricReauthOutcome;
   try {
-    outcome = await deps.reauthenticateWithBiometrics();
+    outcome = await deps.reauthenticateWithBiometrics(rect);
   } catch {
     deps.warn("[spend-limits] the touch could not be asked for");
     return { ok: false, reason: "biometric_unavailable" };
@@ -89,7 +99,9 @@ async function verifyBiometric(deps: SpendReauthDeps): Promise<SpendReauthOutcom
 }
 
 export function verifySpendReauth(reauth: SpendReauth, deps: SpendReauthDeps): Promise<SpendReauthOutcome> {
-  return reauth.kind === "password" ? verifyPassword(reauth.password, deps) : verifyBiometric(deps);
+  return reauth.kind === "password"
+    ? verifyPassword(reauth.password, deps)
+    : verifyBiometric(reauth.place?.rect ?? null, deps);
 }
 
 /**
