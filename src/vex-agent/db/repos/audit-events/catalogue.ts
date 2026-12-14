@@ -36,6 +36,11 @@ export const AUDIT_ENTITY_TYPES = [
   "trading_limits",
   /** A Lighter market's leverage. */
   "leverage",
+  /**
+   * The person's spending limits for Full access: the per-trade and daily
+   * limits changed or confirmed, and Pause all turned on or off.
+   */
+  "spend_limits",
   // Missions
   "mission",
   // Approvals
@@ -150,7 +155,7 @@ export type AuditDetails = Readonly<Partial<Record<AuditDetailKey, string>>>;
 /** The Show filter's groups, each a set of entity types. */
 export const AUDIT_GROUPS = {
   accounts: ["wallet", "exchange_key", "model_key", "profile", "time_zone", "vault_password", "touch_id", "windows_hello", "recovery_code", "vault"],
-  controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage"],
+  controls: ["ai_permission", "risk_appetite", "lighter_trading", "trading_limits", "leverage", "spend_limits"],
   missions: ["mission"],
   approvals: ["approval"],
   funding: ["auto_top_up_rule", "withdrawal"],

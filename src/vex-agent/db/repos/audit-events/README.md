@@ -50,7 +50,7 @@ Grouped as the Show filter groups them (`AUDIT_GROUPS`):
 | Group | What |
 | --- | --- |
 | accounts | wallets created, imported, removed, restored; Lighter trading keys added, verified, activated, removed; the profile name; the time zone; the master password changed; Unlock with Touch ID or Windows Hello turned on, turned off (by the person, or by the "Vault unlock" service when the fingerprints or the password changed) and used to unlock Vex; the vault recovery code created, and the vault opened with it |
-| controls | a Studio project's Restricted or Full access; risk appetite; Lighter trading on or off; the agent's capital share; a market's leverage |
+| controls | a Studio project's Restricted or Full access; risk appetite; Lighter trading on or off; the agent's capital share; a market's leverage; the spending limits for Full access changed or confirmed, and Pause all turned on or off |
 | missions | a contract accepted, renewed or sent back to draft; a run paused, resumed or stopped |
 | approvals | an approval approved, rejected or expired |
 | funding | auto top-up rules created, changed, paused, resumed, revoked, expired; withdrawals sent or cancelled |
@@ -70,6 +70,15 @@ carries no from, no to and no details; the row reads "Password changed".
 lock screen opening the vault with that code, "Vault opened with recovery
 code". Neither carries details; the code, its key and the password are never
 recorded.
+
+`spend_limits` is the person's spending limits for Full access (entity id
+`spend_limits`, actor `user`), written by main's settings IPC after the
+compare-and-set write committed. A limits change is `changed` with from and
+to as "per trade $100, per day $500" ("off" for a limit turned off); a first
+confirmation with no value change is `accepted` with the limits in `value`;
+Pause all is `paused` or `resumed`. Each carries `reason`: `reauth_password`
+or `reauth_biometric` when the change widened authority and the person proved
+it, `no_reauth` for a lowering or a pause. The password is never recorded.
 
 ## What is never recorded
 
