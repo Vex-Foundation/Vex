@@ -483,6 +483,57 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
 .vex-pref__notice > .vex-set__link {
   position: relative;
 }
+/* SETTINGS > SPENDING (owner decision, 2026-12-14; H3-DESKTOP.md section
+ * 4.27): four calm rows, each the Vault rows' `.vex-pref` under one shared
+ * rule. The amounts are figures; the day's use stands over a thin meter of
+ * 24 cells, 3 high, right-aligned under its words. */
+.vex-spend > .vex-pref + .vex-pref {
+  border-top: 0;
+}
+.vex-spend__usage {
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.vex-spend__meter {
+  gap: 2px;
+}
+.vex-spend__meter > i {
+  width: 6px;
+  height: 3px;
+}
+.vex-spend__notice {
+  margin: 0;
+}
+.vex-spend__unread {
+  margin: 0;
+}
+/* One limit's field (SpendAmountField): the label, the "$" and the amount
+ * on one line, 240 wide at most, then the No limit choice under it. */
+.vex-spend-amount {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.vex-spend-amount__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 240px;
+}
+.vex-spend-amount__sign {
+  font-size: 15px;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-spend-amount__none {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--vex-alias-label-primary);
+  cursor: pointer;
+}
+
 /* A section narrower than 560 stacks each row: the name and help, then the
  * control under them, left aligned. */
 @container (max-width: 560px) {
@@ -493,6 +544,9 @@ section.vex-set__sec.vex-set__stack > :is(.vex-set__sh, .vex-set__sh-title):firs
   .vex-pref__control {
     justify-content: flex-start;
     flex-wrap: wrap;
+  }
+  .vex-spend__usage {
+    align-items: flex-start;
   }
 }
 /* A choice reads as one control: a 1px rule between its keys. */

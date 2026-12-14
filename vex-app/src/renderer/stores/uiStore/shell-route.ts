@@ -98,6 +98,8 @@ export type SettingsSection =
   /** The name Vex calls the user, and their time zone. */
   | "profile"
   | "vault"
+  /** Spending limits for Full access: per trade, per day, Pause all. */
+  | "spending"
   | "wallets"
   | "apiKeys"
   | "superboardKey"

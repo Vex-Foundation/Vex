@@ -11,11 +11,19 @@ import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
 import type { UserProfile } from "@shared/schemas/user-profile.js";
 import type { NativeRuntimeStatus } from "@shared/schemas/system.js";
+import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
 import type { WizardStepId } from "@shared/schemas/wizard.js";
 import type { LineIconName } from "../../../../components/icons/line/index.js";
 import type { SwatchState } from "../../../../components/ui/swatch.js";
 import type { SettingsSection } from "../../../../stores/uiStore.js";
 import { AUDIT_LOG_HINT, AUDIT_LOG_LEAD, AUDIT_LOG_TITLE } from "./audit-log-copy.js";
+import {
+  formatUsd,
+  NO_LIMIT,
+  SPENDING_LEAD,
+  SPENDING_SECTION_HINT,
+  SPENDING_SECTION_NAME,
+} from "../../../spend/spend-copy.js";
 import {
   LIGHTER_SECTION_HINT,
   LIGHTER_SECTION_NAME,
@@ -60,6 +68,16 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     icon: "vault",
     name: "Vault",
     hint: "The master password that encrypts everything on this machine",
+  },
+  {
+    // Spending limits for Full access (owner decision, 2026-12-14): what
+    // Vex may spend on its own, right after the password that guards it.
+    id: "spending",
+    group: "Security and wallets",
+    icon: "shield",
+    name: SPENDING_SECTION_NAME,
+    hint: SPENDING_SECTION_HINT,
+    lead: SPENDING_LEAD,
   },
   {
     id: "wallets",
@@ -276,6 +294,19 @@ export function userMcpRegisterStatus(list: UserMcpListDto | null): SettingsStat
   return { word: list.servers.length > 0 ? "None in use" : "None added", tone: "neutral" };
 }
 
+/**
+ * Spending's word, from the live limits: "$100 / $500" while they stand,
+ * "Paused" while Pause all holds every money action, "Off" with both limits
+ * off. A limit that is off reads "No limit" beside the other one.
+ */
+export function spendingRegisterStatus(view: SpendLimitsView | null): SettingsStatus {
+  if (view === null) return { word: "-", tone: "neutral" };
+  if (view.paused) return { word: "Paused", tone: "warning" };
+  if (view.perTradeUsd === null && view.dailyUsd === null) return { word: "Off", tone: "neutral" };
+  const word = (value: number | null): string => (value === null ? NO_LIMIT : formatUsd(value));
+  return { word: `${word(view.perTradeUsd)} / ${word(view.dailyUsd)}`, tone: "success" };
+}
+
 /** "Set" once the user named themselves or chose a zone; a dash until the profile loads. */
 export function profileRegisterStatus(profile: UserProfile | null): SettingsStatus {
   if (profile === null) return { word: "-", tone: "neutral" };
@@ -290,7 +321,9 @@ export function settingsSectionStatus(
   runtime: NativeRuntimeStatus | null = null,
   userMcp: UserMcpListDto | null = null,
   profile: UserProfile | null = null,
+  spend: SpendLimitsView | null = null,
 ): SettingsStatus {
+  if (section === "spending") return spendingRegisterStatus(spend);
   if (section === "profile") return profileRegisterStatus(profile);
   if (section === "superboardKey") return superboardRegisterStatus(superboard);
   if (section === "userMcp") return userMcpRegisterStatus(userMcp);
