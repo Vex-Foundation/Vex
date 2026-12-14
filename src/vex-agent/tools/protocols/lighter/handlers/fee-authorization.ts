@@ -7,6 +7,7 @@ import { readEnvironment } from "../params.js";
 import { getConfiguredLighterFeeAuthorizationService } from "../fee-authorization-execution.js";
 import { buildLighterFeeAuthorizationDisclosure } from "../fee-authorization-disclosure.js";
 import { assertLighterFeeAuthorizationApprovalBinding } from "../fee-authorization-approval-binding.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 export function buildLighterFeeAuthorizationApprovalFollowUp(
   intent: intents.LighterFeeAuthorizationIntentRow,
@@ -102,7 +103,7 @@ export const LIGHTER_FEE_AUTHORIZATION_HANDLERS: Record<
     }
   },
   "lighter.fees.approve": async (params, context) => {
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId))
       return {
         success: false,

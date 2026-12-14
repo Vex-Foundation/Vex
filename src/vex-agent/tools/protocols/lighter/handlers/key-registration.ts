@@ -40,6 +40,7 @@ import {
 } from "../key-registration-execution.js";
 import { getConfiguredLighterKeyRegistrationCredentialPreparer } from "../key-registration-preparation.js";
 import { readEnvironment } from "../params.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 const INTENT_TTL_MS = 15 * 60 * 1_000;
 
@@ -538,7 +539,7 @@ export const LIGHTER_KEY_REGISTRATION_HANDLERS: Record<string, ProtocolHandler> 
     if (typeof intentId !== "string" || intentId.trim().length === 0) {
       return fail("Missing required: intentId.");
     }
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return {
         success: false,
