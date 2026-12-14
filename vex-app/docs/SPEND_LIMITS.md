@@ -46,11 +46,19 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
 7. **Fail closed.** If the limits or the ledger cannot be read, a covered action goes to a card.
 8. **Lighter approval binding.** A Lighter write that resumes from an approved card must assert its approval binding even when the session is Full access. Today a `fullAccess` handler skips `assert…ApprovalBinding`; that skip applies only to an unapproved Full-access action admitted by the guard.
 9. **A `dryRun` that would be ignored is refused, in every mode** (owner decision, 2026-12-14).
-   - Only a tool whose mutation contract declares `previewSupport` has a real `dryRun` that signs nothing. Every other mutating tool would ignore the flag and execute for real.
-   - On one of those tools, `dryRun` (any value but `false`) is refused with a sentence before the prequote, approval and spend gates and before the handler (`tools/protocols/runtime/preview-flag.ts`). The sentence says nothing was signed, and points to `simulateOnly` when the tool declares it.
+   - Only a tool whose mutation contract declares `previewSupport` has a real `dryRun` that signs nothing. Every other tool that leads to a mutation would ignore the flag and act for real.
+   - "Leads to a mutation" covers:
+     - a mutating tool;
+     - a prepared-action source: a prepare or preview tool whose result carries a follow-up the engine dispatches itself, with no card in Full access and as a card for the real action in Restricted (the `lighter.*.prepare` tools, `lighter.order.preview`, `lighter.position.protect`, `WalletSendPrepare`, `VexInferenceDepositPrepare`). The list is `tools/registry/prepared-action-sources.ts`, the same table the follow-up validator maps from;
+     - an `approval_prepare` tool, which prepares the action executed next (the wallet transaction and wrap prepares).
+   - On one of those tools, `dryRun` (any value but `false`) is refused with a sentence before the prequote, approval and spend gates and before the handler. For a prepare tool that means no follow-up exists to dispatch.
+     - Protocol tools: `tools/protocols/runtime/preview-flag.ts`.
+     - Internal tools: the dispatcher (`tools/dispatcher/protocol-route.ts`). No internal tool declares `dryRun`; their schemas and descriptions are unchanged.
+   - The sentence says nothing was signed, and points to `simulateOnly` when the tool declares it.
    - This holds in Full access, in Restricted and on an approved resume:
      - Restricted raises no card for it. A card would show the real action while Vex called it a practice run, and an approval would run it for real.
      - An approved resume (`approved === true`) is refused too. A card raised before this rule, still pending with `dryRun` in its params, fails with the sentence when approved, and settles as a failed tool result; nothing runs and the mission is not left waiting.
+       - One case it cannot catch: a card raised before this rule from a PREPARE call with `dryRun` carries only the prepared intent (`{ intentId }`), not the flag, so it cannot be told apart from any other card for that action and runs as approved.
    - Tools with `previewSupport` keep their real previews, unchanged: no card, no spend, `actionKind` `read`.
 10. **Full access needs the limits confirmed (owner decision, 2026-12-14).** Main refuses to make anything Full access until the person has confirmed the limits once (`spend_limits.confirmed_at` is set). The refusal is `spend.confirmation_required` and nothing is written.
    - **Gated:** every path that creates something Full or switches something to Full:
