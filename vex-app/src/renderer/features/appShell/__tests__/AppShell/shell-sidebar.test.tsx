@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEngineBridgeStub } from "../../../../test/engine-bridge-stub.js";
+import { spendLimitsSettingsStub } from "../../../../test/spend-limits-stub.js";
 import type { Result } from "@shared/ipc/result.js";
 import type {
   ChatSubmitInput,
@@ -294,6 +295,7 @@ beforeEach(() => {
         health: healthMock,
       },
       settings: {
+        ...spendLimitsSettingsStub(),
         getUserProfile: getUserProfileMock,
         setUserProfile: setUserProfileMock,
       },
@@ -1016,7 +1018,7 @@ describe("AppShell", () => {
     // caption reserve at the right end.
     const head = view.container.querySelector<HTMLElement>("[data-vex-area='shell-head']");
     expect(head?.style.gridTemplateColumns).toContain(
-      "[funds-end vex-start] calc(280px - var(--overlay-w)) [vex-end reserve-start]",
+      "[pause-end vex-start] calc(280px - var(--overlay-w)) [vex-end reserve-start]",
     );
   });
 
@@ -1284,7 +1286,7 @@ describe("AppShell", () => {
     // No column stands under the header's VEX cell: it is as wide as what
     // it holds, at the right end.
     const head = view.container.querySelector<HTMLElement>("[data-vex-area='shell-head']");
-    expect(head?.style.gridTemplateColumns).toContain("[funds-end vex-start] auto [vex-end");
+    expect(head?.style.gridTemplateColumns).toContain("[pause-end vex-start] auto [vex-end");
     // Opening it writes the session's own choice, never the chat's.
     fireEvent.click(lineKey as HTMLElement);
     expect(useUiStore.getState().vexOpenNarrow).toBe(true);

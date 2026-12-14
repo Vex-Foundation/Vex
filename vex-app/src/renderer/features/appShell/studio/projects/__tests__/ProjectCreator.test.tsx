@@ -14,7 +14,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Result } from "@shared/ipc/result.js";
 import type {
   ProjectCreateInput,
@@ -53,6 +53,9 @@ import {
   RENDER_TRIGGER_SENTENCES,
   RUN_FAILURE_SENTENCES,
 } from "../projects-copy.js";
+import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
+import { spendLimitsKey } from "../../../../../lib/api/spend-limits.js";
+import { spendLimitsSettingsStub, STUB_SPEND_LIMITS } from "../../../../../test/spend-limits-stub.js";
 
 /** A run that reconciled nothing and says nothing false about why. */
 function makeRender(
@@ -104,6 +107,8 @@ function pinnedSlot(): HTMLElement | null {
 const createMock =
   vi.fn<(input: ProjectCreateInput) => Promise<Result<ProjectCreateResult>>>();
 const walletsMock = vi.fn();
+/** The spending limits main answers; one test makes them never confirmed. */
+let spendView: SpendLimitsView = STUB_SPEND_LIMITS;
 
 beforeAll(() => {
   installStudioDomStubs();
@@ -125,6 +130,8 @@ beforeEach(() => {
     value: {
       projects: { create: createMock },
       wallets: { listAvailable: walletsMock },
+      // Confirmed limits unless a test says otherwise: read on every call.
+      settings: spendLimitsSettingsStub(() => spendView),
     },
   });
 });
@@ -137,6 +144,8 @@ function renderCreator(): {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
+  // The limits as already read, so a Full-access choice routes at once.
+  client.setQueryData(spendLimitsKey(), { ok: true, data: spendView });
   render(
     <QueryClientProvider client={client}>
       <ProjectCreator open onOpenChange={() => undefined} onCreated={onCreated} />
@@ -693,6 +702,36 @@ describe("the Full-access consent gate", () => {
       expect(createMock).toHaveBeenCalled();
     });
     expect(createMock.mock.calls[0]?.[0].permission).toBe("full");
+  });
+});
+
+describe("the first Full-access confirmation of the spending limits", () => {
+  afterEach(() => {
+    spendView = STUB_SPEND_LIMITS;
+  });
+
+  it("asks for the limits before Full access is chosen, and Cancel stays Restricted", async () => {
+    spendView = { ...STUB_SPEND_LIMITS, confirmedAt: null };
+    renderCreator();
+    typeName("atlas");
+    pickFullAccess();
+    await waitFor(() => {
+      expect(document.querySelector('[data-vex-spend-full-access="open"][open]')).not.toBeNull();
+    });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Restricted/ }).checked).toBe(true);
+    expect(consentCheckbox()).toBeNull();
+    const cancel = document.querySelector<HTMLButtonElement>("[data-vex-spend-full-access-cancel]");
+    if (cancel === null) throw new Error("no cancel key");
+    fireEvent.click(cancel);
+    await waitFor(() => {
+      expect(document.querySelector('[data-vex-spend-full-access="open"]')).toBeNull();
+    });
+    expect(screen.getByRole<HTMLInputElement>("radio", { name: /Restricted/ }).checked).toBe(true);
+    fireEvent.click(submitButton());
+    await waitFor(() => {
+      expect(createMock).toHaveBeenCalled();
+    });
+    expect(createMock.mock.calls[0]?.[0].permission).toBe("restricted");
   });
 });
 

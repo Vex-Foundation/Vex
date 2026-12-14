@@ -181,6 +181,12 @@ vi.mock("../../../../lib/api/superboard-key.js", () => ({
   useGenerateSuperboardKey: () => ({ mutate: () => undefined, isPending: false }),
   useRotateSuperboardKey: () => ({ mutate: () => undefined, isPending: false }),
 }));
+// Spending's status word reads the live limits; the section has its own suite
+// (features/spend/__tests__/SpendingSection.test.tsx).
+vi.mock("../../../../lib/api/spend-limits.js", async () => {
+  const { STUB_SPEND_LIMITS } = await import("../../../../test/spend-limits-stub.js");
+  return { useSpendLimits: () => ({ data: { ok: true, data: STUB_SPEND_LIMITS } }) };
+});
 vi.mock("../../../../lib/api/user-mcp.js", () => ({
   useUserMcpList: () => ({ data: undefined }),
 }));
@@ -337,6 +343,7 @@ describe("SettingsScreen", () => {
     for (const name of [
       "Preferences",
       "Vault",
+      "Spending",
       "Wallets",
       "API keys",
       "Models",
@@ -349,6 +356,7 @@ describe("SettingsScreen", () => {
     }
     // Status = a fill and a WORD from envState (never a dot, never a hue).
     expect(within(navRow("vault")).getByText("Protected")).not.toBeNull();
+    expect(within(navRow("spending")).getByText("$100 / $500")).not.toBeNull();
     expect(within(navRow("wallets")).getByText("Both chains")).not.toBeNull();
     expect(within(navRow("apiKeys")).getByText("Configured")).not.toBeNull();
     expect(within(navRow("superboardKey")).getByText("Linked")).not.toBeNull();
@@ -364,6 +372,7 @@ describe("SettingsScreen", () => {
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
       "preferences",
       "vault",
+      "spending",
       "wallets",
       "apiKeys",
       "profile",
@@ -415,7 +424,7 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-vex-settings-preferences]")).not.toBeNull(),
     );
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(13);
     expect(screen.queryByRole("region", { name: "Chain endpoints" })).toBeNull();
   });
 
@@ -658,7 +667,7 @@ describe("SettingsScreen", () => {
     await screen.findByRole("region", { name: "Settings" });
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
-      "preferences", "vault", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
+      "preferences", "vault", "spending", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
       "superboardKey", "userMcp", "lighterPoints", "auditLog",
     ]);
     const localRuntime = rows.find(
@@ -677,8 +686,8 @@ describe("SettingsScreen", () => {
     openSettings("localRuntime");
     await screen.findByRole("region", { name: "Settings" });
     expect(screen.queryByText("Local runtime (stub)")).toBeNull();
-    // Preferences and the ten sections every runtime lists.
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(12);
+    // Preferences and the twelve sections every runtime lists.
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(13);
     expect(document.querySelector('[data-vex-settings-row="localRuntime"]')).toBeNull();
   });
 });

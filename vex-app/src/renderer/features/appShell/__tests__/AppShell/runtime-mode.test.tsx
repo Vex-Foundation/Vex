@@ -32,6 +32,7 @@ import {
   makeHostStatus,
   makeProject,
 } from "../../studio/__tests__/studio-fixtures.js";
+import { spendLimitsSettingsStub } from "../../../../test/spend-limits-stub.js";
 
 vi.mock("../../screens/SettingsScreen.js", () => ({ SettingsScreen: () => null }));
 vi.mock("../../screens/AgentScanScreen.js", () => ({ AgentScanScreen: () => null }));
@@ -115,6 +116,7 @@ beforeEach(() => {
       runtime: { getState: () => Promise.resolve({ ok: true, data: { status: null } }) },
       system: { health: () => Promise.resolve({ ok: false, error: { message: "n/a" } }) },
       settings: {
+        ...spendLimitsSettingsStub(),
         getUserProfile: () =>
           Promise.resolve({
             ok: true,

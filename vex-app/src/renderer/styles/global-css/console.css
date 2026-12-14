@@ -113,10 +113,9 @@
   overflow: visible;
   clip-path: none;
 }
-/* THE CAPTION RESERVE, where H3 draws PAUSE ALL: the Windows and Linux
- * caption buttons stand over it, so it is a cell of its own, divided by the
- * rule, only while the overlay is there; elsewhere it is 0 wide and draws
- * nothing (window-chrome.css). */
+/* THE CAPTION RESERVE: the Windows and Linux caption buttons stand over it,
+ * so it is a cell of its own, divided by the rule, only while the overlay is
+ * there; elsewhere it is 0 wide and draws nothing (window-chrome.css). */
 html[data-chrome="overlay"] .vex-shell-head > [data-vex-head-cell="caption-reserve"] {
   border-left: 1px solid var(--vex-alias-rule);
 }

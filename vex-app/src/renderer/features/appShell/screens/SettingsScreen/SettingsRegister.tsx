@@ -13,6 +13,7 @@ import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import { LineIcon } from "../../../../components/icons/line/index.js";
 import { Swatch } from "../../../../components/ui/swatch.js";
 import { useIsNativeRuntime } from "../../../../lib/api/system.js";
+import { useSpendLimits } from "../../../../lib/api/spend-limits.js";
 import { useNativeRuntimeStatus } from "../../../runtime/bootstrap/useNativeRuntimeStatus.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
 import type { UserProfile } from "@shared/schemas/user-profile.js";
@@ -44,6 +45,9 @@ export function SettingsRegister({
   const native = useIsNativeRuntime();
   // Main's live runtime status; `idle` and unused outside the native runtime.
   const { status: runtimeStatus } = useNativeRuntimeStatus();
+  // Spending's word is the live limits (main broadcasts every change).
+  const spendQuery = useSpendLimits();
+  const spend = spendQuery.data?.ok === true ? spendQuery.data.data : null;
   return (
     <nav className="vex-set__nav" aria-label="Settings sections" data-vex-settings-register>
       {settingsNav(native).map((group, index) => {
@@ -58,7 +62,7 @@ export function SettingsRegister({
                 // Preferences and the audit log have no state to name.
                 item.id === "preferences" || item.id === "auditLog"
                   ? null
-                  : settingsSectionStatus(item.id, env, superboard, runtimeStatus, userMcp, profile);
+                  : settingsSectionStatus(item.id, env, superboard, runtimeStatus, userMcp, profile, spend);
               return (
                 <button
                   key={item.id}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { EnvState } from "@shared/schemas/onboarding.js";
+import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import { LINE_ICON_NAMES } from "../../../../../components/icons/line/index.js";
 import {
@@ -8,6 +9,7 @@ import {
   settingsSectionStatus,
   profileRegisterStatus,
   settingsStatusSwatch,
+  spendingRegisterStatus,
   superboardRegisterStatus,
 } from "../settings-sections.js";
 
@@ -104,7 +106,7 @@ describe("the Settings nav", () => {
   it("holds Preferences alone under App and every section once, in custody order", () => {
     expect(SETTINGS_NAV.map((group) => group.items.map((item) => item.id))).toEqual([
       ["preferences"],
-      ["vault", "wallets", "apiKeys"],
+      ["vault", "spending", "wallets", "apiKeys"],
       ["profile", "inference", "memory", "tuning", "localRuntime"],
       ["superboardKey", "userMcp", "lighterPoints"],
       ["auditLog"],
@@ -124,6 +126,7 @@ describe("the Settings nav", () => {
   it("keeps the names and hints the register had", () => {
     expect(SETTINGS_SECTIONS.map((meta) => [meta.id, meta.name, meta.hint])).toEqual([
       ["vault", "Vault", "The master password that encrypts everything on this machine"],
+      ["spending", "Spending", "What Vex may spend on its own in Full access"],
       ["wallets", "Wallets", "EVM and Solana wallets - add, remove, recover, back up, or export"],
       ["apiKeys", "API keys", "Jupiter, Tavily, Rettiwt, and chain endpoint overrides"],
       ["profile", "Profile", "Your picture, the name Vex calls you, and your time zone"],
@@ -184,5 +187,51 @@ describe("the Profile status word", () => {
       word: "Set",
       tone: "success",
     });
+  });
+});
+
+describe("the Spending status word", () => {
+  const LIMITS: SpendLimitsView = {
+    perTradeUsd: 100,
+    dailyUsd: 500,
+    paused: false,
+    usedLast24hUsd: 320,
+    confirmedAt: "2026-12-01T10:00:00.000Z",
+    revision: 3,
+  };
+
+  it("is a dash until the limits are read", () => {
+    expect(spendingRegisterStatus(null)).toEqual({ word: "-", tone: "neutral" });
+    expect(settingsSectionStatus("spending", null)).toEqual({ word: "-", tone: "neutral" });
+  });
+
+  it("names both limits while they stand", () => {
+    expect(spendingRegisterStatus(LIMITS)).toEqual({ word: "$100 / $500", tone: "success" });
+    expect(spendingRegisterStatus({ ...LIMITS, perTradeUsd: 99.5, dailyUsd: 1250 })).toEqual({
+      word: "$99.50 / $1,250",
+      tone: "success",
+    });
+    expect(spendingRegisterStatus({ ...LIMITS, dailyUsd: null })).toEqual({ word: "$100 / No limit", tone: "success" });
+    expect(settingsSectionStatus("spending", null, null, null, null, null, LIMITS)).toEqual({
+      word: "$100 / $500",
+      tone: "success",
+    });
+  });
+
+  it("says Paused over any limits, and Off with both limits off", () => {
+    expect(spendingRegisterStatus({ ...LIMITS, paused: true })).toEqual({ word: "Paused", tone: "warning" });
+    expect(spendingRegisterStatus({ ...LIMITS, paused: true, perTradeUsd: null, dailyUsd: null })).toEqual({
+      word: "Paused",
+      tone: "warning",
+    });
+    expect(spendingRegisterStatus({ ...LIMITS, perTradeUsd: null, dailyUsd: null })).toEqual({
+      word: "Off",
+      tone: "neutral",
+    });
+  });
+
+  it("sits in Security and wallets right after Vault", () => {
+    const security = SETTINGS_NAV.find((group) => group.name === "Security and wallets");
+    expect(security?.items.map((item) => item.id).slice(0, 2)).toEqual(["vault", "spending"]);
   });
 });

@@ -592,6 +592,7 @@ export function shellGridTemplateRows(rows: ShellRows): string {
  *   title    the chat's title and the title bar's cluster
  *   needs    NEEDS YOU and its count (the shell's; empty on the desk)
  *   funds    the static network statement (Mainnet, Real funds)
+ *   pause    PAUSE ALL, the spending limits' Pause all switch (section 4.27)
  *   vex      over Vex's panel at the right: the shell's VEX cell and its
  *            hide or show key, the desk's Vex key over her column
  *   reserve  the Windows and Linux caption buttons' reserve, `--overlay-w`
@@ -614,7 +615,7 @@ export interface ShellHeadInput {
 /** The header's own column template, with each cell's named lines. */
 export function shellHeadTemplateColumns(input: ShellHeadInput): string {
   const chats = `[chats-start] max(${String(input.chats)}px, var(--vex-lights-cell)) [chats-end title-start] minmax(0, 1fr) [title-end`;
-  const cells = "needs-start] auto [needs-end funds-start] auto [funds-end";
+  const cells = "needs-start] auto [needs-end funds-start] auto [funds-end pause-start] auto [pause-end";
   const vex = input.vex === null ? "auto" : `calc(${String(input.vex)}px - var(--overlay-w))`;
   return `${chats} ${cells} vex-start] ${vex} [vex-end reserve-start] var(--overlay-w) [reserve-end]`;
 }

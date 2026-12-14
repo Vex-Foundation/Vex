@@ -38,6 +38,15 @@
  * panels: the project shown is the row as it was committed, which is real and
  * may be one field behind.
  *
+ * ## Full access and the spending limits
+ *
+ * Choosing Full access while the spending limits were never confirmed first
+ * shows "Spending limits for Full access" (`useFullAccessSpendGate`, owner
+ * decision 2026-12-14): the choice becomes Full access only once they are
+ * confirmed, and Cancel leaves it on Restricted. A Full-access create is held
+ * the same way. The gate's dialogs are this dialog's siblings, never inside
+ * its form. The consent strip below is unchanged and still required.
+ *
  * ## Refusals render by NAME
  *
  * `projects.slug_taken` and every other refusal come back as
@@ -72,6 +81,7 @@ import { useLiveAnnouncer } from "../../../../components/ui/live-region.js";
 import { SubmitError } from "../../../../components/ui/submit-error.js";
 import { useCreateProject } from "../../../../lib/api/projects.js";
 import { useAvailableWallets } from "../../../../lib/api/wallet-inventory.js";
+import { useFullAccessSpendGate } from "../../../spend/FullAccessSpendGate.js";
 import { openProjectRepair } from "./project-dialog-intent.js";
 import { FullAccessConsent } from "./FullAccessConsent.js";
 import {
@@ -143,6 +153,7 @@ export function ProjectCreator({
    */
   const [fullAccessAcknowledged, setFullAccessAcknowledged] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const spendGate = useFullAccessSpendGate();
   /** Set on success. Its presence IS the result phase. */
   const [created, setCreated] = useState<ProjectCreateResult | null>(null);
   const nameRef = useRef<HTMLInputElement | null>(null);
@@ -211,6 +222,8 @@ export function ProjectCreator({
       // a synthetic submit, an Enter in a text field or a queued event all
       // reach here, and this is the last place before a grant leaves for main.
       if (permission === "full" && !fullAccessAcknowledged) return;
+      // Full access also waits for the spending limits' first confirmation.
+      if (spendGate.holdSubmit(permission, setPermission)) return;
       setSubmitError(null);
       const input: ProjectCreateInput = {
         name: trimmedName,
@@ -250,11 +263,13 @@ export function ProjectCreator({
       onCreated,
       permission,
       solanaWalletId,
+      spendGate,
       trimmedName,
     ],
   );
 
   return (
+    <>
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="max-w-2xl"
@@ -322,7 +337,7 @@ export function ProjectCreator({
                   permission={permission}
                   onPermissionChange={(next) => {
                     invalidateConsent();
-                    setPermission(next);
+                    spendGate.choose(next, setPermission);
                   }}
                 />
 
@@ -409,5 +424,7 @@ export function ProjectCreator({
         </form>
       </DialogContent>
     </Dialog>
+    {spendGate.dialog}
+    </>
   );
 }
