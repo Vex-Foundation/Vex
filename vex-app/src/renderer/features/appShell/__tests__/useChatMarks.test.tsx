@@ -43,7 +43,7 @@ function approval(sessionId: string, origin: ApprovalPendingGlobalDto["origin"])
     permissionAtEnqueue: "restricted",
     createdAt: "2026-12-14T10:00:00.000Z",
     resolvedAt: null,
-    reasoningPreview: null,
+    reasoningPreview: "confirm transfer",
     actionKind: "read",
     riskLevel: "info",
     preview: null,
