@@ -113,64 +113,6 @@
   overflow: visible;
   clip-path: none;
 }
-/* PAUSE ALL (1318, 122 at 1440; owner decision, 2026-12-14, section 4.27):
- * the spending limits' Pause all switch (SpendPauseHeadCell). The whole cell
- * is one key, as NEEDS YOU is: caps 12 at 600, tracked, 24 in from each
- * side, the rule on its left. Running, it reads PAUSE ALL in ink. Paused, it
- * is the header's warning register: PAUSED on the reversed ink plate (5 8,
- * as her circle's Needs you plate), then RESUME in ink, so a paused desk
- * cannot be missed. Held (the limits unread, a write in flight) it is muted.
- * Never red, never blue: red is never a key and the blue is the view's one
- * primary action. */
-.vex-shell-head > [data-vex-head-cell="pause"] {
-  border-left: 1px solid var(--vex-alias-rule);
-}
-.vex-head-pause {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 0 24px;
-  border: 0;
-  background: none;
-  color: var(--vex-alias-label-primary);
-  font-family: var(--font-sans);
-  white-space: nowrap;
-  transition: background-color var(--vex-duration-fast) var(--vex-ease-standard);
-}
-@media (hover: hover) {
-  .vex-head-pause:not(:disabled):hover {
-    background: var(--vex-alias-interactive-hover);
-  }
-}
-.vex-head-pause:focus-visible {
-  outline: 2px solid var(--vex-alias-focus);
-  outline-offset: -2px;
-}
-.vex-head-pause:disabled {
-  color: var(--vex-alias-label-tertiary);
-}
-.vex-head-pause__word,
-.vex-head-pause__plate {
-  font-size: 12px;
-  font-weight: 600;
-  line-height: 1;
-  letter-spacing: var(--tracking-label);
-  text-transform: uppercase;
-}
-.vex-head-pause__plate {
-  padding: 5px 8px;
-  background: var(--vex-alias-label-primary);
-  color: var(--vex-alias-label-on-primary);
-}
-.vex-head-pause__dot {
-  font-size: 12px;
-  line-height: 1;
-}
-/* Paused, the cell itself carries the warning: the chosen fill behind it. */
-.vex-head-pause[data-vex-spend-paused="true"] {
-  background: var(--vex-alias-interactive-hover);
-}
-
 /* THE CAPTION RESERVE: the Windows and Linux caption buttons stand over it,
  * so it is a cell of its own, divided by the rule, only while the overlay is
  * there; elsewhere it is 0 wide and draws nothing (window-chrome.css). */
