@@ -51,6 +51,7 @@ import path from "node:path";
 import type { Locator, Page, TestInfo } from "@playwright/test";
 import { test, expect, type VexDatabaseFixture } from "./fixtures/vex-app-with-database.js";
 import { APP_DIR, relaunchApp } from "./fixtures/electron-app.js";
+import { chooseFullAccess } from "./fixtures/spend-limits.js";
 import { enterStudio, setTourParked, TOUR_SKIP_REASON } from "./fixtures/studio-shell.js";
 import { registerRailParityScenarios } from "./studio-states.rail-parity.js";
 
@@ -169,8 +170,11 @@ test("UX-4 consent grammar: the strip, the grant, and the outcome rows", async (
   // Clicked on the CARD, which is what a user clicks: the radio input itself is
   // `sr-only`, so driving it directly drives a node no pointer can reach and
   // Playwright waits out its actionability check. `studio-project-journey
-  // .spec.ts` records the same for the agent checkboxes.
-  await creator.getByText("Full access", { exact: true }).click();
+  // .spec.ts` records the same for the agent checkboxes. On this fresh
+  // database the spending limits were never confirmed, so their first
+  // confirmation stands between the click and the grant (H3-DESKTOP.md
+  // section 4.27); the helper presses "Use these limits" as a person would.
+  await chooseFullAccess(page, creator);
   // VISIBLE, not merely present: the strip's whole purpose is that it cannot be
   // scrolled away from the button that acts on it, and only a browser can say
   // whether it is on screen.
@@ -198,7 +202,7 @@ test("UX-4 consent grammar: the strip, the grant, and the outcome rows", async (
   // Back and forth: the second grant is a new grant and asks again.
   await creator.getByText("Restricted", { exact: true }).click();
   await expect(strip).toHaveCount(0);
-  await creator.getByText("Full access", { exact: true }).click();
+  await chooseFullAccess(page, creator);
   await expect(acknowledge).not.toBeChecked();
   await expect(create).toBeDisabled();
 
@@ -271,7 +275,7 @@ test("UX-4 consent grammar: the strip, the grant, and the outcome rows", async (
   const settings = page.getByRole("dialog", { name: "Project settings" });
   await expect(settings).toBeVisible();
   const save = settings.getByRole("button", { name: /^(Save|Saving)$/ });
-  await settings.getByText("Full access", { exact: true }).click();
+  await chooseFullAccess(page, settings);
   const settingsStrip = settings.locator("[data-vex-dialog-consequence]");
   await expect(settingsStrip).toBeVisible();
   await expect(settingsStrip).toContainText(
