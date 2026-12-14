@@ -87,3 +87,46 @@ describe("the Show filter", () => {
     expect(AUDIT_LOG_FILTERS.map((filter) => filter.value)).toEqual(["all", ...AUDIT_LOG_GROUPS]);
   });
 });
+
+describe("the spending limits' rows", () => {
+  it("names the entity Spending limits and says each action in words", () => {
+    expect(
+      auditSentence({
+        entityType: "spend_limits",
+        action: "changed",
+        fromState: "per trade $100, per day $500",
+        toState: "per trade $250, per day $500",
+      }),
+    ).toBe("Spending limits changed (per trade $100, per day $500 → per trade $250, per day $500)");
+    expect(auditSentence({ entityType: "spend_limits", action: "accepted", fromState: null, toState: null })).toBe(
+      "Spending limits confirmed for Full access",
+    );
+    expect(auditSentence({ entityType: "spend_limits", action: "paused", fromState: null, toState: null })).toBe(
+      "Spending limits paused: Pause all on",
+    );
+    expect(auditSentence({ entityType: "spend_limits", action: "resumed", fromState: null, toState: null })).toBe(
+      "Spending limits resumed: Pause all off",
+    );
+  });
+
+  it("keeps the shared words for other things", () => {
+    expect(
+      auditSentence({ entityType: "mission", action: "paused", fromState: "running", toState: "paused_user" }),
+    ).toBe("Mission paused (running → paused)");
+  });
+
+  it("says how a change was allowed", () => {
+    expect(auditMeta({ actorType: "user", actorService: null, details: { reason: "reauth_password" } })).toBe(
+      "You · confirmed with the master password",
+    );
+    expect(auditMeta({ actorType: "user", actorService: null, details: { reason: "reauth_biometric" } })).toBe(
+      "You · confirmed with Touch ID or Windows Hello",
+    );
+    expect(auditMeta({ actorType: "user", actorService: null, details: { reason: "no_reauth" } })).toBe(
+      "You · no confirmation needed",
+    );
+    expect(
+      auditMeta({ actorType: "user", actorService: null, details: { value: "per trade $100, per day $500", reason: "no_reauth" } }),
+    ).toBe("You · per trade $100, per day $500 · no confirmation needed");
+  });
+});
