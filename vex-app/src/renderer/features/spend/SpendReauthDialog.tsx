@@ -98,11 +98,12 @@ function ReauthForm({
     setLongEnough(false);
   };
 
-  // Wiped as the form leaves, whichever way it closes.
+  // Wiped as the form leaves, whichever way it closes. The node is held from
+  // mount: React detaches the ref before this cleanup runs.
   useEffect(() => {
-    const field = passwordRef;
+    const field = passwordRef.current;
     return () => {
-      if (field.current !== null) field.current.value = "";
+      if (field !== null) field.value = "";
     };
   }, []);
 

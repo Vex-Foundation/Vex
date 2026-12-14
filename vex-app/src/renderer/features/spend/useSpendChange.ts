@@ -140,9 +140,16 @@ function refusalSentence(error: VexError): string {
   return copy.length > 0 ? copy : SPENDING_SAVE_FAILED;
 }
 
-/** The line under the password after `spend.reauth_failed`. */
+/**
+ * The line under the password after `spend.reauth_failed`: the throttle's
+ * wait while `retryAfterMs` holds, "That didn't match." for a wrong password,
+ * and main's own sentence for a touch that was cancelled, failed or is not
+ * available (`details.reason`).
+ */
 function reauthFailedLine(error: VexError): string {
   if (typeof error.retryAfterMs === "number" && error.retryAfterMs > 0) return reauthThrottled(error.retryAfterMs);
+  const reason = error.details?.reason;
+  if (typeof reason === "string" && reason !== "wrong_password" && error.message.length > 0) return error.message;
   return REAUTH_WRONG;
 }
 
