@@ -118,7 +118,7 @@ The three Vex key cells span the Vex column, so they narrow with it: at 1024 the
 | New chat | 76, 55 | the new-chat icon at 24 and NEW CHAT at 58, on the cell fill |
 | Search chats | 131, 48 | the search icon and "Search chats" |
 | nav | 179 to 472 | seven rows on a 40px pitch, an icon and a caps label each; the selected row's fill fades from the column's left edge to the ground at its right |
-| chats | 472 to 828 | the CHATS heading, then the groups TODAY, YESTERDAY and EARLIER, rows on a 36px pitch: the title (ellipsis) and at the right a time, or a square and a RUNNING or WAITING tag |
+| chats | 472 to 828 | the CHATS heading, then the groups TODAY, YESTERDAY and EARLIER, rows on a 36px pitch: the title (ellipsis) and at the right a time, or a square and a RUNNING or WAITING tag; desktop adds a chat's mark in the time's place (below) |
 | account cell | the bottom row, 0 to 248 | the person's avatar disc (their picture once set), "You", "Account and settings", an up chevron |
 
 Under 1024 the column is the 76px rail (section 1.10). The nav's entries on desktop are in section 4.6.
@@ -134,6 +134,23 @@ The account menu rises from the cell as VEX Cloud's account menu (`account-menu.
 The column never zooms (section 1.11); from 1920 its words step up instead, as Cloud's do (`styles/left.css`): New chat and the nav to 14, the day heads, tags and times to 12, the chat rows, the search field and the account name to 15.
 
 The list's states, VEX Cloud's (`shell/sidebar/chat-list.tsx`, `.vx-lc-msg` and `.vx-lc-error`), in the column and in the chats panel alike: one sentence at 14/1.4 in the muted ink, padding 6 24 10, its mark 10 before it. Loading is the stepping hatch (14 square, still under reduced motion and Save-Data) and "Loading chats", a status. A failed read is the cross and "Chats could not load." (an alert, main's own reason after it when it gave one), over an outline Retry key 40 high, 4 24 round it, which reads the list again and says "Retrying…" while the read runs, staying focusable. The empty and no-match lines stand alone. The Lighter desk's drawer keeps its placeholders until its own restyle.
+
+**A chat's mark** (owner request, 2026-12-14; desktop's, H3 draws none). A chat replying while the person is in another one used to look idle. A row with no mission tag now says what its chat is doing, in the time's slot, so the row never changes width; the column and the chats panel draw it alike (`chat-marks.ts`, `SessionRow`):
+
+| State | When | The row |
+|---|---|---|
+| Working | a runner holds the chat's lease: an agent turn is running | three 3px squares in the hud, 3 apart, in place of the time, each easing from a quarter to full ink and back over 1200ms (the loading hatch's cycle) on the standard curve, the second a sixth of a cycle behind the first and the third a third behind |
+| Needs you | an approval (not the Lighter desk's, which its dialog decides) or a question waits in the chat | H3's target (section 2.2), 8px and still, in place of the time: the 1px frame and its dot in ink, which is H3's accent |
+| New reply | a turn ended while the chat was not the open one, and the person has not opened it since | the title in ink, as the open row's; the time stays |
+| Idle | none of these | the time, as before |
+
+- **Precedence.** Needs you, then Working, then New reply. Needs you wins over Working because it is the one that needs the person to act; a turn that raised the card has nothing more to say until they do. A New reply under either is kept and shows once they end.
+- **The open chat** shows Working and Needs you as any row does. It never shows New reply: it is being read, and opening a chat clears its mark.
+- **Mission rows** keep their tag (RUNNING, WAITING, PAUSED, SLEEPING, ERROR); the mark stands only on a row with none, a mission's set-up or a finished one included.
+- **Motion.** The dots are a live state's drawing, like the running blink: they run only while the turn does, every working row's dots are pinned to document time zero so they pulse in phase, and they are opacity only inside the slot's box (MOTION-POLICY.md names them). Reduced motion and Save-Data (`data-still`) hold the three still at full ink. Forced colours draw them in the system ink.
+- **Words.** The marks are `aria-hidden`; the row's hidden copy of its trailing cell says the state instead of the time: "Working", "Needs you", or the time then "new reply" ("12:41, new reply"). The select key's name is then "Swap USDC to ETH on Base Working". Nothing is a live region, so the pulse and the changes say nothing on their own; Needs you's own announcer speaks a rise once (section 4.8). On hover and focus the mark leaves with the time, as the tag does, and the row's keys take the slot.
+- **Where the facts come from.** Working is the lease, the fact `EV.engine.controlState` already pushes for every session (`leaseActive`) at each claim and each release, a broadcast, so a background chat is heard like the open one. `runtime.listWorking` (ids only: the sessions whose lease has not expired) seeds it when the window mounts mid-turn and re-reads it every 60 s as the net under a missed push; a push newer than the read wins for its session. Needs you is the app-wide pending approvals and the waiting questions, the reads Needs you's list already makes. One sync, mounted once by the title bar beside the approvals' sync (`ChatMarksSync`), keeps them in a renderer store, so the chats panel, which mounts only while open, never misses an edge.
+- **New reply is the renderer's** and is not persisted: a session that stops working while it is not the open chat is unseen until opened. A release the renderer never saw start (a pause, a stop, an edit) marks nothing. A restart forgets every New reply, since the turn it marked is then only history.
 
 ### 1.5 The Vex column
 Measured in the approval and welcome captures at 1440, top to bottom:
@@ -1174,6 +1191,7 @@ Every word the H3 app screens show, and the word desktop shows in its place. "Sa
 | CHATS | same | |
 | TODAY, YESTERDAY, EARLIER | Pinned, Today, Yesterday, Earlier | "Earlier" replaces desktop's "Older"; pinned chats are desktop's |
 | a time, or RUNNING or WAITING | a time, or Running, Paused, Waiting or Sleeping | desktop's chat rows have four states |
+| none | Working, Needs you, New reply (said to a screen reader; drawn as the dots, the target and the title in ink) | a chat's mark, desktop's (section 1.4) |
 | You, Account and settings | same | |
 | "Loading chats", "Chats could not load.", "No chats yet.", "No chats match your search." | same | Cloud's REAL list words (`shell/sidebar/chat-list.tsx`); they replace "Loading sessions", the read's raw cause or "Vex could not read your sessions.", and "No sessions". The search's or a tab's empty list says none match; "No chats yet." only when there are none |
 | RETRY, RETRYING… under "Chats could not load." | same | Cloud's inline `ErrorState` key; it reads the list again |
