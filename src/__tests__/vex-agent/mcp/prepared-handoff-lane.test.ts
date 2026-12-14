@@ -26,6 +26,14 @@ const WALLET = { id: "wallet-1", address: "0x11111111111111111111111111111111111
 const createWith = vi.fn();
 const getById = vi.fn();
 
+// Full access with NO spending limit set: the guard answers `not_covered`, so
+// this suite pins exactly the behaviour it always has. The limits themselves
+// are proved in `src/__tests__/vex-agent/engine/spend/`.
+vi.mock("@vex-agent/db/repos/spend-limits.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLimitsModuleLimitsOff());
+vi.mock("@vex-agent/db/repos/spend-ledger.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLedgerModule());
+
 vi.mock("@vex-agent/db/repos/wallet-intents.js", () => ({
   createWith: (...args: readonly unknown[]) => createWith(...args),
   getById: (...args: readonly unknown[]) => getById(...args),

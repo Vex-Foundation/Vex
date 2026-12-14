@@ -16,6 +16,12 @@
  * proving no gate raises `pendingApproval` under `full` proves no queue row, no
  * intent, and no `paused_approval` transition.
  *
+ * The one deliberate exception is the person's own spending limits
+ * (`vex-app/docs/SPEND_LIMITS.md`): over a limit, unpriced or paused, a Full
+ * access action raises the same card. That is proved in
+ * `src/__tests__/vex-agent/engine/spend/`; the restricted approval gates
+ * pinned below are untouched by it.
+ *
  * These tests call the REAL gate functions. They deliberately do not
  * re-implement the predicate: a suite that hand-copied the permission check
  * would stay green while the product had already changed underneath it.
