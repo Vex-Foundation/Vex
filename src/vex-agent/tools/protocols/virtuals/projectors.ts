@@ -69,7 +69,7 @@ const VIRTUAL_TOKEN_VALUE_DECIMALS = 18;
 // ── VIRTUAL quote token + venue tool by chain (on-chain verified) ──
 
 /** VIRTUAL token address the graduated pool quotes against, per chain. */
-const VIRTUAL_TOKEN_BY_CHAIN: Record<string, string> = {
+export const VIRTUAL_TOKEN_BY_CHAIN: Readonly<Record<string, string>> = {
   ROBINHOOD: "0xc6911796042b15d7Fa4F6CDe69e245DdCd3d9c31",
   BASE: "0x0b3e328455c4059EEb9e3f84b5543F74E24e7E1b",
   ETH: "0x44ff8620b8cA30902395A7bD3F2407e1A091BF73",

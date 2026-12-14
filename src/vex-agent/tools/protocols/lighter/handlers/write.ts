@@ -34,6 +34,7 @@ import { buildLighterOrderApprovalDisclosure } from "../approval-disclosure.js";
 import { lighterPhaseOneOrderPolicyFailure } from "@tools/lighter/order-policy.js";
 import * as lighterOcoExecutionIntentsRepo from "@vex-agent/db/repos/lighter-oco-execution-intents.js";
 import { executePreparedLighterOco } from "./oco.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 function readRequiredString(
   params: Record<string, unknown>,
@@ -330,10 +331,12 @@ export const LIGHTER_WRITE_HANDLERS: Record<string, ProtocolHandler> = {
     // Full access is the platform-wide default for mutating tools
     // (`tools/dispatcher/protocol-route.ts` only blocks a RESTRICTED session
     // without approval); Lighter used to re-impose approval unconditionally on
-    // top of that. A full-access session never produces an approval_queue row,
-    // so there is nothing to bind against below - freshness (expiry) is what
-    // guards a full-access execution instead.
-    const fullAccess = context.sessionPermission === "full";
+    // top of that. An UNAPPROVED full-access dispatch has passed the spending
+    // limits in `executeProtocolTool` and has no approval_queue row to bind
+    // against - freshness (expiry) guards it instead. A full-access dispatch
+    // RESUMING a card a spending limit raised is approved, and binds below
+    // exactly as Restricted does (`../full-access-approval.ts`).
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return {
         success: false,

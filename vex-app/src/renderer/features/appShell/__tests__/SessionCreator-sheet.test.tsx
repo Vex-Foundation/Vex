@@ -42,6 +42,15 @@ vi.mock("../../../stores/uiStore.js", () => ({
       runtimeMode,
     }),
 }));
+// Full access passes straight through here: the first-confirmation gate has
+// its own suite (features/spend/__tests__/FullAccessSpendGate.test.tsx).
+vi.mock("../../spend/FullAccessSpendGate.js", () => ({
+  useFullAccessSpendGate: () => ({
+    choose: <T,>(next: T, apply: (value: T) => void) => apply(next),
+    holdSubmit: () => false,
+    dialog: null,
+  }),
+}));
 
 const { SessionCreator } = await import("../SessionCreator.js");
 

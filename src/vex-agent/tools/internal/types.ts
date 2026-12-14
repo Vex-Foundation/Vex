@@ -11,6 +11,7 @@
  */
 
 import type { ToolResult } from "../types.js";
+import type { SpendReservationSlot } from "@vex-agent/engine/spend/gate.js";
 import type { Permission, SessionKind, WalletPolicy } from "@vex-agent/engine/types.js";
 import type { WalletResolution } from "@tools/wallet/multi-auth.js";
 import type { ApprovedQuoteAuthority } from "../protocols/quote-authority/approved-authority.js";
@@ -188,6 +189,14 @@ export interface InternalToolContext {
   walletResolution: WalletResolution;
   /** Mission wallet policy - enforced alongside the resolution by the resolvers. */
   walletPolicy: WalletPolicy;
+  /**
+   * Where a handler that prices its own prepared intent hands the spending
+   * limits' reservation back to the dispatcher that settles it
+   * (`engine/spend/gate.ts`). Set ONLY by `routeInternalTool` around a
+   * Full-access dispatch of a spend-guarded wallet confirm; host-side, never
+   * derived from tool arguments, and it grants nothing.
+   */
+  spendReservation?: SpendReservationSlot;
   /** Host-only desk preparation progress; never derived from tool arguments. */
   deskPrepareProgress?: (stage: "checking_market" | "creating_approval") => void;
   /** Marks a host-built desk prepare, so the preview can run nonce recovery after wallet binding. */

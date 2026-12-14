@@ -30,6 +30,7 @@ import {
   queryOneWith,
   type Executor,
 } from "../client.js";
+import { readSpendConfirmationWith, SpendConfirmationRequired } from "./spend-limits.js";
 
 export {
   archivePrefix,
@@ -177,6 +178,11 @@ export interface CreateSessionOptions {
  * Create a session row. `ON CONFLICT DO NOTHING` keeps the first-writer-wins
  * semantics existing transports depend on. Mission rows may start without
  * `initialGoal`; setup/chat flows can fill it later.
+ *
+ * FULL ACCESS WAITS FOR THE SPENDING LIMITS (owner decision, 2026-12-14). A
+ * Full-access session is refused with {@link SpendConfirmationRequired}, and
+ * nothing is written, until the person has confirmed the limits once; limits
+ * that cannot be read refuse too. Restricted is unchanged.
  */
 export async function createSession(
   id: string,
@@ -188,6 +194,10 @@ export async function createSession(
   const evm = options.selectedEvmWallet ?? null;
   const solana = options.selectedSolanaWallet ?? null;
   const executor: Executor = options.executor ?? getPool();
+  if (permission === "full") {
+    const confirmation = await readSpendConfirmationWith(executor);
+    if (confirmation !== "confirmed") throw new SpendConfirmationRequired(confirmation);
+  }
   await executeWith(
     executor,
     `INSERT INTO sessions

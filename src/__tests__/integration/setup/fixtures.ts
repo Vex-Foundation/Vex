@@ -37,6 +37,27 @@ export async function resetDb(): Promise<void> {
 }
 
 /**
+ * Re-seed the single `spend_limits` row with both limits OFF and not paused:
+ * what an existing Full-access person who turned the limits off has.
+ *
+ * Migration 193 seeds the row, and `resetDb` TRUNCATEs it. A missing row makes
+ * every covered Full-access money action ask first as unreadable, which is
+ * correct (the guard fails closed) but is not what a suite testing something
+ * other than spending limits means to exercise. Production never reaches that
+ * state, so suites restore the row here rather than the guard being softened.
+ * Suites that test the limits themselves seed their own values instead.
+ */
+export async function seedSpendLimitsOff(): Promise<void> {
+  await execute(
+    `INSERT INTO spend_limits (id, per_trade_usd, daily_usd, paused, confirmed_at, revision)
+     VALUES (1, NULL, NULL, false, NOW(), 1)
+     ON CONFLICT (id) DO UPDATE
+       SET per_trade_usd = NULL, daily_usd = NULL, paused = false,
+           confirmed_at = NOW(), updated_at = NOW()`,
+  );
+}
+
+/**
  * Create a session and return its id.
  */
 export async function makeSession(

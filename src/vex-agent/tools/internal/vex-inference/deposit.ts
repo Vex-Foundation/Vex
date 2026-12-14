@@ -48,6 +48,14 @@ import {
 import { depositApprovalBinding, verifyDepositApproval } from "./approval-binding.js";
 import { depositCardArgs, VEX_INFERENCE_DEPOSIT_CONFIRM_TOOL, VEX_INFERENCE_DEPOSIT_PREPARE_TOOL } from "./card.js";
 import { checkDepositConfirmParams, checkDepositPrepareParams } from "./params.js";
+import { gateIntoSlot } from "@vex-agent/engine/spend/gate.js";
+
+/** The card's own USD estimate of the deposit, or null when it has none. */
+function depositUsdEstimate(value: string | null): number | null {
+  if (value === null) return null;
+  const usd = Number(value);
+  return Number.isFinite(usd) && usd >= 0 ? usd : null;
+}
 
 function unavailable(): ToolResult | null {
   const availability = vexInferenceToolAvailability();
@@ -143,12 +151,37 @@ export async function handleVexInferenceDepositConfirm(
   }
 
   let authority: AgentDepositRuntimeAuthority;
+  // Set when Full access's spending limits sent this deposit to the person:
+  // its sentence leads whatever card or refusal follows.
+  let spendSentence: string | null = null;
   if (context.approved) {
     const verdict = await verifyDepositApproval(context.approvalId, context.sessionId, peeked.value);
     if (!verdict.ok) return fail(`Deposit not sent (approval_not_bound): ${verdict.reason}`);
     authority = { kind: "approved_card", approvalId: context.approvalId ?? null };
   } else if (context.sessionPermission === "full") {
-    authority = { kind: "full_permission" };
+    const decision = await gateIntoSlot(context, context.spendReservation, {
+      toolName: VEX_INFERENCE_DEPOSIT_CONFIRM_TOOL,
+      actionKind: "user_wallet_broadcast",
+      riskReducing: false,
+      assess: async () => ({ usd: depositUsdEstimate(peeked.value.amount.usdEstimate) }),
+    });
+    if (decision.kind !== "ask") {
+      authority = { kind: "full_permission" };
+    } else if (context.modelOriginated === true) {
+      // Over a limit the deposit takes Restricted's path, and there a confirm
+      // the MODEL called directly is refused: only Vex's own dispatch after a
+      // prepare raises the complete card.
+      return fail(
+        `needs_user_approval: ${decision.sentence} Nothing was signed and no funds moved. `
+        + `Call ${VEX_INFERENCE_DEPOSIT_PREPARE_TOOL} again; Vex then raises the complete card. `
+        + `Do not call ${VEX_INFERENCE_DEPOSIT_CONFIRM_TOOL} yourself.`,
+      );
+    } else {
+      // Restricted's path: the user's auto top-up rule, which has its own caps
+      // and is not covered by these limits, or the complete card.
+      spendSentence = decision.sentence;
+      authority = { kind: "none" };
+    }
   } else if (context.modelOriginated === true) {
     // A confirm the MODEL called directly carries no trusted card: only the
     // engine's own dispatch after a prepare holds the complete preview the
@@ -181,7 +214,9 @@ export async function handleVexInferenceDepositConfirm(
     return {
       success: false,
       output:
-        `needs_user_approval: this deposit needs the user's approval before it can be signed (${value.reason}). `
+        "needs_user_approval: "
+        + (spendSentence === null ? "" : `${spendSentence} `)
+        + `this deposit needs the user's approval before it can be signed (${value.reason}). `
         + `Nothing was signed and no funds moved: intent ${intentId} stays pending until ${value.intent.expiresAt} `
         + "and is consumed only after the user approves the exact deposit shown on the card.",
       pendingApproval: true,

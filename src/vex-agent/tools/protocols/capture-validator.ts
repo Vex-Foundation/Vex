@@ -141,6 +141,10 @@ export function isPreviewExecution(
   toolId: string,
   params: Record<string, unknown>,
 ): boolean {
-  const contract = MUTATION_MATRIX.get(toolId);
-  return contract?.previewSupport === true && params.dryRun === true;
+  return supportsPreview(toolId) && params.dryRun === true;
+}
+
+/** Whether the mutation contract declares a real `dryRun` preview for this tool. */
+export function supportsPreview(toolId: string): boolean {
+  return MUTATION_MATRIX.get(toolId)?.previewSupport === true;
 }

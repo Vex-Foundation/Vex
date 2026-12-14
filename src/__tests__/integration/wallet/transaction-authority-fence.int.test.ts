@@ -68,7 +68,7 @@ import { withSessionControlLock } from "@vex-agent/engine/runtime/lease-and-stat
 import { advanceStudioDispatchGeneration } from "@vex-agent/engine/core/approval-runtime/studio/dispatch-gate.js";
 import type { InternalToolContext } from "@vex-agent/tools/internal/types.js";
 
-import { makeSession, resetDb } from "../setup/fixtures.js";
+import { makeSession, resetDb, seedSpendLimitsOff } from "../setup/fixtures.js";
 
 const EVM_ACCOUNT = privateKeyToAccount(`0x${"11".repeat(32)}`);
 const WALLET = EVM_ACCOUNT.address;
@@ -589,6 +589,7 @@ describe("the authority fence: EVM barriers at all three points", () => {
   beforeEach(async () => {
     await resetDb();
     await seedStudioGate();
+    await seedSpendLimitsOff();
     resolveSelectedAddress.mockReset().mockReturnValue(WALLET);
     resolveSigningWallet
       .mockReset()
@@ -700,6 +701,7 @@ describe("the authority fence: Solana barriers at all three points", () => {
   beforeEach(async () => {
     await resetDb();
     await seedStudioGate();
+    await seedSpendLimitsOff();
     resolveSelectedAddress.mockReset().mockReturnValue(SOL_WALLET);
     resolveSigningWallet
       .mockReset()
@@ -806,6 +808,7 @@ describe("the authority anchor refuses when the gate's permission is not the ses
   beforeEach(async () => {
     await resetDb();
     await seedStudioGate();
+    await seedSpendLimitsOff();
     resolveSelectedAddress.mockReset().mockReturnValue(WALLET);
     resolveSigningWallet
       .mockReset()

@@ -29,6 +29,20 @@ import {
   LIGHTER_PHASE_ONE_TIME_IN_FORCE,
   lighterPhaseOneOrderPolicyFailure,
 } from "@tools/lighter/order-policy.js";
+import {
+  LIGHTER_DEPOSIT_PREPARE_SOURCES,
+  LIGHTER_FEE_AUTHORIZATION_PREPARE_SOURCE,
+  LIGHTER_KEY_REGISTRATION_PREPARE_SOURCES,
+  LIGHTER_ORDER_CANCEL_ALL_PREPARE_SOURCES,
+  LIGHTER_ORDER_CANCEL_PREPARE_SOURCES,
+  LIGHTER_ORDER_CREATE_PREPARE_SOURCES,
+  LIGHTER_ORDER_MODIFY_PREPARE_SOURCES,
+  LIGHTER_POSITION_CLOSE_PREPARE_SOURCES,
+  LIGHTER_POSITION_PROTECT_SOURCE,
+  LIGHTER_WITHDRAWAL_CLAIM_PREPARE_SOURCES,
+  LIGHTER_WITHDRAWAL_PREPARE_SOURCES,
+  PREPARED_ACTION_SOURCE_TOOL,
+} from "./prepared-action-sources.js";
 import type {
   LighterOrderTimeInForce,
   LighterOrderType,
@@ -50,7 +64,7 @@ import type {
  * is what lets {@link ValidatedPreparedActionFollowUp} keep naming the exact
  * tool rather than widening to `string`.
  */
-export const PREPARED_ACTION_SOURCE_TOOL = "WalletSendPrepare" as const;
+export { PREPARED_ACTION_SOURCE_TOOL };
 export const PREPARED_ACTION_FOLLOW_UP_TOOL = "WalletSendConfirm" as const;
 
 export interface ValidatedWalletSendFollowUp {
@@ -244,34 +258,6 @@ const LIGHTER_LIFECYCLE_INTENT_ID_RE = /^lighter-lifecycle-[0-9a-f]{8}-[0-9a-f]{
 const LIGHTER_DEPOSIT_INTENT_ID_RE = /^lighter-onboard-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LIGHTER_WITHDRAWAL_INTENT_ID_RE = /^lighter-withdrawal-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const LIGHTER_WITHDRAWAL_CLAIM_ID_RE = /^lighter-withdrawal-claim-[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const LIGHTER_ORDER_CREATE_PREPARE_SOURCES = new Set([
-  "lighter.order.preview",
-  "lighter.order.create.prepare",
-]);
-const LIGHTER_ORDER_CANCEL_PREPARE_SOURCES = new Set([
-  "lighter.order.cancel.prepare",
-]);
-const LIGHTER_ORDER_MODIFY_PREPARE_SOURCES = new Set([
-  "lighter.order.modify.prepare",
-]);
-const LIGHTER_ORDER_CANCEL_ALL_PREPARE_SOURCES = new Set([
-  "lighter.order.cancelAll.prepare",
-]);
-const LIGHTER_POSITION_CLOSE_PREPARE_SOURCES = new Set([
-  "lighter.position.close.prepare",
-]);
-const LIGHTER_DEPOSIT_PREPARE_SOURCES = new Set([
-  "lighter.deposit.prepare",
-]);
-const LIGHTER_KEY_REGISTRATION_PREPARE_SOURCES = new Set([
-  "lighter.key.register.prepare",
-]);
-const LIGHTER_WITHDRAWAL_PREPARE_SOURCES = new Set([
-  "lighter.withdraw.prepare",
-]);
-const LIGHTER_WITHDRAWAL_CLAIM_PREPARE_SOURCES = new Set([
-  "lighter.withdraw.claim.prepare",
-]);
 const PREVIEW_KEYS = ["network", "chain", "to", "amount", "token"] as const;
 const LIGHTER_PREVIEW_KEYS = [
   "orderSummary",
@@ -390,11 +376,11 @@ export function validatePreparedActionFollowUp(
   sourceToolName: string,
   candidate: PreparedActionFollowUp,
 ): PreparedActionFollowUpValidation {
-  if (sourceToolName === "lighter.fees.approve.prepare"
+  if (sourceToolName === LIGHTER_FEE_AUTHORIZATION_PREPARE_SOURCE
     && candidate.toolName === "execute_tool" && candidate.args.toolId === "lighter.fees.approve") {
     return validateLighterFeeAuthorizationFollowUp(candidate);
   }
-  if (sourceToolName === "lighter.position.protect"
+  if (sourceToolName === LIGHTER_POSITION_PROTECT_SOURCE
     && candidate.toolName === "execute_tool" && candidate.args.toolId === "lighter.order.create") {
     return validateLighterOcoFollowUp(candidate);
   }

@@ -52,6 +52,7 @@ import type { ApprovalPreviewScalar, PreparedActionFollowUp } from "../../../typ
 import type { ProtocolHandler } from "../../types.js";
 import { fail, ok } from "../../handler-helpers.js";
 import { readEnvironment } from "../params.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 const INTENT_TTL_MS = 15 * 60 * 1000;
 
@@ -928,7 +929,7 @@ export const LIGHTER_DEPOSIT_HANDLERS: Record<string, ProtocolHandler> = {
     if (typeof intentId !== "string" || intentId.trim().length === 0) {
       return fail("Missing required: intentId.");
     }
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return {
         success: false,

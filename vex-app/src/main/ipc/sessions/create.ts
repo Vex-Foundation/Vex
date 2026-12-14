@@ -63,10 +63,13 @@ export function registerSessionsCreateHandler(): () => void {
       // absent selection means "nobody was asked", not "chat only".
       // Only an agent-mode create carries a workspace; a mission never does.
       const workspace = input.mode === "agent" ? input.workspace ?? null : null;
-      const outcome = await createSession(input, {
-        evm: deskWalletRef(workspace, evm),
-        solana,
-      });
+      // A Full-access create waits for the spending limits' first
+      // confirmation (`spend.confirmation_required`, nothing written).
+      const outcome = await createSession(
+        input,
+        { evm: deskWalletRef(workspace, evm), solana },
+        ctx.requestId,
+      );
       if (outcome.ok) {
         log.info(
           `[ipc:vex:sessions:create] ok ` +

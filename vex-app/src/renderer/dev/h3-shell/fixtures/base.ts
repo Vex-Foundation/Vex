@@ -29,6 +29,7 @@ import {
 } from "@shared/schemas/followed-wallets.js";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SessionList } from "@shared/schemas/sessions.js";
+import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
 import type { HealthReport } from "@shared/schemas/system.js";
 import type { UserProfile } from "@shared/schemas/user-profile.js";
 import type { VexCloudWithdrawalNoticesResult } from "@shared/schemas/vex-cloud-funding.js";
@@ -156,6 +157,20 @@ const NO_FOLLOWED_WALLETS: FollowedWalletsSnapshotDto = {
   unacknowledged: [],
 };
 
+/**
+ * The spending limits for Full access (`SPEND_LIMITS.md`): the defaults the
+ * migration seeds, confirmed a week ago, with $320 of the day's $500 used.
+ * The header's PAUSE ALL cell reads them in every state.
+ */
+export const SPEND_LIMITS: SpendLimitsView = {
+  perTradeUsd: 100,
+  dailyUsd: 500,
+  paused: false,
+  usedLast24hUsd: 320,
+  confirmedAt: isoAt(-7 * 24 * 60 * MINUTE),
+  revision: 3,
+};
+
 export interface BaseInputs {
   readonly sessions: SessionList;
   readonly pendingAll: readonly ApprovalPendingGlobalDto[];
@@ -165,7 +180,12 @@ export interface BaseInputs {
 export function baseAnswers({ sessions, pendingAll }: BaseInputs): BridgeAnswers {
   return {
     // No picture: the account cell draws the person glyph, as H3 does.
-    settings: { getUserProfile: () => ok(PROFILE), getProfilePicture: () => ok(null) },
+    settings: {
+      getUserProfile: () => ok(PROFILE),
+      getProfilePicture: () => ok(null),
+      // The header's PAUSE ALL cell and Settings > Spending.
+      getSpendLimits: () => ok(SPEND_LIMITS),
+    },
     capabilities: { get: () => ok(CAPABILITIES) },
     system: { health: () => ok(HEALTH) },
     onboarding: { getEnvState: () => ok(ENV) },

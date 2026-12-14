@@ -27,7 +27,9 @@ export function registerSessionsBranchHandler(): () => void {
     inputSchema: sessionBranchInputSchema,
     outputSchema: sessionBranchResultSchema,
     handle: async (input, ctx): Promise<Result<SessionBranchResult>> => {
-      const outcome = await branchSession(input);
+      // A Full-access source makes a Full-access branch, which waits for the
+      // spending limits' first confirmation (`spend.confirmation_required`).
+      const outcome = await branchSession(input, ctx.requestId);
       if (outcome.ok) {
         log.info(
           `[ipc:vex:sessions:branch] ok outcome=${outcome.data.outcome} ` +

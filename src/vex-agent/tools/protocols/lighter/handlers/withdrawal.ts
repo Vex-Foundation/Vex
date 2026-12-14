@@ -71,6 +71,7 @@ import {
   buildWithdrawalStatusPresentation,
   buildWithdrawalSubmittedPresentation,
 } from "../withdrawal-presentation.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 export function buildApprovalFollowUp(intent: LighterWithdrawalIntentRow): PreparedActionFollowUp {
   return {
@@ -176,7 +177,7 @@ export const LIGHTER_WITHDRAWAL_HANDLERS: Record<string, ProtocolHandler> = {
     const sessionId = context.sessionId;
     const claimId = typeof params.claimId === "string" ? params.claimId.trim() : "";
     if (!sessionId || claimId.length === 0) return fail("Manual Lighter claim requires a session-scoped prepared claim id.");
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Manual Lighter claim requires its matching approved settlement-network claim card.", pendingApproval: true };
     }
@@ -657,7 +658,7 @@ export const LIGHTER_WITHDRAWAL_HANDLERS: Record<string, ProtocolHandler> = {
     const sessionId = context.sessionId;
     const intentId = typeof params.intentId === "string" ? params.intentId.trim() : "";
     if (!sessionId || intentId.length === 0) return fail("Lighter withdrawal requires a session-scoped prepared intent id.");
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Lighter withdrawal requires the matching approved Vex approval card.", pendingApproval: true };
     }

@@ -3,17 +3,25 @@
  * source transcript prefix up to and including an anchor message. The
  * source session is never rewritten; every blocked state returns a named
  * fail-closed outcome and mutates nothing.
+ *
+ * A branch keeps its source's permission, so branching a Full-access session
+ * makes a new Full-access session. That waits for the spending limits (owner
+ * decision, 2026-12-14): until the person has confirmed them once, or while
+ * they cannot be read, it is refused with `spend.confirmation_required` and
+ * nothing is written (`spend-limits/full-access-confirmation.ts`). The
+ * source session itself keeps working as it was.
  */
 
 import type { Client } from "pg";
 import { randomUUID } from "node:crypto";
-import { ok, type Result, type VexError } from "@shared/ipc/result.js";
+import { err, ok, type Result, type VexError } from "@shared/ipc/result.js";
 import {
   VEX_APP_SESSION_SCOPE,
   type SessionBranchInput,
   type SessionBranchResult,
 } from "@shared/schemas/sessions.js";
 import { log } from "../../logger/index.js";
+import { fullAccessConfirmationRefusal } from "../../spend-limits/full-access-confirmation.js";
 import { dbError, withClient } from "./connection.js";
 import { SESSION_ROW_COLUMNS, type SessionRow, toListItem } from "./mappers.js";
 
@@ -23,6 +31,8 @@ export interface BranchSessionParams {
   readonly messageId: number;
   readonly name: string | null;
   readonly newSessionId: string;
+  /** For the `spend.confirmation_required` refusal; a fresh id when absent. */
+  readonly correlationId?: string;
 }
 
 async function rollbackTo(
@@ -54,8 +64,8 @@ export async function branchSessionWithClient(
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
 
-    const source = await client.query<{ mode: string; title: string | null }>(
-      `SELECT mode, title FROM sessions
+    const source = await client.query<{ mode: string; title: string | null; permission: string }>(
+      `SELECT mode, title, permission FROM sessions
         WHERE id = $1 AND scope = $2 AND deleted_at IS NULL`,
       [sourceId, VEX_APP_SESSION_SCOPE],
     );
@@ -63,6 +73,19 @@ export async function branchSessionWithClient(
     if (!sourceRow) return rollbackTo(client, "not_found");
     if (sourceRow.mode !== "agent") {
       return rollbackTo(client, "unsupported_mode");
+    }
+    // The copy below takes the source's permission. Anything but Restricted
+    // is Full access, so it waits for the spending limits' confirmation.
+    if (sourceRow.permission !== "restricted") {
+      const refused = await fullAccessConfirmationRefusal(
+        client,
+        "internal",
+        params.correlationId ?? randomUUID(),
+      );
+      if (refused !== null) {
+        await client.query("ROLLBACK");
+        return err(refused);
+      }
     }
 
     const anchor = await client.query<{ created_at: Date }>(
@@ -172,6 +195,7 @@ export async function branchSessionWithClient(
 
 export async function branchSession(
   input: SessionBranchInput,
+  correlationId: string = randomUUID(),
 ): Promise<Result<SessionBranchResult, VexError>> {
   const newSessionId = randomUUID();
   return withClient((client) =>
@@ -180,6 +204,7 @@ export async function branchSession(
       messageId: input.messageId,
       name: input.name ?? null,
       newSessionId,
+      correlationId,
     }),
   );
 }

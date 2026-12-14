@@ -11,6 +11,13 @@ import { walletAddressesEqual } from "@tools/wallet/inventory.js";
 import type { ChainWallet } from "@tools/wallet/multi-auth.js";
 import * as walletIntentsRepo from "@vex-agent/db/repos/wallet-intents.js";
 import { withSessionControlLock } from "@vex-agent/engine/runtime/lease-and-status/session-control-lock.js";
+import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
+import {
+  EVM_NATIVE,
+  SOLANA_NATIVE,
+  priceEvmHumanAmountUsd,
+  priceSolanaHumanAmountUsd,
+} from "@vex-agent/engine/spend/pricing.js";
 
 import type { ToolResult } from "../../../types.js";
 import type { InternalToolContext } from "../../types.js";
@@ -22,6 +29,22 @@ import { type ExecuteOutcome } from "../send-types.js";
 import { fail } from "./results.js";
 import { finalizeOutcome } from "./finalize.js";
 import { validateConfirmParams } from "./validation.js";
+
+/**
+ * The token a prepared transfer moves, named for the pricer exactly as the
+ * executors read it: a stored null (or "native") IS the native coin, by the
+ * intent's own definition (`send-execute-evm.ts`, `send-execute-solana.ts`).
+ * An EVM symbol the executor would resolve some other way is left unpriced.
+ */
+function evmSendToken(token: string | null): string | null {
+  if (token === null || token.trim().toLowerCase() === "native") return EVM_NATIVE;
+  return /^0x[0-9a-fA-F]{40}$/.test(token.trim()) ? token.trim() : null;
+}
+
+function solanaSendToken(token: string | null): string | null {
+  if (token === null || /^(native|sol)$/i.test(token.trim())) return SOLANA_NATIVE;
+  return token;
+}
 
 // ── WalletSendConfirm ─────────────────────────────────────────────────
 
@@ -66,6 +89,26 @@ export async function handleWalletSendConfirm(
         "Transfer requires approval under restricted permission. Use the approval flow to confirm.",
       pendingApproval: true,
     };
+  }
+
+  // Spending limits for Full access: an unapproved Full-access transfer is
+  // priced from the intent and either admitted (its reservation rides the
+  // dispatcher's slot) or sent to the same card Restricted uses. Nothing has
+  // been resolved, decrypted or consumed yet.
+  if (isAutonomousFullAccessDispatch(context)) {
+    const decision = await gateIntoSlot(context, context.spendReservation, {
+      toolName: "WalletSendConfirm",
+      actionKind: "user_wallet_broadcast",
+      riskReducing: false,
+      assess: async () => ({
+        usd: network === "solana"
+          ? await priceSolanaHumanAmountUsd(solanaSendToken(intent.token), intent.amount)
+          : intent.chainAlias === null
+            ? null
+            : await priceEvmHumanAmountUsd(intent.chainAlias, evmSendToken(intent.token), intent.amount),
+      }),
+    });
+    if (decision.kind === "ask") return spendAskResult(decision);
   }
 
   // Resolve the session's signing wallet AFTER the approval gate, and assert it

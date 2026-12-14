@@ -28,6 +28,14 @@ const TEST_EVM_WALLET = vi.hoisted(() => ({
   legacy: true,
 }));
 
+// Full access with NO spending limit set: the guard answers `not_covered`, so
+// this suite pins exactly the behaviour it always has. The limits themselves
+// are proved in `src/__tests__/vex-agent/engine/spend/`.
+vi.mock("@vex-agent/db/repos/spend-limits.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLimitsModuleLimitsOff());
+vi.mock("@vex-agent/db/repos/spend-ledger.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLedgerModule());
+
 vi.mock("@tools/wallet/inventory.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tools/wallet/inventory.js")>()),
   getPrimaryEvmEntry: () => TEST_EVM_WALLET,
@@ -2536,6 +2544,43 @@ describe("Lighter agent read handlers", () => {
     expect(result.output).toContain("approval record does not match");
     expect(result.output).toContain("No order was signed or submitted.");
     expect(result.output).not.toContain("lighter/rhc/account-42/api-key-7");
+    expect(mocks.executionIntentsRepo.markApprovalDecision).not.toHaveBeenCalled();
+  });
+
+  it("refuses a FULL-ACCESS approved resume whose approval row targets another intent (spending-limits rule 8)", async () => {
+    // A Full-access card exists now: a spending limit raises one. Resuming it
+    // is an approved call, and it must bind to the exact intent as Restricted
+    // does - Full access no longer skips the binding when approved.
+    mocks.executionIntentsRepo.findByIntentId.mockResolvedValueOnce(executionIntentRow());
+    mocks.approvalsRepo.getByIdForSession.mockResolvedValueOnce(approvalQueueRow({
+      toolCall: {
+        command: "execute_tool",
+        args: {
+          toolId: "lighter.order.create",
+          params: {
+            intentId: "lighter-exec-00000000-0000-4000-8000-000000000002",
+          },
+        },
+      },
+    }));
+
+    const result = await requireValue(LIGHTER_HANDLERS["lighter.order.create"])({
+      intentId: "lighter-exec-00000000-0000-4000-8000-000000000001",
+    }, { ...FULL_CTX, approved: true, approvalId: "approval-1" });
+
+    expect(mocks.approvalsRepo.getByIdForSession).toHaveBeenCalledWith("approval-1", "session-1");
+    expect(result.success).toBe(false);
+    expect(result.output).toContain("approval record does not match");
+    expect(result.output).toContain("No order was signed or submitted.");
+    expect(mocks.executionIntentsRepo.markApprovalDecision).not.toHaveBeenCalled();
+  });
+
+  it("refuses a FULL-ACCESS call marked approved that names no approval (spending-limits rule 8)", async () => {
+    const result = await requireValue(LIGHTER_HANDLERS["lighter.order.create"])({
+      intentId: "lighter-exec-00000000-0000-4000-8000-000000000001",
+    }, { ...FULL_CTX, approved: true });
+
+    expect(result.success).toBe(false);
     expect(mocks.executionIntentsRepo.markApprovalDecision).not.toHaveBeenCalled();
   });
 

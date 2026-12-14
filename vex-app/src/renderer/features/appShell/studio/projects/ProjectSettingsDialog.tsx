@@ -39,6 +39,18 @@
  * refused config would be the exact lie `projectUpdateScopeResultSchema`'s
  * "ONE RESULT, TWO FACTS" note exists to prevent.
  *
+ * ## Full access and the spending limits
+ *
+ * Changing a project to Full access while the spending limits were never
+ * confirmed first shows "Spending limits for Full access"
+ * (`useFullAccessSpendGate`, owner decision 2026-12-14); the draft becomes
+ * Full access only once they are confirmed, and Cancel leaves it as it was.
+ * A save that grants Full access is held the same way. A project that is
+ * already Full access is not asked again. Main has the last word: if it
+ * still answers `spend.confirmation_required`, the same confirmation opens
+ * instead of an error and the same save is sent again once it is written.
+ * The gate's dialogs are this dialog's siblings, never inside its form.
+ *
  * ## A stored selection is sanitized on load
  *
  * An agent selection stored while an agent was supported is dropped from the
@@ -92,6 +104,10 @@ import {
   selectedWalletLabels,
 } from "./ProjectScopeFields.js";
 import { RenderOutcomePanel } from "./RenderOutcomePanel.js";
+import {
+  isSpendConfirmationRequired,
+  useFullAccessSpendGate,
+} from "../../../spend/FullAccessSpendGate.js";
 import { SELECTABLE_STUDIO_AGENT_IDS } from "./studio-agent-catalogue.js";
 import {
   PROJECT_CANCEL,
@@ -165,6 +181,7 @@ export function ProjectSettingsDialog({
       : null;
 
   const [draft, setDraft] = useState<ScopeDraft | null>(null);
+  const spendGate = useFullAccessSpendGate();
   /**
    * The Full-access grant in the CURRENT draft has been acknowledged.
    *
@@ -329,6 +346,21 @@ export function ProjectSettingsDialog({
   );
 
   /**
+   * A change INTO Full access passes the spending limits' first
+   * confirmation; every other edit applies at once.
+   */
+  const applyGatedDraft = useCallback(
+    (next: ScopeDraft): void => {
+      if (next.permission === "full" && draft !== null && draft.permission !== "full") {
+        spendGate.choose("full", () => applyDraft(next));
+        return;
+      }
+      applyDraft(next);
+    },
+    [applyDraft, draft, spendGate],
+  );
+
+  /**
    * Leave the conflict by READING THE PROJECT AGAIN.
    *
    * Seeded from the refetch's OWN result, not by clearing the draft and letting
@@ -375,39 +407,25 @@ export function ProjectSettingsDialog({
     }
   }, [projectQuery, seedFrom]);
 
-  const onSubmit = useCallback(
-    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
-      event.preventDefault();
-      if (
-        // The conflict pane renders no Save, but the FORM is still mounted
-        // under it and a stray submit (an Enter, a queued event) would carry
-        // the version the refused attempt already consumed. The guard lives
-        // here because this is where the version is spent, not in the markup
-        // that happens to hide the button.
-        conflictState.kind !== "none" ||
-        draft === null ||
-        editingVersion === null ||
-        projectId === null ||
-        !dirty ||
-        pending
-      ) {
-        return;
-      }
-      // THE GATE, where the wire input is built. Same reasoning as the
-      // creator's: the disabled Save is the affordance, this is the rule.
-      if (draft.permission === "full" && !fullAccessAcknowledged) return;
+  /**
+   * Send one save. Main's `spend.confirmation_required` opens the spending
+   * limits' confirmation instead of an error, and the same save (the same
+   * version) goes again once they are confirmed; nothing was written, so the
+   * version is still the one this form edits.
+   */
+  const save = useCallback(
+    async (input: ProjectUpdateScopeInput): Promise<void> => {
       setSubmitError(null);
       setRender(null);
       setRefreshFailure(null);
-      const input: ProjectUpdateScopeInput = {
-        projectId,
-        expectedScopeVersion: editingVersion,
-        permission: draft.permission,
-        wallets: { evm: draft.evmWalletId, solana: draft.solanaWalletId },
-        agents: [...draft.agents],
-      };
       const result = await updateMutation.mutateAsync(input);
       if (!result.ok) {
+        if (isSpendConfirmationRequired(result.error)) {
+          spendGate.confirmAfterRefusal(() => {
+            void save(input);
+          });
+          return;
+        }
         if (result.error.code === SCOPE_CONFLICT_CODE) {
           // ITS OWN PANE, and no resubmit. See the module note.
           setConflictState({ kind: "conflict" });
@@ -430,21 +448,63 @@ export function ProjectSettingsDialog({
         renderReportAnnouncement(result.data.render),
       );
     },
+    [announce, seedFrom, spendGate, updateMutation],
+  );
+
+  const onSubmit = useCallback(
+    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+      event.preventDefault();
+      if (
+        // The conflict pane renders no Save, but the FORM is still mounted
+        // under it and a stray submit (an Enter, a queued event) would carry
+        // the version the refused attempt already consumed. The guard lives
+        // here because this is where the version is spent, not in the markup
+        // that happens to hide the button.
+        conflictState.kind !== "none" ||
+        draft === null ||
+        editingVersion === null ||
+        projectId === null ||
+        !dirty ||
+        pending
+      ) {
+        return;
+      }
+      // THE GATE, where the wire input is built. Same reasoning as the
+      // creator's: the disabled Save is the affordance, this is the rule.
+      if (draft.permission === "full" && !fullAccessAcknowledged) return;
+      // A save INTO Full access also waits for the spending limits' first
+      // confirmation; the draft already says Full access, so there is
+      // nothing to apply once it is given.
+      if (
+        project?.permission !== "full" &&
+        spendGate.holdSubmit(draft.permission, () => undefined)
+      ) {
+        return;
+      }
+      await save({
+        projectId,
+        expectedScopeVersion: editingVersion,
+        permission: draft.permission,
+        wallets: { evm: draft.evmWalletId, solana: draft.solanaWalletId },
+        agents: [...draft.agents],
+      });
+    },
     [
-      announce,
       conflictState.kind,
       dirty,
       draft,
       editingVersion,
       fullAccessAcknowledged,
       pending,
+      project,
       projectId,
-      seedFrom,
-      updateMutation,
+      save,
+      spendGate,
     ],
   );
 
   return (
+    <>
     <Dialog
       open={open}
       onOpenChange={(next) => {
@@ -493,7 +553,7 @@ export function ProjectSettingsDialog({
               pending={pending}
               inventory={inventory}
               showUnchangedNotice={showUnchangedNotice}
-              onDraftChange={applyDraft}
+              onDraftChange={applyGatedDraft}
             />}
 
           </DialogBody>
@@ -552,6 +612,8 @@ export function ProjectSettingsDialog({
         </form>
       </DialogContent>
     </Dialog>
+    {spendGate.dialog}
+    </>
   );
 }
 

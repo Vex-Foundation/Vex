@@ -33,6 +33,8 @@
 import { getWrappedNativeContract } from "@tools/evm-chains/wrapped-native.js";
 import type { EvmWallet } from "@tools/wallet/multi-auth.js";
 import * as wrapIntentsRepo from "@vex-agent/db/repos/wallet-wrap-intents.js";
+import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
+import { priceEvmNativeRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
 import type { WalletWrapIntent } from "@vex-agent/db/repos/wallet-wrap-intents.js";
 import { WRAP_PROPOSAL_DIGEST_VERSION } from "@vex-agent/db/contracts/wallet-wrap-intent.js";
 import * as approvalsRepo from "@vex-agent/db/repos/approvals.js";
@@ -307,6 +309,27 @@ export async function gateWrapConfirm(
         preparedApprovalBinding: binding.value,
       },
     };
+  }
+
+  // Spending limits for Full access. A wrap or unwrap moves the chain's
+  // native value one to one, so it is priced as that native amount. An `ask`
+  // raises the SAME card Restricted raises, bound to the same proposal.
+  if (isAutonomousFullAccessDispatch(context)) {
+    const decision = await gateIntoSlot(context, context.spendReservation, {
+      toolName: "WalletWrapConfirm",
+      actionKind: "user_wallet_broadcast",
+      riskReducing: false,
+      assess: async () => ({ usd: await priceEvmNativeRawAmountUsd(intent.chainId, intent.amountRaw) }),
+    });
+    if (decision.kind === "ask") {
+      return {
+        kind: "return",
+        result: spendAskResult(decision, {
+          actionKind: "user_wallet_broadcast",
+          preparedApprovalBinding: binding.value,
+        }),
+      };
+    }
   }
 
   // ADDRESS ONLY: this proves the session's selection is the approved wallet

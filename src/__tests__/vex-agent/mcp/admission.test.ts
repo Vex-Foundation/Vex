@@ -12,6 +12,14 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
 const protocolHandler = vi.fn();
 
+// Full access with NO spending limit set: the guard answers `not_covered`, so
+// this suite pins exactly the behaviour it always has. The limits themselves
+// are proved in `src/__tests__/vex-agent/engine/spend/`.
+vi.mock("@vex-agent/db/repos/spend-limits.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLimitsModuleLimitsOff());
+vi.mock("@vex-agent/db/repos/spend-ledger.js", async () =>
+  (await import("../engine/spend/_fake-spend-store.js")).fakeSpendLedgerModule());
+
 vi.mock("@vex-agent/tools/protocols/catalog.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@vex-agent/tools/protocols/catalog.js")>();
   return { ...actual, getProtocolHandler: () => protocolHandler };

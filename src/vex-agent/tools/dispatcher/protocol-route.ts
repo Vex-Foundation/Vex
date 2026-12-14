@@ -12,9 +12,21 @@
 import type { ToolCallRequest, ToolResult } from "../types.js";
 import type { InternalToolContext } from "../internal/types.js";
 import { isInternalTool, isMutatingTool } from "../registry.js";
-import { handlerOwnsApproval } from "../registry/lookup.js";
+import { getActionKind, handlerOwnsApproval } from "../registry/lookup.js";
+import {
+  gateAutonomousSpend,
+  isAutonomousFullAccessDispatch,
+  runWithSpendReservation,
+  runWithSpendSlot,
+  spendAskResult,
+} from "@vex-agent/engine/spend/gate.js";
 import { executeProtocolTool } from "../protocols/runtime.js";
 import { resolveExecuteToolParams } from "../protocols/runtime/flat-args.js";
+import {
+  leadsToMutation,
+  requestsPreview,
+  unsupportedPreviewFlagSentence,
+} from "../protocols/runtime/preview-flag.js";
 import {
   MUTATING_PROTOCOL_ALIAS_ROUTERS,
   MutatingAliasRouteError,
@@ -230,6 +242,18 @@ async function routeInternalTool(
   if (!loader) {
     return { success: false, output: `Unknown internal tool: ${call.name}` };
   }
+  // A preview flag no internal tool honours is refused, never dropped, on any
+  // tool that signs or prepares what will be signed: none of them declares
+  // `dryRun`, and every one would otherwise ignore it and run, or hand the
+  // engine a follow-up that runs. Before the approval gate below, in every
+  // mode, so Restricted raises no card for it (`protocols/runtime/preview-flag.ts`).
+  if (
+    requestsPreview(call.args)
+    && leadsToMutation({ name: call.name, mutating: isMutatingTool(call.name), actionKind: getActionKind(call.name) })
+  ) {
+    logger.info("tools.dispatch.preview_flag_refused", { tool: call.name });
+    return { success: false, output: unsupportedPreviewFlagSentence(call.name, false) };
+  }
   // A tool whose handler OWNS its approval (`ToolDef.approvalOwner`) skips
   // this generic gate: the gate's card would carry only the call's arguments
   // (for a deposit confirm, an intent id with no amount or destination), and
@@ -254,5 +278,44 @@ async function routeInternalTool(
 
   const handler = await loader();
   // The host's call id rides on the context, never on the arguments.
-  return handler(call.args, { ...context, toolCallId: call.toolCallId });
+  const handlerContext: InternalToolContext = { ...context, toolCallId: call.toolCallId };
+  if (!isMutatingTool(call.name) || !isAutonomousFullAccessDispatch(context)) {
+    return handler(call.args, handlerContext);
+  }
+
+  // Spending limits for Full access (contract `vex-app/docs/SPEND_LIMITS.md`).
+  // A wallet confirm prices its own prepared intent and raises the card with
+  // its own binding; it hands any reservation back through the slot, and it
+  // is settled here from the result, in a `finally`.
+  if (SPEND_GUARDED_INTERNAL_TOOLS.has(call.name)) {
+    return runWithSpendSlot((slot) => handler(call.args, { ...handlerContext, spendReservation: slot }));
+  }
+  // Any OTHER mutating internal tool has no price of its own: when in doubt
+  // it counts, so with a limit on it asks first.
+  const decision = await gateAutonomousSpend(context, {
+    toolName: call.name,
+    actionKind: getActionKind(call.name) ?? "unknown",
+    riskReducing: false,
+    assess: async () => ({ usd: null }),
+  });
+  if (decision.kind === "ask") {
+    logger.info("tools.dispatch.spend_limit_ask", { tool: call.name, reason: decision.reason });
+    return spendAskResult(decision);
+  }
+  return runWithSpendReservation(
+    decision.kind === "allow" ? decision.reservationId : null,
+    () => handler(call.args, handlerContext),
+  );
 }
+
+/**
+ * The internal confirms that price their own prepared intent and gate it in
+ * their handler, where the approval binding their card needs is built.
+ */
+export const SPEND_GUARDED_INTERNAL_TOOLS: ReadonlySet<string> = new Set([
+  "WalletSendConfirm",
+  "WalletEvmTransactionConfirm",
+  "WalletSolanaTransactionConfirm",
+  "WalletWrapConfirm",
+  "VexInferenceDepositConfirm",
+]);

@@ -64,8 +64,9 @@ const DRY_RUN_KEY = "dryRun";
 const DRY_RUN_PROPERTY: JsonSchemaProperty = {
   type: "boolean",
   description:
-    "Simulate this call instead of executing it. Runtime control parameter: "
-    + "when true the call is treated as a preview and nothing is broadcast.",
+    "Preview this call instead of executing it. Runtime control parameter: "
+    + "on a tool with a preview, true returns the preview and nothing is broadcast; "
+    + "on a tool without one that changes something, true is refused and nothing is signed.",
 };
 
 /**
