@@ -337,6 +337,33 @@ export const runtimeRequestInputSchema = z
   .strict();
 export type RuntimeRequestInput = z.infer<typeof runtimeRequestInputSchema>;
 
+// ── The working sessions (the chats list's marks) ───────────────────
+
+/**
+ * Bound on the working list. A runner lease is one per session and a person
+ * runs a handful at once; the bound only keeps a runaway table from crossing.
+ */
+export const RUNTIME_WORKING_SESSIONS_MAX = 500;
+
+/** `runtime.listWorking` takes no arguments: a strict empty object. */
+export const runtimeListWorkingInputSchema = z.object({}).strict();
+export type RuntimeListWorkingInput = z.infer<typeof runtimeListWorkingInputSchema>;
+
+/**
+ * The sessions a runner holds a live lease for right now: the sessions with
+ * a turn running, app-wide (docs/design/H3-DESKTOP.md section 1.4, the
+ * chats list's marks). IDS ONLY: no run, no owner, no expiry. It is the
+ * seed and the net for what `EV.engine.controlState` pushes per session
+ * (`leaseActive`), so a chats list that mounts mid-turn (a window opened
+ * again, the vault unlocked) still shows the turn as working.
+ */
+export const runtimeWorkingSessionsDtoSchema = z
+  .object({
+    sessionIds: z.array(z.string().uuid()).max(RUNTIME_WORKING_SESSIONS_MAX),
+  })
+  .strict();
+export type RuntimeWorkingSessionsDto = z.infer<typeof runtimeWorkingSessionsDtoSchema>;
+
 // ── Per-action result discriminated unions ──────────────────────────
 
 export const runtimeRequestPauseResultSchema = z.discriminatedUnion("outcome", [

@@ -194,6 +194,8 @@ export const CH = {
     requestStop: "vex:runtime:requestStop",
     requestResume: "vex:runtime:requestResume",
     cancelWake: "vex:runtime:cancelWake",
+    /** The sessions with a turn running, app-wide: ids only (the chats list's marks). */
+    listWorking: "vex:runtime:listWorking",
   },
 
   // Mission - draft/contract/command surface. `getDraft` is read-only;

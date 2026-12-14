@@ -15,6 +15,7 @@
 
 import { registerRuntimeCancelWakeHandler } from "./cancel-wake.js";
 import { registerRuntimeGetStateHandler } from "./get-state.js";
+import { registerRuntimeListWorkingHandler } from "./list-working.js";
 import { registerRuntimeRequestPauseHandler } from "./request-pause.js";
 import { registerRuntimeRequestResumeHandler } from "./request-resume.js";
 import { registerRuntimeRequestStopHandler } from "./request-stop.js";
@@ -26,5 +27,6 @@ export function registerRuntimeHandlers(): ReadonlyArray<() => void> {
     registerRuntimeRequestStopHandler(),
     registerRuntimeRequestResumeHandler(),
     registerRuntimeCancelWakeHandler(),
+    registerRuntimeListWorkingHandler(),
   ];
 }

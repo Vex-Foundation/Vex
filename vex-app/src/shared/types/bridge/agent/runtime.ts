@@ -1,11 +1,13 @@
 import type { Result } from "../../../ipc/result.js";
 import type {
   RuntimeCancelWakeResult,
+  RuntimeListWorkingInput,
   RuntimeRequestInput,
   RuntimeRequestPauseResult,
   RuntimeRequestResumeResult,
   RuntimeRequestStopResult,
   RuntimeStateDto,
+  RuntimeWorkingSessionsDto,
 } from "../../../schemas/runtime.js";
 
 /**
@@ -33,4 +35,11 @@ export interface RuntimeBridge {
   readonly cancelWake: (
     input: RuntimeRequestInput
   ) => Promise<Result<RuntimeCancelWakeResult>>;
+  /**
+   * The sessions with a turn running, app-wide, as ids: the chats list's
+   * Working mark reads it once and as a net under `engine.onControlState`.
+   */
+  readonly listWorking: (
+    input: RuntimeListWorkingInput
+  ) => Promise<Result<RuntimeWorkingSessionsDto>>;
 }

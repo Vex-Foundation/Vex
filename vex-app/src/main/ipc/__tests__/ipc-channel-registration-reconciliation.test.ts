@@ -387,7 +387,7 @@ describe("IPC channel ↔ register-all reconciliation (B-009)", () => {
 
   it("reachability follows facade/barrel delegation (delegated channels are registered)", () => {
     // `registerRuntimeHandlers` is exported by the `runtime.ts` facade, which
-    // re-exports `./runtime/index.ts`, which imports the five per-handler
+    // re-exports `./runtime/index.ts`, which imports the six per-handler
     // modules. If the walk did NOT follow that chain, these would look
     // unregistered. They must be registered in the full closure — this is the
     // positive counterpart to the mutation test below.
@@ -397,6 +397,7 @@ describe("IPC channel ↔ register-all reconciliation (B-009)", () => {
       CH.runtime.requestStop,
       CH.runtime.requestResume,
       CH.runtime.cancelWake,
+      CH.runtime.listWorking,
     ]) {
       expect(registeredChannels.has(channel)).toBe(true);
     }
@@ -411,7 +412,7 @@ describe("IPC channel ↔ register-all reconciliation (B-009)", () => {
     // the reachability scan must NOT.
     //
     // Simulate it by dropping the `registerRuntimeHandlers` seed (as if the call
-    // were removed from register-all.ts). Its five channels are uniquely owned
+    // were removed from register-all.ts). Its six channels are uniquely owned
     // by the runtime subtree, so they must flip to unregistered, and the
     // reconciliation must then FAIL (those channels are neither registered nor
     // reserved).
@@ -425,6 +426,7 @@ describe("IPC channel ↔ register-all reconciliation (B-009)", () => {
       CH.runtime.requestStop,
       CH.runtime.requestResume,
       CH.runtime.cancelWake,
+      CH.runtime.listWorking,
     ];
     // Each runtime channel is registered in the real closure but UNregistered
     // once its register function is no longer reachable.
