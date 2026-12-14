@@ -232,3 +232,77 @@ const STORED_ROW = {
   revision: 1,
   updatedAt: "2026-12-14T00:00:00.000Z",
 };
+
+/**
+ * Owner decision 2026-12-14: nothing is made Full access before the person
+ * confirmed the limits once. `readSpendConfirmationWith` is the one reading
+ * every gated path asks; it never throws, and anything it cannot read is
+ * `unreadable`, which every caller refuses (fail closed).
+ */
+describe("readSpendConfirmationWith", () => {
+  it("is confirmed once confirmed_at is set", async () => {
+    rows = [{ ...STORED, confirmed_at: new Date("2026-12-14T09:00:00.000Z") }];
+    await expect(limits.readSpendConfirmationWith(executor)).resolves.toBe("confirmed");
+    expect(sent[0]?.sql).toContain("FROM spend_limits WHERE id = 1");
+  });
+
+  it("is unconfirmed while confirmed_at is null", async () => {
+    rows = [STORED];
+    await expect(limits.readSpendConfirmationWith(executor)).resolves.toBe("unconfirmed");
+  });
+
+  it("is unreadable when the row is missing, a stored value is invalid, or the read fails", async () => {
+    rows = [];
+    await expect(limits.readSpendConfirmationWith(executor)).resolves.toBe("unreadable");
+    rows = [{ ...STORED, per_trade_usd: "-5", confirmed_at: new Date() }];
+    await expect(limits.readSpendConfirmationWith(executor)).resolves.toBe("unreadable");
+    const failing = {
+      query: async () => {
+        throw new Error("connection reset");
+      },
+    };
+    await expect(limits.readSpendConfirmationWith(failing)).resolves.toBe("unreadable");
+  });
+});
+
+describe("createSession (engine repo) and the first confirmation", () => {
+  async function sessions() {
+    return import("@vex-agent/db/repos/sessions.js");
+  }
+
+  it("refuses a Full-access session while the limits were never confirmed, and inserts nothing", async () => {
+    rows = [STORED];
+    const { createSession } = await sessions();
+    await expect(createSession("s-full", { permission: "full" })).rejects.toBeInstanceOf(
+      limits.SpendConfirmationRequired,
+    );
+    expect(sent.some((s) => s.sql.includes("INSERT INTO sessions"))).toBe(false);
+  });
+
+  it("refuses a Full-access mission session while the limits cannot be read", async () => {
+    rows = [];
+    const { createSession } = await sessions();
+    const refusal = await createSession("s-mission", { mode: "mission", permission: "full" }).then(
+      () => null,
+      (cause: unknown) => cause,
+    );
+    expect(refusal).toBeInstanceOf(limits.SpendConfirmationRequired);
+    expect(refusal).toMatchObject({ confirmation: "unreadable" });
+    expect(sent.some((s) => s.sql.includes("INSERT INTO sessions"))).toBe(false);
+  });
+
+  it("creates a Full-access session once the limits were confirmed", async () => {
+    rows = [{ ...STORED, confirmed_at: new Date("2026-12-14T09:00:00.000Z") }];
+    const { createSession } = await sessions();
+    await createSession("s-full", { permission: "full" });
+    const insert = sent.find((s) => s.sql.includes("INSERT INTO sessions"));
+    expect(insert?.params.slice(0, 3)).toEqual(["s-full", "agent", "full"]);
+  });
+
+  it("a Restricted session never reads the limits", async () => {
+    const { createSession } = await sessions();
+    await createSession("s-restricted");
+    expect(sent.some((s) => s.sql.includes("spend_limits"))).toBe(false);
+    expect(sent.some((s) => s.sql.includes("INSERT INTO sessions"))).toBe(true);
+  });
+});

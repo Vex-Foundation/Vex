@@ -9,7 +9,7 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
   - **Per day**: the most Vex may spend in total over the last 24 hours without asking. Default $500.
 - **Pause all**: one switch. While it is on, Vex spends nothing on its own. Every money action asks first, as in Restricted.
 - Usage reads "Last 24 hours: $320 of $500".
-- When Full access is chosen and the limits were never confirmed, Vex shows them once to confirm or change.
+- When Full access is chosen and the limits were never confirmed, Vex shows them once to confirm or change. Until they are confirmed, nothing can be made Full access by any path (rule 10).
 
 ## The rules
 
@@ -52,6 +52,16 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
      - Restricted raises no card for it. A card would show the real action while Vex called it a practice run, and an approval would run it for real.
      - An approved resume (`approved === true`) is refused too. A card raised before this rule, still pending with `dryRun` in its params, fails with the sentence when approved, and settles as a failed tool result; nothing runs and the mission is not left waiting.
    - Tools with `previewSupport` keep their real previews, unchanged: no card, no spend, `actionKind` `read`.
+10. **Full access needs the limits confirmed (owner decision, 2026-12-14).** Main refuses to make anything Full access until the person has confirmed the limits once (`spend_limits.confirmed_at` is set). The refusal is `spend.confirmation_required` and nothing is written.
+   - **Gated:** every path that creates something Full or switches something to Full:
+     - a session created Full, agent or mission (`vex.sessions.create`, `main/database/sessions/create.ts`); a mission's permission is its session's, so this is also the only way a Full mission is made;
+     - a Full session branched into a new one (`vex.sessions.branch`, `main/database/sessions/branch.ts`), since a branch keeps its source's permission;
+     - a Studio project created Full (`vex.projects.create`, `main/database/projects/create.ts`), checked before the projects root is resolved or the folder claimed;
+     - a Studio project switched from Restricted to Full (`vex.projects.updateScope`, `main/database/projects/scope.ts`), checked inside the edit's transaction before the lock, the Studio refusals and the bump;
+     - the engine's own `createSession` (`db/repos/sessions.ts`), which throws `SpendConfirmationRequired`; it has no production caller today and is gated so none can bypass the rule.
+   - **Fail closed:** a missing row, a stored value that is not valid, or a failed read refuses as unconfirmed limits do (`details.reason` is `unconfirmed` or `unreadable`). The one reading is `readSpendConfirmationWith` (`db/repos/spend-limits.ts`); main asks it through `main/spend-limits/full-access-confirmation.ts`.
+   - **Not gated:** Restricted creation and edits never read the limits. Anything already Full keeps working: an existing Full session, a project saved again as Full, a mission started, continued, retried, recovered or renewed on a Full session. Only the act of making something Full is gated.
+   - `confirmed_at` only ever goes from null to a time, so a confirmation once read cannot go stale.
 
 ## The contract (code)
 
@@ -131,6 +141,7 @@ export async function readSpendLimits(): Promise<SpendLimitsView>;
   - `spend.reauth_failed`: wrong password, or a cancelled or failed touch. It uses the unlock throttle.
   - `spend.revision_conflict`
   - `spend.invalid`: a negative value, a value above 1,000,000, or a non-finite value.
+  - `spend.confirmation_required`: something was to be made Full access before the limits were confirmed once, or while they cannot be read (rule 10). It is answered by `vex.sessions.create`, `vex.sessions.branch`, `vex.projects.create` and `vex.projects.updateScope`, with `details.reason` `unconfirmed` or `unreadable`.
 - Event `EV.settings.spendLimitsChanged` carries the view, sent to every window after any change, and after any ledger change that moves `usedLast24hUsd`.
 - Schemas in `vex-app/src/shared/schemas/spend-limits.ts` (strict zod). Bridge types, preload and `renderer/lib/api/spend-limits.ts` follow the `lighter-trading-limits` chain.
 - **Re-auth in main:**
@@ -147,6 +158,7 @@ export async function readSpendLimits(): Promise<SpendLimitsView>;
   - the re-auth dialog: password field, plus "Use Touch ID" when offered.
 - The header's PAUSE ALL cell (H3, left out until now in `ChatHeaderCells.tsx`) becomes the Pause all switch.
 - A first Full-access choice, in session or project creation, with `confirmedAt === null` shows the limits to confirm.
+- When main still answers `spend.confirmation_required` (another window, a read not caught up, unreadable limits), the same confirmation opens instead of an error, and the same request is sent again once it is written: the new-session sheet, the new-project dialog, a project's scope, and a transcript's Branch of a Full session (`FullAccessConfirmationAfterRefusal`, mounted only after the refusal).
 - The approval card is not changed in behaviour. If it has a display-only notice slot, the reason sentence may show there; no handler, armed state, confirm gate, `inFlight`, focus default or signed field changes.
 
 ### Agent

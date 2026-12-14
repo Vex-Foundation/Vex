@@ -46,8 +46,10 @@
  * (`useFullAccessSpendGate`, owner decision 2026-12-14); the draft becomes
  * Full access only once they are confirmed, and Cancel leaves it as it was.
  * A save that grants Full access is held the same way. A project that is
- * already Full access is not asked again. The gate's dialogs are this
- * dialog's siblings, never inside its form.
+ * already Full access is not asked again. Main has the last word: if it
+ * still answers `spend.confirmation_required`, the same confirmation opens
+ * instead of an error and the same save is sent again once it is written.
+ * The gate's dialogs are this dialog's siblings, never inside its form.
  *
  * ## A stored selection is sanitized on load
  *
@@ -102,7 +104,10 @@ import {
   selectedWalletLabels,
 } from "./ProjectScopeFields.js";
 import { RenderOutcomePanel } from "./RenderOutcomePanel.js";
-import { useFullAccessSpendGate } from "../../../spend/FullAccessSpendGate.js";
+import {
+  isSpendConfirmationRequired,
+  useFullAccessSpendGate,
+} from "../../../spend/FullAccessSpendGate.js";
 import { SELECTABLE_STUDIO_AGENT_IDS } from "./studio-agent-catalogue.js";
 import {
   PROJECT_CANCEL,
@@ -402,6 +407,50 @@ export function ProjectSettingsDialog({
     }
   }, [projectQuery, seedFrom]);
 
+  /**
+   * Send one save. Main's `spend.confirmation_required` opens the spending
+   * limits' confirmation instead of an error, and the same save (the same
+   * version) goes again once they are confirmed; nothing was written, so the
+   * version is still the one this form edits.
+   */
+  const save = useCallback(
+    async (input: ProjectUpdateScopeInput): Promise<void> => {
+      setSubmitError(null);
+      setRender(null);
+      setRefreshFailure(null);
+      const result = await updateMutation.mutateAsync(input);
+      if (!result.ok) {
+        if (isSpendConfirmationRequired(result.error)) {
+          spendGate.confirmAfterRefusal(() => {
+            void save(input);
+          });
+          return;
+        }
+        if (result.error.code === SCOPE_CONFLICT_CODE) {
+          // ITS OWN PANE, and no resubmit. See the module note.
+          setConflictState({ kind: "conflict" });
+          // The pane REPLACES the form, so a screen-reader user whose focus is
+          // still on the Save button that just vanished is told why.
+          announce("error", PROJECT_SCOPE_CONFLICT_BODY);
+          return;
+        }
+        setSubmitError(result.error.message);
+        announce("error", result.error.message);
+        return;
+      }
+      // The write landed. The dialog stays open on the render report: the save
+      // succeeded AND some file may have been refused, and both are true.
+      setRender(result.data.render);
+      setRefreshFailure(result.data.refreshFailure);
+      seedFrom(result.data.project);
+      announce(
+        result.data.render.runFailure !== null ? "error" : "info",
+        renderReportAnnouncement(result.data.render),
+      );
+    },
+    [announce, seedFrom, spendGate, updateMutation],
+  );
+
   const onSubmit = useCallback(
     async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault();
@@ -432,42 +481,15 @@ export function ProjectSettingsDialog({
       ) {
         return;
       }
-      setSubmitError(null);
-      setRender(null);
-      setRefreshFailure(null);
-      const input: ProjectUpdateScopeInput = {
+      await save({
         projectId,
         expectedScopeVersion: editingVersion,
         permission: draft.permission,
         wallets: { evm: draft.evmWalletId, solana: draft.solanaWalletId },
         agents: [...draft.agents],
-      };
-      const result = await updateMutation.mutateAsync(input);
-      if (!result.ok) {
-        if (result.error.code === SCOPE_CONFLICT_CODE) {
-          // ITS OWN PANE, and no resubmit. See the module note.
-          setConflictState({ kind: "conflict" });
-          // The pane REPLACES the form, so a screen-reader user whose focus is
-          // still on the Save button that just vanished is told why.
-          announce("error", PROJECT_SCOPE_CONFLICT_BODY);
-          return;
-        }
-        setSubmitError(result.error.message);
-        announce("error", result.error.message);
-        return;
-      }
-      // The write landed. The dialog stays open on the render report: the save
-      // succeeded AND some file may have been refused, and both are true.
-      setRender(result.data.render);
-      setRefreshFailure(result.data.refreshFailure);
-      seedFrom(result.data.project);
-      announce(
-        result.data.render.runFailure !== null ? "error" : "info",
-        renderReportAnnouncement(result.data.render),
-      );
+      });
     },
     [
-      announce,
       conflictState.kind,
       dirty,
       draft,
@@ -476,9 +498,8 @@ export function ProjectSettingsDialog({
       pending,
       project,
       projectId,
-      seedFrom,
+      save,
       spendGate,
-      updateMutation,
     ],
   );
 

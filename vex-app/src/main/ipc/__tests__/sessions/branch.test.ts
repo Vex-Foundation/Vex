@@ -81,10 +81,12 @@ describe("sessions.branch IPC", () => {
       ok: true,
       data: { outcome: "created", session: CREATED_SESSION },
     });
-    expect(mocks.branchSession).toHaveBeenCalledWith({
-      sourceId: SOURCE_ID,
-      messageId: 41,
-    });
+    // The request id rides along as the correlation id of a
+    // `spend.confirmation_required` refusal (a Full-access source).
+    expect(mocks.branchSession).toHaveBeenCalledWith(
+      { sourceId: SOURCE_ID, messageId: 41 },
+      "11111111-1111-4111-8111-111111111111",
+    );
   });
 
   it("every blocked state is an ok(outcome) the renderer can switch on, never a thrown error", async () => {

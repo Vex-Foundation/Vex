@@ -123,6 +123,60 @@ const UNCHANGED =
   + " AND paused = $3::boolean"
   + " AND (NOT $4::boolean OR confirmed_at IS NOT NULL))";
 
+/**
+ * Whether the person has confirmed the limits once (owner decision,
+ * 2026-12-14): nothing is made Full access before they have.
+ *
+ *  - `confirmed`: the row reads and `confirmed_at` is set.
+ *  - `unconfirmed`: the row reads and `confirmed_at` is null.
+ *  - `unreadable`: the row is missing, a stored value is not valid, or the
+ *    read failed. Callers refuse it as they refuse `unconfirmed` (fail
+ *    closed).
+ *
+ * `confirmed_at` only ever goes from null to a time (`writeSpendLimits`
+ * keeps it once set), so a `confirmed` answer cannot go stale.
+ *
+ * Never throws. A failed read inside a transaction leaves that transaction
+ * aborted, so a caller that is in one must roll it back on any answer other
+ * than `confirmed`.
+ */
+export type SpendConfirmation = "confirmed" | "unconfirmed" | "unreadable";
+
+/** Anything that runs one query: a pool, a pooled client or a plain client. */
+export interface SpendConfirmationReader {
+  query(sql: string): Promise<{ readonly rows: readonly Record<string, unknown>[] }>;
+}
+
+export async function readSpendConfirmationWith(reader: SpendConfirmationReader): Promise<SpendConfirmation> {
+  try {
+    const result = await reader.query(`SELECT ${SELECT_COLUMNS} FROM spend_limits WHERE id = 1`);
+    const row = result.rows[0];
+    if (row === undefined) return "unreadable";
+    return mapSpendLimitsRow(row).confirmedAt === null ? "unconfirmed" : "confirmed";
+  } catch {
+    return "unreadable";
+  }
+}
+
+/**
+ * Thrown by an engine-side path asked to make something Full access before
+ * the limits were confirmed, or while they cannot be read. Nothing was
+ * written.
+ */
+export class SpendConfirmationRequired extends Error {
+  readonly confirmation: Exclude<SpendConfirmation, "confirmed">;
+
+  constructor(confirmation: Exclude<SpendConfirmation, "confirmed">) {
+    super(
+      confirmation === "unconfirmed"
+        ? "Full access waits until the spending limits are confirmed once."
+        : "Full access waits until the spending limits can be read and confirmed.",
+    );
+    this.name = "SpendConfirmationRequired";
+    this.confirmation = confirmation;
+  }
+}
+
 /** Reserved and committed spend over the rolling last 24 hours, in USD. */
 export async function usedLast24hUsd(): Promise<number> {
   return usedLast24hUsdWith(getPool());

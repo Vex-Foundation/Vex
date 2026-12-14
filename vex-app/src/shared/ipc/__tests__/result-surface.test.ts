@@ -135,6 +135,7 @@ describe("result barrel surface", () => {
       "spend.reauth_failed",
       "spend.revision_conflict",
       "spend.invalid",
+      "spend.confirmation_required",
       "internal.contract_violation",
       "internal.cancelled",
       "internal.unexpected",

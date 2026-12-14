@@ -44,8 +44,11 @@
  * shows "Spending limits for Full access" (`useFullAccessSpendGate`, owner
  * decision 2026-12-14): the choice becomes Full access only once they are
  * confirmed, and Cancel leaves it on Restricted. A Full-access create is held
- * the same way. The gate's dialogs are this dialog's siblings, never inside
- * its form. The consent strip below is unchanged and still required.
+ * the same way. Main has the last word: if it still answers
+ * `spend.confirmation_required`, the same confirmation opens instead of an
+ * error and the same create is sent again once it is written. The gate's
+ * dialogs are this dialog's siblings, never inside its form. The consent
+ * strip below is unchanged and still required.
  *
  * ## Refusals render by NAME
  *
@@ -81,7 +84,10 @@ import { useLiveAnnouncer } from "../../../../components/ui/live-region.js";
 import { SubmitError } from "../../../../components/ui/submit-error.js";
 import { useCreateProject } from "../../../../lib/api/projects.js";
 import { useAvailableWallets } from "../../../../lib/api/wallet-inventory.js";
-import { useFullAccessSpendGate } from "../../../spend/FullAccessSpendGate.js";
+import {
+  isSpendConfirmationRequired,
+  useFullAccessSpendGate,
+} from "../../../spend/FullAccessSpendGate.js";
 import { openProjectRepair } from "./project-dialog-intent.js";
 import { FullAccessConsent } from "./FullAccessConsent.js";
 import {
@@ -213,26 +219,22 @@ export function ProjectCreator({
     setFullAccessAcknowledged(false);
   }, []);
 
-  const onSubmit = useCallback(
-    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
-      event.preventDefault();
-      if (trimmedName.length === 0 || createMutation.isPending) return;
-      // THE GATE, at the point the wire input is built rather than only on the
-      // button. A disabled attribute is a statement about dispatch, not a rule:
-      // a synthetic submit, an Enter in a text field or a queued event all
-      // reach here, and this is the last place before a grant leaves for main.
-      if (permission === "full" && !fullAccessAcknowledged) return;
-      // Full access also waits for the spending limits' first confirmation.
-      if (spendGate.holdSubmit(permission, setPermission)) return;
+  /**
+   * Send one create. Main's `spend.confirmation_required` opens the spending
+   * limits' confirmation instead of an error, and the same create goes again
+   * once they are confirmed.
+   */
+  const create = useCallback(
+    async (input: ProjectCreateInput): Promise<void> => {
       setSubmitError(null);
-      const input: ProjectCreateInput = {
-        name: trimmedName,
-        permission,
-        agents: [...agents],
-        wallets: { evm: evmWalletId, solana: solanaWalletId },
-      };
       const result = await createMutation.mutateAsync(input);
       if (!result.ok) {
+        if (isSpendConfirmationRequired(result.error)) {
+          spendGate.confirmAfterRefusal(() => {
+            void create(input);
+          });
+          return;
+        }
         // BY NAME. `projects.slug_taken`, a wallet drift, a refused directory:
         // main's message is already sanitized and is the only thing the user
         // can act on.
@@ -254,13 +256,33 @@ export function ProjectCreator({
         renderReportAnnouncement(result.data.render),
       );
     },
+    [announce, createMutation, onCreated, spendGate],
+  );
+
+  const onSubmit = useCallback(
+    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+      event.preventDefault();
+      if (trimmedName.length === 0 || createMutation.isPending) return;
+      // THE GATE, at the point the wire input is built rather than only on the
+      // button. A disabled attribute is a statement about dispatch, not a rule:
+      // a synthetic submit, an Enter in a text field or a queued event all
+      // reach here, and this is the last place before a grant leaves for main.
+      if (permission === "full" && !fullAccessAcknowledged) return;
+      // Full access also waits for the spending limits' first confirmation.
+      if (spendGate.holdSubmit(permission, setPermission)) return;
+      await create({
+        name: trimmedName,
+        permission,
+        agents: [...agents],
+        wallets: { evm: evmWalletId, solana: solanaWalletId },
+      });
+    },
     [
       agents,
-      announce,
+      create,
       createMutation,
       evmWalletId,
       fullAccessAcknowledged,
-      onCreated,
       permission,
       solanaWalletId,
       spendGate,
