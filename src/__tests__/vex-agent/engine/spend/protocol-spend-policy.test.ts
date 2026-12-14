@@ -33,13 +33,36 @@ vi.mock("@vex-agent/engine/spend/pricing.js", async () => {
 });
 
 const { protocolSpendPolicy } = await import("@vex-agent/tools/protocols/runtime/spend-policy.js");
+import type { SpendAssessmentFacts } from "@vex-agent/tools/protocols/runtime/spend-policy.js";
+import type {
+  BridgeAssetIdentity,
+  VerifiedEvmBridgeAssetIdentity,
+} from "@vex-agent/tools/protocols/bridge-token-identity-contract.js";
 
 const context = makeProtocolContext({ sessionPermission: "full", sessionId: "session-1" });
 
-async function assess(toolId: string, params: Record<string, unknown>) {
+async function assess(toolId: string, params: Record<string, unknown>, facts: SpendAssessmentFacts = {}) {
   const policy = protocolSpendPolicy(toolId);
   if (policy.kind === "exempt") throw new Error(`${toolId} is exempt`);
-  return policy.assess(params, context);
+  return policy.assess(params, context, facts);
+}
+
+function verifiedSource(overrides: Partial<VerifiedEvmBridgeAssetIdentity> = {}): VerifiedEvmBridgeAssetIdentity {
+  return {
+    family: "eip155",
+    kind: "erc20",
+    chainId: 8453,
+    tokenAddress: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913",
+    symbol: "USDC",
+    decimals: 6,
+    metadataSource: "rpc_contract",
+    symbolSanitized: false,
+    ...overrides,
+  };
+}
+
+function bridgeFacts(source: BridgeAssetIdentity, amountRaw = "1000"): SpendAssessmentFacts {
+  return { bridgeTokenPreview: { source, destination: source, amountRaw, amountHuman: null } };
 }
 
 beforeEach(() => {
@@ -80,10 +103,39 @@ describe("USD before execution", () => {
     expect(await assess("uniswap.swap.execute", { amountIn: "1" })).toEqual({ usd: null });
   });
 
-  it("a bridge prices its raw input amount on the source chain", async () => {
+  it("a bridge prices its raw input with the decimals the prequote gate read ON CHAIN", async () => {
     evmRaw.mockResolvedValue(55);
-    expect(await assess("relay.bridge", { fromChain: "base", fromToken: "native", amountRaw: "1000" })).toEqual({ usd: 55 });
-    expect(evmRaw).toHaveBeenCalledWith("base", "native", "1000");
+    const params = { fromChain: "base", fromToken: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", amountRaw: "1000" };
+    expect(await assess("relay.bridge", params, bridgeFacts(verifiedSource()))).toEqual({ usd: 55 });
+    expect(evmRaw).toHaveBeenCalledWith(8453, "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", "1000", 6);
+    await assess("khalani.bridge", params, bridgeFacts(verifiedSource({ kind: "native", decimals: 18, metadataSource: "chain_registry" })));
+    expect(evmRaw).toHaveBeenLastCalledWith(8453, "native", "1000", 18);
+  });
+
+  it("a bridge with no verified source decimals is unpriced, never priced from a provider search", async () => {
+    const params = { fromChain: "base", fromToken: "0xabc", amountRaw: "1000" };
+    expect(await assess("khalani.bridge", params)).toEqual({ usd: null });
+    expect(await assess("khalani.bridge", params, bridgeFacts({
+      family: "eip155", kind: "metadata_unavailable", chainId: 8453, tokenAddress: "0xabc", symbol: null, decimals: null,
+      metadataSource: "rpc_contract_unavailable", symbolSanitized: false,
+      metadataErrorCode: "contract_metadata_unavailable", metadataErrorMessage: "unreadable",
+    }))).toEqual({ usd: null });
+    // The verified preview must describe THIS amount.
+    expect(await assess("khalani.bridge", params, bridgeFacts(verifiedSource(), "999"))).toEqual({ usd: null });
+    expect(evmRaw).not.toHaveBeenCalled();
+  });
+
+  it("an EXACT_OUTPUT Khalani bridge names what it delivers, not what it spends: unpriced", async () => {
+    const params = { fromChain: "base", fromToken: "0xabc", amountRaw: "1000", tradeType: "EXACT_OUTPUT" };
+    expect(await assess("khalani.bridge", params, bridgeFacts(verifiedSource()))).toEqual({ usd: null });
+    expect(evmRaw).not.toHaveBeenCalled();
+  });
+
+  it("Pendle rollover, LP transfer and LP-to-PT name no input token: unpriced, never the native coin (review C3)", async () => {
+    for (const toolId of ["pendle.pt.rollover", "pendle.lp.transfer", "pendle.lp.toPt"]) {
+      expect(await assess(toolId, { chain: "base", fromPt: "0xpt", fromMarket: "0xm", market: "0xm", amountIn: "100" }), toolId).toEqual({ usd: null });
+    }
+    expect(evmHuman).not.toHaveBeenCalled();
   });
 
   it("a prediction buy is already in dollars", async () => {
@@ -130,6 +182,14 @@ describe("Lighter", () => {
     orderIntent.mockResolvedValue(null);
     ocoIntent.mockResolvedValue(null);
     expect(await assess("lighter.order.create", { intentId: "nope" })).toEqual({ usd: null });
+  });
+
+  it("a modify with a missing factor is unpriced, never read as zero and exempted", async () => {
+    lifecycleIntent.mockResolvedValue({
+      actionType: "modify", reduceOnly: false,
+      providerSnapshotJson: { remainingBaseAmount: "1", price: "100", requestedBaseAmount: "2", requestedPrice: null },
+    });
+    expect(await assess("lighter.order.modify", { intentId: "m-1" })).toEqual({ usd: null });
   });
 
   it("a modify counts the NEW notional only when it raises notional", async () => {

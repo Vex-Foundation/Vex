@@ -34,7 +34,7 @@ import { getWrappedNativeContract } from "@tools/evm-chains/wrapped-native.js";
 import type { EvmWallet } from "@tools/wallet/multi-auth.js";
 import * as wrapIntentsRepo from "@vex-agent/db/repos/wallet-wrap-intents.js";
 import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
-import { priceEvmRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
+import { priceEvmNativeRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
 import type { WalletWrapIntent } from "@vex-agent/db/repos/wallet-wrap-intents.js";
 import { WRAP_PROPOSAL_DIGEST_VERSION } from "@vex-agent/db/contracts/wallet-wrap-intent.js";
 import * as approvalsRepo from "@vex-agent/db/repos/approvals.js";
@@ -319,7 +319,7 @@ export async function gateWrapConfirm(
       toolName: "WalletWrapConfirm",
       actionKind: "user_wallet_broadcast",
       riskReducing: false,
-      assess: async () => ({ usd: await priceEvmRawAmountUsd(intent.chainId, null, intent.amountRaw) }),
+      assess: async () => ({ usd: await priceEvmNativeRawAmountUsd(intent.chainId, intent.amountRaw) }),
     });
     if (decision.kind === "ask") {
       return {

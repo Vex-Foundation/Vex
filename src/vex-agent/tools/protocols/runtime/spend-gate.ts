@@ -21,7 +21,7 @@ import type { ToolResult } from "../../types.js";
 import type { ProtocolExecutionContext, ProtocolToolManifest } from "../types.js";
 import { isPreviewExecution } from "../capture-validator.js";
 import { buildProtocolPendingApproval, type ProtocolApprovalDisclosures } from "./gates.js";
-import { isSimulationOnlyCall, protocolSpendPolicy } from "./spend-policy.js";
+import { protocolSpendPolicy } from "./spend-policy.js";
 
 export type ProtocolSpendGateOutcome =
   | { readonly kind: "proceed"; readonly reservationId: string | null }
@@ -40,8 +40,13 @@ export async function evaluateSpendGate(
     !manifest.mutating
     || manifest.actionKind === "local_write"
     || !isAutonomousFullAccessDispatch(context)
+    // ONLY a declared preview skips: `isPreviewExecution` is true only for a
+    // tool whose contract declares `previewSupport`, the same predicate that
+    // lets Restricted skip its card. A `dryRun` anywhere else is refused by
+    // the runtime before this, and a handler-owned `simulateOnly` is gated
+    // like the action it rehearses (Restricted cards it too); its proven
+    // no-signing result releases the reservation (`spendOutcomeOf`).
     || isPreviewExecution(request.toolId, params)
-    || isSimulationOnlyCall(params)
   ) {
     return PROCEED;
   }
@@ -52,7 +57,7 @@ export async function evaluateSpendGate(
     toolName: request.toolId,
     actionKind: manifest.actionKind,
     riskReducing: false,
-    assess: () => policy.assess(params, context),
+    assess: () => policy.assess(params, context, { bridgeTokenPreview: disclosures.prequoteBridgeTokenPreview }),
   });
   if (decision.kind === "not_covered") return PROCEED;
   if (decision.kind === "allow") return { kind: "proceed", reservationId: decision.reservationId };

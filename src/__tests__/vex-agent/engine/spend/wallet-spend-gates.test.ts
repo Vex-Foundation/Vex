@@ -26,7 +26,9 @@ const priceEvmRaw = vi.fn<(...a: unknown[]) => Promise<number | null>>();
 const priceEvmHuman = vi.fn<(...a: unknown[]) => Promise<number | null>>();
 const priceSolanaHuman = vi.fn<(...a: unknown[]) => Promise<number | null>>();
 vi.mock("@vex-agent/engine/spend/pricing.js", () => ({
-  priceEvmRawAmountUsd: (...a: unknown[]) => priceEvmRaw(...a),
+  EVM_NATIVE: "native",
+  SOLANA_NATIVE: "SOL",
+  priceEvmNativeRawAmountUsd: (...a: unknown[]) => priceEvmRaw(...a),
   priceEvmHumanAmountUsd: (...a: unknown[]) => priceEvmHuman(...a),
   priceSolanaHumanAmountUsd: (...a: unknown[]) => priceSolanaHuman(...a),
 }));
@@ -127,7 +129,7 @@ describe("WalletEvmTransactionConfirm / WalletSolanaTransactionConfirm (gateConf
     expect(outcome.result.actionKind).toBe("user_wallet_broadcast");
     expect(outcome.result.output).toContain("over your $100 per-trade limit");
     expect(outcome.result.preparedApprovalBinding?.resource).toEqual({ table: "wallet_transaction_intents", intentId: "wtx-1" });
-    expect(priceEvmRaw).toHaveBeenCalledWith(8453, null, "100000000000000000");
+    expect(priceEvmRaw).toHaveBeenCalledWith(8453, "100000000000000000");
     expect(resolveSelectedAddress).not.toHaveBeenCalled();
     expect(fakeSpendStore.ledger).toHaveLength(0);
   });
@@ -177,7 +179,7 @@ describe("WalletWrapConfirm (gateWrapConfirm)", () => {
     if (outcome.kind !== "return") throw new Error("expected a card");
     expect(outcome.result.pendingApproval).toBe(true);
     expect(outcome.result.preparedApprovalBinding?.resource.intentId).toBe(intent.intentId);
-    expect(priceEvmRaw).toHaveBeenCalledWith(8453, null, intent.amountRaw);
+    expect(priceEvmRaw).toHaveBeenCalledWith(8453, intent.amountRaw);
     expect(resolveSelectedAddress).not.toHaveBeenCalled();
   });
 
@@ -213,8 +215,17 @@ describe("WalletSendConfirm", () => {
     const result = await handleWalletSendConfirm({ intentId: "intent-1", walletFamily: "eip155" }, full());
     expect(result.pendingApproval).toBe(true);
     expect(result.output).toContain("This is $4,800, over your $100 per-trade limit");
-    expect(priceEvmHuman).toHaveBeenCalledWith("base", null, "1.5");
+    // A stored null token IS the native coin by the intent's own definition,
+    // and is named so to the pricer: a missing token is never native there.
+    expect(priceEvmHuman).toHaveBeenCalledWith("base", "native", "1.5");
     expect(resolveSelectedAddress).not.toHaveBeenCalled();
+  });
+
+  it("an EVM transfer naming a bare symbol is unpriced, so it asks", async () => {
+    sendGetById.mockResolvedValue(sendIntent({ token: "ETH" }));
+    const result = await handleWalletSendConfirm({ intentId: "intent-1", walletFamily: "eip155" }, full());
+    expect(priceEvmHuman).toHaveBeenCalledWith("base", null, "1.5");
+    expect(result.pendingApproval).toBe(true);
   });
 
   it("a Solana transfer is priced on Solana", async () => {

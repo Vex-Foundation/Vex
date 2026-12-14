@@ -8,8 +8,18 @@
  *
  * Sources are the ones the app already prices holdings with: DexScreener
  * through `enrichKhalaniBalancePrices` (EVM, native looked up as the wrapped
- * native) and `priceAssets` (Solana), and Khalani's token list for an EVM
- * token's decimals and a second price.
+ * native) and `priceAssets` (Solana), and Khalani's token list for a second
+ * EVM price.
+ *
+ * THREE RULES THAT KEEP A PRICE HONEST.
+ *  - A MISSING TOKEN IS UNPRICED, NEVER NATIVE. The chain's native coin is
+ *    priced only when the caller names it ({@link EVM_NATIVE},
+ *    {@link SOLANA_NATIVE}, or a recognised native alias). A null or empty
+ *    token is null here, so the guard asks.
+ *  - A PRICE MUST BE ABOVE ZERO. A provider's "0" is a missing price.
+ *  - DECIMALS FOR A RAW AMOUNT COME FROM A VERIFIED SOURCE. The caller hands
+ *    them in (a contract read, the chain registry, a stored intent, or a
+ *    static well-known table); a provider token search is never used.
  */
 
 import { resolveInclusiveEvmChain } from "@tools/evm-chains/resolver.js";
@@ -31,6 +41,13 @@ export const SPEND_PRICE_TIMEOUT_MS = 6_000;
 
 const EVM_NATIVE_PLACEHOLDER = "0xEeeeeEeeeEeEeeEeEeEeeEEEeeeeEeeeeeeeEEeE";
 
+/** The explicit name for an EVM chain's native coin. */
+export const EVM_NATIVE = "native";
+/** The explicit name for SOL. */
+export const SOLANA_NATIVE = "SOL";
+/** Every EVM chain Vex signs on uses 18 decimals for its native coin. */
+const EVM_NATIVE_DECIMALS = 18;
+
 /** Resolve within the budget, or null. A rejection is null too. */
 export async function withinPriceBudget<T>(
   work: () => Promise<T | null>,
@@ -49,16 +66,26 @@ export async function withinPriceBudget<T>(
   }
 }
 
-function positiveFinite(value: unknown): number | null {
-  const n = typeof value === "number" ? value : typeof value === "string" ? Number(value.trim()) : Number.NaN;
+function numberOf(value: unknown): number {
+  return typeof value === "number" ? value : typeof value === "string" && value.trim() !== "" ? Number(value.trim()) : Number.NaN;
+}
+
+function nonNegativeFinite(value: unknown): number | null {
+  const n = numberOf(value);
   return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** A usable USD price: finite and ABOVE zero. A "0" price is a missing one. */
+export function positivePrice(value: unknown): number | null {
+  const n = numberOf(value);
+  return Number.isFinite(n) && n > 0 ? n : null;
 }
 
 /** A human decimal amount ("1.5") times a USD price. */
 export function usdOfHumanAmount(amount: unknown, priceUsd: unknown): number | null {
   if (typeof amount === "string" && !/^\d+(\.\d+)?$/.test(amount.trim())) return null;
-  const a = positiveFinite(amount);
-  const p = positiveFinite(priceUsd);
+  const a = nonNegativeFinite(amount);
+  const p = positivePrice(priceUsd);
   if (a === null || p === null) return null;
   const usd = a * p;
   return Number.isFinite(usd) ? usd : null;
@@ -78,15 +105,15 @@ export function humanOfRawAmount(raw: unknown, decimals: number | null | undefin
   return Number.isFinite(n) ? n : null;
 }
 
+/** Whether `token` NAMES the chain's native coin. A missing token never does. */
 export function isEvmNativeToken(token: string | null | undefined): boolean {
-  if (token === null || token === undefined) return true;
+  if (token === null || token === undefined) return false;
   const t = token.trim();
-  return t.length === 0 || /^(eth|native)$/i.test(t) || isKhalaniNativeAlias(t);
+  return t.length > 0 && (/^(eth|native)$/i.test(t) || isKhalaniNativeAlias(t));
 }
 
-export interface TokenQuote {
-  readonly priceUsd: number | null;
-  readonly decimals: number | null;
+function presentToken(token: string | null | undefined): string | null {
+  return typeof token === "string" && token.trim().length > 0 ? token.trim() : null;
 }
 
 async function evmChainId(chain: string | number): Promise<number | null> {
@@ -102,49 +129,55 @@ async function dexPriceEvm(chainId: number, address: string): Promise<number | n
   const result = await enrichKhalaniBalancePrices([
     { address, chainId, name: "", symbol: "", decimals: 18, extensions: {} },
   ]);
-  return positiveFinite(result.rows[0]?.token.extensions?.price?.usd);
+  return positivePrice(result.rows[0]?.token.extensions?.price?.usd);
 }
 
-/** Price and decimals of one EVM token (null or a native alias = the chain's native). */
-export async function quoteEvmToken(
-  chain: string | number,
-  token: string | null,
-  options: { readonly needDecimals: boolean },
-): Promise<TokenQuote> {
+/**
+ * The USD price of one EVM token: `token` is a contract address or an
+ * explicit native name. A missing token is null (unpriced), never native.
+ */
+export async function priceEvmTokenUsd(chain: string | number, token: string | null): Promise<number | null> {
+  const named = presentToken(token);
+  if (named === null) return null;
   const chainId = await evmChainId(chain);
-  if (chainId === null) return { priceUsd: null, decimals: null };
-  const native = isEvmNativeToken(token);
-  const address = native ? EVM_NATIVE_PLACEHOLDER : (token ?? "").trim();
+  if (chainId === null) return null;
+  const address = isEvmNativeToken(named) ? EVM_NATIVE_PLACEHOLDER : named;
   const dex = await withinPriceBudget(() => dexPriceEvm(chainId, address));
-  let decimals: number | null = native ? 18 : null;
-  let price = dex;
-  if (price === null || (options.needDecimals && decimals === null)) {
-    const info = await withinPriceBudget(() => resolveKhalaniTokenInfo(address, chainId));
-    if (price === null) price = positiveFinite(info?.priceUsd);
-    if (decimals === null && typeof info?.decimals === "number") decimals = info.decimals;
-  }
-  return { priceUsd: price, decimals };
+  if (dex !== null) return dex;
+  const info = await withinPriceBudget(() => resolveKhalaniTokenInfo(address, chainId));
+  return positivePrice(info?.priceUsd);
 }
 
-/** USD of a human amount of an EVM token. */
+/** USD of a human amount of an EVM token (an address or an explicit native name). */
 export async function priceEvmHumanAmountUsd(
   chain: string | number,
   token: string | null,
   amount: unknown,
 ): Promise<number | null> {
-  const quote = await quoteEvmToken(chain, token, { needDecimals: false });
-  return usdOfHumanAmount(typeof amount === "number" ? String(amount) : amount, quote.priceUsd);
+  if (presentToken(token) === null) return null;
+  const price = await priceEvmTokenUsd(chain, token);
+  return usdOfHumanAmount(typeof amount === "number" ? String(amount) : amount, price);
 }
 
-/** USD of a raw base-unit amount of an EVM token. */
+/**
+ * USD of a raw base-unit amount of an EVM token whose decimals the CALLER
+ * read from a verified source. Null decimals are unpriced.
+ */
 export async function priceEvmRawAmountUsd(
   chain: string | number,
   token: string | null,
   amountRaw: unknown,
+  verifiedDecimals: number | null,
 ): Promise<number | null> {
-  const quote = await quoteEvmToken(chain, token, { needDecimals: true });
-  const human = humanOfRawAmount(amountRaw, quote.decimals);
-  return human === null ? null : usdOfHumanAmount(String(human), quote.priceUsd);
+  if (presentToken(token) === null) return null;
+  const human = humanOfRawAmount(amountRaw, verifiedDecimals);
+  if (human === null) return null;
+  return usdOfHumanAmount(String(human), await priceEvmTokenUsd(chain, token));
+}
+
+/** USD of a raw amount of the chain's native coin (18 decimals on every EVM chain Vex signs on). */
+export function priceEvmNativeRawAmountUsd(chain: string | number, amountRaw: unknown): Promise<number | null> {
+  return priceEvmRawAmountUsd(chain, EVM_NATIVE, amountRaw, EVM_NATIVE_DECIMALS);
 }
 
 // ── Solana ──────────────────────────────────────────────────────────────
@@ -152,10 +185,13 @@ export async function priceEvmRawAmountUsd(
 const SOLANA_DOLLAR_MINTS = new Set([USDC_MINT, USDT_MINT, JUPUSD_MINT]);
 const BASE58_MINT = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
 
-/** A symbol from the well-known list, or a mint. Null for anything else. */
+/**
+ * A symbol from the well-known list, or a mint. Null for anything else, and
+ * null for a MISSING token: SOL is priced only when it is named.
+ */
 export function resolveSolanaMint(tokenOrSymbol: string | null): { mint: string; decimals: number | null } | null {
-  if (tokenOrSymbol === null) return { mint: SOL_MINT, decimals: SOL_DECIMALS };
-  const t = tokenOrSymbol.trim();
+  const t = presentToken(tokenOrSymbol);
+  if (t === null) return null;
   if (/^sol$/i.test(t)) return { mint: SOL_MINT, decimals: SOL_DECIMALS };
   const known = WELL_KNOWN_SOLANA_TOKENS.find(
     (token) => token.address === t || token.symbol.toLowerCase() === t.toLowerCase(),
@@ -169,10 +205,10 @@ async function solanaPriceUsd(mint: string): Promise<number | null> {
   if (SOLANA_DOLLAR_MINTS.has(mint)) return 1;
   const asset = { kind: "token" as const, chain: "solana", address: mint };
   const result = await priceAssets([asset]);
-  return positiveFinite(result.quotes.get(pricedAssetKey(asset))?.price);
+  return positivePrice(result.quotes.get(pricedAssetKey(asset))?.price);
 }
 
-/** USD of a human amount of a Solana token (symbol or mint; null = SOL). */
+/** USD of a human amount of a Solana token (a symbol or a mint; a missing token is unpriced). */
 export async function priceSolanaHumanAmountUsd(tokenOrSymbol: string | null, amount: unknown): Promise<number | null> {
   const resolved = resolveSolanaMint(tokenOrSymbol);
   if (resolved === null) return null;
@@ -180,7 +216,11 @@ export async function priceSolanaHumanAmountUsd(tokenOrSymbol: string | null, am
   return usdOfHumanAmount(typeof amount === "number" ? String(amount) : amount, price);
 }
 
-/** USD of a raw amount of a Solana token whose decimals are known here. */
+/**
+ * USD of a raw amount of a Solana token whose decimals are known HERE, from
+ * the static well-known table. An unknown mint has no verified decimals and is
+ * unpriced.
+ */
 export async function priceSolanaRawAmountUsd(tokenOrSymbol: string | null, amountRaw: unknown): Promise<number | null> {
   const resolved = resolveSolanaMint(tokenOrSymbol);
   if (resolved === null) return null;
