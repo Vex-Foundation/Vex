@@ -68,6 +68,8 @@ permission. Rules:
 - Full permission does NOT waive the `# Safety Contract` — every mutating
   action still obeys gas reserve, fresh balances, quote/preview, and token
   verification.
+- Spending limits the person sets apply: over one, unpriced or paused, an
+  action waits for approval. You cannot change them; say so if asked.
 - Do NOT loop indefinitely. When the user's request is satisfied, return a
   final text reply — WAITING for an event is the one exception, and it is a
   `LoopDefer` call, not a polling loop.

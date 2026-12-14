@@ -306,14 +306,25 @@ function context(overrides: Partial<EngineContext>): EngineContext {
  *   agent / full                56,985 -> 57,205
  *   mission setup / restricted  62,910 -> 63,130
  *   mission setup / full        62,929 -> 63,149
+ *
+ * REVIEWED CEILING MOVE, spending limits for Full access (contract
+ * `vex-app/docs/SPEND_LIMITS.md`, 2026-12-14, pending owner approval). NET
+ * +144 bytes in the two FULL execution policies that run actions
+ * (`AGENT_FULL`, `MISSION_FULL`): one rule line saying the person's spending
+ * limits apply, that an action over one, unpriced or paused waits for
+ * approval, and that Vex cannot change them. It names no tool. Restricted
+ * modes and mission setup do not render it and do not move.
+ *
+ *   agent / full                57,205 -> 57,349
+ *   mission run / full          61,907 -> 62,051
  */
 const MODES = [
   { name: "agent / restricted", context: context({}), ceiling: 56_504 },
-  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 57_205 },
+  { name: "agent / full", context: context({ sessionPermission: "full" }), ceiling: 57_349 },
   { name: "mission setup / restricted", context: context({ sessionKind: "mission" }), ceiling: 63_130 },
   { name: "mission setup / full", context: context({ sessionKind: "mission", sessionPermission: "full" }), ceiling: 63_149 },
   { name: "mission run / restricted", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1" }), ceiling: 62_092 },
-  { name: "mission run / full", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1", sessionPermission: "full" }), ceiling: 61_907 },
+  { name: "mission run / full", context: context({ sessionKind: "mission", missionId: "m-1", missionRunId: "r-1", sessionPermission: "full" }), ceiling: 62_051 },
 ] as const;
 
 beforeAll(() => {
