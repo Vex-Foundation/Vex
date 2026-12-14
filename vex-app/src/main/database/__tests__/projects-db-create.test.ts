@@ -402,3 +402,83 @@ describe("createProject - compensation", () => {
     expect(source).toMatch(/await mkdir\(directory\);/);
   });
 });
+
+/**
+ * Owner decision 2026-12-14: main refuses to create a Full-access project
+ * until the person has confirmed the spending limits once, and limits it
+ * cannot read refuse too. The check is the FIRST step: a refusal claims no
+ * directory, resolves no root and writes no row. Restricted never reads the
+ * limits.
+ */
+describe("createProject - Full access waits for the spending limits", () => {
+  const FULL: ProjectCreateInput = { ...INPUT, permission: "full" };
+
+  function limitsResponder(
+    limits: "confirmed" | "unconfirmed" | "missing" | "throws",
+    row = projectRow({ permission: "full" }),
+  ) {
+    const happy = happyResponder(row);
+    return (sql: string): ScriptedResult | Error => {
+      if (sql.includes("FROM spend_limits")) {
+        if (limits === "throws") return new Error("spend_limits is unreachable");
+        if (limits === "missing") return { rows: [] };
+        return {
+          rows: [
+            {
+              per_trade_usd: "100",
+              daily_usd: "500",
+              paused: false,
+              confirmed_at: limits === "confirmed" ? new Date("2026-12-14T09:00:00.000Z") : null,
+              revision: 1,
+              updated_at: new Date("2026-12-14T09:00:00.000Z"),
+            },
+          ],
+        };
+      }
+      return happy(sql);
+    };
+  }
+
+  for (const [limits, reason] of [
+    ["unconfirmed", "unconfirmed"],
+    ["missing", "unreadable"],
+    ["throws", "unreadable"],
+  ] as const) {
+    it(`refuses a Full-access project with spend.confirmation_required (${limits}), claiming nothing`, async () => {
+      const query = scriptClient(limitsResponder(limits));
+      const outcome = await createProject(FULL, { evm: null, solana: null }, CORR);
+      expect(outcome).toEqual({
+        ok: false,
+        error: expect.objectContaining({
+          code: "spend.confirmation_required",
+          domain: "projects",
+          correlationId: CORR,
+          details: { reason },
+        }),
+      });
+      // The limits read is the only statement, and no folder was claimed.
+      const statements = query.mock.calls.map((call) => String(call[0]));
+      expect(statements).toHaveLength(1);
+      expect(statements[0]).toContain("FROM spend_limits");
+      expect(await readdir(root)).toEqual([]);
+    });
+  }
+
+  it("creates a Full-access project once the limits were confirmed", async () => {
+    const query = scriptClient(limitsResponder("confirmed"));
+    const outcome = await createProject(FULL, { evm: null, solana: null }, CORR);
+    expect(outcome).toMatchObject({ ok: true, data: { permission: "full", slug: "my-app" } });
+    expect((await stat(path.join(root, "my-app"))).isDirectory()).toBe(true);
+    const statements = query.mock.calls.map((call) => String(call[0]));
+    expect(statements[0]).toContain("FROM spend_limits");
+    expect(callsMatching(query, "INSERT INTO projects")).toHaveLength(1);
+    expect(callsMatching(query, "COMMIT")).toHaveLength(1);
+  });
+
+  it("a Restricted project never reads the limits", async () => {
+    const query = scriptClient(limitsResponder("unconfirmed", projectRow()));
+    const outcome = await createProject(INPUT, { evm: null, solana: null }, CORR);
+    expect(outcome).toMatchObject({ ok: true, data: { permission: "restricted" } });
+    expect(callsMatching(query, "spend_limits")).toHaveLength(0);
+  });
+});

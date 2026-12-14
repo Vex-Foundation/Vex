@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeEngineBridgeStub } from "../../../../test/engine-bridge-stub.js";
+import { spendLimitsSettingsStub } from "../../../../test/spend-limits-stub.js";
 import type { Result } from "@shared/ipc/result.js";
 import type {
   ChatSubmitInput,
@@ -274,6 +275,8 @@ beforeEach(() => {
       // supplies the FULL bridge surface, so adding a subscriber does not
       // break every AppShell test at once.
       engine: makeEngineBridgeStub(),
+      // The header's PAUSE ALL cell reads the spending limits.
+      settings: spendLimitsSettingsStub(),
       // T1: the sidebar mounts VexTokenCardCompact → useVexMarket reads
       // getVexSnapshot + subscribes onVexUpdate. Stubs keep the widget in its
       // loading state without a live market feed.

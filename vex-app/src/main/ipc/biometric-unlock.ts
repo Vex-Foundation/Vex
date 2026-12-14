@@ -9,6 +9,11 @@
  * (`moveEmbedded`) and stopping it (`cancelEmbedded`). The window and its
  * zoom come from the sender, never from the payload. Logs carry outcomes and
  * correlation ids only.
+ *
+ * `withEmbeddedTouch` is the window half of a silent touch, shared with
+ * "Confirm it's you" (`settings-spend-limits.ts`): it finds the sender's
+ * window and scales the rect, and stops the glyph if the window closes, the
+ * page navigates away or the renderer goes, for as long as the call runs.
  */
 
 import { BrowserWindow, type WebContents } from "electron";
@@ -30,6 +35,7 @@ import {
   biometricUnlockStatusSchema,
   type BiometricDisableResult,
   type BiometricEmbeddedAck,
+  type BiometricEmbeddedPurpose,
   type BiometricEmbeddedRect,
   type BiometricEmbeddedUnlockResult,
   type BiometricEnableResult,
@@ -65,6 +71,40 @@ function embeddedPlaceFor(sender: WebContents, rect: BiometricEmbeddedRect): { p
     window,
     place: { contentView: window.getNativeWindowHandle(), rect: cssRectToPoints(rect, sender.getZoomFactor()) },
   };
+}
+
+/**
+ * Runs `run` with the sender's window as the glyph's place (null where none
+ * can host it: not a Mac, no window, or `rect` null), and stops a glyph for
+ * `purpose` if the window closes, the page itself navigates away (a reload)
+ * or the renderer crashes while it runs. Only the main frame's own navigation
+ * counts: `did-start-loading` also fires for a subframe or an in-page load,
+ * which would stop a glyph the person still sees.
+ */
+export async function withEmbeddedTouch<T>(
+  sender: WebContents,
+  rect: BiometricEmbeddedRect | null,
+  purpose: BiometricEmbeddedPurpose,
+  run: (place: EmbeddedPlace | null) => Promise<T>,
+): Promise<T> {
+  const found = rect === null ? null : embeddedPlaceFor(sender, rect);
+  const onClosed = (): void => cancelBiometricEmbedded("window_closed", purpose);
+  const onNavigation = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }): void => {
+    if (details.isMainFrame && !details.isSameDocument) cancelBiometricEmbedded("page_navigated", purpose);
+  };
+  const onGone = (): void => cancelBiometricEmbedded("renderer_gone", purpose);
+  found?.window.once("closed", onClosed);
+  sender.on("did-start-navigation", onNavigation);
+  sender.once("render-process-gone", onGone);
+  try {
+    return await run(found?.place ?? null);
+  } finally {
+    if (found !== null && !found.window.isDestroyed()) found.window.removeListener("closed", onClosed);
+    if (!sender.isDestroyed()) {
+      sender.removeListener("did-start-navigation", onNavigation);
+      sender.removeListener("render-process-gone", onGone);
+    }
+  }
 }
 
 export function registerBiometricUnlockHandlers(): Array<() => void> {
@@ -119,34 +159,16 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
       inputSchema: biometricEmbeddedUnlockInputSchema,
       outputSchema: biometricEmbeddedUnlockResultSchema,
       handle: async (input, ctx): Promise<Result<BiometricEmbeddedUnlockResult>> => {
-        const sender = ctx.event.sender;
-        const found = embeddedPlaceFor(sender, input.rect);
-        // The glyph lives in the window: a closed window, the page itself
-        // navigating away (a reload) or a crashed renderer stops it (the lock
-        // screen's own unmount cancels it too). Only the main frame's own
-        // navigation counts: `did-start-loading` also fires for a subframe or
-        // an in-page load, which would stop a glyph the person still sees.
-        const onClosed = (): void => cancelBiometricEmbedded("window_closed");
-        const onNavigation = (details: { readonly isMainFrame: boolean; readonly isSameDocument: boolean }): void => {
-          if (details.isMainFrame && !details.isSameDocument) cancelBiometricEmbedded("page_navigated");
-        };
-        const onGone = (): void => cancelBiometricEmbedded("renderer_gone");
-        found?.window.once("closed", onClosed);
-        sender.on("did-start-navigation", onNavigation);
-        sender.once("render-process-gone", onGone);
-        try {
-          const result = await unlockWithBiometricsEmbedded(found?.place ?? null);
-          log.info(
-            `[ipc:vex:biometric:unlockEmbedded] ${result.ok ? `outcome=${result.data.outcome} state=${result.data.status.state}` : `code=${result.error.code}`} correlationId=${ctx.requestId}`,
-          );
-          return result;
-        } finally {
-          if (found !== null && !found.window.isDestroyed()) found.window.removeListener("closed", onClosed);
-          if (!sender.isDestroyed()) {
-            sender.removeListener("did-start-navigation", onNavigation);
-            sender.removeListener("render-process-gone", onGone);
-          }
-        }
+        // The glyph lives in the window: a closed window, a reload or a
+        // crashed renderer stops it (the lock screen's own unmount cancels it
+        // too).
+        const result = await withEmbeddedTouch(ctx.event.sender, input.rect, "unlock", (place) =>
+          unlockWithBiometricsEmbedded(place),
+        );
+        log.info(
+          `[ipc:vex:biometric:unlockEmbedded] ${result.ok ? `outcome=${result.data.outcome} state=${result.data.status.state}` : `code=${result.error.code}`} correlationId=${ctx.requestId}`,
+        );
+        return result;
       },
     }),
     registerHandler({
@@ -155,7 +177,7 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
       inputSchema: biometricEmbeddedMoveInputSchema,
       outputSchema: biometricEmbeddedAckSchema,
       handle: async (input, ctx): Promise<Result<BiometricEmbeddedAck>> => {
-        moveBiometricEmbedded(cssRectToPoints(input.rect, ctx.event.sender.getZoomFactor()));
+        moveBiometricEmbedded(cssRectToPoints(input.rect, ctx.event.sender.getZoomFactor()), input.purpose);
         return ok({});
       },
     }),
@@ -164,8 +186,8 @@ export function registerBiometricUnlockHandlers(): Array<() => void> {
       domain: "wallet",
       inputSchema: biometricEmbeddedCancelInputSchema,
       outputSchema: biometricEmbeddedAckSchema,
-      handle: async (): Promise<Result<BiometricEmbeddedAck>> => {
-        cancelBiometricEmbedded("renderer");
+      handle: async (input): Promise<Result<BiometricEmbeddedAck>> => {
+        cancelBiometricEmbedded("renderer", input.purpose);
         return ok({});
       },
     }),

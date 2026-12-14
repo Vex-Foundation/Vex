@@ -71,6 +71,10 @@ vi.mock("../../vex/NeedsYouHeadCell.js", () => ({
     <div data-vex-head-cell="needs" data-testid="needs-you-head" data-circle={circle === true ? "" : undefined} />
   ),
 }));
+// PAUSE ALL reads the spending limits; SpendPauseHeadCell.test covers it.
+vi.mock("../../spend/SpendPauseHeadCell.js", () => ({
+  SpendPauseHeadCell: () => <div data-vex-head-cell="pause" />,
+}));
 
 const { ShellHeader } = await import("../ShellHeader.js");
 const { shellHeadTemplateColumns } = await import("../../../lib/shell-columns.js");
@@ -119,13 +123,13 @@ describe("the header", () => {
     expect(heads[0]?.classList.contains("vex-drag")).toBe(true);
   });
 
-  it("names its cells in D2's order: chats, title, needs, funds, caption reserve, VEX", () => {
+  it("names its cells in D2's order: chats, title, needs, funds, PAUSE ALL, caption reserve, VEX", () => {
     render(header({ mode: "agent" }));
     const head = document.querySelector("[data-vex-area='shell-head']");
     const cells = Array.from(head?.children ?? [])
       .map((el) => el.getAttribute("data-vex-head-cell"))
       .filter((cell) => cell !== null);
-    expect(cells).toEqual(["chats", "title", "needs", "funds", "caption-reserve", "vex-key"]);
+    expect(cells).toEqual(["chats", "title", "needs", "funds", "pause", "caption-reserve", "vex-key"]);
     const chats = head?.querySelector("[data-vex-head-cell='chats']");
     expect(
       Array.from(chats?.children ?? []).map((el) => el.getAttribute("data-vex-head-cell")),
@@ -251,7 +255,7 @@ describe("the header", () => {
     const cells = Array.from(head?.children ?? [])
       .map((el) => el.getAttribute("data-vex-head-cell"))
       .filter((cell) => cell !== null);
-    expect(cells).toEqual(["chats", "title", "funds", "caption-reserve", "vex-key"]);
+    expect(cells).toEqual(["chats", "title", "funds", "pause", "caption-reserve", "vex-key"]);
     const title = head?.querySelector("[data-vex-head-cell='title']");
     expect(title?.hasAttribute("data-vex-desk-head")).toBe(true);
     expect(title?.querySelector("[data-testid='desk-head']")).not.toBeNull();

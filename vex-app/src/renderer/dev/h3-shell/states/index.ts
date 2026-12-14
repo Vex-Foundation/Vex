@@ -68,6 +68,14 @@ import { personalize, personalizePicture } from "./personalize.js";
 import { portfolio } from "./portfolio.js";
 import { preferencesMore, preferencesNotify, preferencesNotifyBlocked, preferencesOff } from "./preferences.js";
 import { settings } from "./settings.js";
+import {
+  headerPaused,
+  settingsSpending,
+  settingsSpendingPaused,
+  settingsSpendingReauth,
+  settingsSpendingReauthSheet,
+  spendingFullAccessConfirm,
+} from "./spending.js";
 import { studioBandFiles, studioNeeds, studioProject, studioSplit } from "./studio.js";
 import { swapWaiting } from "./swap-waiting.js";
 import { thinking } from "./thinking.js";
@@ -208,6 +216,16 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   preferencesNotifyBlocked,
   preferencesMore,
   preferencesOff,
+  // Spending limits for Full access (section 4.27, owner decision
+  // 2026-12-14): Settings > Spending at the defaults, paused, and Confirm
+  // it's you after raising Per trade; the first Full-access confirmation
+  // over the new-session sheet; and the header's PAUSED · RESUME cell.
+  settingsSpending,
+  settingsSpendingPaused,
+  settingsSpendingReauth,
+  settingsSpendingReauthSheet,
+  spendingFullAccessConfirm,
+  headerPaused,
   // Harness-only below: their reads are not stood in, so the parity spec
   // does not capture them (`HARNESS_ONLY` in e2e/h3-parity.spec.ts).
   settings,

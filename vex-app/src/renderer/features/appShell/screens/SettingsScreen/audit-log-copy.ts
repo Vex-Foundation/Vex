@@ -60,6 +60,7 @@ const ENTITY_LABELS: Readonly<Record<string, string>> = {
   lighter_trading: "Lighter trading",
   trading_limits: "Agent capital share",
   leverage: "Leverage",
+  spend_limits: "Spending limits",
   mission: "Mission",
   approval: "Approval",
   auto_top_up_rule: "Auto top-up rule",
@@ -76,6 +77,20 @@ const ACTION_LABELS: Readonly<Record<string, string>> = {
   disabled: "turned off",
   used_to_unlock: "used to unlock Vex",
   opened_with_recovery_code: "opened with recovery code",
+};
+
+/**
+ * What happened to one kind of thing, where the shared word would mislead:
+ * the spending limits' first confirmation and Pause all (owner decision,
+ * 2026-12-14). Read before `ACTION_LABELS`.
+ */
+const ENTITY_ACTION_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  spend_limits: {
+    changed: "changed",
+    accepted: "confirmed for Full access",
+    paused: "paused: Pause all on",
+    resumed: "resumed: Pause all off",
+  },
 };
 
 /** A state, lowercase, inside the parentheses. */
@@ -103,6 +118,13 @@ const SERVICE_LABELS: Readonly<Record<string, string>> = {
   approval_gate: "Approval check",
   vex_inference: "Vex Inference",
   vault_unlock: "Vault unlock",
+};
+
+/** The `reason` codes that have words of their own: how a spending change was allowed. */
+const REASON_LABELS: Readonly<Record<string, string>> = {
+  reauth_password: "confirmed with the master password",
+  reauth_biometric: "confirmed with Touch ID or Windows Hello",
+  no_reauth: "no confirmation needed",
 };
 
 /** Network codes as the person knows them (Lighter's two mainnets have names). */
@@ -138,7 +160,9 @@ function labelOf(registry: Readonly<Record<string, string>>, code: string): stri
 /** The row's sentence: "Exchange key verified (unverified → verified)". */
 export function auditSentence(item: Pick<AuditLogItem, "entityType" | "action" | "fromState" | "toState">): string {
   const entity = labelOf(ENTITY_LABELS, item.entityType) ?? words(item.entityType);
-  const action = labelOf(ACTION_LABELS, item.action) ?? words(item.action);
+  const own = Object.hasOwn(ENTITY_ACTION_LABELS, item.entityType) ? ENTITY_ACTION_LABELS[item.entityType] : undefined;
+  const action =
+    (own === undefined ? undefined : labelOf(own, item.action)) ?? labelOf(ACTION_LABELS, item.action) ?? words(item.action);
   const state = (code: string): string => labelOf(STATE_LABELS, code) ?? words(code);
   const moved =
     item.fromState !== null && item.toState !== null
@@ -157,7 +181,8 @@ export function auditActor(item: Pick<AuditLogItem, "actorType" | "actorService"
 
 function detailText(key: string, value: string): string {
   if (key === "network") return labelOf(NETWORK_LABELS, value) ?? value;
-  if (key === "reason" || key === "venue") return words(value);
+  if (key === "reason") return labelOf(REASON_LABELS, value) ?? words(value);
+  if (key === "venue") return words(value);
   if (key === "timezone" && value === "device") return "this device's zone";
   // A wallet address reads short, as the rest of the app shows one (0x7a57…0001).
   if (key === "address") return truncateAddress(value);

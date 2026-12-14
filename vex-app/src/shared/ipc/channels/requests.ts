@@ -506,6 +506,13 @@ export const CH = {
     confirmLighterLeverage: "vex:settings:confirmLighterLeverage",
     cancelLighterLeverage: "vex:settings:cancelLighterLeverage",
     reconcileLighterLeverage: "vex:settings:reconcileLighterLeverage",
+    // Spending limits for Full access (SPEND_LIMITS.md): the person's per-trade
+    // and daily limits and Pause all. Only the person changes them, here; a
+    // change that WIDENS what Vex may spend needs the vault password or a
+    // touch, checked in main. Writes are compare-and-set on `revision`.
+    getSpendLimits: "vex:settings:getSpendLimits",
+    updateSpendLimits: "vex:settings:updateSpendLimits",
+    setSpendPause: "vex:settings:setSpendPause",
     // "Vex setup" user profile (display name, instructions, work
     // description) - DB-backed (soul singleton), replaces persona.md.
     getUserProfile: "vex:settings:getUserProfile",

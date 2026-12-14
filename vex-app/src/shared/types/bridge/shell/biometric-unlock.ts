@@ -2,6 +2,7 @@ import type { Result } from "../../../ipc/result.js";
 import type {
   BiometricDisableResult,
   BiometricEmbeddedAck,
+  BiometricEmbeddedCancelInput,
   BiometricEmbeddedMoveInput,
   BiometricEmbeddedUnlockInput,
   BiometricEmbeddedUnlockResult,
@@ -20,5 +21,6 @@ export interface BiometricUnlockBridge {
   /** macOS: the silent touch, the system's glyph over `rect` and no sheet. */
   readonly unlockEmbedded: (input: BiometricEmbeddedUnlockInput) => Promise<Result<BiometricEmbeddedUnlockResult>>;
   readonly moveEmbedded: (input: BiometricEmbeddedMoveInput) => Promise<Result<BiometricEmbeddedAck>>;
-  readonly cancelEmbedded: () => Promise<Result<BiometricEmbeddedAck>>;
+  /** With `purpose`, only a glyph for that purpose stops (the spend dialog's is `reauth`). */
+  readonly cancelEmbedded: (input?: BiometricEmbeddedCancelInput) => Promise<Result<BiometricEmbeddedAck>>;
 }

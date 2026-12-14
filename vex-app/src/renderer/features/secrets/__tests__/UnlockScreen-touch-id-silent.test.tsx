@@ -14,6 +14,7 @@ import { act, cleanup, fireEvent, render, waitFor } from "@testing-library/react
 import type { Result } from "@shared/ipc/result.js";
 import type {
   BiometricEmbeddedAck,
+  BiometricEmbeddedCancelInput,
   BiometricEmbeddedMoveInput,
   BiometricEmbeddedUnlockInput,
   BiometricEmbeddedUnlockResult,
@@ -27,7 +28,7 @@ const mockStatus = vi.fn<() => Promise<Result<BiometricUnlockStatus>>>();
 const mockSheet = vi.fn<() => Promise<Result<BiometricUnlockResult>>>();
 const mockSilent = vi.fn<(input: BiometricEmbeddedUnlockInput) => Promise<Result<BiometricEmbeddedUnlockResult>>>();
 const mockMove = vi.fn<(input: BiometricEmbeddedMoveInput) => Promise<Result<BiometricEmbeddedAck>>>();
-const mockCancel = vi.fn<() => Promise<Result<BiometricEmbeddedAck>>>();
+const mockCancel = vi.fn<(input?: BiometricEmbeddedCancelInput) => Promise<Result<BiometricEmbeddedAck>>>();
 const mockBeginUnlockCurtain = vi.fn();
 
 vi.mock("../../../stores/uiStore.js", () => ({
@@ -299,7 +300,8 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
     // the glyph follows, as a person dragging the window would.
     await waitFor(() => {
       fireEvent(window, new Event("resize"));
-      expect(mockMove).toHaveBeenCalledWith({ rect: CELL });
+      // Only the lock screen's own glyph: never a confirmation's.
+      expect(mockMove).toHaveBeenCalledWith({ rect: CELL, purpose: "unlock" });
     });
   });
 
@@ -313,6 +315,7 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
     await waitFor(() => {
       expect(mockCancel).toHaveBeenCalledTimes(1);
     });
+    expect(mockCancel.mock.calls[0]).toEqual([{ purpose: "unlock" }]);
 
     cleanup();
     mockCancel.mockClear();
@@ -325,6 +328,7 @@ describe("UnlockScreen with the silent Touch ID (macOS)", () => {
       await new Promise((resolve) => setTimeout(resolve, 5));
     });
     expect(mockCancel).toHaveBeenCalledTimes(1);
+    expect(mockCancel.mock.calls[0]).toEqual([{ purpose: "unlock" }]);
   });
 
   it("waits for the window's first focus when it is not focused", async () => {

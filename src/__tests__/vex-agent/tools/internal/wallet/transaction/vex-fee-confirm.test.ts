@@ -24,6 +24,14 @@ import { PROPOSAL_DIGEST_VERSION } from "@vex-agent/db/contracts/wallet-transact
 import type { InternalToolContext } from "@vex-agent/tools/internal/types.js";
 
 const getById = vi.fn();
+// Full access with NO spending limit set: the guard answers `not_covered`, so
+// this suite pins exactly the behaviour it always has. The limits themselves
+// are proved in `src/__tests__/vex-agent/engine/spend/`.
+vi.mock("@vex-agent/db/repos/spend-limits.js", async () =>
+  (await import("../../../../engine/spend/_fake-spend-store.js")).fakeSpendLimitsModuleLimitsOff());
+vi.mock("@vex-agent/db/repos/spend-ledger.js", async () =>
+  (await import("../../../../engine/spend/_fake-spend-store.js")).fakeSpendLedgerModule());
+
 vi.mock("@vex-agent/db/repos/wallet-transaction-intents.js", () => ({ getById }));
 
 const claimTransactionIntent = vi.fn();

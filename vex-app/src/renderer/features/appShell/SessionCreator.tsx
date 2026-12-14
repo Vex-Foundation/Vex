@@ -18,6 +18,16 @@
  *   - mission goal text is captured by the first chat submit, not here
  * The submit button stays disabled when the form is invalid.
  *
+ * FULL ACCESS AND THE SPENDING LIMITS (owner decision, 2026-12-14): choosing
+ * Full access while the limits were never confirmed first shows "Spending
+ * limits for Full access" (`useFullAccessSpendGate`); the choice becomes Full
+ * access only once they are confirmed, and Cancel leaves it on Restricted. A
+ * Full-access create is held the same way, so no path skips it. Main has the
+ * last word: if it still answers `spend.confirmation_required` (another
+ * window, limits it could not read), the same confirmation opens instead of
+ * an error, and the same create is sent again once it is written. The gate's
+ * dialogs are this sheet's siblings, never inside its form.
+ *
  * Presentational pieces (option catalogues, the `deriveSessionName` seed
  * helper, the `RadioCard`, and the form sections) live under
  * `./SessionCreator/` so this module keeps only the sheet shell + state
@@ -39,6 +49,7 @@ import { SubmitError } from "../../components/ui/submit-error.js";
 import { useCreateSession } from "../../lib/api/sessions.js";
 import { useAvailableWallets } from "../../lib/api/session-wallets.js";
 import { useUiStore } from "../../stores/uiStore.js";
+import { isSpendConfirmationRequired, useFullAccessSpendGate } from "../spend/FullAccessSpendGate.js";
 import { useDeskSessionName } from "./lighterTrading/desk-session.js";
 import { deriveSessionName } from "./SessionCreator/deriveSessionName.js";
 import {
@@ -88,6 +99,7 @@ export function SessionCreator({
   const [selectedEvmWalletId, setSelectedEvmWalletId] = useState<string | null>(null);
   const [selectedSolanaWalletId, setSelectedSolanaWalletId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const spendGate = useFullAccessSpendGate();
   const nameRef = useRef<HTMLInputElement | null>(null);
   /**
    * Whether the operator has touched the EVM field this opening. The desk
@@ -166,33 +178,30 @@ export function SessionCreator({
   const nameInvalid = trimmedName.length === 0;
   const submitDisabled = nameInvalid || createMutation.isPending;
 
-  const onSubmit = useCallback(
-    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
-      event.preventDefault();
-      if (submitDisabled) return;
-      setSubmitError(null);
-      const input: SessionCreateInput =
-        mode === "mission"
-          ? { mode: "mission", name: trimmedName, permission, selectedEvmWalletId, selectedSolanaWalletId }
-          : {
-            mode: "agent",
-            name: trimmedName,
-            permission,
-            selectedEvmWalletId,
-            selectedSolanaWalletId,
-            ...(lighter && { workspace: "lighter" as const }),
-            ...(welcomeModel !== null && { model: welcomeModel }),
-          };
+  /**
+   * Send one create. Main's `spend.confirmation_required` opens the spending
+   * limits' confirmation instead of an error, and the same create goes again
+   * once they are confirmed; Cancel leaves the sheet as it was.
+   */
+  const create = useCallback(
+    async (input: SessionCreateInput): Promise<void> => {
       // The sidebar's New-session key mirrors this mutation: ink loop while
       // in flight, one-shot glint on success (the glint's animationend
       // returns the state to idle). The try/catch exists only so an
       // unexpected mutateAsync throw can never leave the stroke looping
       // forever - IPC normally resolves with a Result, never throws.
+      setSubmitError(null);
       setSigningState("signing");
       try {
         const outcome = await createMutation.mutateAsync(input);
         if (!outcome.ok) {
           setSigningState("idle");
+          if (isSpendConfirmationRequired(outcome.error)) {
+            spendGate.confirmAfterRefusal(() => {
+              void create(input);
+            });
+            return;
+          }
           setSubmitError(outcome.error.message);
           announce("error", outcome.error.message);
           return;
@@ -207,10 +216,14 @@ export function SessionCreator({
         // where it gets stripped - main/ipc/chat.ts's own mission strip
         // stays defense-in-depth, not the only gate.
         const initialReasoningEffort =
-          mode === "mission"
+          input.mode === "mission"
             ? null
             : (createSessionInitialTurn?.reasoningEffort ?? null);
-        completeSessionCreate(outcome.data.id, initialReasoningEffort, mode === "mission" ? null : welcomeModel);
+        completeSessionCreate(
+          outcome.data.id,
+          initialReasoningEffort,
+          input.mode === "mission" ? null : (input.model ?? null),
+        );
       } catch (error: unknown) {
         setSigningState("idle");
         throw error;
@@ -221,12 +234,39 @@ export function SessionCreator({
       completeSessionCreate,
       createMutation,
       createSessionInitialTurn,
+      setSigningState,
+      spendGate,
+    ],
+  );
+
+  const onSubmit = useCallback(
+    async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
+      event.preventDefault();
+      if (submitDisabled) return;
+      // Full access waits for the spending limits' first confirmation.
+      if (spendGate.holdSubmit(permission, setPermission)) return;
+      const input: SessionCreateInput =
+        mode === "mission"
+          ? { mode: "mission", name: trimmedName, permission, selectedEvmWalletId, selectedSolanaWalletId }
+          : {
+            mode: "agent",
+            name: trimmedName,
+            permission,
+            selectedEvmWalletId,
+            selectedSolanaWalletId,
+            ...(lighter && { workspace: "lighter" as const }),
+            ...(welcomeModel !== null && { model: welcomeModel }),
+          };
+      await create(input);
+    },
+    [
+      create,
       lighter,
       mode,
       permission,
       selectedEvmWalletId,
       selectedSolanaWalletId,
-      setSigningState,
+      spendGate,
       submitDisabled,
       trimmedName,
       welcomeModel,
@@ -247,6 +287,7 @@ export function SessionCreator({
     !lighter && sessionModeFilter === "mission" && mode === "mission";
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         anchor={anchor}
@@ -280,7 +321,7 @@ export function SessionCreator({
               <div className="mt-[22px]">
                 <PermissionFieldset
                   permission={permission}
-                  onPermissionChange={setPermission}
+                  onPermissionChange={(next) => spendGate.choose(next, setPermission)}
                 />
               </div>
 
@@ -333,6 +374,8 @@ export function SessionCreator({
         </form>
       </SheetContent>
     </Sheet>
+    {spendGate.dialog}
+    </>
   );
 }
 

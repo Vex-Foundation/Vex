@@ -48,6 +48,7 @@ import {
   assertLighterClosePositionApprovalBinding,
   assertLighterModifyOrderApprovalBinding,
 } from "../order-lifecycle-approval-binding.js";
+import { lighterRunsWithoutCard } from "../full-access-approval.js";
 
 const PREPARE_TTL_MS = 2 * 60_000;
 
@@ -136,7 +137,7 @@ export const LIGHTER_ORDER_LIFECYCLE_HANDLERS: Record<string, ProtocolHandler> =
     if (!context.sessionId) return fail("Lighter order cancellation requires a host session id.");
     const intentId = readIntentId(params.intentId);
     if (!intentId.ok) return fail(intentId.reason);
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Lighter order cancellation requires its exact approved Vex approval card.", pendingApproval: true };
     }
@@ -321,7 +322,7 @@ export const LIGHTER_ORDER_LIFECYCLE_HANDLERS: Record<string, ProtocolHandler> =
     if (!context.sessionId) return fail("Lighter order modification requires a host session id.");
     const intentId = readIntentId(params.intentId);
     if (!intentId.ok) return fail(intentId.reason);
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Lighter order modification requires its exact approved Vex approval card.", pendingApproval: true };
     }
@@ -447,7 +448,7 @@ export const LIGHTER_ORDER_LIFECYCLE_HANDLERS: Record<string, ProtocolHandler> =
     if (!context.sessionId) return fail("Lighter account-wide cancellation requires a host session id.");
     const intentId = readIntentId(params.intentId);
     if (!intentId.ok) return fail(intentId.reason);
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Lighter cancel-all requires its exact approved Vex approval card.", pendingApproval: true };
     }
@@ -600,7 +601,7 @@ export const LIGHTER_ORDER_LIFECYCLE_HANDLERS: Record<string, ProtocolHandler> =
     if (!context.sessionId) return fail("Lighter position close requires a host session id.");
     const intentId = readIntentId(params.intentId);
     if (!intentId.ok) return fail(intentId.reason);
-    const fullAccess = context.sessionPermission === "full";
+    const fullAccess = lighterRunsWithoutCard(context);
     if (!fullAccess && (!context.approved || !context.approvalId)) {
       return { success: false, output: "Lighter position close requires its exact approved Vex approval card.", pendingApproval: true };
     }

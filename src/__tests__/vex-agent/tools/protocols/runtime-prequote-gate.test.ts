@@ -16,6 +16,8 @@
  *     no `fotTax`.
  *   - a non-gated mutating tool is NOT gated (no repo reads).
  *   - dryRun preview is NOT gated.
+ *   - a dryRun on a tool with no preview is refused before this gate, in
+ *     every mode (`runtime/preview-flag.ts`).
  */
 
 import { describe, it, expect, beforeEach, vi } from "vitest";
@@ -27,6 +29,7 @@ import { rowVexFee } from "./prequote/vex-fee-fixtures.js";
 
 vi.mock("@vex-agent/tools/protocols/capture-validator.js", () => ({
   isPreviewExecution: vi.fn(() => false),
+  supportsPreview: vi.fn(() => false),
   validateCaptureContract: vi.fn(() => true),
 }));
 
@@ -128,6 +131,7 @@ const handlerSpy = vi.fn(async () => ({ success: true, output: "broadcast" }));
 
 beforeEach(() => {
   vi.mocked(captureValidator.isPreviewExecution).mockReturnValue(false);
+  vi.mocked(captureValidator.supportsPreview).mockReturnValue(false);
   vi.mocked(catalog.getProtocolManifest).mockReset().mockReturnValue(swapManifest());
   vi.mocked(catalog.getProtocolHandler).mockReset().mockReturnValue(handlerSpy);
   handlerSpy.mockClear();
@@ -243,12 +247,36 @@ describe("executeProtocolTool — Stage 7 prequote gate", () => {
     // hard-reject dryRun), so the preview-skips-prequote mechanism is proven
     // on a tool where preview is a real, allowed mode.
     vi.mocked(captureValidator.isPreviewExecution).mockReturnValue(true);
+    vi.mocked(captureValidator.supportsPreview).mockReturnValue(true);
     const result = await executeProtocolTool(
       { toolId: "pendle.pt.buy", params: { ...swapParams, dryRun: true } },
       { ...restrictedCtx, sessionPermission: "full", approved: true },
     );
     expect(result.success).toBe(true);
     expect(handlerSpy).toHaveBeenCalledTimes(1);
+    expect(mockExistsFail).not.toHaveBeenCalled();
+    expect(mockFindLatest).not.toHaveBeenCalled();
+  });
+
+  it("REFUSES a dryRun on a gated tool with NO preview in every mode: no prequote read, no card, no handler", async () => {
+    // kyberswap.swap.execute has no preview (its handler would ignore dryRun
+    // and broadcast), so the flag is refused before this gate, the approval
+    // gate and the handler. Restricted gets the sentence, not a card.
+    for (const context of [
+      restrictedCtx,
+      { ...restrictedCtx, sessionPermission: "full" as const },
+      { ...restrictedCtx, approved: true, approvalId: "approval-before-the-rule" },
+    ]) {
+      const result = await executeProtocolTool(
+        { toolId: "kyberswap.swap.execute", params: { ...swapParams, dryRun: true } },
+        context,
+      );
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.prequote).toBeUndefined();
+      expect(result.output).toContain("kyberswap.swap.execute does not support dryRun");
+    }
+    expect(handlerSpy).not.toHaveBeenCalled();
     expect(mockExistsFail).not.toHaveBeenCalled();
     expect(mockFindLatest).not.toHaveBeenCalled();
   });

@@ -4,11 +4,20 @@
  * only loads text into a composer draft, and "branch" creates a NEW session
  * through `vex.sessions.branch`. Single-flight and no auto-retry: a branch
  * call mints a session, so an ambiguous failure must surface, not repeat.
+ *
+ * A BRANCH OF A FULL-ACCESS SESSION IS FULL ACCESS. Main refuses to make one
+ * before the spending limits were confirmed once (`spend.confirmation_required`,
+ * nothing created; owner decision, 2026-12-14). That refusal is not a toast:
+ * `spendConfirmation` asks the host to mount "Spending limits for Full
+ * access" (`FullAccessConfirmationAfterRefusal`), and the same branch is sent
+ * again only once the person has confirmed them. That resend is the person's
+ * act, not an automatic retry. Cancel creates nothing.
  */
 
-import { useCallback, useMemo, useRef } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import type { SessionBranchResult } from "@shared/schemas/sessions.js";
 import { useBranchSession } from "../../../lib/api/sessions.js";
+import { isSpendConfirmationRequired } from "../../spend/FullAccessSpendGate.js";
 import { draftKeyFor, writeDraft } from "../../../lib/composer-drafts.js";
 import { showToast } from "../../../lib/toast.js";
 import { useUiStore } from "../../../stores/uiStore.js";
@@ -39,6 +48,17 @@ export interface MessageForkActions {
   readonly onEditInNewBranch: (messageId: number, content: string) => void;
   /** A14: fork the conversation at this message, inclusive. */
   readonly onBranchFrom: (messageId: number) => void;
+  /**
+   * Main refused a branch until the spending limits are confirmed: the host
+   * mounts the confirmation (keyed by `key`) and it calls `retry` once they
+   * are. Null otherwise.
+   */
+  readonly spendConfirmation: BranchSpendConfirmation | null;
+}
+
+export interface BranchSpendConfirmation {
+  readonly key: number;
+  readonly retry: () => void;
 }
 
 export function useMessageForkActions({
@@ -58,9 +78,11 @@ export function useMessageForkActions({
   rowsRef.current = rows;
   const mutationRef = useRef(branchMutation);
   mutationRef.current = branchMutation;
+  const [spendConfirmation, setSpendConfirmation] = useState<BranchSpendConfirmation | null>(null);
+  const confirmationCount = useRef(0);
 
   const runBranch = useCallback(
-    (messageId: number, seedDraft: string | null) => {
+    function runBranch(messageId: number, seedDraft: string | null): void {
       // Single-flight: a second click while a branch is minting must not
       // mint a duplicate session.
       if (mutationRef.current.isPending) return;
@@ -69,6 +91,14 @@ export function useMessageForkActions({
         {
           onSuccess: (result) => {
             if (!result.ok) {
+              if (isSpendConfirmationRequired(result.error)) {
+                confirmationCount.current += 1;
+                setSpendConfirmation({
+                  key: confirmationCount.current,
+                  retry: () => runBranch(messageId, seedDraft),
+                });
+                return;
+              }
               showToast(result.error.message, { tone: "error" });
               return;
             }
@@ -137,7 +167,7 @@ export function useMessageForkActions({
   );
 
   return useMemo(
-    () => ({ onEditMessage, onEditInNewBranch, onBranchFrom }),
-    [onEditMessage, onEditInNewBranch, onBranchFrom],
+    () => ({ onEditMessage, onEditInNewBranch, onBranchFrom, spendConfirmation }),
+    [onEditMessage, onEditInNewBranch, onBranchFrom, spendConfirmation],
   );
 }

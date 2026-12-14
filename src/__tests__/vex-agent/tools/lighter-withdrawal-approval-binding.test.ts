@@ -102,6 +102,27 @@ describe("Lighter RHC withdrawal approval binding", () => {
     expect(result.output).toContain("unavailable");
   });
 
+  it("binds a FULL-ACCESS approved resume and refuses a mismatched card (spending-limits rule 8)", async () => {
+    // A spending limit can raise a card in Full access. Its resume is approved
+    // and must bind exactly as Restricted's does.
+    mocks.findByIntentId.mockResolvedValueOnce(INTENT);
+    mocks.getAudit.mockResolvedValue({ sessionId: "session-1", decision: "approved",
+      actionKind: "external_post", executionStatus: "dispatching",
+      previewJson: { toolName: "withdraw", namespace: "lighter",
+        criticalArgs: { ...buildLighterWithdrawalCriticalArgs(INTENT), amountUnits: "2000001" } } });
+
+    const result = await requireValue(LIGHTER_WITHDRAWAL_HANDLERS["lighter.withdraw"])(
+      { intentId: INTENT.intentId },
+      { sessionId: "session-1", sessionPermission: "full", approved: true, approvalId: "approval-1",
+        walletResolution: { source: "default" }, walletPolicy: { kind: "none" } },
+    );
+
+    expect(mocks.getApproval).toHaveBeenCalledWith("approval-1", "session-1");
+    expect(result.success).toBe(false);
+    expect(result.output).toContain("Nothing was signed or submitted");
+    expect(mocks.markApprovalDecision).not.toHaveBeenCalled();
+  });
+
   it("still refuses a full-access withdrawal for an intent nothing prepared", async () => {
     const result = await requireValue(LIGHTER_WITHDRAWAL_HANDLERS["lighter.withdraw"])(
       { intentId: "lighter-withdrawal-never-prepared" },

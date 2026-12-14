@@ -39,6 +39,13 @@
  * it in a second transaction would leave a window in which it could still be
  * approved and dispatched under authority the user had already replaced.
  *
+ * Full access waits for the spending limits (owner decision, 2026-12-14): an
+ * edit that switches a project INTO Full access is refused with
+ * `spend.confirmation_required`, inside this transaction and before any lock,
+ * refusal or write, until the person has confirmed the limits once, or while
+ * they cannot be read (`spend-limits/full-access-confirmation.ts`). A project
+ * that is already Full access, saved again as Full access, is not asked.
+ *
  * Commit gate: NOTHING is committed until the edit has been proved whole. The
  * mirror must have matched exactly one backing session, and the resulting
  * project must project cleanly through `buildProjectDtos` (the same wallet-drift
@@ -70,6 +77,7 @@ import {
 } from "@vex-agent/engine/core/approval-runtime/studio/refuse.js";
 import { acquireSessionControlLockOn } from "@vex-agent/engine/runtime/lease-and-status/session-control-lock.js";
 import { recordAuditEvent } from "@vex-agent/db/repos/audit-events.js";
+import { fullAccessConfirmationRefusal } from "../../spend-limits/full-access-confirmation.js";
 import { dbError, withClient } from "../sessions/connection.js";
 import { buildProjectDtos } from "./read.js";
 import {
@@ -162,6 +170,19 @@ async function runScopeTransaction(
             [input.projectId, input.expectedScopeVersion],
           )
         ).rows[0]?.permission ?? null);
+
+  // INTO Full access waits for the spending limits' first confirmation. Read
+  // before the lock and the Studio refusals below, so a refusal has touched
+  // nothing. A prior permission this read could not see (a stale version or
+  // a missing project) is asked too: the guarded UPDATE would refuse that
+  // edit anyway, and fail closed is the order that cannot grant.
+  if (input.permission === "full" && priorPermission !== "full") {
+    const refused = await fullAccessConfirmationRefusal(client, "projects", correlationId);
+    if (refused !== null) {
+      await client.query("ROLLBACK");
+      return err(refused);
+    }
+  }
 
   // Edge 0 of the global lock order, before any row lock. A missing project has
   // no session to key on; the guarded UPDATE below then matches zero rows and

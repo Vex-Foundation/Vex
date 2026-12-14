@@ -187,7 +187,9 @@ dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))) > [data-
   color: var(--vex-alias-label-primary);
 }
 
-dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))) > [data-vex-button="primary"] {
+/* The blue rule belongs to the blue key: a held confirm (no fill) keeps the
+ * plain shared rule, so no stray blue line stands beside a muted word. */
+dialog.vex-dialog .vex-dialog-foot:not(:has(> :not([data-vex-button]))) > [data-vex-button="primary"]:enabled {
   border-left-color: var(--vex-alias-button-accent-fill);
 }
 

@@ -227,6 +227,18 @@ const STATES = [
   "preferences-notify-blocked",
   "preferences-more",
   "preferences-off",
+  // Spending limits for Full access (section 4.27, owner decision
+  // 2026-12-14): Settings > Spending at the defaults and paused, Confirm
+  // it's you after raising Per trade (Touch ID listening silently in the
+  // field's fingerprint cell; and Windows Hello's prompt, the sheet's
+  // fallback), the first Full-access confirmation over the new-session
+  // sheet, and a chat whose header reads PAUSED · RESUME.
+  "settings-spending",
+  "settings-spending-paused",
+  "settings-spending-reauth",
+  "settings-spending-reauth-sheet",
+  "spending-full-access-confirm",
+  "header-paused",
 ] as const;
 
 /**

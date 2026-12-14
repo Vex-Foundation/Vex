@@ -65,8 +65,8 @@ vi.mock("../../secrets/biometric/index.js", () => ({
   disableBiometricUnlock: () => mockDisable(),
   unlockWithBiometrics: () => mockUnlock(),
   unlockWithBiometricsEmbedded: (place: unknown) => mockUnlockEmbedded(place),
-  moveBiometricEmbedded: (rect: unknown) => mockMoveEmbedded(rect),
-  cancelBiometricEmbedded: (reason: unknown) => mockCancelEmbedded(reason),
+  moveBiometricEmbedded: (rect: unknown, purpose: unknown) => mockMoveEmbedded(rect, purpose),
+  cancelBiometricEmbedded: (reason: unknown, purpose: unknown) => mockCancelEmbedded(reason, purpose),
 }));
 
 vi.mock("../../logger/index.js", () => {
@@ -230,7 +230,12 @@ describe("the silent Touch ID handlers", () => {
       senderWindow?.closed.forEach((stop) => stop());
       listeners.get("did-start-navigation")?.({ isMainFrame: true, isSameDocument: false });
       listeners.get("render-process-gone")?.();
-      expect(mockCancelEmbedded.mock.calls).toEqual([["window_closed"], ["page_navigated"], ["renderer_gone"]]);
+      // Only the lock screen's own glyph: never a confirmation's.
+      expect(mockCancelEmbedded.mock.calls).toEqual([
+        ["window_closed", "unlock"],
+        ["page_navigated", "unlock"],
+        ["renderer_gone", "unlock"],
+      ]);
       finish({ ok: true, data: { outcome: "cancelled", status: STATUS } });
       expect(await pending).toEqual({ ok: true, data: { outcome: "cancelled", status: STATUS } });
       // Its listeners go with it.
@@ -271,12 +276,29 @@ describe("the silent Touch ID handlers", () => {
       ok: true,
       data: {},
     });
-    expect(mockMoveEmbedded).toHaveBeenCalledWith({ x: 960, y: 450, width: 84, height: 84 });
+    expect(mockMoveEmbedded).toHaveBeenCalledWith({ x: 960, y: 450, width: 84, height: 84 }, undefined);
     expect(await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c1", payload: {} })).toEqual({ ok: true, data: {} });
-    expect(mockCancelEmbedded.mock.calls).toEqual([["renderer"]]);
+    expect(mockCancelEmbedded.mock.calls).toEqual([["renderer", undefined]]);
     const refused = (await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c2", payload: { now: true } })) as {
       ok: boolean;
     };
     expect(refused.ok).toBe(false);
+  });
+
+  it("a move or a cancel may name whose glyph it is for, and nothing else", async () => {
+    const { event } = zoomedSender(1);
+    await handler(CH.biometric.moveEmbedded)(event, { requestId: "m2", payload: { rect: RECT, purpose: "reauth" } });
+    expect(mockMoveEmbedded).toHaveBeenCalledWith(RECT, "reauth");
+    await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c3", payload: { purpose: "reauth" } });
+    await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c4", payload: { purpose: "unlock" } });
+    expect(mockCancelEmbedded.mock.calls).toEqual([
+      ["renderer", "reauth"],
+      ["renderer", "unlock"],
+    ]);
+    for (const payload of [{ purpose: "sign" }, { purpose: "reauth", now: true }]) {
+      const refused = (await handler(CH.biometric.cancelEmbedded)(event, { requestId: "c5", payload })) as { ok: boolean };
+      expect(refused.ok).toBe(false);
+    }
+    expect(mockCancelEmbedded).toHaveBeenCalledTimes(2);
   });
 });
