@@ -32,6 +32,8 @@ import * as intentsRepo from "@vex-agent/db/repos/wallet-transaction-intents.js"
 import type { WalletTransactionIntent } from "@vex-agent/db/repos/wallet-transaction-intents.js";
 import type { WalletTransactionFamily } from "@vex-agent/db/contracts/wallet-transaction-intent.js";
 import { readApprovalProposalBinding } from "@vex-agent/engine/core/approval-runtime/tool-call-envelope.js";
+import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
+import { priceEvmRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
 import {
   buildDurableApprovalCard,
   durableApprovalCardMatches,
@@ -339,6 +341,28 @@ export async function gateConfirm(
     };
   }
 
+  // Spending limits for Full access. Only a plain native transfer has a price
+  // before execution; calldata's effect is unknown, so it is unpriced and asks
+  // whenever a limit is on. An `ask` raises the SAME card Restricted raises,
+  // bound to the same proposal. Nothing has been decrypted or claimed.
+  if (isAutonomousFullAccessDispatch(context)) {
+    const decision = await gateIntoSlot(context, context.spendReservation, {
+      toolName: family === "solana" ? "WalletSolanaTransactionConfirm" : "WalletEvmTransactionConfirm",
+      actionKind: "user_wallet_broadcast",
+      riskReducing: false,
+      assess: async () => ({ usd: await priceTransactionIntentUsd(intent) }),
+    });
+    if (decision.kind === "ask") {
+      return {
+        kind: "return",
+        result: spendAskResult(decision, {
+          actionKind: "user_wallet_broadcast",
+          preparedApprovalBinding: binding.value,
+        }),
+      };
+    }
+  }
+
   // ADDRESS ONLY, and deliberately: this proves the session's selection is the
   // approved wallet WITHOUT decrypting anything. The key is loaded later, by
   // `loadSigner`, once the authority fence has been re-asked immediately before
@@ -387,6 +411,19 @@ export async function gateConfirm(
   };
 
   return { kind: "proceed", intent, signerAddress, loadSigner, anchor, binding: binding.value };
+}
+
+/**
+ * The pre-execution USD of a prepared transaction: a plain native transfer
+ * (`data = 0x`) prices its value; anything carrying calldata, and every
+ * Solana message, has an effect this cannot price and is null (unpriced).
+ */
+async function priceTransactionIntentUsd(intent: WalletTransactionIntent): Promise<number | null> {
+  if (intent.payload.family !== "eip155" || intent.chainId === null) return null;
+  const { data, valueWei } = intent.payload.evm;
+  if (data !== "0x") return null;
+  if (/^0+$/.test(valueWei)) return 0;
+  return priceEvmRawAmountUsd(intent.chainId, null, valueWei);
 }
 
 // ── Step 9: T2 ─────────────────────────────────────────────────────────

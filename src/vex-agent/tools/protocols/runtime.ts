@@ -19,6 +19,8 @@
 import type {
   ProtocolExecuteRequest,
   ProtocolExecutionContext,
+  ProtocolHandler,
+  ProtocolToolManifest,
 } from "./types.js";
 import type { ToolResult } from "../types.js";
 import type { ActionKind } from "../taxonomy.js";
@@ -45,6 +47,8 @@ import { normalizeOptionalEmptyArrayParams } from "./runtime/empty-array-params.
 import { renderProtocolFailureOutput, summarizeProtocolError } from "./runtime/errors.js";
 import { evaluatePrequoteGateDecision, evaluateApprovalGate } from "./runtime/gates.js";
 import { captureExecution } from "./runtime/capture.js";
+import { evaluateSpendGate } from "./runtime/spend-gate.js";
+import { runWithSpendReservation } from "@vex-agent/engine/spend/gate.js";
 import { isAbortError } from "@utils/cancellation.js";
 import logger from "@utils/logger.js";
 
@@ -318,6 +322,39 @@ export async function executeProtocolTool(
     return withActionKind(pendingApproval, effectiveActionKind);
   }
 
+  // Spending limits for Full access. Restricted was decided just above and
+  // never reaches this; an `ask` is the same card Restricted raises, with the
+  // limit's own sentence, and an `allow` holds a reservation settled below.
+  const spendGate = await evaluateSpendGate(manifest, request, params, scopedContext, {
+    prequoteVerdict, prequoteFotTax, prequoteTermLock, prequoteFeePreview, prequoteRiskPreview,
+    prequoteQuoteBinding, prequoteSpendability, prequoteBridgeTokenPreview, prequoteAuthority,
+    prequoteVexFee,
+  });
+  if (spendGate.kind === "return") {
+    return withActionKind(spendGate.result, effectiveActionKind);
+  }
+
+  return runWithSpendReservation(spendGate.reservationId, () => runProtocolHandler(
+    manifest, request, params, context, scopedContext, handler, effectiveActionKind,
+    prequoteBridgeTokenPreview,
+  ));
+}
+
+/**
+ * Run the handler and capture its outcome: the tail of
+ * {@link executeProtocolTool}, unchanged, split out so the spend reservation
+ * is settled around it in one place.
+ */
+async function runProtocolHandler(
+  manifest: ProtocolToolManifest,
+  request: ProtocolExecuteRequest,
+  params: Record<string, unknown>,
+  context: ProtocolExecutionContext,
+  scopedContext: ProtocolExecutionContext,
+  handler: ProtocolHandler,
+  effectiveActionKind: ActionKind,
+  prequoteBridgeTokenPreview: BridgeTokenIdentityPreview | undefined,
+): Promise<ToolResult> {
   const handlerContext: ProtocolExecutionContext = prequoteBridgeTokenPreview === undefined
     ? scopedContext
     : { ...scopedContext, bridgeTokenPreview: prequoteBridgeTokenPreview };

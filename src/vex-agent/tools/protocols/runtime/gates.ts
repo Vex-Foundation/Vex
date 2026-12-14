@@ -342,43 +342,74 @@ export function evaluateApprovalGate(
     // Borrow risk preview has NO matched swap/bridge verdict at all (it is
     // not a swap-gated tool), so it rides its OWN top-level `riskPreview`
     // sibling field on `ToolResult` instead of living inside `prequote`.
-    const pending: ToolResult = {
-      success: false,
-      output: `${request.toolId} requires approval - mutating tool in restricted permission mode.`,
-      pendingApproval: true,
-    };
-    if (prequoteVerdict !== undefined) {
-      const prequote: {
-        verdict: SafetyVerdict;
-        fotTax?: number;
-        termLock?: { maturityIso: string };
-        feePreview?: JupiterFeePreview;
-        vexFee?: VexFeePreview;
-        quoteBinding?: QuoteBindingPreview;
-        spendability?: SpendabilityPreview;
-        bridgeTokenPreview?: BridgeTokenIdentityPreview;
-      } = { verdict: prequoteVerdict };
-      if (prequoteFotTax !== undefined) prequote.fotTax = prequoteFotTax;
-      if (prequoteTermLock !== undefined) prequote.termLock = prequoteTermLock;
-      if (prequoteFeePreview !== undefined) prequote.feePreview = prequoteFeePreview;
-      if (prequoteVexFee !== undefined) prequote.vexFee = prequoteVexFee;
-      if (prequoteQuoteBinding !== undefined) prequote.quoteBinding = prequoteQuoteBinding;
-      if (prequoteSpendability !== undefined) prequote.spendability = prequoteSpendability;
-      if (prequoteBridgeTokenPreview !== undefined) prequote.bridgeTokenPreview = prequoteBridgeTokenPreview;
-      pending.prequote = prequote;
-    }
-    if (prequoteRiskPreview !== undefined) {
-      pending.riskPreview = prequoteRiskPreview;
-    }
-    // WHICH ROW this card is about, on its own sibling channel: the enqueue
-    // stores it in the approval envelope so the resumed dispatch is fenced to
-    // the row and the disclosure the human decided on, not to whichever quote
-    // is newest by then. Independent of `prequote` above, which a lane without
-    // a verdict legitimately omits.
-    if (prequoteAuthority !== undefined) {
-      pending.prequoteAuthority = { ...prequoteAuthority };
-    }
-    return pending;
+    return buildProtocolPendingApproval(
+      `${request.toolId} requires approval - mutating tool in restricted permission mode.`,
+      {
+        prequoteVerdict, prequoteFotTax, prequoteTermLock, prequoteFeePreview, prequoteRiskPreview,
+        prequoteQuoteBinding, prequoteSpendability, prequoteBridgeTokenPreview, prequoteAuthority,
+        prequoteVexFee,
+      },
+    );
   }
   return undefined;
+}
+
+/** The prequote disclosures a protocol approval card carries, when the gate matched them. */
+export interface ProtocolApprovalDisclosures {
+  readonly prequoteVerdict: SafetyVerdict | undefined;
+  readonly prequoteFotTax: number | undefined;
+  readonly prequoteTermLock: { readonly maturityIso: string } | undefined;
+  readonly prequoteFeePreview: JupiterFeePreview | undefined;
+  readonly prequoteRiskPreview: LendBorrowRiskPreview | undefined;
+  readonly prequoteQuoteBinding: QuoteBindingPreview | undefined;
+  readonly prequoteSpendability: SpendabilityPreview | undefined;
+  readonly prequoteBridgeTokenPreview: BridgeTokenIdentityPreview | undefined;
+  readonly prequoteAuthority: ApprovedPrequoteAuthority | undefined;
+  readonly prequoteVexFee: VexFeePreview | undefined;
+}
+
+/**
+ * The pending `ToolResult` a protocol approval card is raised from. ONE
+ * builder for both reasons a card is raised: Restricted's approval gate, and
+ * a Full-access spending limit (`runtime.ts`), so the card a limit raises
+ * carries exactly the disclosures Restricted's card would.
+ */
+export function buildProtocolPendingApproval(output: string, d: ProtocolApprovalDisclosures): ToolResult {
+  const pending: ToolResult = {
+    success: false,
+    output,
+    pendingApproval: true,
+  };
+  if (d.prequoteVerdict !== undefined) {
+    const prequote: {
+      verdict: SafetyVerdict;
+      fotTax?: number;
+      termLock?: { maturityIso: string };
+      feePreview?: JupiterFeePreview;
+      vexFee?: VexFeePreview;
+      quoteBinding?: QuoteBindingPreview;
+      spendability?: SpendabilityPreview;
+      bridgeTokenPreview?: BridgeTokenIdentityPreview;
+    } = { verdict: d.prequoteVerdict };
+    if (d.prequoteFotTax !== undefined) prequote.fotTax = d.prequoteFotTax;
+    if (d.prequoteTermLock !== undefined) prequote.termLock = d.prequoteTermLock;
+    if (d.prequoteFeePreview !== undefined) prequote.feePreview = d.prequoteFeePreview;
+    if (d.prequoteVexFee !== undefined) prequote.vexFee = d.prequoteVexFee;
+    if (d.prequoteQuoteBinding !== undefined) prequote.quoteBinding = d.prequoteQuoteBinding;
+    if (d.prequoteSpendability !== undefined) prequote.spendability = d.prequoteSpendability;
+    if (d.prequoteBridgeTokenPreview !== undefined) prequote.bridgeTokenPreview = d.prequoteBridgeTokenPreview;
+    pending.prequote = prequote;
+  }
+  if (d.prequoteRiskPreview !== undefined) {
+    pending.riskPreview = d.prequoteRiskPreview;
+  }
+  // WHICH ROW this card is about, on its own sibling channel: the enqueue
+  // stores it in the approval envelope so the resumed dispatch is fenced to
+  // the row and the disclosure the human decided on, not to whichever quote
+  // is newest by then. Independent of `prequote` above, which a lane without
+  // a verdict legitimately omits.
+  if (d.prequoteAuthority !== undefined) {
+    pending.prequoteAuthority = { ...d.prequoteAuthority };
+  }
+  return pending;
 }

@@ -11,6 +11,8 @@ import { walletAddressesEqual } from "@tools/wallet/inventory.js";
 import type { ChainWallet } from "@tools/wallet/multi-auth.js";
 import * as walletIntentsRepo from "@vex-agent/db/repos/wallet-intents.js";
 import { withSessionControlLock } from "@vex-agent/engine/runtime/lease-and-status/session-control-lock.js";
+import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
+import { priceEvmHumanAmountUsd, priceSolanaHumanAmountUsd } from "@vex-agent/engine/spend/pricing.js";
 
 import type { ToolResult } from "../../../types.js";
 import type { InternalToolContext } from "../../types.js";
@@ -66,6 +68,26 @@ export async function handleWalletSendConfirm(
         "Transfer requires approval under restricted permission. Use the approval flow to confirm.",
       pendingApproval: true,
     };
+  }
+
+  // Spending limits for Full access: an unapproved Full-access transfer is
+  // priced from the intent and either admitted (its reservation rides the
+  // dispatcher's slot) or sent to the same card Restricted uses. Nothing has
+  // been resolved, decrypted or consumed yet.
+  if (isAutonomousFullAccessDispatch(context)) {
+    const decision = await gateIntoSlot(context, context.spendReservation, {
+      toolName: "WalletSendConfirm",
+      actionKind: "user_wallet_broadcast",
+      riskReducing: false,
+      assess: async () => ({
+        usd: network === "solana"
+          ? await priceSolanaHumanAmountUsd(intent.token, intent.amount)
+          : intent.chainAlias === null
+            ? null
+            : await priceEvmHumanAmountUsd(intent.chainAlias, intent.token, intent.amount),
+      }),
+    });
+    if (decision.kind === "ask") return spendAskResult(decision);
   }
 
   // Resolve the session's signing wallet AFTER the approval gate, and assert it
