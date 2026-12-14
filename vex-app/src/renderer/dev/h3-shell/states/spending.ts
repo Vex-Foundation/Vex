@@ -7,7 +7,8 @@
  *   - `settings-spending-paused`      the same with Pause all on;
  *   - `settings-spending-reauth`      Per trade raised to $250: main asks
  *                                     who is asking, and "Confirm it's you"
- *                                     is open with Use Touch ID;
+ *                                     is open, Touch ID started by itself
+ *                                     and waiting on the finger;
  *   - `spending-full-access-confirm`  the new-session sheet with Full access
  *                                     chosen before the limits were ever
  *                                     confirmed: "Spending limits for Full
@@ -93,6 +94,9 @@ function settingsAnswers(view: SpendLimitsView): () => BridgeAnswers {
             (view.perTradeUsd !== null && input.perTradeUsd > view.perTradeUsd) ||
             (view.dailyUsd !== null && input.dailyUsd > view.dailyUsd);
           if (raises && input.reauth === undefined) return reauthRequired();
+          // A touch waits on a finger the harness does not have: held open,
+          // the way the dialog looks while the system's sheet is up.
+          if (input.reauth?.kind === "biometric") return new Promise<Result<SpendLimitsView>>(() => undefined);
           return ok({ ...view, perTradeUsd: input.perTradeUsd, dailyUsd: input.dailyUsd, revision: view.revision + 1 });
         },
       },
@@ -151,14 +155,14 @@ export const settingsSpendingReauth: HarnessState = {
   title: "Settings > Spending: Per trade raised to $250, Confirm it's you",
   answers: settingsAnswers(SPEND_LIMITS),
   ui: settingsUi,
-  ready: '[data-vex-spend-reauth="open"] [data-vex-spend-reauth-touch]',
+  ready: '[data-vex-spend-reauth="busy"] [data-vex-spend-reauth-touch]',
   afterMount: async () => {
     (await waitFor(() => document.querySelector<HTMLElement>(`${PAGE} [data-vex-spend-edit-key="perTrade"]`), "the Per trade Edit key")).click();
     const dialog = await waitFor(() => document.querySelector<HTMLElement>('[data-vex-spend-edit="perTrade"]'), "the edit dialog");
     type(await waitFor(() => dialog.querySelector<HTMLInputElement>("[data-vex-spend-amount-input]"), "the amount"), "250");
     await settle();
     (await waitFor(() => dialog.querySelector<HTMLElement>("[data-vex-spend-edit-save]:not(:disabled)"), "Save")).click();
-    await waitFor(() => document.querySelector('[data-vex-spend-reauth="open"] [data-vex-spend-reauth-touch]'), "Confirm it's you");
+    await waitFor(() => document.querySelector('[data-vex-spend-reauth="busy"] [data-vex-spend-reauth-touch]'), "Confirm it's you, Touch ID waiting");
     await settle();
   },
 };

@@ -8,6 +8,13 @@
  * Hello" on Windows) where the biometric status says it is offered, on and
  * ready; submitting sends the SAME change again with `reauth`.
  *
+ * TOUCH ID STARTS BY ITSELF, as on the lock screen: once per opening, as soon
+ * as it is offered and the window has focus (an unfocused window waits for
+ * its first focus, so a hidden window never pops the system sheet). A
+ * password already being typed is the person's choice and wins. A failed or
+ * cancelled touch is not followed by another automatic prompt: the key and
+ * the password are the ways on from there.
+ *
  * THE PASSWORD lives only in its uncontrolled field: a length boolean is the
  * only state, the value is read once at submit, handed to the bridge and the
  * field is wiped when the call returns, after a wrong one and on close. A
@@ -115,6 +122,30 @@ function ReauthForm({
     announce("error", model.error);
     passwordRef.current?.focus();
   }, [model.error, announce]);
+
+  // Touch ID, once per opening (this form mounts fresh for each one).
+  const autoPromptedRef = useRef(false);
+  const touchRef = useRef(confirmWithTouch);
+  useEffect(() => {
+    touchRef.current = confirmWithTouch;
+  });
+  useEffect(() => {
+    if (!touch || autoPromptedRef.current) return;
+    const prompt = (): void => {
+      if (autoPromptedRef.current) return;
+      autoPromptedRef.current = true;
+      if ((passwordRef.current?.value.length ?? 0) > 0) return;
+      void touchRef.current();
+    };
+    if (document.hasFocus()) {
+      prompt();
+      return;
+    }
+    window.addEventListener("focus", prompt);
+    return () => {
+      window.removeEventListener("focus", prompt);
+    };
+  }, [touch]);
 
   async function submitPassword(): Promise<void> {
     const password = passwordRef.current?.value ?? "";

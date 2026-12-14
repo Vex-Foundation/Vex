@@ -10,7 +10,7 @@
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SpendLimitsView, UpdateSpendLimitsInput } from "@shared/schemas/spend-limits.js";
 import { SpendingSection } from "../SpendingSection.js";
 import {
@@ -256,7 +256,7 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     expect(bridge.updateSpendLimits).toHaveBeenCalledWith({ perTradeUsd: 100, dailyUsd: null, expectedRevision: 3 });
   });
 
-  it("Use Touch ID sends a touch, never a password, where Touch ID is on and ready", async () => {
+  it("Touch ID starts by itself as the dialog opens, and sends a touch, never a password", async () => {
     bridge = installSpendBridge(LIMITS, TOUCH_READY);
     bridge.updateSpendLimits
       .mockResolvedValueOnce(refusal("spend.reauth_required"))
@@ -266,10 +266,10 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     typeAmount(edit, "900");
     save(edit);
     const dialog = await reauthDialog();
-    const touch = await waitFor(() => el<HTMLButtonElement>("[data-vex-spend-reauth-touch]", dialog));
-    expect(touch.textContent).toBe("Use Touch ID");
-    fireEvent.click(touch);
+    // The key is still there for another try; nothing was pressed.
+    expect((await waitFor(() => el<HTMLButtonElement>("[data-vex-spend-reauth-touch]", dialog))).textContent).toMatch(/Touch ID/);
     await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+    expect(bridge.updateSpendLimits).toHaveBeenCalledTimes(2);
     expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(2, {
       perTradeUsd: 100,
       dailyUsd: 900,
@@ -278,7 +278,7 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     });
   });
 
-  it("a touch that was cancelled says main's sentence, and the limit stays", async () => {
+  it("a cancelled automatic touch says main's sentence, is not asked again by itself, and the key tries again", async () => {
     bridge = installSpendBridge(LIMITS, TOUCH_READY);
     bridge.updateSpendLimits
       .mockResolvedValueOnce(refusal("spend.reauth_required"))
@@ -286,19 +286,56 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
         refusal("spend.reauth_failed", "Touch ID was cancelled. Your spending limits were not changed.", {
           details: { reason: "biometric_cancelled" },
         }),
-      );
+      )
+      .mockImplementationOnce(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
     renderSection();
     const edit = await openEdit("daily");
     typeAmount(edit, "900");
     save(edit);
     const dialog = await reauthDialog();
-    fireEvent.click(await waitFor(() => el<HTMLButtonElement>("[data-vex-spend-reauth-touch]", dialog)));
     await waitFor(() =>
       expect(el("[data-vex-spend-reauth-error]", dialog).textContent).toBe(
         "Touch ID was cancelled. Your spending limits were not changed.",
       ),
     );
     expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$500");
+    // No second automatic prompt.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(bridge.updateSpendLimits).toHaveBeenCalledTimes(2);
+    fireEvent.click(el<HTMLButtonElement>("[data-vex-spend-reauth-touch]", dialog));
+    await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+    expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(3, {
+      perTradeUsd: 100,
+      dailyUsd: 900,
+      expectedRevision: 3,
+      reauth: { kind: "biometric" },
+    });
+  });
+
+  it("an unfocused window waits for its first focus before Touch ID starts", async () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    try {
+      bridge = installSpendBridge(LIMITS, TOUCH_READY);
+      bridge.updateSpendLimits
+        .mockResolvedValueOnce(refusal("spend.reauth_required"))
+        .mockImplementationOnce(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+      renderSection();
+      const edit = await openEdit("daily");
+      typeAmount(edit, "900");
+      save(edit);
+      const dialog = await reauthDialog();
+      await waitFor(() => el<HTMLButtonElement>("[data-vex-spend-reauth-touch]", dialog));
+      expect(bridge.updateSpendLimits).toHaveBeenCalledTimes(1);
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+      expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(2, expect.objectContaining({ reauth: { kind: "biometric" } }));
+    } finally {
+      hasFocus.mockRestore();
+    }
   });
 
   it("offers no Touch ID key while it is off, paused or not offered", async () => {
