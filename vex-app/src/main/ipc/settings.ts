@@ -66,6 +66,7 @@ import type { ShareTokenRotationAvailability } from "@vex-agent/agentscan/share-
 import { registerChainEndpointSettingsHandlers } from "./settings-chain-endpoints.js";
 import { registerUserMcpSettingsHandlers } from "./settings-user-mcp.js";
 import { registerLighterTradingSettingsHandlers } from "./settings-lighter-trading.js";
+import { registerSpendLimitsSettingsHandlers } from "./settings-spend-limits.js";
 import { registerProfilePictureSettingsHandlers } from "./settings-profile-picture.js";
 import { registerNotificationStatusSettingsHandler } from "./settings-notification-status.js";
 import { recordAuditAfterCommit } from "../audit-log/record-after-commit.js";
@@ -182,6 +183,7 @@ export function registerSettingsHandlers(): Array<() => void> {
     ...registerChainEndpointSettingsHandlers(),
     ...registerUserMcpSettingsHandlers(),
     ...registerLighterTradingSettingsHandlers(),
+    ...registerSpendLimitsSettingsHandlers(),
     ...registerProfilePictureSettingsHandlers(),
     registerNotificationStatusSettingsHandler(),
   ];
