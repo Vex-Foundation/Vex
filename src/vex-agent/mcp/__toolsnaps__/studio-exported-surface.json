@@ -1391,7 +1391,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "endAtMs": {
@@ -1501,7 +1501,7 @@
             "description": "Narrow the catalog to one chain. Omit it to list every supported chain. Narrowing does not add detail: every row carries that chain's complete DEX list either way, so this only changes how many rows come back. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -1569,7 +1569,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -1837,7 +1837,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -2134,7 +2134,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -2368,7 +2368,7 @@
             "description": "Chain slug to aggregate the narratives for, for example solana, bsc, base or ethereum. Omit it for the cross-chain document, which is what the site's own narratives page shows. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). ANY chain in the catalog may be asked: aggregates were measured live on robinhood, ton and polygon, none of which the site gives a narratives page to, so the four surfaced chains are a visibility label and never a data gate. A chain with no narrative activity is a successful answer reading 0 of 18 active, not a refusal; only a slug that is not a chain at all is refused, with the nearest matches."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -2449,7 +2449,7 @@
             "description": "Chain slug the pool lives on, for example solana, ethereum, bsc, base or robinhood. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). A pair or token address is only unique within one chain, so this is required; an unknown slug is refused by name with the nearest catalog matches rather than answered with zero rows."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -2503,7 +2503,7 @@
             "description": "Chain slug the pair or token lives on, for example solana, ethereum, base or bsc. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). An unknown slug is refused by name with the nearest catalog matches rather than answered as if the pair did not exist."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -2579,7 +2579,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -2793,7 +2793,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -3041,7 +3041,7 @@
             "description": "Several chain slugs to search. Each one costs its OWN bounded provider request, issued sequentially, because the 30-row window is applied per request and filtering a single global window locally cannot find rows the provider never sent. Every request is reported separately in perChain, so a chain that came back empty is distinguishable from one that filled its window. How many may be named at once is maxChains, which you may raise. Accepts either a comma-separated string (\"a,b\") or an array of strings ([\"a\",\"b\"]); the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -3175,7 +3175,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -3459,7 +3459,7 @@
             "description": "DEX identifiers to keep, for example raydium, uniswap, pumpswap. Multiple values are ORed: a pair on any listed dex is kept. The accepted set is open and per-chain, so read it from dexscreener__chains_list rather than guessing. Accepts either a comma-separated string (\"a,b\") or an array of strings ([\"a\",\"b\"]); the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -3695,7 +3695,7 @@
             "description": "Chain slugs to keep, comma-separated or as an array. Filtering happens HERE, over the document the provider already sent, so narrowing cannot reveal rows beyond the feeds' fixed sizes; clientFiltering.droppedByChain reports what it removed. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "feed": {
@@ -3762,7 +3762,7 @@
             "description": "Chain slug the pool lives on, for example solana, ethereum, bsc, base or robinhood. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). A pair or token address is only unique within one chain, so this is required; an unknown slug is refused by name with the nearest catalog matches rather than answered with zero rows."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "interval": {
@@ -3818,7 +3818,7 @@
             "description": "Chain slug the token lives on, for example solana, ethereum, base or bsc. Required, and honoured by the provider: the same contract address exists on forked chains, so an unscoped lookup would spend the window on the wrong chain's copies. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -4013,7 +4013,7 @@
             "description": "DEX identifiers to keep, for example raydium, uniswap, pumpswap. Multiple values are ORed: a pair on any listed dex is kept. The accepted set is open and per-chain, so read it from dexscreener__chains_list rather than guessing. Accepts either a comma-separated string (\"a,b\") or an array of strings ([\"a\",\"b\"]); the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexIds": {
@@ -4264,7 +4264,7 @@
             "description": "Chain slug the pool lives on, for example solana, ethereum, bsc, base or robinhood. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). A pair or token address is only unique within one chain, so this is required; an unknown slug is refused by name with the nearest catalog matches rather than answered with zero rows."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -4352,7 +4352,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "endAtMs": {
@@ -4547,7 +4547,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "filler": {
@@ -4624,7 +4624,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "refresh": {
@@ -4650,7 +4650,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "orderId": {
@@ -4684,7 +4684,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fromChain": {
@@ -4774,7 +4774,7 @@
             "description": "Comma-separated chain IDs or aliases. Omit to scan all chains in the family. Accepts either a comma-separated string (\"1,8453\") or an array of strings ([\"1\",\"8453\"]) - the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "walletAddress": {
@@ -4818,7 +4818,7 @@
             "description": "Comma-separated chain IDs or aliases. Accepts either a comma-separated string (\"1,8453\") or an array of strings ([\"1\",\"8453\"]) - the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "keyword": {
@@ -4866,7 +4866,7 @@
             "description": "Comma-separated chain IDs or aliases. Accepts either a comma-separated string (\"1,8453\") or an array of strings ([\"1\",\"8453\"]) - the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "query": {
@@ -4910,7 +4910,7 @@
             "description": "Comma-separated chain IDs or aliases (e.g. '1,solana'). Accepts either a comma-separated string (\"1,8453\") or an array of strings ([\"1\",\"8453\"]) - the two are equivalent."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -4932,7 +4932,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "liveStatus": {
@@ -4976,7 +4976,7 @@
             "description": "Chain slug or alias."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -5037,7 +5037,7 @@
             "description": "Chain slug or alias."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -5093,7 +5093,7 @@
             "description": "Chain slug or alias."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "tokenAddress": {
@@ -5124,7 +5124,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "imageId": {
@@ -5162,7 +5162,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5200,7 +5200,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5250,7 +5250,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5291,7 +5291,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "endTimestamp": {
@@ -5358,7 +5358,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5393,7 +5393,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5426,7 +5426,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5460,7 +5460,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5490,7 +5490,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5524,7 +5524,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5558,7 +5558,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5588,7 +5588,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5618,7 +5618,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5648,7 +5648,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5694,7 +5694,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5749,7 +5749,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5796,7 +5796,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5826,7 +5826,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5860,7 +5860,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5894,7 +5894,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -5937,7 +5937,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -5967,7 +5967,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6005,7 +6005,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6052,7 +6052,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -6086,7 +6086,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6154,7 +6154,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6259,7 +6259,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6293,7 +6293,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6334,7 +6334,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -6372,7 +6372,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6428,7 +6428,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6518,7 +6518,7 @@
             "type": "boolean"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6552,7 +6552,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6593,7 +6593,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6627,7 +6627,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6680,7 +6680,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6714,7 +6714,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -6749,7 +6749,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -6774,7 +6774,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -6809,7 +6809,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "environment": {
@@ -6843,7 +6843,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -6937,7 +6937,7 @@
             "description": "The chain the market lives on. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). Required because a Morpho market id is chain-scoped, so the same id on the wrong chain resolves to nothing. Discovery ships the supported slugs on this tool's `chains` metadata, and an unsupported chain is rejected with the full set spelled out."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeHistory": {
@@ -7017,7 +7017,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "marketId": {
@@ -7373,7 +7373,7 @@
             "description": "Comma-separated chains, an array of the same, or 'all'. Slugs or numeric chain ids; discovery ships the supported slugs on this tool's `chains` metadata and an unsupported entry is rejected with the full set."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -7520,7 +7520,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -7722,7 +7722,7 @@
             "description": "Comma-separated chains, an array of the same, or 'all'. Slugs or numeric chain ids; discovery ships the supported slugs on this tool's `chains` metadata and an unsupported entry is rejected with the full set. Omit for every chain, which is the right default when the user asks what they hold."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeVaultV2": {
@@ -7833,7 +7833,7 @@
             "description": "Comma-separated chains, an array of the same, or 'all'. Slugs or numeric chain ids; discovery ships the supported slugs on this tool's `chains` metadata and an unsupported entry is rejected with the full set. This is a FAN-OUT and not a filter: the distributor answers one chain per request, so at most 4 chains are read per call and a longer list is rejected by name rather than trimmed. Omit it only when the user genuinely does not know where they earned."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "morphoOnly": {
@@ -7935,7 +7935,7 @@
             "description": "The chain the vault lives on. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). Required because a vault address is chain-scoped, so the same address on the wrong chain resolves to nothing. Discovery ships the supported slugs on this tool's `chains` metadata, and an unsupported chain is rejected with the full set spelled out."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeAllocations": {
@@ -7999,7 +7999,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -8139,7 +8139,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -8279,7 +8279,7 @@
             "description": "The chain to read on. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). Required and single, because a balance and an approval exist per chain: the same token symbol on two chains is two different contracts with two different allowances, so a guessed chain answers confidently about the wrong one."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "tokenAddress": {
@@ -8337,7 +8337,7 @@
             "description": "Chain slug or numeric id (e.g. 'ethereum', 'arbitrum', 42161). One call reads ONE chain; an unsupported chain is rejected by name."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "ids": {
@@ -8523,7 +8523,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "market": {
@@ -8825,7 +8825,7 @@
             "description": "Chain slug or numeric id (e.g. 'ethereum', 'base', 8453). An unsupported chain is rejected by name."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "from": {
@@ -8876,7 +8876,7 @@
             "description": "Chain slug or numeric id - one of Pendle's supported chains (e.g. 'ethereum', 'arbitrum', 'base', 'bsc', 1, 42161). An unsupported chain is rejected by name. The same address on another chain is a different asset."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "market": {
@@ -8926,7 +8926,7 @@
             "description": "Chain slug or numeric id (e.g. 'ethereum', 'arbitrum', 42161). An unsupported chain is rejected by name."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -8986,7 +8986,7 @@
             "description": "Chain slug or numeric id (e.g. 'ethereum', 'arbitrum', 42161). An unsupported chain is rejected by name."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -9033,7 +9033,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeCategories": {
@@ -9139,7 +9139,7 @@
             "description": "Optional chain slug or numeric id (e.g. 'ethereum', 42161) to narrow the list to ONE chain. Omit it to see every chain's rewards in one call - there is no chainIds list here, and no 'all' literal to pass. An unsupported chain is rejected by name."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -9165,7 +9165,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fields": {
@@ -9290,7 +9290,7 @@
             "description": "Chain slug or id - one of Pendle's 11 chains (e.g. 'ethereum', 'arbitrum', 'base', 'bsc')."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -9594,7 +9594,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "pt": {
@@ -9942,7 +9942,7 @@
             "description": "Chain slug or id - one of Pendle's 11 chains (e.g. 'ethereum', 'arbitrum', 'base', 'bsc')."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -10148,7 +10148,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "tokenAddress": {
@@ -10182,7 +10182,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -10226,7 +10226,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "holderRewards": {
@@ -10304,7 +10304,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "holderRewards": {
@@ -10378,7 +10378,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "holderRewards": {
@@ -10456,7 +10456,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeClaimable": {
@@ -10499,7 +10499,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -10542,7 +10542,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "tokenAddress": {
@@ -10580,7 +10580,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "feeRecipientAddress": {
@@ -10698,7 +10698,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "holderRewards": {
@@ -10829,7 +10829,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "fromChain": {
@@ -10907,7 +10907,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "market": {
@@ -10960,7 +10960,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "market": {
@@ -10994,7 +10994,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "market": {
@@ -11034,7 +11034,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -11060,7 +11060,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "walletAddress": {
@@ -11090,7 +11090,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "minSupplyRate": {
@@ -11129,7 +11129,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "withdrawAll": {
@@ -11162,7 +11162,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "marketId": {
@@ -11199,7 +11199,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "positionPubkey": {
@@ -11229,7 +11229,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "minSellPriceSlippageBps": {
@@ -11259,7 +11259,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "eventId": {
@@ -11297,7 +11297,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "filter": {
@@ -11355,7 +11355,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeMarkets": {
@@ -11397,7 +11397,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -11438,7 +11438,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "marketId": {
@@ -11468,7 +11468,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "orderPubkey": {
@@ -11498,7 +11498,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "orderPubkey": {
@@ -11528,7 +11528,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "marketId": {
@@ -11558,7 +11558,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -11596,7 +11596,7 @@
             "type": "number"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "interval": {
@@ -11630,7 +11630,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "positionPubkey": {
@@ -11660,7 +11660,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "isYes": {
@@ -11706,7 +11706,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "walletAddress": {
@@ -11732,7 +11732,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "positionPubkey": {
@@ -11762,7 +11762,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "includeMarkets": {
@@ -11800,7 +11800,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "id": {
@@ -11842,7 +11842,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -11875,7 +11875,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -11897,7 +11897,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           }
         },
@@ -11932,7 +11932,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexes": {
@@ -12007,7 +12007,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeDexes": {
@@ -12069,7 +12069,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "mints": {
@@ -12112,7 +12112,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "interval": {
@@ -12171,7 +12171,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "minLiquidity": {
@@ -12242,7 +12242,7 @@
             "description": "The chain to swap on. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). Robinhood Chain is `robinhood` / `4663`."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -12303,7 +12303,7 @@
             "description": "The chain to quote on. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`). Robinhood Chain is `robinhood` / `4663`."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "slippageBps": {
@@ -12362,7 +12362,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "id": {
@@ -12414,7 +12414,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "id": {
@@ -12461,7 +12461,7 @@
             "description": "Required together with token - Vex must know which BondingV5 to call. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -12550,7 +12550,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "imageId": {
@@ -12673,7 +12673,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "imageId": {
@@ -12751,7 +12751,7 @@
             "description": "Required together with token - Vex must know which BondingV5 to read. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "intentId": {
@@ -12808,7 +12808,7 @@
             "description": "REQUIRED. The chain the agent lives on. Vex signs bonding-curve trades on base and robinhood; solana and ethereum answer with a typed hand-off naming the tool that does trade them. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "proposalId": {
@@ -12889,7 +12889,7 @@
             "description": "REQUIRED. The chain the agent lives on. Vex signs bonding-curve trades on base and robinhood; solana and ethereum answer with a typed hand-off naming the tool that does trade them. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "side": {
@@ -12935,7 +12935,7 @@
         "additionalProperties": false,
         "properties": {
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "id": {
@@ -13003,7 +13003,7 @@
             "type": "string"
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "excludeLaunchX": {
@@ -13334,7 +13334,7 @@
             "description": "The chain the agent lives on. Creator fees are held by a per-chain contract with its own payout asset and its own swap thresholds, so the chain and the agent must agree. Only base and robinhood have an AgentTaxV2; solana and ethereum are accepted and answered with `supported: false` and the measured reason rather than a schema error. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "id": {
@@ -13385,7 +13385,7 @@
             "description": "Only sales whose agent is on this chain. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
@@ -13466,7 +13466,7 @@
             "description": "REQUIRED. The one chain to list - Virtuals indexes exactly four: base, solana, robinhood, ethereum. Chain slug/alias, or the numeric chain id `TokenFind` returns (e.g. `base` or `8453`)."
           },
           "dryRun": {
-            "description": "Simulate this call instead of executing it. Runtime control parameter: when true the call is treated as a preview and nothing is broadcast.",
+            "description": "Preview this call instead of executing it. Runtime control parameter: on a tool with a preview, true returns the preview and nothing is broadcast; on a tool without one that changes something, true is refused and nothing is signed.",
             "type": "boolean"
           },
           "limit": {
