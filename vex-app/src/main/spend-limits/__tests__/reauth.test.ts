@@ -5,6 +5,7 @@
  */
 
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { BiometricEmbeddedRect } from "@shared/schemas/biometric-unlock.js";
 import type { BiometricReauthOutcome } from "../../secrets/biometric/service.js";
 import { reauthFailureMessage, verifySpendReauth, type SpendReauthDeps } from "../reauth.js";
 
@@ -15,6 +16,8 @@ class VaultMissing extends Error {}
 
 let throttle: { allowed: boolean; retryAfterMs: number; failures: number; successes: number; armOnFailure: boolean };
 let biometric: () => Promise<BiometricReauthOutcome>;
+let touchRects: Array<BiometricEmbeddedRect | null>;
+let events: string[];
 let warnings: string[];
 let verifyPassword: ReturnType<typeof vi.fn<(password: string) => Promise<void>>>;
 
@@ -30,10 +33,19 @@ function deps(): SpendReauthDeps {
         throttle.successes += 1;
       },
     },
-    verifyPassword,
+    verifyPassword: async (password) => {
+      events.push("verify");
+      await verifyPassword(password);
+    },
     isWrongPassword: (cause) => cause instanceof WrongPassword,
     isVaultMissing: (cause) => cause instanceof VaultMissing,
-    reauthenticateWithBiometrics: () => biometric(),
+    reauthenticateWithBiometrics: (rect) => {
+      touchRects.push(rect);
+      return biometric();
+    },
+    cancelTouch: () => {
+      events.push("cancelTouch");
+    },
     warn: (message) => warnings.push(message),
   };
 }
@@ -41,6 +53,8 @@ function deps(): SpendReauthDeps {
 beforeEach(() => {
   throttle = { allowed: true, retryAfterMs: 4_000, failures: 0, successes: 0, armOnFailure: false };
   biometric = async () => "verified";
+  touchRects = [];
+  events = [];
   warnings = [];
   verifyPassword = vi.fn(async (password: string) => {
     if (password !== PASSWORD) throw new WrongPassword("invalid");
@@ -52,6 +66,12 @@ describe("password", () => {
     expect(await verifySpendReauth({ kind: "password", password: PASSWORD }, deps())).toEqual({ ok: true, method: "password" });
     expect(verifyPassword).toHaveBeenCalledWith(PASSWORD);
     expect(throttle).toMatchObject({ failures: 0, successes: 1 });
+  });
+
+  it("stops a silent touch still listening before the password is checked", async () => {
+    await verifySpendReauth({ kind: "password", password: "nope" }, deps());
+    expect(events).toEqual(["cancelTouch", "verify"]);
+    expect(touchRects).toEqual([]);
   });
 
   it("a wrong password is refused and advances the throttle, with its window", async () => {
@@ -99,6 +119,15 @@ describe("touch", () => {
   ] as const)("a %s touch is refused as %s", async (outcome, reason) => {
     biometric = async () => outcome;
     expect(await verifySpendReauth({ kind: "biometric" }, deps())).toEqual({ ok: false, reason });
+  });
+
+  it("a touch with the dialog's cell is silent over it; without one it is the sheet", async () => {
+    const rect = { x: 900, y: 512, width: 56, height: 40 };
+    await verifySpendReauth({ kind: "biometric", place: { rect } }, deps());
+    await verifySpendReauth({ kind: "biometric", place: null }, deps());
+    await verifySpendReauth({ kind: "biometric" }, deps());
+    expect(touchRects).toEqual([rect, null, null]);
+    expect(events).toEqual([]);
   });
 
   it("a touch that throws is refused as unavailable", async () => {

@@ -30,7 +30,7 @@ export const biometricUnlock = {
   moveEmbedded(input) {
     return invokeWithSchema(CH.biometric.moveEmbedded, input, biometricEmbeddedMoveInputSchema);
   },
-  cancelEmbedded() {
-    return invokeWithSchema(CH.biometric.cancelEmbedded, {}, biometricEmbeddedCancelInputSchema);
+  cancelEmbedded(input = {}) {
+    return invokeWithSchema(CH.biometric.cancelEmbedded, input, biometricEmbeddedCancelInputSchema);
   },
 } satisfies BiometricUnlockBridge;
