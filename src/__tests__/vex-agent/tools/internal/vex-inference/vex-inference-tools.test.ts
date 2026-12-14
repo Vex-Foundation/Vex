@@ -12,6 +12,15 @@
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeTestContext } from "../../_test-context.js";
+import { fakeSpendStore, resetFakeSpendStore } from "../../../engine/spend/_fake-spend-store.js";
+
+// Full access with NO spending limit set: the guard answers `not_covered`, so
+// this suite pins exactly the behaviour it always has. The limits themselves
+// are proved in `src/__tests__/vex-agent/engine/spend/`.
+vi.mock("@vex-agent/db/repos/spend-limits.js", async () =>
+  (await import("../../../engine/spend/_fake-spend-store.js")).fakeSpendLimitsModuleLimitsOff());
+vi.mock("@vex-agent/db/repos/spend-ledger.js", async () =>
+  (await import("../../../engine/spend/_fake-spend-store.js")).fakeSpendLedgerModule());
 
 vi.mock("../../../../../vex-agent/tools/internal/wallet/resolve.js", () => ({
   resolveSelectedAddress: vi.fn(() => selected.address),
@@ -239,6 +248,42 @@ describe("confirm authority", () => {
   it("refuses an extra key on confirm by name", async () => {
     const result = await handleVexInferenceDepositConfirm({ ...args, to: DEPOSIT }, makeTestContext());
     expect(result.output).toMatch(/Refused: `to`/);
+    expect(confirmCalls).toHaveLength(0);
+  });
+});
+
+describe("confirm under Full access's spending limits", () => {
+  const args = { intentId: intent().intentId };
+
+  afterEach(() => {
+    resetFakeSpendStore({ perTradeUsd: null, dailyUsd: null });
+  });
+
+  it("under the limits: full_permission, priced from the card's own USD estimate", async () => {
+    resetFakeSpendStore();
+    confirmAnswer = "executed";
+    const slot = { reservationId: null };
+    await handleVexInferenceDepositConfirm(args, makeTestContext({ sessionPermission: "full", spendReservation: slot }));
+    expect(confirmCalls.map((call) => call.authority)).toEqual([{ kind: "full_permission" }]);
+    expect(fakeSpendStore.ledger.map((row) => row.input.usd)).toEqual([6]);
+    expect(slot.reservationId).toBe(fakeSpendStore.ledger[0]?.id);
+  });
+
+  it("over a limit: Restricted's path (no authority), and the card leads with the sentence", async () => {
+    resetFakeSpendStore({ perTradeUsd: 5 });
+    const result = await handleVexInferenceDepositConfirm(args, makeTestContext({ sessionPermission: "full", spendReservation: { reservationId: null } }));
+    expect(confirmCalls.map((call) => call.authority)).toEqual([{ kind: "none" }]);
+    expect(result.pendingApproval).toBe(true);
+    expect(result.output).toMatch(/^needs_user_approval: This is \$6, over your \$5 per-trade limit, so it is waiting for your approval\. this deposit needs/);
+    expect(result.preparedApprovalBinding?.preview.criticalArgs).toEqual(depositCardArgs(intent()));
+    expect(fakeSpendStore.ledger).toHaveLength(0);
+  });
+
+  it("over a limit, a confirm the model called directly is refused and never reaches the host", async () => {
+    resetFakeSpendStore({ paused: true });
+    const result = await handleVexInferenceDepositConfirm(args, makeTestContext({ sessionPermission: "full", modelOriginated: true }));
+    expect(result.pendingApproval).toBeUndefined();
+    expect(result.output).toMatch(/^needs_user_approval: Pause all is on.*Call VexInferenceDepositPrepare again/);
     expect(confirmCalls).toHaveLength(0);
   });
 });
