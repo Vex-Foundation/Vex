@@ -119,8 +119,8 @@ export async function admitAutonomousSpend(ask: SpendAsk): Promise<SpendDecision
   if (isExempt(ask)) return NOT_COVERED;
   const usd = normalizeUsd(ask.usd);
   try {
-    return await withSpendAdmissionLock(async (tx): Promise<SpendDecision> => {
-      const limits = await readSpendLimitsWith(tx.client);
+    return await withSpendAdmissionLock(readSpendLimitsWith, async (tx): Promise<SpendDecision> => {
+      const limits = await tx.readLimits();
       if (limitsAreOff(limits)) return NOT_COVERED;
       if (limits.paused) {
         return { kind: "ask", reason: "paused", limitUsd: null, usedUsd: null, usd, sentence: pausedSentence() };
@@ -173,16 +173,27 @@ export async function admitAutonomousSpend(ask: SpendAsk): Promise<SpendDecision
   }
 }
 
+/** What a dispatch learns about itself once a limit is known to be on. */
+export interface SpendAssessment {
+  /** Pre-execution estimate in US dollars; null means unpriced. */
+  readonly usd: number | null;
+  /**
+   * True when reading the prepared action showed it is risk-reducing (a
+   * reduce-only order, a modify that does not raise notional). Never counted.
+   */
+  readonly riskReducing?: boolean;
+}
+
 /**
  * {@link admitAutonomousSpend} that prices only when it has to. With both
- * limits off and Pause all off, nothing is priced and nothing changes from
- * before limits existed; while paused the price does not matter. A pricing
- * function that throws is an unpriced action.
+ * limits off and Pause all off, nothing is read or priced and nothing changes
+ * from before limits existed; while paused the price does not matter. An
+ * assessment that throws is an unpriced, counted action.
  */
 export async function admitAutonomousSpendPriced(
-  ask: Omit<SpendAsk, "usd"> & { readonly price: () => Promise<number | null> },
+  ask: Omit<SpendAsk, "usd"> & { readonly assess: () => Promise<SpendAssessment> },
 ): Promise<SpendDecision> {
-  const { price, ...rest } = ask;
+  const { assess, ...rest } = ask;
   if (isExempt(rest)) return NOT_COVERED;
   let limits: SpendLimitsRow;
   try {
@@ -196,20 +207,19 @@ export async function admitAutonomousSpendPriced(
     return unreadableAsk(null);
   }
   if (limitsAreOff(limits)) return NOT_COVERED;
-  let usd: number | null = null;
-  if (!limits.paused) {
-    try {
-      usd = await price();
-    } catch (err) {
-      logger.info("spend.price.failed", {
-        toolName: rest.toolName,
-        actionKind: rest.actionKind,
-        error: err instanceof Error ? err.message : String(err),
-      });
-      usd = null;
-    }
+  let assessment: SpendAssessment;
+  try {
+    assessment = await assess();
+  } catch (err) {
+    logger.info("spend.price.failed", {
+      toolName: rest.toolName,
+      actionKind: rest.actionKind,
+      error: err instanceof Error ? err.message : String(err),
+    });
+    assessment = { usd: null };
   }
-  return admitAutonomousSpend({ ...rest, usd });
+  if (assessment.riskReducing === true) return NOT_COVERED;
+  return admitAutonomousSpend({ ...rest, usd: assessment.usd });
 }
 
 function unreadableAsk(usd: number | null): SpendDecision {

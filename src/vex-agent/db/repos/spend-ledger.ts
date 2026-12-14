@@ -21,9 +21,10 @@
  */
 
 import { randomUUID } from "node:crypto";
-import type { PoolClient } from "pg";
 import { executeWith, getPool, queryOneWith, withTransaction, type Executor } from "../client.js";
 import { notifySpendChanged } from "./spend-changes.js";
+// Type-only: the limits repo imports this module at runtime, never the reverse.
+import type { SpendLimitsRow } from "./spend-limits.js";
 
 export interface SpendLedgerActor {
   readonly sessionId: string;
@@ -43,7 +44,8 @@ export interface ReserveSpendInput {
 
 /** What a locked admission can do inside its transaction. */
 export interface SpendAdmissionTx {
-  readonly client: PoolClient;
+  /** The person's limits, read inside the lock. */
+  readLimits(): Promise<SpendLimitsRow>;
   /** Release the reservations that outlived `expires_at`. Returns how many. */
   expireOpenReservations(): Promise<number>;
   /** Reserved (not expired) plus committed spend over the last 24 hours. */
@@ -61,13 +63,14 @@ const SPEND_LOCK_NAMESPACE = "vex-spend-limits";
  * between the sum and the insert cannot strand it.
  */
 export async function withSpendAdmissionLock<T>(
+  readLimits: (exec: Executor) => Promise<SpendLimitsRow>,
   fn: (tx: SpendAdmissionTx) => Promise<T>,
 ): Promise<T> {
   let changed = false;
   const result = await withTransaction(async (client) => {
     await client.query("SELECT pg_advisory_xact_lock(hashtext($1))", [SPEND_LOCK_NAMESPACE]);
     const tx: SpendAdmissionTx = {
-      client,
+      readLimits: () => readLimits(client),
       expireOpenReservations: async () => {
         const n = await expireOpenSpendReservationsWith(client);
         if (n > 0) changed = true;
