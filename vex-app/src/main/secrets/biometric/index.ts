@@ -15,9 +15,13 @@
  *   - `reauthenticateWithBiometrics()`: a touch to confirm a change that
  *     widens authority (spending limits). Answers an outcome, never the
  *     password; the sealed password is verified and sealed again.
- *   - `cancelBiometricEmbedded(reason)`: stop a silent Touch ID that is
- *     listening, before a typed password unlocks, so the two never run at
- *     once; the reason goes in the log.
+ *   - `reauthenticateWithBiometricsEmbedded(place)`: the same with the
+ *     silent glyph over `place` (macOS), the sheet where it cannot be shown.
+ *   - `cancelBiometricEmbedded(reason, purpose?)`: stop a silent Touch ID
+ *     that is listening, before a typed password unlocks or confirms, so the
+ *     two never count at once; the reason goes in the log. With `purpose`,
+ *     only a touch for that purpose stops.
+ * A lock answers a confirmation still listening (`session_locked`).
  * None of them throws; a failure is logged without the secret.
  */
 
@@ -28,7 +32,7 @@ import type { BiometricKind, BiometricUnlockStatus } from "@shared/schemas/biome
 import { CONFIG_DIR, SECRETS_VAULT_FILE } from "../../paths/config-dir.js";
 import { log } from "../../logger/index.js";
 import { recordAuditAfterCommit } from "../../audit-log/record-after-commit.js";
-import { isSecretSessionUnlocked, unlockSecretSession } from "../session.js";
+import { isSecretSessionUnlocked, onSecretSessionLifecycle, unlockSecretSession } from "../session.js";
 import { checkUnlockAllowed, recordUnlockFailure, recordUnlockSuccess } from "../unlock-throttle.js";
 import { macBackend, winBackend, type EmbeddedPlace } from "./backend.js";
 import { loadBiometricAddon, type EmbeddedRect } from "./native.js";
@@ -38,6 +42,7 @@ import {
   type BiometricReauthOutcome,
   type BiometricUnlockService,
   type EmbeddedCancelReason,
+  type EmbeddedPurpose,
 } from "./service.js";
 
 // Resolved when first used, not at import: the secrets IPC imports this module,
@@ -105,6 +110,11 @@ function service(): BiometricUnlockService {
     info: (message) => log.info(message),
     warn: (message) => log.warn(message),
   });
+  // A confirmation's glyph belongs to an open vault: a lock stops it at once.
+  const created = instance;
+  onSecretSessionLifecycle((state) => {
+    if (state === "locked") created.cancelEmbedded("session_locked", "reauth");
+  });
   return instance;
 }
 
@@ -138,14 +148,25 @@ export function reauthenticateWithBiometrics(): Promise<BiometricReauthOutcome> 
   return service().reauthenticate();
 }
 
-export function moveBiometricEmbedded(rect: EmbeddedRect): void {
-  service().moveEmbedded(rect);
+/**
+ * The confirmation with the silent glyph over `place` (macOS); the sheet
+ * where it cannot be shown. The password never leaves the service.
+ */
+export function reauthenticateWithBiometricsEmbedded(place: EmbeddedPlace | null): Promise<BiometricReauthOutcome> {
+  return service().reauthenticateEmbedded(place);
 }
 
-/** Stop the silent touch now, saying who stopped it. Never throws; spends nothing sealed. */
-export function cancelBiometricEmbedded(reason: EmbeddedCancelReason): void {
+export function moveBiometricEmbedded(rect: EmbeddedRect, purpose?: EmbeddedPurpose): void {
+  service().moveEmbedded(rect, purpose);
+}
+
+/**
+ * Stop the silent touch now, saying who stopped it; with `purpose`, only a
+ * touch for that. Never throws; spends nothing sealed.
+ */
+export function cancelBiometricEmbedded(reason: EmbeddedCancelReason, purpose?: EmbeddedPurpose): void {
   try {
-    service().cancelEmbedded(reason);
+    service().cancelEmbedded(reason, purpose);
   } catch (cause) {
     log.warn("[biometric] cancel failed", cause instanceof Error ? cause.name : "unknown");
   }
