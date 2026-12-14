@@ -88,7 +88,6 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type JSX } from "react";
-import type { BiometricEmbeddedRect } from "@shared/schemas/biometric-unlock.js";
 import { Button } from "../../components/ui/button.js";
 import { Label } from "../../components/ui/label.js";
 import { PasswordField } from "../../components/common/PasswordField.js";
@@ -103,7 +102,6 @@ import {
 } from "../../components/onboarding/stage-vex.js";
 import { KimmPanel } from "../../components/vex/kimm/KimmPanel.js";
 import { createKimmLockSignals } from "../../components/vex/kimm/kimm-lock-signals.js";
-import { LineSvg } from "../../components/icons/line/LineSvg.js";
 import { useUiStore } from "../../stores/uiStore.js";
 import { PASSWORD_MIN_LENGTH } from "@shared/schemas/secrets.js";
 import { getErrorCopy } from "../../lib/errors/error-copy.js";
@@ -118,36 +116,13 @@ import {
   biometricWaitingCopy,
 } from "./biometric-copy.js";
 import { useBiometricStatus } from "./useBiometricStatus.js";
+import { embeddedCellRect, FingerprintMark, hasSilentTouchBridge, useGlyphFollowsCell } from "./embedded-touch.js";
 import { UnlockRecovery, type UnlockRecoveryView } from "./recovery/UnlockRecovery.js";
 import { useVaultRecoveryStatus } from "./recovery/useVaultRecoveryStatus.js";
-
-/** The retry key's mark: a fingerprint on the line icons' 16 grid. Decorative. */
-function FingerprintMark(): JSX.Element {
-  return (
-    <LineSvg size={20}>
-      <path d="M3.5 12.5A6.5 6.5 0 0 1 2.5 9V7a5.5 5.5 0 0 1 11 0v1" />
-      <path d="M6 14a6 6 0 0 1-1-3.5V7a3 3 0 0 1 6 0v3.5a8 8 0 0 1-.5 3" />
-      <path d="M8 7v3.5a6 6 0 0 0 .5 2.5" />
-      <path d="M13.5 10.5v.5a8 8 0 0 1-.5 2.5" />
-    </LineSvg>
-  );
-}
 
 interface ThrottleState {
   readonly message: string;
   readonly retryAtMs: number;
-}
-
-/** Where the fingerprint cell is, in the page's CSS pixels; main scales it by the zoom. */
-function cellRect(cell: Element): BiometricEmbeddedRect | null {
-  const box = cell.getBoundingClientRect();
-  if (!(box.width > 0 && box.height > 0)) return null;
-  return { x: box.left, y: box.top, width: box.width, height: box.height };
-}
-
-/** The silent Touch ID, when this bridge has it (macOS builds with the embedded view). */
-function silentBridge(): boolean {
-  return typeof window.vex?.biometricUnlock?.unlockEmbedded === "function";
 }
 
 export function UnlockScreen(): JSX.Element {
@@ -185,7 +160,7 @@ export function UnlockScreen(): JSX.Element {
   // THE SILENT TOUCH (macOS): the system's glyph over the fingerprint cell, no
   // sheet. `sheetOnly` once main said the glyph cannot be shown here.
   const [sheetOnly, setSheetOnly] = useState(false);
-  const silent = !sheetOnly && biometric.status?.kind === "touch_id" && silentBridge();
+  const silent = !sheetOnly && biometric.status?.kind === "touch_id" && hasSilentTouchBridge();
   const [listening, setListening] = useState(false);
   const listeningRef = useRef(false);
   // Bumped by every start and every cancel of our own: an answer for an
@@ -352,7 +327,7 @@ export function UnlockScreen(): JSX.Element {
     listeningRef.current = false;
     setListening(false);
     try {
-      await window.vex.biometricUnlock.cancelEmbedded();
+      await window.vex.biometricUnlock.cancelEmbedded({ purpose: "unlock" });
     } catch {
       // Main stops it anyway before a password unlock runs.
     }
@@ -379,7 +354,7 @@ export function UnlockScreen(): JSX.Element {
 
   async function onSilentUnlock(options: { keepLines?: boolean } = {}): Promise<void> {
     const cell = glyphCellRef.current;
-    const rect = cell === null ? null : cellRect(cell);
+    const rect = cell === null ? null : embeddedCellRect(cell);
     if (rect === null || pending) return;
     silentAttemptRef.current += 1;
     const attempt = silentAttemptRef.current;
@@ -500,27 +475,7 @@ export function UnlockScreen(): JSX.Element {
 
   // THE GLYPH FOLLOWS ITS CELL while it listens: a resize or a zoom (both
   // fire `resize`), or the column's own layout moving.
-  const moveGlyph = useCallback((): void => {
-    const cell = glyphCellRef.current;
-    const rect = cell === null ? null : cellRect(cell);
-    if (rect !== null) void window.vex.biometricUnlock.moveEmbedded({ rect }).catch(() => undefined);
-  }, []);
-  useEffect(() => {
-    if (!listening) return;
-    let frame = 0;
-    const schedule = (): void => {
-      cancelAnimationFrame(frame);
-      frame = requestAnimationFrame(moveGlyph);
-    };
-    window.addEventListener("resize", schedule);
-    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
-    observer?.observe(document.body);
-    return () => {
-      cancelAnimationFrame(frame);
-      window.removeEventListener("resize", schedule);
-      observer?.disconnect();
-    };
-  }, [listening, moveGlyph]);
+  useGlyphFollowsCell(listening, glyphCellRef, "unlock");
 
   // The glyph goes when its cell does: the reset panel or the recovery code
   // takes the form's place.
@@ -540,7 +495,7 @@ export function UnlockScreen(): JSX.Element {
         if (!mountedRef.current && listeningRef.current) {
           listeningRef.current = false;
           silentAttemptRef.current += 1;
-          void window.vex?.biometricUnlock?.cancelEmbedded?.().catch(() => undefined);
+          void window.vex?.biometricUnlock?.cancelEmbedded?.({ purpose: "unlock" }).catch(() => undefined);
         }
       }, 0);
     };

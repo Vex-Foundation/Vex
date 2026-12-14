@@ -11,6 +11,8 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Result } from "@shared/ipc/result.js";
+import type { BiometricEmbeddedAck, BiometricEmbeddedCancelInput, BiometricEmbeddedMoveInput } from "@shared/schemas/biometric-unlock.js";
 import type { SpendLimitsView, UpdateSpendLimitsInput } from "@shared/schemas/spend-limits.js";
 import { SpendingSection } from "../SpendingSection.js";
 import {
@@ -256,7 +258,9 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     expect(bridge.updateSpendLimits).toHaveBeenCalledWith({ perTradeUsd: 100, dailyUsd: null, expectedRevision: 3 });
   });
 
-  it("Touch ID starts by itself as the dialog opens, and sends a touch, never a password", async () => {
+  // These four run on a bridge without the silent touch: the system's sheet
+  // (Windows Hello, and the Mac's fallback). The silent glyph is below.
+  it("Touch ID starts by itself as the dialog opens, and sends a touch, never a password (the sheet)", async () => {
     bridge = installSpendBridge(LIMITS, TOUCH_READY);
     bridge.updateSpendLimits
       .mockResolvedValueOnce(refusal("spend.reauth_required"))
@@ -278,7 +282,7 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     });
   });
 
-  it("a cancelled automatic touch says main's sentence, is not asked again by itself, and the key tries again", async () => {
+  it("a cancelled automatic touch says main's sentence, is not asked again by itself, and the key tries again (the sheet)", async () => {
     bridge = installSpendBridge(LIMITS, TOUCH_READY);
     bridge.updateSpendLimits
       .mockResolvedValueOnce(refusal("spend.reauth_required"))
@@ -314,7 +318,7 @@ describe("Settings > Spending: changes that widen ask who is asking", () => {
     });
   });
 
-  it("an unfocused window waits for its first focus before Touch ID starts", async () => {
+  it("an unfocused window waits for its first focus before Touch ID starts (the sheet)", async () => {
     const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
     try {
       bridge = installSpendBridge(LIMITS, TOUCH_READY);
@@ -462,5 +466,233 @@ describe("Settings > Spending: a newer revision", () => {
       expect(el("[data-vex-spend-notice]").textContent).toBe("The limits changed elsewhere. Check them and try again."),
     );
     await waitFor(() => expect(el("[data-vex-spend-value]", row("perTrade")).textContent).toBe("$75"));
+  });
+});
+
+describe("Confirm it's you: Touch ID listens silently in the field (macOS)", () => {
+  const CELL = { x: 900, y: 512, width: 56, height: 40 };
+  const ACK: Result<BiometricEmbeddedAck> = { ok: true, data: {} };
+  const CANCELLED_BY_US = refusal("spend.reauth_failed", "Touch ID was cancelled. Your spending limits were not changed.", {
+    details: { reason: "biometric_cancelled" },
+  });
+  let cancelEmbedded: ReturnType<typeof vi.fn<(input?: BiometricEmbeddedCancelInput) => Promise<Result<BiometricEmbeddedAck>>>>;
+  let moveEmbedded: ReturnType<typeof vi.fn<(input: BiometricEmbeddedMoveInput) => Promise<Result<BiometricEmbeddedAck>>>>;
+  /** The touch call main holds open while the glyph listens; answered by the test or by a cancel. */
+  let touches: Array<(result: Result<SpendLimitsView>) => void>;
+  let rect: ReturnType<typeof vi.spyOn<HTMLElement, "getBoundingClientRect">>;
+
+  function installSilent(): void {
+    touches = [];
+    cancelEmbedded = vi.fn(async () => {
+      for (const answer of touches.splice(0)) answer(CANCELLED_BY_US);
+      return ACK;
+    });
+    moveEmbedded = vi.fn(async () => ACK);
+    bridge = installSpendBridge(LIMITS, TOUCH_READY, {
+      biometricUnlock: { unlockEmbedded: vi.fn(), moveEmbedded, cancelEmbedded },
+    });
+  }
+
+  /** Main's answers: reauth_required first, then a held touch for every silent one, else `then`. */
+  function answers(then: (input: UpdateSpendLimitsInput) => Promise<Result<SpendLimitsView>>): void {
+    bridge.updateSpendLimits.mockImplementation((input) => {
+      if (input.reauth === undefined) return Promise.resolve(refusal("spend.reauth_required"));
+      if (input.reauth.kind === "biometric" && input.reauth.place !== undefined && input.reauth.place !== null) {
+        return new Promise((resolve) => {
+          touches.push(resolve);
+        });
+      }
+      return then(input);
+    });
+  }
+
+  function touchCalls(): number {
+    return bridge.updateSpendLimits.mock.calls.filter(([input]) => input.reauth?.kind === "biometric").length;
+  }
+
+  async function openReauth(): Promise<HTMLElement> {
+    renderSection();
+    const edit = await openEdit("daily");
+    typeAmount(edit, "900");
+    save(edit);
+    return reauthDialog();
+  }
+
+  function listeningCell(dialog: HTMLElement): Promise<HTMLElement> {
+    return waitFor(() => el<HTMLElement>('[data-vex-spend-reauth-glyph="listening"]', dialog));
+  }
+
+  beforeEach(() => {
+    installSilent();
+    rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(CELL.x, CELL.y, CELL.width, CELL.height));
+  });
+
+  afterEach(() => {
+    rect.mockRestore();
+  });
+
+  it("starts by itself, sends the cell's place with the touch, and has no Waiting key or foot key", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    const dialog = await openReauth();
+    const cell = await listeningCell(dialog);
+    expect(cell.getAttribute("aria-hidden")).toBe("true");
+    expect(cell.closest("[data-vex-spend-reauth-field]")?.getAttribute("data-vex-spend-reauth-field")).toBe("touch");
+    expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(2, {
+      perTradeUsd: 100,
+      dailyUsd: 900,
+      expectedRevision: 3,
+      reauth: { kind: "biometric", place: { rect: CELL } },
+    });
+    // The glyph is the cue and the cell is the key: nothing in the foot.
+    expect(dialog.querySelector("[data-vex-spend-reauth-touch]")).toBeNull();
+    expect(dialog.textContent).not.toContain("Waiting");
+    // The password stays usable while it listens.
+    expect(el<HTMLInputElement>("[data-vex-spend-reauth-password]", dialog).disabled).toBe(false);
+    expect(el<HTMLButtonElement>("[data-vex-spend-reauth-cancel]", dialog).disabled).toBe(false);
+    // A finger on the sensor: main confirms and writes.
+    bridge.setView({ ...LIMITS, dailyUsd: 900, revision: 4 });
+    act(() => {
+      touches.shift()?.(okView({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    });
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+    expect(touchCalls()).toBe(1);
+  });
+
+  it("the glyph follows its cell through a resize, naming the confirmation's purpose", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    act(() => {
+      window.dispatchEvent(new Event("resize"));
+    });
+    await waitFor(() => expect(moveEmbedded).toHaveBeenCalledWith({ rect: CELL, purpose: "reauth" }));
+  });
+
+  it("a typed password, then Confirm: the glyph is stopped first, then the password goes alone", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    typePassword(dialog, SENTINEL);
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", dialog));
+    await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+    expect(cancelEmbedded).toHaveBeenCalledWith({ purpose: "reauth" });
+    const passwordCall = bridge.updateSpendLimits.mock.calls.findIndex(([input]) => input.reauth?.kind === "password");
+    expect(passwordCall).toBe(2);
+    expect(cancelEmbedded.mock.invocationCallOrder[0]).toBeLessThan(
+      bridge.updateSpendLimits.mock.invocationCallOrder[passwordCall] ?? 0,
+    );
+    expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(3, {
+      perTradeUsd: 100,
+      dailyUsd: 900,
+      expectedRevision: 3,
+      reauth: { kind: "password", password: SENTINEL },
+    });
+    // Our own stop is not a failed touch: no sentence was shown for it.
+    expect(document.querySelector("[data-vex-spend-reauth-touch-note]")).toBeNull();
+  });
+
+  it("a touch that landed as Confirm stopped the glyph already confirmed: the password is not sent", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    cancelEmbedded.mockImplementation(async () => {
+      bridge.setView({ ...LIMITS, dailyUsd: 900, revision: 4 });
+      for (const answer of touches.splice(0)) answer(okView({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+      return ACK;
+    });
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    typePassword(dialog, SENTINEL);
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", dialog));
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
+  });
+
+  it("a wrong password puts the glyph back", async () => {
+    answers(() =>
+      Promise.resolve(refusal("spend.reauth_failed", "That password is not right.", { details: { reason: "wrong_password" } })),
+    );
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    typePassword(dialog, "not the password");
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", dialog));
+    await waitFor(() => expect(el("[data-vex-spend-reauth-error]", dialog).textContent).toBe("That didn't match. Try again."));
+    await listeningCell(dialog);
+    await waitFor(() => expect(touchCalls()).toBe(2));
+    expect(bridge.updateSpendLimits).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reauth: { kind: "biometric", place: { rect: CELL } } }),
+    );
+  });
+
+  it("a touch the system cancelled shows the key and main's sentence, keeps a typed password, and a press listens again", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    const field = typePassword(dialog, SENTINEL);
+    act(() => {
+      touches.shift()?.(CANCELLED_BY_US);
+    });
+    const key = await waitFor(() => el<HTMLButtonElement>('[data-vex-spend-reauth-glyph="idle"]', dialog));
+    expect(key.getAttribute("aria-label")).toBe("Use Touch ID");
+    expect(el("[data-vex-spend-reauth-touch-note]", dialog).textContent).toBe(
+      "Touch ID was cancelled. Your spending limits were not changed.",
+    );
+    // Not wiped and not an error: the person may be typing beside it.
+    expect(field.value).toBe(SENTINEL);
+    expect(dialog.querySelector("[data-vex-spend-reauth-error]")).toBeNull();
+    // Not asked again by itself.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(touchCalls()).toBe(1);
+    // The status is read again, in case the tries ran out.
+    expect(bridge.biometricStatus.mock.calls.length).toBeGreaterThanOrEqual(2);
+    fireEvent.click(key);
+    await listeningCell(dialog);
+    expect(touchCalls()).toBe(2);
+    act(() => {
+      touches.shift()?.(okView({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    });
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+  });
+
+  it("an unfocused window waits for its first focus", async () => {
+    const hasFocus = vi.spyOn(document, "hasFocus").mockReturnValue(false);
+    try {
+      answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+      const dialog = await openReauth();
+      await waitFor(() => el('[data-vex-spend-reauth-glyph="idle"]', dialog));
+      expect(touchCalls()).toBe(0);
+      act(() => {
+        window.dispatchEvent(new Event("focus"));
+      });
+      await listeningCell(dialog);
+      expect(touchCalls()).toBe(1);
+    } finally {
+      hasFocus.mockRestore();
+    }
+  });
+
+  it("closing Confirm it's you stops the glyph and leaves the limits as they were", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    fireEvent.click(el("[data-vex-spend-reauth-cancel]", dialog));
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    await waitFor(() => expect(cancelEmbedded).toHaveBeenCalledWith({ purpose: "reauth" }));
+    expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$500");
+    expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
+  });
+
+  it("Windows Hello keeps its own prompt: the foot key, no cell in the field", async () => {
+    bridge = installSpendBridge(LIMITS, { ...TOUCH_READY, kind: "windows_hello" }, {
+      biometricUnlock: { unlockEmbedded: vi.fn(), moveEmbedded, cancelEmbedded },
+    });
+    bridge.updateSpendLimits
+      .mockResolvedValueOnce(refusal("spend.reauth_required"))
+      .mockImplementationOnce(() => new Promise(() => undefined));
+    const dialog = await openReauth();
+    await waitFor(() => expect(el("[data-vex-spend-reauth-touch]", dialog).textContent).toBe("Waiting for Windows Hello…"));
+    expect(dialog.querySelector("[data-vex-spend-reauth-glyph]")).toBeNull();
+    expect(bridge.updateSpendLimits).toHaveBeenNthCalledWith(2, expect.objectContaining({ reauth: { kind: "biometric" } }));
   });
 });
