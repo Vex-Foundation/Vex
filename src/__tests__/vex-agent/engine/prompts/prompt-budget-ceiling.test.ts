@@ -308,7 +308,7 @@ function context(overrides: Partial<EngineContext>): EngineContext {
  *   mission setup / full        62,929 -> 63,149
  *
  * REVIEWED CEILING MOVE, spending limits for Full access (contract
- * `vex-app/docs/SPEND_LIMITS.md`, 2026-12-14, pending owner approval). NET
+ * `vex-app/docs/SPEND_LIMITS.md`, approved by the owner 2026-12-14). NET
  * +144 bytes in the two FULL execution policies that run actions
  * (`AGENT_FULL`, `MISSION_FULL`): one rule line saying the person's spending
  * limits apply, that an action over one, unpriced or paused waits for
