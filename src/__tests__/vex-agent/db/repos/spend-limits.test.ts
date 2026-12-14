@@ -190,11 +190,12 @@ describe("the ledger", () => {
 
   it("releases expired reservations, and settles only a row still reserved", async () => {
     rowCount = 2;
-    await ledger.expireOpenSpendReservationsWith(executor);
-    expect(sent[0]?.sql).toContain("WHERE status = 'reserved' AND expires_at <= NOW()");
+    await ledger.withSpendAdmissionLock(async () => ({ ...STORED_ROW }), (tx) => tx.expireOpenReservations());
+    expect(sent.some((s) => s.sql.includes("WHERE status = 'reserved' AND expires_at <= NOW()"))).toBe(true);
+    sent.length = 0;
     rowCount = 1;
     await expect(ledger.settleSpendReservation("00000000-0000-4000-8000-000000000001", "committed")).resolves.toBe(true);
-    expect(sent[1]?.sql).toContain("AND status = 'reserved'");
+    expect(sent[0]?.sql).toContain("AND status = 'reserved'");
     rowCount = 0;
     await expect(ledger.settleSpendReservation("00000000-0000-4000-8000-000000000001", "released")).resolves.toBe(false);
     await expect(ledger.settleSpendReservation("not-a-uuid", "released")).resolves.toBe(false);
@@ -202,8 +203,10 @@ describe("the ledger", () => {
 
   it("refuses a negative or non-finite reservation", async () => {
     const actor = { sessionId: "s-1", missionRunId: null, projectId: null };
-    await expect(ledger.reserveSpendWith(executor, { actor, toolName: "t", actionKind: "k", usd: -1 })).rejects.toThrow();
-    await expect(ledger.reserveSpendWith(executor, { actor, toolName: "t", actionKind: "k", usd: Number.NaN })).rejects.toThrow();
+    for (const usd of [-1, Number.NaN]) {
+      await expect(ledger.withSpendAdmissionLock(async () => ({ ...STORED_ROW }), (tx) =>
+        tx.reserve({ actor, toolName: "t", actionKind: "k", usd }))).rejects.toThrow();
+    }
   });
 });
 
