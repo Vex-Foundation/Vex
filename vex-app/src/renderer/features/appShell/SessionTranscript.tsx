@@ -76,6 +76,7 @@ import {
 } from "./SessionTranscript/TranscriptStates.js";
 import { TurnStatsLine } from "./SessionTranscript/TurnStatsLine.js";
 import { useMessageForkActions } from "./SessionTranscript/useMessageForkActions.js";
+import { FullAccessConfirmationAfterRefusal } from "../spend/FullAccessSpendGate.js";
 import { useTranscriptScroll } from "./SessionTranscript/useTranscriptScroll.js";
 import { liveTurnNeedsMark } from "./SessionTranscript/turnMarks.js";
 import { useScrollbarVisibility } from "../../lib/useScrollbarVisibility.js";
@@ -280,6 +281,14 @@ export function SessionTranscript({
       data-vex-transcript-frame
       className="relative flex min-h-0 flex-1 flex-col"
     >
+      {/* A Branch of a Full-access session waits for the spending limits'
+          first confirmation; mounted only once main has refused one. */}
+      {forkActions.spendConfirmation !== null ? (
+        <FullAccessConfirmationAfterRefusal
+          key={forkActions.spendConfirmation.key}
+          retry={forkActions.spendConfirmation.retry}
+        />
+      ) : null}
       <div
         ref={scrollRef}
         data-vex-area="chat-transcript"

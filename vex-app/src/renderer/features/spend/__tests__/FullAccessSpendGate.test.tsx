@@ -10,10 +10,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { SessionCreateInput } from "@shared/schemas/sessions.js";
 import type { SpendLimitsView, UpdateSpendLimitsInput } from "@shared/schemas/spend-limits.js";
 import { installSpendBridge, LIMITS, okView, refusal, TOUCH_OFF, type SpendBridge } from "./spend-bridge.js";
 
-const createMutateAsync = vi.fn(async () => ({ ok: true, data: { id: "s1" } }));
+const createMutateAsync = vi.fn<(input: SessionCreateInput) => Promise<unknown>>(async () => ({
+  ok: true,
+  data: { id: "s1" },
+}));
 
 vi.mock("../../../lib/api/sessions.js", () => ({
   useSessionModel: () => ({ data: undefined }),
@@ -85,7 +89,8 @@ function confirmedBy(next: SpendLimitsView): (input: UpdateSpendLimitsInput) => 
 }
 
 beforeEach(() => {
-  createMutateAsync.mockClear();
+  createMutateAsync.mockReset();
+  createMutateAsync.mockImplementation(async () => ({ ok: true, data: { id: "s1" } }));
   bridge = installSpendBridge(UNCONFIRMED, TOUCH_OFF);
 });
 
@@ -220,5 +225,97 @@ describe("the first Full-access choice", () => {
       expect(el("[data-vex-spend-full-access-refusal]", dialog).textContent).toContain("The per-day limit is too large."),
     );
     expect(createMutateAsync).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * Main has the last word (owner decision, 2026-12-14): it refuses to make
+ * anything Full access before the limits were confirmed. When it answers
+ * `spend.confirmation_required` although this window believed them
+ * confirmed (another window, a read not caught up), the confirmation opens
+ * instead of an error, and the same create goes again only once it is
+ * written.
+ */
+describe("main's spend.confirmation_required", () => {
+  const MAIN_REFUSES = {
+    ok: false,
+    error: {
+      code: "spend.confirmation_required",
+      domain: "internal",
+      message: "Confirm your spending limits before choosing Full access. Nothing was changed.",
+      retryable: false,
+      userActionable: true,
+      redacted: true,
+      correlationId: "test",
+      details: { reason: "unconfirmed" },
+    },
+  };
+
+  async function createFullSession(): Promise<void> {
+    // This window read the limits as confirmed, so Full access goes straight through.
+    bridge.setView(LIMITS);
+    renderSheet();
+    await limitsRead();
+    fireEvent.change(el<HTMLInputElement>("#vex-session-name"), { target: { value: "Desk run" } });
+    fireEvent.click(full());
+    expect(full().checked).toBe(true);
+    // Main knows better: the limits were never confirmed.
+    bridge.setView(UNCONFIRMED);
+    createMutateAsync.mockResolvedValueOnce(MAIN_REFUSES);
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledTimes(1));
+  }
+
+  it("opens the confirmation instead of an error, reading the limits again", async () => {
+    await createFullSession();
+    const dialog = await confirmation();
+    expect(dialog.textContent).toContain("Spending limits for Full access");
+    expect(screen.queryByText(MAIN_REFUSES.error.message)).toBeNull();
+    // Read again, so the form shows what main holds.
+    expect(bridge.getSpendLimits.mock.calls.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("sends the same create again once the limits are confirmed", async () => {
+    bridge.updateSpendLimits.mockImplementation(
+      confirmedBy({ ...UNCONFIRMED, confirmedAt: "2026-12-14T10:00:00.000Z", revision: 4 }),
+    );
+    await createFullSession();
+    const dialog = await confirmation();
+    fireEvent.click(el("[data-vex-spend-full-access-use]", dialog));
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledTimes(2));
+    expect(bridge.updateSpendLimits).toHaveBeenCalledWith({
+      perTradeUsd: 100,
+      dailyUsd: 500,
+      expectedRevision: 3,
+      confirm: true,
+    });
+    const [first] = createMutateAsync.mock.calls[0] ?? [];
+    const [second] = createMutateAsync.mock.calls[1] ?? [];
+    expect(first).toMatchObject({ mode: "agent", name: "Desk run", permission: "full" });
+    expect(second).toEqual(first);
+  });
+
+  it("Cancel sends nothing again and shows no error", async () => {
+    await createFullSession();
+    const dialog = await confirmation();
+    fireEvent.click(el("[data-vex-spend-full-access-cancel]", dialog));
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-full-access="open"]')).toBeNull());
+    expect(createMutateAsync).toHaveBeenCalledTimes(1);
+    expect(bridge.updateSpendLimits).not.toHaveBeenCalled();
+    expect(screen.queryByText(MAIN_REFUSES.error.message)).toBeNull();
+  });
+
+  it("any other refusal is still shown as before", async () => {
+    bridge.setView(LIMITS);
+    renderSheet();
+    await limitsRead();
+    fireEvent.change(el<HTMLInputElement>("#vex-session-name"), { target: { value: "Desk run" } });
+    createMutateAsync.mockResolvedValueOnce({
+      ok: false,
+      error: { ...MAIN_REFUSES.error, code: "internal.unexpected", message: "Unable to complete the session operation." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(screen.getByText("Unable to complete the session operation.")).not.toBeNull());
+    expect(document.querySelector('[data-vex-spend-full-access="open"]')).toBeNull();
   });
 });

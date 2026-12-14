@@ -23,13 +23,22 @@
  * (`holdSubmit`), so a submit that did not come through the choice cannot
  * skip it.
  *
+ * MAIN HAS THE LAST WORD. Main refuses to make anything Full access before
+ * the limits were confirmed (`spend.confirmation_required`, nothing
+ * written). When it answers that anyway (another window, a read this window
+ * had not caught up with, limits it could not read), the host does not show
+ * an error: `confirmAfterRefusal` reads the limits again and opens the same
+ * confirmation, and once it is written the host sends the same request
+ * again. Cancel leaves everything as it was.
+ *
  * THE DIALOGS ARE THE HOST'S SIBLINGS. `dialog` is rendered next to the
  * host's own sheet or dialog, never inside its form, so a submit or an Esc
  * here can never reach the host's create; each also stops its own events at
  * its edge.
  */
 
-import { useCallback, useState, type JSX } from "react";
+import { useCallback, useEffect, useRef, useState, type JSX } from "react";
+import type { VexError } from "@shared/ipc/result.js";
 import type { SessionPermission } from "@shared/schemas/sessions.js";
 import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
 import { Button } from "../../components/ui/button.js";
@@ -80,8 +89,20 @@ export interface FullAccessSpendGate {
    * missing or the limits are unread. It opens the confirmation.
    */
   readonly holdSubmit: (permission: SessionPermission, apply: (next: SessionPermission) => void) => boolean;
+  /**
+   * Main refused with `spend.confirmation_required`: read the limits again
+   * and open the confirmation, whatever this window believed. `retry` sends
+   * the refused request again once the confirmation is written; Cancel
+   * leaves it unsent.
+   */
+  readonly confirmAfterRefusal: (retry: () => void) => void;
   /** The confirmation and its re-auth dialog: render beside the host's dialog. */
   readonly dialog: JSX.Element;
+}
+
+/** Main's refusal to make something Full access before the confirmation. */
+export function isSpendConfirmationRequired(error: Pick<VexError, "code">): boolean {
+  return error.code === "spend.confirmation_required";
 }
 
 /** Confirmed limits let Full access through; anything else asks. */
@@ -118,6 +139,17 @@ export function useFullAccessSpendGate(): FullAccessSpendGate {
     [spend, view],
   );
 
+  const confirmAfterRefusal = useCallback(
+    (retry: () => void): void => {
+      spend.clearNotice();
+      // Main's word stands over this window's copy of the limits: read them
+      // again, so the form shows what is stored (or that it cannot be read).
+      void query.refetch();
+      setAsking({ apply: retry });
+    },
+    [query, spend],
+  );
+
   const dialog = (
     <>
       <FullAccessSpendDialog
@@ -138,7 +170,25 @@ export function useFullAccessSpendGate(): FullAccessSpendGate {
     </>
   );
 
-  return { choose, holdSubmit, dialog };
+  return { choose, holdSubmit, confirmAfterRefusal, dialog };
+}
+
+/**
+ * The confirmation for a host with no permission choice of its own: a
+ * transcript's Branch, which copies its source's Full access. Mounted only
+ * once main has refused (so a transcript does not read the limits until it
+ * needs them), it opens the confirmation at once and calls `retry` once it
+ * is written. Give it a new `key` for each refusal.
+ */
+export function FullAccessConfirmationAfterRefusal({ retry }: { readonly retry: () => void }): JSX.Element {
+  const gate = useFullAccessSpendGate();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (opened.current) return;
+    opened.current = true;
+    gate.confirmAfterRefusal(retry);
+  }, [gate, retry]);
+  return gate.dialog;
 }
 
 function FullAccessSpendDialog({

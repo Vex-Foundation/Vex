@@ -19,6 +19,8 @@ import {
   resetDraftsForTest,
 } from "../../../../lib/composer-drafts.js";
 import { notifications } from "../../../../lib/notifications/index.js";
+import { FullAccessConfirmationAfterRefusal } from "../../../spend/FullAccessSpendGate.js";
+import { installSpendBridge, LIMITS, TOUCH_OFF } from "../../../spend/__tests__/spend-bridge.js";
 
 /**
  * The transient toast is a notification-model entry since B2.2: the store that
@@ -213,5 +215,133 @@ describe("blocked outcomes and failures", () => {
     fireEvent.click(key);
     expect(branchInvoke).toHaveBeenCalledTimes(1);
     release({ ok: true, data: { outcome: "created", session: branchedSession() } });
+  });
+});
+
+/**
+ * A branch copies its source's permission, so a Full-access session's branch
+ * is Full access, and main refuses to make one before the spending limits
+ * were confirmed once (`spend.confirmation_required`, owner decision
+ * 2026-12-14). That refusal is not a toast: the confirmation opens, and the
+ * same branch goes again only once the person confirmed. Cancel creates
+ * nothing.
+ */
+describe("a Full-access branch and the spending limits", () => {
+  const CONFIRMATION_REQUIRED = {
+    ok: false,
+    error: {
+      code: "spend.confirmation_required",
+      domain: "internal",
+      message: "Confirm your spending limits before choosing Full access. Nothing was changed.",
+      retryable: false,
+      userActionable: true,
+      redacted: true,
+      correlationId: "corr",
+      details: { reason: "unconfirmed" },
+    },
+  };
+
+  function HostHarness({ rows }: { readonly rows: readonly TranscriptEntry[] }): JSX.Element {
+    const forkActions = useMessageForkActions({ sessionId: SESSION_ID, rows });
+    return (
+      <>
+        {forkActions.spendConfirmation !== null ? (
+          <FullAccessConfirmationAfterRefusal
+            key={forkActions.spendConfirmation.key}
+            retry={forkActions.spendConfirmation.retry}
+          />
+        ) : null}
+        {rows.map((r) => (
+          <TranscriptMessage
+            key={r.id}
+            row={r}
+            onEditMessage={forkActions.onEditMessage}
+            onEditInNewBranch={forkActions.onEditInNewBranch}
+            onBranchFrom={forkActions.onBranchFrom}
+          />
+        ))}
+      </>
+    );
+  }
+
+  function mountHost(): ReturnType<typeof render> {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+    });
+    return render(
+      <QueryClientProvider client={queryClient}>
+        <HostHarness rows={CONVERSATION} />
+      </QueryClientProvider>,
+    );
+  }
+
+  function pressBranch(view: ReturnType<typeof render>): void {
+    const key = view.getAllByLabelText("Branch from here").at(0);
+    if (key === undefined) throw new Error("no Branch key drawn");
+    fireEvent.click(key);
+  }
+
+  async function openConfirmation(): Promise<HTMLElement> {
+    return waitFor(() => {
+      const dialog = document.querySelector<HTMLElement>('[data-vex-spend-full-access="open"][open]');
+      if (dialog === null) throw new Error("the confirmation is not open");
+      return dialog;
+    });
+  }
+
+  function key(dialog: HTMLElement, attribute: string): HTMLButtonElement {
+    const found = dialog.querySelector<HTMLButtonElement>(`[${attribute}]`);
+    if (found === null) throw new Error(`${attribute} not drawn`);
+    return found;
+  }
+
+  it("opens the confirmation instead of a toast, and branches again once it is written", async () => {
+    const bridge = installSpendBridge({ ...LIMITS, confirmedAt: null }, TOUCH_OFF, {
+      sessions: { branch: branchInvoke, list: vi.fn(), get: vi.fn() },
+    });
+    bridge.updateSpendLimits.mockImplementation(async () => {
+      const confirmed = { ...LIMITS, confirmedAt: "2026-12-14T10:00:00.000Z", revision: 4 };
+      bridge.setView(confirmed);
+      return { ok: true, data: confirmed };
+    });
+    branchInvoke.mockResolvedValueOnce(CONFIRMATION_REQUIRED);
+    const view = mountHost();
+    pressBranch(view);
+
+    const dialog = await openConfirmation();
+    expect(latestToastText()).toBeNull();
+    expect(useUiStore.getState().activeSessionId).toBe(SESSION_ID);
+    fireEvent.click(key(dialog, "data-vex-spend-full-access-use"));
+
+    await waitFor(() => expect(branchInvoke).toHaveBeenCalledTimes(2));
+    expect(bridge.updateSpendLimits).toHaveBeenCalledWith(expect.objectContaining({ confirm: true }));
+    expect(branchInvoke.mock.calls[1]).toEqual(branchInvoke.mock.calls[0]);
+    await waitFor(() => expect(useUiStore.getState().activeSessionId).toBe(BRANCH_ID));
+  });
+
+  it("Cancel creates nothing and sends nothing again", async () => {
+    const bridge = installSpendBridge({ ...LIMITS, confirmedAt: null }, TOUCH_OFF, {
+      sessions: { branch: branchInvoke, list: vi.fn(), get: vi.fn() },
+    });
+    branchInvoke.mockResolvedValueOnce(CONFIRMATION_REQUIRED);
+    const view = mountHost();
+    pressBranch(view);
+
+    const dialog = await openConfirmation();
+    fireEvent.click(key(dialog, "data-vex-spend-full-access-cancel"));
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-full-access="open"]')).toBeNull());
+    expect(branchInvoke).toHaveBeenCalledTimes(1);
+    expect(bridge.updateSpendLimits).not.toHaveBeenCalled();
+    expect(useUiStore.getState().activeSessionId).toBe(SESSION_ID);
+  });
+
+  it("a Restricted branch never reads the limits", async () => {
+    const bridge = installSpendBridge(LIMITS, TOUCH_OFF, {
+      sessions: { branch: branchInvoke, list: vi.fn(), get: vi.fn() },
+    });
+    const view = mountHost();
+    pressBranch(view);
+    await waitFor(() => expect(useUiStore.getState().activeSessionId).toBe(BRANCH_ID));
+    expect(bridge.getSpendLimits).not.toHaveBeenCalled();
   });
 });
