@@ -39,6 +39,16 @@
  * refused config would be the exact lie `projectUpdateScopeResultSchema`'s
  * "ONE RESULT, TWO FACTS" note exists to prevent.
  *
+ * ## Full access and the spending limits
+ *
+ * Changing a project to Full access while the spending limits were never
+ * confirmed first shows "Spending limits for Full access"
+ * (`useFullAccessSpendGate`, owner decision 2026-12-14); the draft becomes
+ * Full access only once they are confirmed, and Cancel leaves it as it was.
+ * A save that grants Full access is held the same way. A project that is
+ * already Full access is not asked again. The gate's dialogs are this
+ * dialog's siblings, never inside its form.
+ *
  * ## A stored selection is sanitized on load
  *
  * An agent selection stored while an agent was supported is dropped from the
@@ -92,6 +102,7 @@ import {
   selectedWalletLabels,
 } from "./ProjectScopeFields.js";
 import { RenderOutcomePanel } from "./RenderOutcomePanel.js";
+import { useFullAccessSpendGate } from "../../../spend/FullAccessSpendGate.js";
 import { SELECTABLE_STUDIO_AGENT_IDS } from "./studio-agent-catalogue.js";
 import {
   PROJECT_CANCEL,
@@ -165,6 +176,7 @@ export function ProjectSettingsDialog({
       : null;
 
   const [draft, setDraft] = useState<ScopeDraft | null>(null);
+  const spendGate = useFullAccessSpendGate();
   /**
    * The Full-access grant in the CURRENT draft has been acknowledged.
    *
@@ -329,6 +341,21 @@ export function ProjectSettingsDialog({
   );
 
   /**
+   * A change INTO Full access passes the spending limits' first
+   * confirmation; every other edit applies at once.
+   */
+  const applyGatedDraft = useCallback(
+    (next: ScopeDraft): void => {
+      if (next.permission === "full" && draft !== null && draft.permission !== "full") {
+        spendGate.choose("full", () => applyDraft(next));
+        return;
+      }
+      applyDraft(next);
+    },
+    [applyDraft, draft, spendGate],
+  );
+
+  /**
    * Leave the conflict by READING THE PROJECT AGAIN.
    *
    * Seeded from the refetch's OWN result, not by clearing the draft and letting
@@ -396,6 +423,15 @@ export function ProjectSettingsDialog({
       // THE GATE, where the wire input is built. Same reasoning as the
       // creator's: the disabled Save is the affordance, this is the rule.
       if (draft.permission === "full" && !fullAccessAcknowledged) return;
+      // A save INTO Full access also waits for the spending limits' first
+      // confirmation; the draft already says Full access, so there is
+      // nothing to apply once it is given.
+      if (
+        project?.permission !== "full" &&
+        spendGate.holdSubmit(draft.permission, () => undefined)
+      ) {
+        return;
+      }
       setSubmitError(null);
       setRender(null);
       setRefreshFailure(null);
@@ -438,13 +474,16 @@ export function ProjectSettingsDialog({
       editingVersion,
       fullAccessAcknowledged,
       pending,
+      project,
       projectId,
       seedFrom,
+      spendGate,
       updateMutation,
     ],
   );
 
   return (
+    <>
     <Dialog
       open={open}
       onOpenChange={(next) => {
@@ -493,7 +532,7 @@ export function ProjectSettingsDialog({
               pending={pending}
               inventory={inventory}
               showUnchangedNotice={showUnchangedNotice}
-              onDraftChange={applyDraft}
+              onDraftChange={applyGatedDraft}
             />}
 
           </DialogBody>
@@ -552,6 +591,8 @@ export function ProjectSettingsDialog({
         </form>
       </DialogContent>
     </Dialog>
+    {spendGate.dialog}
+    </>
   );
 }
 

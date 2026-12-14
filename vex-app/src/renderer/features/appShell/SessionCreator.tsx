@@ -18,6 +18,13 @@
  *   - mission goal text is captured by the first chat submit, not here
  * The submit button stays disabled when the form is invalid.
  *
+ * FULL ACCESS AND THE SPENDING LIMITS (owner decision, 2026-12-14): choosing
+ * Full access while the limits were never confirmed first shows "Spending
+ * limits for Full access" (`useFullAccessSpendGate`); the choice becomes Full
+ * access only once they are confirmed, and Cancel leaves it on Restricted. A
+ * Full-access create is held the same way, so no path skips it. The gate's
+ * dialogs are this sheet's siblings, never inside its form.
+ *
  * Presentational pieces (option catalogues, the `deriveSessionName` seed
  * helper, the `RadioCard`, and the form sections) live under
  * `./SessionCreator/` so this module keeps only the sheet shell + state
@@ -39,6 +46,7 @@ import { SubmitError } from "../../components/ui/submit-error.js";
 import { useCreateSession } from "../../lib/api/sessions.js";
 import { useAvailableWallets } from "../../lib/api/session-wallets.js";
 import { useUiStore } from "../../stores/uiStore.js";
+import { useFullAccessSpendGate } from "../spend/FullAccessSpendGate.js";
 import { useDeskSessionName } from "./lighterTrading/desk-session.js";
 import { deriveSessionName } from "./SessionCreator/deriveSessionName.js";
 import {
@@ -88,6 +96,7 @@ export function SessionCreator({
   const [selectedEvmWalletId, setSelectedEvmWalletId] = useState<string | null>(null);
   const [selectedSolanaWalletId, setSelectedSolanaWalletId] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const spendGate = useFullAccessSpendGate();
   const nameRef = useRef<HTMLInputElement | null>(null);
   /**
    * Whether the operator has touched the EVM field this opening. The desk
@@ -170,6 +179,8 @@ export function SessionCreator({
     async (event: React.FormEvent<HTMLFormElement>): Promise<void> => {
       event.preventDefault();
       if (submitDisabled) return;
+      // Full access waits for the spending limits' first confirmation.
+      if (spendGate.holdSubmit(permission, setPermission)) return;
       setSubmitError(null);
       const input: SessionCreateInput =
         mode === "mission"
@@ -227,6 +238,7 @@ export function SessionCreator({
       selectedEvmWalletId,
       selectedSolanaWalletId,
       setSigningState,
+      spendGate,
       submitDisabled,
       trimmedName,
       welcomeModel,
@@ -247,6 +259,7 @@ export function SessionCreator({
     !lighter && sessionModeFilter === "mission" && mode === "mission";
 
   return (
+    <>
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         anchor={anchor}
@@ -280,7 +293,7 @@ export function SessionCreator({
               <div className="mt-[22px]">
                 <PermissionFieldset
                   permission={permission}
-                  onPermissionChange={setPermission}
+                  onPermissionChange={(next) => spendGate.choose(next, setPermission)}
                 />
               </div>
 
@@ -333,6 +346,8 @@ export function SessionCreator({
         </form>
       </SheetContent>
     </Sheet>
+    {spendGate.dialog}
+    </>
   );
 }
 
