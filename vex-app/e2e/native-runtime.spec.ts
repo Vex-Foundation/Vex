@@ -80,19 +80,30 @@ interface OsProcess {
   readonly executable: string;
 }
 
+/** The most one process listing may take before the test fails with the reason. */
+const PROCESS_LISTING_TIMEOUT_MS = 120_000;
+
 /** Every running process whose executable lives under `dir`, as the OS reports it. */
 function processesUnder(dir: string): OsProcess[] {
   let all: OsProcess[];
   if (process.platform === "win32") {
-    const listing = spawnSync(
+    // Get-Process, not a WMI query: on the Windows arm64 runner image of
+    // December 2026 a Get-CimInstance Win32_Process listing took about 20
+    // minutes. spawnSync blocks the test worker, so Playwright's own timeout
+    // can't fire while it runs: bound it here and fail with the reason.
+    const result = spawnSync(
       "powershell.exe",
       [
         "-NoProfile",
         "-Command",
-        "Get-CimInstance Win32_Process | Where-Object ExecutablePath | ForEach-Object { \"$($_.ProcessId)`t$($_.ExecutablePath)\" }",
+        "Get-Process | Where-Object Path | ForEach-Object { \"$($_.Id)`t$($_.Path)\" }",
       ],
-      { encoding: "utf8" },
-    ).stdout;
+      { encoding: "utf8", timeout: PROCESS_LISTING_TIMEOUT_MS },
+    );
+    if (result.error !== undefined) {
+      throw new Error(`listing the running processes failed within ${String(PROCESS_LISTING_TIMEOUT_MS)} ms: ${result.error.message}`);
+    }
+    const listing = result.stdout;
     all = listing.split(/\r?\n/).flatMap((line) => {
       const [pid, executable] = line.split("\t");
       return pid !== undefined && executable !== undefined ? [{ pid: Number(pid), executable }] : [];
