@@ -154,6 +154,17 @@ here is a defect:
   all.
   `VexLoader`, desktop's loader, draws this hatch in place of R3's
   stepping loading line.
+- The chats list's working dots, on the loading hatch's 1200ms
+  (`--vex-duration-blink-hatch`) and the standard curve
+  (`left-sidebar.css`, `.vex-ls-row__dot`; `docs/design/H3-DESKTOP.md`
+  section 1.4, owner request 2026-12-14): a chat with a turn running shows
+  three 3px squares in its time's slot, each easing from a quarter to full
+  ink and back, the second a sixth of the cycle behind the first and the
+  third a third behind. Opacity only, inside the slot's fixed box. It is the
+  drawing of a live state, like the running blink: mounted only while the
+  turn runs, so its loop ends with the turn, and every working row's dots
+  are pinned to document time zero, so they pulse in phase. Reduced motion
+  and Save-Data hold the three still at full ink.
 - The loader gate's exit (`components/brand/LoaderGate.tsx`,
   `docs/design/H3-DESKTOP.md` section 5.9), VEX Cloud's own numbers: the
   gate fades over 600ms (`--vex-duration-gate-fade`,

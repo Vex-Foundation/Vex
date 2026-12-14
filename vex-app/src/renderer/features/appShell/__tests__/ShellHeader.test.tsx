@@ -32,6 +32,8 @@ vi.mock("../GlobalApprovals.js", () => ({
     return <span data-testid="approvals-sync" hidden />;
   },
 }));
+// The chats list's marks sync has its own suite (`useChatMarks.test.tsx`).
+vi.mock("../useChatMarks.js", () => ({ ChatMarksSync: () => null }));
 vi.mock("../../../lib/api/sessions.js", () => ({
   useSessionModel: () => ({ data: undefined }),
   useSession: () => ({ data: undefined }),

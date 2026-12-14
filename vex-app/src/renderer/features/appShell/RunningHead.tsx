@@ -45,6 +45,9 @@
  * user is in.
  * `RunningHead.test.tsx` asserts all of this rather than trusting it.
  *
+ * `ChatMarksSync` (the chats list's Working and New reply marks, which hear
+ * every session's lease edge) is mounted beside it, once, for the same reason.
+ *
  * `NotificationCenter`, `NotificationAnnouncer` and `NeedsYouAnnouncer` live
  * here for the same once-per-window reason: two centers would fork one list,
  * and two announcers would speak every message twice. The announcers render
@@ -71,6 +74,7 @@ import { NotificationAnnouncer } from "../../components/ui/notification-announce
 import { NeedsYouAnnouncer } from "../vex/NeedsYouAnnouncer.js";
 import { useNeedsYou } from "../vex/useVexPresence.js";
 import { GlobalApprovalsSync } from "./GlobalApprovals.js";
+import { ChatMarksSync } from "./useChatMarks.js";
 import { MissionRail } from "./MissionRail.js";
 import { NotificationCenter } from "./NotificationCenter.js";
 import { SessionExportControl } from "./SessionExportControl.js";
@@ -323,12 +327,14 @@ export function RunningHead({
     </div>
   );
 
-  // A fragment in every mode, the sync its first child: across a mode switch
-  // only what follows the sync changes, so the sync itself is never
-  // remounted (its subscription would otherwise be dropped and taken again).
+  // A fragment in every mode, the syncs its first children: across a mode
+  // switch only what follows them changes, so neither is ever remounted (a
+  // subscription would otherwise be dropped and taken again). The chats
+  // list's marks sync here for the same reason (`useChatMarks.ts`).
   return (
     <>
       <GlobalApprovalsSync />
+      <ChatMarksSync />
       <div
         data-vex-head-cell="title"
         className="vex-running-head vex-drag"

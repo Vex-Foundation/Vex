@@ -70,6 +70,9 @@ vi.mock("../NotificationCenter.js", () => ({
 vi.mock("../GlobalApprovals.js", () => ({
   GlobalApprovalsSync: () => <div data-testid="approvals-sync" />,
 }));
+vi.mock("../useChatMarks.js", () => ({
+  ChatMarksSync: () => <div data-testid="chat-marks-sync" />,
+}));
 vi.mock("../../vex/useVexPresence.js", () => ({
   useNeedsYou: () => ({
     status: "ready",
@@ -521,6 +524,16 @@ describe("the right cluster", () => {
     for (const mode of ["agent", "studio", "lighter"] as const) {
       renderHead(mode, SESSION);
       const syncs = document.querySelectorAll("[data-testid='approvals-sync']");
+      expect(syncs).toHaveLength(1);
+      expect(syncs[0]?.closest(".vex-running-head__flank")).toBeNull();
+      cleanup();
+    }
+  });
+
+  it("mounts the chats list's marks sync exactly once, outside the cluster, in every mode", () => {
+    for (const mode of ["agent", "studio", "lighter"] as const) {
+      renderHead(mode, SESSION);
+      const syncs = document.querySelectorAll("[data-testid='chat-marks-sync']");
       expect(syncs).toHaveLength(1);
       expect(syncs[0]?.closest(".vex-running-head__flank")).toBeNull();
       cleanup();
