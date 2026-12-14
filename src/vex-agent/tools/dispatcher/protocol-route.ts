@@ -23,6 +23,11 @@ import {
 import { executeProtocolTool } from "../protocols/runtime.js";
 import { resolveExecuteToolParams } from "../protocols/runtime/flat-args.js";
 import {
+  leadsToMutation,
+  requestsPreview,
+  unsupportedPreviewFlagSentence,
+} from "../protocols/runtime/preview-flag.js";
+import {
   MUTATING_PROTOCOL_ALIAS_ROUTERS,
   MutatingAliasRouteError,
   isMutatingProtocolAlias,
@@ -236,6 +241,18 @@ async function routeInternalTool(
   const loader = INTERNAL_TOOL_LOADERS[call.name];
   if (!loader) {
     return { success: false, output: `Unknown internal tool: ${call.name}` };
+  }
+  // A preview flag no internal tool honours is refused, never dropped, on any
+  // tool that signs or prepares what will be signed: none of them declares
+  // `dryRun`, and every one would otherwise ignore it and run, or hand the
+  // engine a follow-up that runs. Before the approval gate below, in every
+  // mode, so Restricted raises no card for it (`protocols/runtime/preview-flag.ts`).
+  if (
+    requestsPreview(call.args)
+    && leadsToMutation({ name: call.name, mutating: isMutatingTool(call.name), actionKind: getActionKind(call.name) })
+  ) {
+    logger.info("tools.dispatch.preview_flag_refused", { tool: call.name });
+    return { success: false, output: unsupportedPreviewFlagSentence(call.name, false) };
   }
   // A tool whose handler OWNS its approval (`ToolDef.approvalOwner`) skips
   // this generic gate: the gate's card would carry only the call's arguments
