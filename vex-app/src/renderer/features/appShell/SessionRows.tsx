@@ -20,6 +20,7 @@ import { StateSquare } from "../../components/ui/state-square.js";
 import { Swatch } from "../../components/ui/swatch.js";
 import { RailGroup } from "../../components/ui/rail-list.js";
 import { type SessionGroup } from "./sessionListModel.js";
+import type { ChatRowMark } from "./chat-marks.js";
 import { ListPlaceholder } from "./SessionRows/ListPlaceholder.js";
 import { SessionRow } from "./SessionRows/SessionRow.js";
 
@@ -56,6 +57,11 @@ interface SidebarSessionGroupsProps {
    * named so (VEX Cloud's `aria-label="Search results"`).
    */
   readonly searching?: boolean;
+  /**
+   * Each chat's mark (`useChatRowMarks`): Working, Needs you, New reply or
+   * idle. Absent, every row is idle.
+   */
+  readonly markOf?: (sessionId: string) => ChatRowMark;
 }
 
 /**
@@ -75,6 +81,7 @@ export function SidebarSessionGroups({
   pendingPinId,
   highlight,
   searching = false,
+  markOf,
 }: SidebarSessionGroupsProps): JSX.Element {
   return (
     <div
@@ -98,6 +105,7 @@ export function SidebarSessionGroups({
                     variant="sidebar"
                     selected={row.id === activeSessionId}
                     highlight={highlight}
+                    mark={markOf?.(row.id) ?? "idle"}
                     onSelect={onSelect}
                     onTogglePin={onTogglePin}
                     onRequestRemove={onRequestRemove}

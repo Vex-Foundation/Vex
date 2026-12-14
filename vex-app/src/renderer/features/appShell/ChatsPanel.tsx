@@ -70,6 +70,7 @@ import {
 import { SessionSearchField } from "./SessionRows/SessionSearch.js";
 import { filterSessionsByTitle, filterSessionsByWorkspace, groupSessions } from "./sessionListModel.js";
 import { useSessionRowActions } from "./useSessionRowActions.js";
+import { useChatRowMarks } from "./useChatMarks.js";
 
 /** The panel's id, for its keys' `aria-controls`. */
 export const CHATS_PANEL_ID = "chats-panel";
@@ -108,6 +109,8 @@ export function ChatsPanel({ open, focus, covers, onClose }: ChatsPanelProps): J
   const setActiveSessionId = useUiStore((s) => s.setActiveSessionId);
   const setShellRoute = useUiStore((s) => s.setShellRoute);
   const query = useSessionsList();
+  // Each chat's mark: Working, Needs you or New reply (section 1.4).
+  const markOf = useChatRowMarks();
   const {
     pendingPinId,
     removeTarget,
@@ -281,6 +284,7 @@ export function ChatsPanel({ open, focus, covers, onClose }: ChatsPanelProps): J
         pendingPinId={pendingPinId}
         highlight={searchText}
         searching={searchText.trim() !== ""}
+        markOf={markOf}
       />
     )
   ) : null;

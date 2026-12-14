@@ -63,7 +63,7 @@ const LEASE_HELD: ControlStateEvent = {
 };
 
 /** Resolve on the first frame `predicate` holds. */
-function untilFrame(predicate: () => boolean): Promise<void> {
+export function untilFrame(predicate: () => boolean): Promise<void> {
   return new Promise((resolve) => {
     const tick = (): void => {
       if (predicate()) resolve();
@@ -73,7 +73,8 @@ function untilFrame(predicate: () => boolean): Promise<void> {
   });
 }
 
-async function streamTheTurn(bridge: HarnessBridge): Promise<void> {
+/** The live turn's pushes, delivered as main would (also the chats list's marks state). */
+export async function streamTheTurn(bridge: HarnessBridge): Promise<void> {
   await bridge.whenSubscribed("engine.onStreamDelta");
   bridge.emit("engine.onControlState", LEASE_HELD);
   await atInstant(H3_NOW - TURN_AGO_MS, () => {

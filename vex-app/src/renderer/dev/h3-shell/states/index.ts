@@ -13,6 +13,7 @@ import { accountPicture } from "./account-picture.js";
 import { activity } from "./activity.js";
 import { approvalKindsState } from "./approval-kinds.js";
 import { askUser } from "./ask-user.js";
+import { chatMarks } from "./chat-marks.js";
 import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
 import { toolsMcp } from "./tools-mcp.js";
 import { board } from "./board.js";
@@ -108,6 +109,9 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   thought,
   swapWaiting,
   needsElsewhere,
+  // The chats list's marks (section 1.4): the open chat and a background one
+  // working, a decision waiting in another, and a reply nobody opened yet.
+  chatMarks,
   approvalKindsState,
   askUser,
   filled,

@@ -138,6 +138,8 @@ export const memoryKeys = {
 export const runtimeKeys = {
   all: ["runtime"] as const,
   state: (sessionId: string) => ["runtime", "state", sessionId] as const,
+  /** The sessions with a turn running, app-wide (the chats list's marks). */
+  working: () => ["runtime", "working"] as const,
 };
 
 export const missionKeys = {

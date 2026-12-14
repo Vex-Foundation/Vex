@@ -7,7 +7,11 @@
  *   while a mission has a state, H3's tag: the small status square and the
  *   word in caps (12, ink): RUNNING, WAITING, and desktop's PAUSED, SLEEPING
  *   and ERROR (`session-row-state.ts`). The open session takes the selected
- *   step. A search marks its match with the chosen rule's white.
+ *   step. A search marks its match with the chosen rule's white. A row with
+ *   no tag wears the chat's mark (`chat-marks.ts`, section 1.4) in the
+ *   time's slot: three dots pulsing while a turn runs, the still target
+ *   while an approval or a question waits, and the title in ink while a
+ *   reply nobody opened waits (its time stays).
  * - `register` (the Sessions library): the generic 32px RailRow, the title,
  *   the state swatch in front and a quiet trailing time.
  *
@@ -25,6 +29,7 @@ import { RailRow } from "../../../components/ui/rail-list.js";
 import { StateSquare } from "../../../components/ui/state-square.js";
 import { Swatch } from "../../../components/ui/swatch.js";
 import { formatChatRowTime, formatSessionTime, getSessionTitle } from "../sessionListModel.js";
+import { chatMarkWordsOf, type ChatRowMark } from "../chat-marks.js";
 import { SessionHoverContent } from "./SessionHoverContent.js";
 import { RemoveButton } from "./RemoveButton.js";
 import { PinToggle } from "./PinToggle.js";
@@ -59,11 +64,38 @@ export function MarkedTitle({
   return <>{parts}</>;
 }
 
+/**
+ * Pins the dots' animations to document time zero, so every working row in
+ * view pulses in phase, as `StateSquare` does for the running square. A no-op
+ * for `null` (the unmount call) and where Web Animations is missing (jsdom).
+ */
+function syncDots(element: Element | null): void {
+  if (element === null) return;
+  const target = element as { getAnimations?: Element["getAnimations"] };
+  for (const animation of target.getAnimations?.({ subtree: true }) ?? []) animation.startTime = 0;
+}
+
+/**
+ * The Working mark: three 3px squares in the hud, each pulsing from a quarter
+ * to full ink and back, one after the other (left-sidebar.css). Still under
+ * reduced motion and Save-Data. Decoration: the row's name says "Working".
+ */
+function WorkingDots(): JSX.Element {
+  return (
+    <span aria-hidden className="vex-ls-row__mark" data-mark="working" ref={syncDots}>
+      <span className="vex-ls-row__dot" />
+      <span className="vex-ls-row__dot" />
+      <span className="vex-ls-row__dot" />
+    </span>
+  );
+}
+
 export function SessionRow({
   row,
   selected,
   variant = "register",
   highlight = "",
+  mark = "idle",
   onSelect,
   onTogglePin,
   onRequestRemove,
@@ -76,6 +108,11 @@ export function SessionRow({
   readonly variant?: "sidebar" | "register";
   /** The sidebar search's text, marked in the title (sidebar only). */
   readonly highlight?: string;
+  /**
+   * The chat's mark (sidebar only, `chat-marks.ts`): Working, Needs you or
+   * New reply. A mission row's tag stands instead of it.
+   */
+  readonly mark?: ChatRowMark;
   readonly onSelect: (id: string) => void;
   readonly onTogglePin: (id: string, nextPinned: boolean) => void;
   readonly onRequestRemove: (row: SessionListItem) => void;
@@ -89,8 +126,11 @@ export function SessionRow({
   const isPinned = row.pinnedAt !== null;
   const sidebar = variant === "sidebar";
   const state = sessionRowState(row);
-  /** The sidebar row's trailing cell in words: the state, else the time. */
-  const trailingWord = state === null ? formatChatRowTime(row.startedAt) : state.word;
+  /** A mission's tag says its state, so the chat's mark stands only without one. */
+  const chatMark: ChatRowMark = state === null ? mark : "idle";
+  /** The sidebar row's trailing cell in words: the state, else the mark's words or the time. */
+  const trailingWord =
+    state === null ? chatMarkWordsOf(chatMark, formatChatRowTime(row.startedAt)) : state.word;
 
   const handlePinClick = (event: MouseEvent<HTMLButtonElement>): void => {
     event.stopPropagation();
@@ -170,6 +210,7 @@ export function SessionRow({
       className="vex-ls-row"
       data-vex-ls-item="row"
       data-selected={selected || undefined}
+      data-chat-mark={chatMark === "idle" ? undefined : chatMark}
     >
       <button
         type="button"
@@ -189,11 +230,20 @@ export function SessionRow({
           * keeps the time or the state in a hidden copy, and the drawn cell
           * is decoration. */}
         <span className="sr-only">{trailingWord}</span>
-        {state === null ? (
-          <span aria-hidden className="vex-ls-row__time">
-            {trailingWord}
+        {state !== null ? null : chatMark === "working" ? (
+          <WorkingDots />
+        ) : chatMark === "needs-you" ? (
+          // H3's "your move": the target, still (section 2.2), where the
+          // time stood.
+          <span aria-hidden className="vex-ls-row__mark" data-mark="needs-you">
+            <StateSquare state="warning" size={8} />
           </span>
         ) : (
+          <span aria-hidden className="vex-ls-row__time">
+            {formatChatRowTime(row.startedAt)}
+          </span>
+        )}
+        {state === null ? null : (
           // H3's tag: the status square (about 6px) beside the word, which the
           // row's class sets in caps.
           <span aria-hidden className="vex-ls-row__state">

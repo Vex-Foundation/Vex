@@ -580,6 +580,72 @@ html[data-still] .vex-ls-msg__hatch {
   white-space: nowrap;
   color: var(--vex-alias-label-primary);
 }
+/* A CHAT'S MARK (section 1.4, "A chat's mark"; `chat-marks.ts`), in the
+ * time's slot, so the row keeps its width.
+ *
+ * Working: three 3px squares in the hud, 3 apart, each pulsing from a
+ * quarter to full ink and back on the standard curve over the loading
+ * hatch's 1200ms, the second a sixth of a cycle behind the first and the
+ * third a third behind, so a soft wave runs left to right. A live state's
+ * drawing, like the running blink: it runs only while the turn does, and
+ * `SessionRow` pins every row's dots to document time zero so working rows
+ * pulse in phase. Reduced motion and Save-Data hold the three still at full
+ * ink.
+ *
+ * Needs you: H3's target (`StateSquare` "warning"), 8px and still: the 1px
+ * frame and its dot in ink, which is H3's accent.
+ *
+ * New reply: the title in ink (the open row's colour) while its time
+ * stays. */
+.vex-ls-row__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  height: 11px;
+}
+.vex-ls-row__mark[data-mark="working"] {
+  color: var(--vex-alias-state-running-mark);
+}
+.vex-ls-row__dot {
+  width: 3px;
+  height: 3px;
+  background-color: currentColor;
+  animation: vex-ls-dot-pulse var(--vex-duration-blink-hatch) var(--vex-ease-standard) infinite;
+}
+.vex-ls-row__dot:nth-child(2) {
+  animation-delay: calc(var(--vex-duration-blink-hatch) / 6);
+}
+.vex-ls-row__dot:nth-child(3) {
+  animation-delay: calc(var(--vex-duration-blink-hatch) / 3);
+}
+@keyframes vex-ls-dot-pulse {
+  0%,
+  100% {
+    opacity: 0.25;
+  }
+  35% {
+    opacity: 1;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .vex-ls-row__dot {
+    animation: none;
+  }
+}
+html[data-still] .vex-ls-row__dot {
+  animation: none;
+}
+/* Forced colours flatten a fill to Canvas: the dots keep the system ink. */
+@media (forced-colors: active) {
+  .vex-ls-row__dot {
+    forced-color-adjust: none;
+    color: CanvasText;
+  }
+}
+.vex-ls-row[data-chat-mark="new-reply"] .vex-ls-row__t {
+  color: var(--vex-alias-label-primary);
+}
 /* Pin and Remove (24 x 24) take the trailing cell's place on hover and focus
  * (VEX Cloud's `.vx-lc-rowmenu`): the time or the tag leaves the row
  * (`display: none`) and the title's right padding narrows to 8, so the title
@@ -607,7 +673,9 @@ html[data-still] .vex-ls-msg__hatch {
 }
 .vex-ls-row:hover .vex-ls-row__time,
 .vex-ls-row:hover .vex-ls-row__state,
+.vex-ls-row:hover .vex-ls-row__mark,
 .vex-ls-row:has(:focus-visible) .vex-ls-row__time,
+.vex-ls-row:has(:focus-visible) .vex-ls-row__mark,
 .vex-ls-row:has(:focus-visible) .vex-ls-row__state {
   display: none;
 }

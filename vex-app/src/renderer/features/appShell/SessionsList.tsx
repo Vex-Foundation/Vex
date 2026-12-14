@@ -88,6 +88,7 @@ import {
   SessionSearchField,
 } from "./SessionRows/SessionSearch.js";
 import { NavFoldKey, NavKey, SidebarNav } from "./SessionRows/SidebarNav.js";
+import { useChatRowMarks } from "./useChatMarks.js";
 import {
   filterSessionsByMode,
   filterSessionsByTitle,
@@ -150,6 +151,8 @@ export function SessionsList({
   const sessionModeFilter = useUiStore((s) => s.sessionModeFilter);
   const setSessionModeFilter = useUiStore((s) => s.setSessionModeFilter);
   const query = useSessionsList();
+  // Each chat's mark: Working, Needs you or New reply (section 1.4).
+  const markOf = useChatRowMarks();
   const {
     pendingPinId,
     removeTarget,
@@ -389,6 +392,7 @@ export function SessionsList({
         pendingPinId={pendingPinId}
         highlight={searchOpen ? searchText : ""}
         searching={appliedQuery !== ""}
+        markOf={markOf}
       />
     )
   ) : null;
