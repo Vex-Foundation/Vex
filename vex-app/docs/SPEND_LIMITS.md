@@ -24,19 +24,20 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
 3. **Unpriced actions ask.** When any limit is on or Pause all is on, an action whose USD value cannot be estimated before execution goes to a card.
    - Examples: a raw transaction with calldata, or a token with no price.
    - With both limits off and not paused, nothing is priced and nothing changes from today.
-4. **Risk-reducing actions are exempt and never count.** Cancel, cancel all, closing a position, a reduce-only order, a withdrawal or claim to the person's own wallet, and read-only calls.
+4. **Risk-reducing actions are exempt and never count.** Cancel, cancel all, closing a position, a reduce-only order (a Lighter order create or modify marked reduce-only), the protection legs of an OCO (every OCO leg is reduce-only, `oco-execution-plan.ts`), a modify that does not raise notional, a withdrawal or claim to the person's own wallet, and read-only calls.
    - Everything else that moves or commits funds counts:
      - swaps, bridges and sends;
      - transactions and wraps;
      - lend, borrow and predict;
-     - a Lighter order create, OCO, or a modify that raises notional (it counts the new notional);
+     - a Lighter order create that is not reduce-only, or a modify that raises notional (it counts the new notional);
      - a Lighter deposit;
      - a protocol buy or trade;
      - a launch.
    - When in doubt, a kind counts.
-5. **The daily total** is a rolling 24 hours: the sum of the USD of covered actions that were admitted and did not fail.
+5. **The daily total** is a rolling 24 hours: the sum of the USD of covered actions that were admitted and not proven to have sent nothing.
    - Admission reserves the amount under a DB advisory lock, so two concurrent actions cannot both squeeze under the limit. The precedent is `admitLighterCapitalCommitment`.
-   - Success commits the reservation; failure or refusal releases it.
+   - The reservation is committed by default: on success, on any failure, on an unknown outcome and on a throw, because a money path can fail or throw after it broadcast.
+   - It is released only on proof nothing was signed or broadcast, with no hash anywhere in the result: a card raised instead of executing, a documented `not_attempted` or `rejected_before_broadcast` status, or a handler-owned `simulateOnly` run.
    - A reservation left open (a crash) counts until it expires 24 hours after it was made.
 6. **Changing the limits.** Only the person can change them, through IPC from the renderer. The agent has no tool and no prompt path to change them.
    - **No re-auth:** lowering a limit, or turning Pause all on.

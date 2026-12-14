@@ -13,6 +13,12 @@
  *
  * WHEN IN DOUBT, A KIND COUNTS: a tool missing from this table is `counted`
  * and unpriced, so a new mutating tool asks first until it is classified.
+ *
+ * A MISSING TOKEN IS UNPRICED, NEVER NATIVE: every assessor passes the token
+ * the call names, and the pricer prices the native coin only when it is named
+ * (`engine/spend/pricing.ts`). A raw amount is priced only with decimals from
+ * a verified source: the bridge identity the prequote gate read from the
+ * contract or the chain registry, a stored intent, or a static table.
  */
 
 import * as lighterOcoExecutionIntentsRepo from "@vex-agent/db/repos/lighter-oco-execution-intents.js";
@@ -22,18 +28,31 @@ import * as lighterOrderLifecycleIntentsRepo from "@vex-agent/db/repos/lighter-o
 import * as lighterOrderPreviewsRepo from "@vex-agent/db/repos/lighter-order-previews.js";
 import type { SpendAssessment } from "@vex-agent/engine/spend/index.js";
 import {
+  EVM_NATIVE,
   humanOfRawAmount,
   priceEvmHumanAmountUsd,
   priceEvmRawAmountUsd,
   priceSolanaHumanAmountUsd,
   priceSolanaRawAmountUsd,
 } from "@vex-agent/engine/spend/pricing.js";
+import type { BridgeTokenIdentityPreview } from "../bridge-token-identity-contract.js";
 import { VIRTUAL_TOKEN_BY_CHAIN } from "../virtuals/projectors.js";
 import type { ProtocolExecutionContext } from "../types.js";
+
+/** Facts the runtime already established before the spend gate runs. */
+export interface SpendAssessmentFacts {
+  /**
+   * The bridge's source and destination assets as the prequote gate read them
+   * from the contract or the chain registry: the only decimals a raw bridge
+   * amount is priced with.
+   */
+  readonly bridgeTokenPreview?: BridgeTokenIdentityPreview;
+}
 
 export type SpendAssessor = (
   params: Record<string, unknown>,
   context: ProtocolExecutionContext,
+  facts: SpendAssessmentFacts,
 ) => Promise<SpendAssessment>;
 
 export type ProtocolSpendPolicy =
@@ -79,6 +98,14 @@ const LAUNCH_TOOLS: ReadonlySet<string> = new Set([
   "virtuals.launch.execute",
 ]);
 
+/** A non-negative decimal written as a string or a number; anything else is null. */
+function decimalOf(value: unknown): number | null {
+  if (typeof value === "number") return Number.isFinite(value) && value >= 0 ? value : null;
+  if (typeof value !== "string" || !/^\d+(\.\d+)?$/.test(value.trim())) return null;
+  const n = Number(value.trim());
+  return Number.isFinite(n) ? n : null;
+}
+
 function str(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value.trim() : null;
 }
@@ -90,12 +117,25 @@ const evmHumanInput: SpendAssessor = async (params) => {
   return { usd: await priceEvmHumanAmountUsd(chain, str(params.tokenIn), params.amountIn) };
 };
 
-/** `fromChain` + `fromToken` + a RAW `amountRaw`: the bridge shape. */
-const evmRawBridgeInput: SpendAssessor = async (params) => {
+/**
+ * `fromChain` + `fromToken` + a RAW `amountRaw`: the bridge shape. Priced from
+ * the SOURCE asset the prequote gate verified (decimals read on chain or from
+ * the chain registry, never a provider token search). An exact-output bridge
+ * names the amount it DELIVERS, not the amount it spends, so it is unpriced.
+ */
+const evmRawBridgeInput: SpendAssessor = async (params, _context, facts) => {
   const chain = str(params.fromChain);
   const amountRaw = str(params.amountRaw);
   if (chain === null || amountRaw === null) return { usd: null };
-  return { usd: await priceEvmRawAmountUsd(chain, str(params.fromToken), amountRaw) };
+  const tradeType = str(params.tradeType);
+  if (tradeType !== null && tradeType.toUpperCase() !== "EXACT_INPUT") return { usd: null };
+  const source = facts.bridgeTokenPreview?.source;
+  if (source === undefined || source.family !== "eip155" || source.kind === "metadata_unavailable") {
+    return { usd: null };
+  }
+  if (facts.bridgeTokenPreview?.amountRaw !== amountRaw) return { usd: null };
+  const token = source.kind === "native" ? EVM_NATIVE : source.tokenAddress;
+  return { usd: await priceEvmRawAmountUsd(source.chainId, token, amountRaw, source.decimals) };
 };
 
 const VIRTUALS_CHAIN_KEY: Readonly<Record<string, string>> = {
@@ -122,9 +162,7 @@ const virtualsTrade: SpendAssessor = async (params) => {
 function readDisplayNumber(json: Record<string, unknown> | undefined, group: string): number | null {
   const section = json?.[group];
   if (typeof section !== "object" || section === null) return null;
-  const display = (section as Record<string, unknown>).display;
-  const n = typeof display === "string" ? Number(display) : typeof display === "number" ? display : Number.NaN;
-  return Number.isFinite(n) && n >= 0 ? n : null;
+  return decimalOf((section as Record<string, unknown>).display);
 }
 
 /** An order create counts its quote notional; a reduce-only order and an OCO (reduce-only legs) never count. */
@@ -153,9 +191,16 @@ const lighterOrderModify: SpendAssessor = async (params, context) => {
   if (intent === null || intent.actionType !== "modify") return { usd: null };
   if (intent.reduceOnly) return { usd: null, riskReducing: true };
   const snapshot = intent.providerSnapshotJson;
-  const before = Number(snapshot.remainingBaseAmount) * Number(snapshot.price);
-  const after = Number(snapshot.requestedBaseAmount) * Number(snapshot.requestedPrice);
-  if (!Number.isFinite(before) || !Number.isFinite(after) || before < 0 || after < 0) return { usd: null };
+  // Every factor must be a real decimal: a missing one is unpriced, never zero
+  // (a zero would make any modify look notional-reducing and exempt it).
+  const remaining = decimalOf(snapshot.remainingBaseAmount);
+  const price = decimalOf(snapshot.price);
+  const requested = decimalOf(snapshot.requestedBaseAmount);
+  const requestedPrice = decimalOf(snapshot.requestedPrice);
+  if (remaining === null || price === null || requested === null || requestedPrice === null) return { usd: null };
+  const before = remaining * price;
+  const after = requested * requestedPrice;
+  if (!Number.isFinite(before) || !Number.isFinite(after)) return { usd: null };
   return after <= before ? { usd: null, riskReducing: true } : { usd: after };
 };
 
@@ -185,9 +230,12 @@ const COUNTED_ASSESSORS: Readonly<Record<string, SpendAssessor>> = {
   "pendle.lp.add": evmHumanInput,
   "pendle.sy.mint": evmHumanInput,
   "pendle.lp.addKeepYt": evmHumanInput,
-  "pendle.pt.rollover": evmHumanInput,
-  "pendle.lp.transfer": evmHumanInput,
-  "pendle.lp.toPt": evmHumanInput,
+  // A rollover, an LP transfer and an LP-to-PT conversion name no input token
+  // (`fromPt`, `fromMarket`, `market`): there is no reliable pre-execution USD
+  // for a PT or LP position here, so each is unpriced and asks when a limit is on.
+  "pendle.pt.rollover": UNPRICED,
+  "pendle.lp.transfer": UNPRICED,
+  "pendle.lp.toPt": UNPRICED,
   "khalani.bridge": evmRawBridgeInput,
   "relay.bridge": evmRawBridgeInput,
   "solana.swap.execute": async (params) => ({
@@ -212,7 +260,18 @@ export function protocolSpendPolicy(toolId: string): ProtocolSpendPolicy {
   return { kind: "counted", assess: COUNTED_ASSESSORS[toolId] ?? UNPRICED };
 }
 
-/** A simulation flag on the call itself: nothing is signed, nothing is spent. */
-export function isSimulationOnlyCall(params: Record<string, unknown>): boolean {
-  return params.dryRun === true || params.simulateOnly === true;
-}
+/**
+ * The tools whose OWN `simulateOnly` branch stops before any signer is opened
+ * (each handler returns the would-be transaction with `simulateOnly: true`).
+ * A call made with that flag is still gated like the action it rehearses, as
+ * Restricted cards it; its reservation is released afterwards because the
+ * branch provably signs nothing (`engine/spend/gate.ts`, `spendOutcomeOf`).
+ */
+export const HANDLER_SIMULATION_TOOLS: ReadonlySet<string> = new Set([
+  "virtuals.trade.execute",
+  "virtuals.launch.execute",
+  "virtuals.launch.cancel",
+  "pools.launch_execute",
+  "pools.holder_rewards_claim",
+  "pools.holder_rewards_distribute",
+]);

@@ -33,7 +33,7 @@ import type { WalletTransactionIntent } from "@vex-agent/db/repos/wallet-transac
 import type { WalletTransactionFamily } from "@vex-agent/db/contracts/wallet-transaction-intent.js";
 import { readApprovalProposalBinding } from "@vex-agent/engine/core/approval-runtime/tool-call-envelope.js";
 import { gateIntoSlot, isAutonomousFullAccessDispatch, spendAskResult } from "@vex-agent/engine/spend/gate.js";
-import { priceEvmRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
+import { priceEvmNativeRawAmountUsd } from "@vex-agent/engine/spend/pricing.js";
 import {
   buildDurableApprovalCard,
   durableApprovalCardMatches,
@@ -423,7 +423,7 @@ async function priceTransactionIntentUsd(intent: WalletTransactionIntent): Promi
   const { data, valueWei } = intent.payload.evm;
   if (data !== "0x") return null;
   if (/^0+$/.test(valueWei)) return 0;
-  return priceEvmRawAmountUsd(intent.chainId, null, valueWei);
+  return priceEvmNativeRawAmountUsd(intent.chainId, valueWei);
 }
 
 // ── Step 9: T2 ─────────────────────────────────────────────────────────

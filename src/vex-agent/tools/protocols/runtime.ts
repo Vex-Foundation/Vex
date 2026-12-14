@@ -26,6 +26,8 @@ import type { ToolResult } from "../types.js";
 import type { ActionKind } from "../taxonomy.js";
 import { getProtocolHandler, getProtocolManifest } from "./catalog.js";
 import { isPreviewExecution } from "./capture-validator.js";
+import { unsupportedPreviewFlagRefusal } from "./runtime/preview-flag.js";
+import { HANDLER_SIMULATION_TOOLS } from "./runtime/spend-policy.js";
 import {
   PREQUOTE_QUOTE_TOOLS,
   recordPrequoteFromQuote,
@@ -257,6 +259,13 @@ export async function executeProtocolTool(
   // BEFORE the handler runs. Manifest-derived Zod schema; see
   // `validateProtocolParams` (./runtime/params.ts). Pre-B-002 this only checked
   // required+typeof and let undeclared keys flow into handlers untouched.
+  // A preview flag the tool cannot honour is refused, never ignored: its
+  // handler would execute for real (`./runtime/preview-flag.ts`).
+  const previewFlagRefusal = unsupportedPreviewFlagRefusal(manifest, params, scopedContext);
+  if (previewFlagRefusal !== null) {
+    return withActionKind({ success: false, output: previewFlagRefusal }, effectiveActionKind);
+  }
+
   const paramValidation = validateProtocolParams(manifest, params);
   if (!paramValidation.ok) {
     return withActionKind({
@@ -334,10 +343,14 @@ export async function executeProtocolTool(
     return withActionKind(spendGate.result, effectiveActionKind);
   }
 
-  return runWithSpendReservation(spendGate.reservationId, () => runProtocolHandler(
-    manifest, request, params, context, scopedContext, handler, effectiveActionKind,
-    prequoteBridgeTokenPreview,
-  ));
+  return runWithSpendReservation(
+    spendGate.reservationId,
+    () => runProtocolHandler(
+      manifest, request, params, context, scopedContext, handler, effectiveActionKind,
+      prequoteBridgeTokenPreview,
+    ),
+    { handlerSimulation: HANDLER_SIMULATION_TOOLS.has(request.toolId) && params.simulateOnly === true },
+  );
 }
 
 /**

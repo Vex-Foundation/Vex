@@ -20,6 +20,10 @@ import {
   writeSpendLimits,
 } from "@vex-agent/db/repos/spend-limits.js";
 import { admitAutonomousSpend, settleSpend, subscribeSpendChanges } from "@vex-agent/engine/spend/index.js";
+import { runWithSpendReservation } from "@vex-agent/engine/spend/gate.js";
+import { buildBridgeFeeSkippedDisclosure } from "@tools/bridge-fee/fee-disclosure.js";
+import { bridgeResult } from "@vex-agent/tools/protocols/khalani/handlers/bridge-support.js";
+import { broadcastUnconfirmedFailure } from "@vex-agent/tools/protocols/pendle/handlers/broadcast-unconfirmed.js";
 
 const actor = { sessionId: "session-193-spend", missionRunId: null, projectId: null };
 
@@ -147,5 +151,59 @@ describe("admission under the advisory lock", () => {
     await settleSpend(decision.reservationId, "committed");
     off();
     expect(heard).toBe(2);
+  });
+});
+
+describe("real handler results through admission and settlement", () => {
+  const amount = { token: "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913", symbol: "USDC", amountHuman: "120", amountRaw: "120000000" };
+  const tx: `0x${string}` = `0x${"d".repeat(64)}`;
+
+  async function admitted(usd: number): Promise<string> {
+    const decision = await ask(usd);
+    if (decision.kind !== "allow") throw new Error(`expected an admission, got ${decision.kind}`);
+    return decision.reservationId;
+  }
+
+  it("a live Khalani bridge (never success) and a Pendle read-back failure both count; a refusal does not", async () => {
+    await writeSpendLimits({ perTradeUsd: null, dailyUsd: 500, paused: false, confirm: false, expectedRevision: 1 });
+
+    await runWithSpendReservation(await admitted(120), async () => bridgeResult({
+      success: false,
+      status: "pending",
+      message: "deposit broadcast, fill in progress",
+      executionId: 1,
+      fromChainName: "Base",
+      toChainName: "Arbitrum",
+      routeType: "native-filler",
+      etaSeconds: 30,
+      amountIn: amount,
+      amountOut: amount,
+      vexFee: {
+        disclosure: buildBridgeFeeSkippedDisclosure({ totalRaw: 120000000n, reason: "test" }),
+        collection: "not_charged",
+        collectionNote: "no fee",
+      },
+      nativeCost: {},
+      legs: [{ role: "deposit", chain: "Base", txHash: tx, status: "pending" }],
+      orderId: "order-1",
+      depositTxHash: tx,
+    }));
+    await runWithSpendReservation(await admitted(200), async () =>
+      broadcastUnconfirmedFailure("pendle.pt.buy", tx, new Error("receipt read timed out")));
+    await runWithSpendReservation(await admitted(90), async () => ({
+      success: false,
+      output: "refused before signing",
+      data: { _executionId: 3, status: "not_attempted", retryable: true },
+    }));
+    await expect(runWithSpendReservation(await admitted(50), async () => {
+      throw new Error("stopped during the post-deposit poll");
+    })).rejects.toThrow("stopped");
+
+    expect(await statuses()).toEqual(["committed", "committed", "released", "committed"]);
+    expect(await usedLast24hUsd()).toBe(370);
+    // What is left of the $500 day is $130: a $140 action now waits.
+    const next = await ask(140);
+    expect(next.kind).toBe("ask");
+    if (next.kind === "ask") expect(next.reason).toBe("daily");
   });
 });

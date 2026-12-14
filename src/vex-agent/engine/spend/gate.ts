@@ -6,11 +6,14 @@
  * approved card. Restricted never reaches the guard: its own gate already
  * asks for every money action, and nothing here changes it.
  *
- * SETTLEMENT. A reservation the guard makes is settled exactly once:
- * `committed` when the action succeeded or left something on chain (a hash, a
- * signature, an explorer reference), `released` when it failed with nothing
- * sent, was refused, or threw. {@link runWithSpendReservation} does it in a
- * `finally`, so a throw cannot strand a reservation; a crash before the
+ * SETTLEMENT. A reservation the guard makes is settled exactly once, and the
+ * DEFAULT IS `committed`. It is `released` only on positive proof that nothing
+ * was signed or broadcast ({@link spendOutcomeOf}); a failure, an unknown
+ * outcome and a throw all count, because a money path can fail or throw AFTER
+ * it broadcast (a read-back error, a Stop during a post-deposit poll, a
+ * database write after the send). Counting an action that did not happen
+ * only tightens the limit; releasing one that did would loosen it.
+ * {@link runWithSpendReservation} settles in a `finally`; a crash before the
  * settle leaves the row `reserved`, which still counts until it expires.
  */
 
@@ -113,40 +116,91 @@ const ON_CHAIN_EVIDENCE_KEYS = [
   "txSignature",
   "signerTxHash",
   "submittedTxHash",
+  "depositTxHash",
 ] as const;
 
 /**
- * Whether a finished action spent. Success always counts. A failure counts
- * too when it left on-chain evidence, because a broadcast that failed or is
- * still pending may have moved funds, and counting it is the safe direction.
+ * The structured statuses money handlers use for "refused before anything was
+ * signed": the swap venues' and the Khalani deposit leg's `not_attempted`, and
+ * the Solana staged broadcast's `rejected_before_broadcast`. Each is a
+ * documented, handler-authored claim that the call spent nothing.
  */
-export function spendOutcomeOf(result: ToolResult): "committed" | "released" {
-  if (result.success === true) return "committed";
-  const data = result.data;
-  if (data !== undefined && data !== null && typeof data === "object") {
-    const refs = (data as Record<string, unknown>)._explorerRefs;
-    if (Array.isArray(refs) && refs.length > 0) return "committed";
-    for (const key of ON_CHAIN_EVIDENCE_KEYS) {
-      const value = (data as Record<string, unknown>)[key];
-      if (typeof value === "string" && value.trim().length > 0) return "committed";
+const NOT_BROADCAST_STATUSES: ReadonlySet<string> = new Set(["not_attempted", "rejected_before_broadcast"]);
+
+function nonEmptyString(value: unknown): boolean {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/** Whether `data` carries anything that was signed or broadcast. */
+export function hasOnChainEvidence(data: unknown): boolean {
+  if (data === undefined || data === null || typeof data !== "object") return false;
+  const record = data as Record<string, unknown>;
+  const refs = record._explorerRefs;
+  if (Array.isArray(refs) && refs.length > 0) return true;
+  if (ON_CHAIN_EVIDENCE_KEYS.some((key) => nonEmptyString(record[key]))) return true;
+  const legs = record.legs;
+  if (Array.isArray(legs)) {
+    for (const leg of legs) {
+      if (leg === null || typeof leg !== "object") continue;
+      const legRecord = leg as Record<string, unknown>;
+      if (ON_CHAIN_EVIDENCE_KEYS.some((key) => nonEmptyString(legRecord[key]))) return true;
     }
   }
-  return "released";
+  return false;
+}
+
+/** What the caller knows about the call itself, beyond its result. */
+export interface SpendSettlementProof {
+  /**
+   * The call ran a tool's OWN `simulateOnly` branch, which stops before any
+   * signer is opened (`protocols/runtime/spend-policy.ts`,
+   * `HANDLER_SIMULATION_TOOLS`). Set by the caller from the tool id and the
+   * call's own params, never from the result.
+   */
+  readonly handlerSimulation?: boolean;
 }
 
 /**
- * Run `fn` and settle `reservationId` from its result: in a `finally`, so a
- * throw releases. A null reservation runs `fn` untouched.
+ * Whether a finished action spent. `committed` unless the result PROVES
+ * nothing was signed or broadcast, which it does in exactly these shapes,
+ * each only when no hash, signature or explorer reference is anywhere in it:
+ *
+ *  - it raised a card (`pendingApproval: true`) instead of executing;
+ *  - its `data.status` is a documented not-broadcast status
+ *    ({@link NOT_BROADCAST_STATUSES});
+ *  - the caller ran a handler-owned simulation ({@link SpendSettlementProof}).
+ *
+ * Success, any other failure, and a result with no data at all count.
+ */
+export function spendOutcomeOf(
+  result: ToolResult,
+  proof: SpendSettlementProof = {},
+): "committed" | "released" {
+  if (hasOnChainEvidence(result.data)) return "committed";
+  if (result.pendingApproval === true) return "released";
+  if (proof.handlerSimulation === true) return "released";
+  const status = result.data?.status;
+  if (result.success !== true && typeof status === "string" && NOT_BROADCAST_STATUSES.has(status)) {
+    return "released";
+  }
+  return "committed";
+}
+
+/**
+ * Run `fn` and settle `reservationId` from its result, in a `finally`. A
+ * throw COMMITS: nothing here can prove the throw came before the signer was
+ * reached. A null reservation runs `fn` untouched.
  */
 export async function runWithSpendReservation(
   reservationId: string | null,
   fn: () => Promise<ToolResult>,
+  proof: SpendSettlementProof = {},
 ): Promise<ToolResult> {
   if (reservationId === null) return fn();
-  let outcome: "committed" | "released" = "released";
+  let outcome: "committed" | "released" = "committed";
   try {
     const result = await fn();
-    outcome = spendOutcomeOf(result);
+    outcome = spendOutcomeOf(result, proof);
     return result;
   } finally {
     await settleSpend(reservationId, outcome);
@@ -156,13 +210,13 @@ export async function runWithSpendReservation(
 /**
  * Run `fn` with a fresh slot a handler may fill, then settle whatever it
  * reserved from the result. Used by the internal dispatcher around the
- * handlers that price their own prepared intent.
+ * handlers that price their own prepared intent. A throw COMMITS, as above.
  */
 export async function runWithSpendSlot(
   fn: (slot: SpendReservationSlot) => Promise<ToolResult>,
 ): Promise<ToolResult> {
   const slot: SpendReservationSlot = { reservationId: null };
-  let outcome: "committed" | "released" = "released";
+  let outcome: "committed" | "released" = "committed";
   try {
     const result = await fn(slot);
     outcome = spendOutcomeOf(result);
