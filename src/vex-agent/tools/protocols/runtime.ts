@@ -260,8 +260,10 @@ export async function executeProtocolTool(
   // `validateProtocolParams` (./runtime/params.ts). Pre-B-002 this only checked
   // required+typeof and let undeclared keys flow into handlers untouched.
   // A preview flag the tool cannot honour is refused, never ignored: its
-  // handler would execute for real (`./runtime/preview-flag.ts`).
-  const previewFlagRefusal = unsupportedPreviewFlagRefusal(manifest, params, scopedContext);
+  // handler would execute for real (`./runtime/preview-flag.ts`). In every
+  // mode, and before the approval gate below, so Restricted raises no card
+  // for it and an approved resume does not run it.
+  const previewFlagRefusal = unsupportedPreviewFlagRefusal(manifest, params);
   if (previewFlagRefusal !== null) {
     return withActionKind({ success: false, output: previewFlagRefusal }, effectiveActionKind);
   }

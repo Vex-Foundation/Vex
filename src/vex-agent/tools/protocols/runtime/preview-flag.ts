@@ -12,23 +12,28 @@
  * `simulateOnly` needs no rule here: it is not reserved, so on a tool that
  * does not declare it the strict param boundary already refuses it by name.
  *
- * SCOPE: an autonomous Full-access dispatch only, the one that runs with no
- * card. Restricted is left exactly as it is: there the call already stops at
- * a card showing the real action, and the Lighter surface-safety suite pins
- * that card. An approved resume runs what its card showed.
+ * SCOPE: every permission mode and every dispatch (owner decision,
+ * 2026-12-14).
+ *   - Full access: the call would run with no card.
+ *   - Restricted: the call would raise a card showing the real action, and a
+ *     person told "a practice run" could approve it as practice. The refusal
+ *     lands before the approval gate, so no card is raised at all.
+ *   - An approved resume (`approved: true`): a card raised before this rule,
+ *     still pending with `dryRun` in its params, fails with this sentence
+ *     instead of running for real. It is an ordinary failed tool result, so
+ *     the approval settles as failed and a mission is not left waiting.
+ * A tool with `previewSupport` keeps its real preview, unchanged.
  */
 
-import { isAutonomousFullAccessDispatch } from "@vex-agent/engine/spend/gate.js";
 import { supportsPreview } from "../capture-validator.js";
-import type { ProtocolExecutionContext, ProtocolToolManifest } from "../types.js";
+import type { ProtocolToolManifest } from "../types.js";
 
 /** The refusal sentence, or null when the call may proceed. */
 export function unsupportedPreviewFlagRefusal(
   manifest: ProtocolToolManifest,
   params: Record<string, unknown>,
-  context: ProtocolExecutionContext,
 ): string | null {
-  if (!manifest.mutating || !isAutonomousFullAccessDispatch(context)) return null;
+  if (!manifest.mutating) return null;
   if (params.dryRun === undefined || params.dryRun === false) return null;
   if (supportsPreview(manifest.toolId)) return null;
   const simulation = manifest.params.some((param) => param.key === "simulateOnly")

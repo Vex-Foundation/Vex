@@ -160,7 +160,7 @@ describe("executeProtocolTool in Full access", () => {
   });
 });
 
-describe("a dryRun the tool cannot honour is refused before anything runs (review C1)", () => {
+describe("a dryRun the tool cannot honour is refused before anything runs, in every mode (review C1)", () => {
   // Each of these handlers ignores dryRun and signs for real.
   const AFFECTED = [
     "solana.swap.execute",
@@ -184,13 +184,52 @@ describe("a dryRun the tool cannot honour is refused before anything runs (revie
     });
   }
 
-  it("Restricted is untouched: the same call still stops at Restricted's own card", async () => {
+  // Owner decision 2026-12-14: the refusal holds in EVERY mode. In Restricted
+  // a card would show the real action while the model called it a practice
+  // run, and approving it would run it for real; so no card is raised.
+  for (const toolId of AFFECTED) {
+    it(`${toolId}: Restricted, dryRun: true is refused with no card and the handler never runs`, async () => {
+      const result = await executeProtocolTool(
+        { toolId, params: { dryRun: true } },
+        makeProtocolContext({ sessionId: "session-1" }),
+      );
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.output).toContain(`${toolId} does not support dryRun`);
+      expect(result.output).toContain("nothing was signed");
+      expect(handler).not.toHaveBeenCalled();
+      expect(fakeSpendStore.ledger).toHaveLength(0);
+    });
+  }
+
+  it("an approved resume carrying dryRun (a card raised before the rule) is refused, not run", async () => {
+    for (const context of [
+      makeProtocolContext({ sessionId: "session-1", approved: true, approvalId: "approval-before-the-rule" }),
+      full({ approved: true, approvalId: "approval-before-the-rule" }),
+    ]) {
+      const result = await executeProtocolTool(
+        { toolId: "solana.predict.buy", params: { marketId: "m-1", side: "yes", amountUsdc: 40, dryRun: true } },
+        context,
+      );
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.output).toContain("solana.predict.buy does not support dryRun");
+    }
+    expect(handler).not.toHaveBeenCalled();
+    expect(fakeSpendStore.ledger).toHaveLength(0);
+  });
+
+  it("a tool with a real preview keeps it in Restricted: no refusal, no card, the handler previews", async () => {
+    handler.mockResolvedValueOnce({ success: true, output: "would claim", data: { dryRun: true } });
     const result = await executeProtocolTool(
-      { toolId: "solana.swap.execute", params: { dryRun: true } },
+      { toolId: "pools.claim_fees", params: { token: "0x01e685d39e6bf52ad0c421a4be1e092ce684e6bb", dryRun: true } },
       makeProtocolContext({ sessionId: "session-1" }),
     );
-    expect(result.output).not.toContain("does not support dryRun");
-    expect(handler).not.toHaveBeenCalled();
+    expect(result.success).toBe(true);
+    expect(result.pendingApproval).toBeUndefined();
+    expect(result.actionKind).toBe("read");
+    expect(handler).toHaveBeenCalledTimes(1);
+    expect(fakeSpendStore.ledger).toHaveLength(0);
   });
 
   it("dryRun: false is not a preview request and is left alone", async () => {

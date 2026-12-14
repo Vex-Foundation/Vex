@@ -33,6 +33,7 @@ import type { ProtocolToolManifest } from "@vex-agent/tools/protocols/types.js";
 // pipeline in these tests).
 vi.mock("@vex-agent/tools/protocols/capture-validator.js", () => ({
   isPreviewExecution: vi.fn(() => false),
+  supportsPreview: vi.fn(() => false),
   validateCaptureContract: vi.fn(() => true),
 }));
 
@@ -106,6 +107,7 @@ function makeManifest(overrides: Partial<ProtocolToolManifest> = {}): ProtocolTo
 
 beforeEach(() => {
   vi.mocked(captureValidator.isPreviewExecution).mockReturnValue(false);
+  vi.mocked(captureValidator.supportsPreview).mockReturnValue(false);
   vi.mocked(catalog.getProtocolManifest).mockReset();
   vi.mocked(catalog.getProtocolHandler).mockReset();
 });
@@ -257,8 +259,10 @@ describe("executeProtocolTool — actionKind propagation", () => {
   it("stamps 'read' on preview-execution return path even when manifest is mutating", async () => {
     // Preview / dryRun override per Codex 1A Q3 — read-only simulation
     // regardless of the manifest's classification. The approval gate also
-    // skips preview, so the override stays consistent end-to-end.
+    // skips preview, so the override stays consistent end-to-end. Only a tool
+    // whose contract declares `previewSupport` has a preview at all.
     vi.mocked(captureValidator.isPreviewExecution).mockReturnValue(true);
+    vi.mocked(captureValidator.supportsPreview).mockReturnValue(true);
     vi.mocked(catalog.getProtocolManifest).mockReturnValue(
       makeManifest({
         toolId: "test.preview",
@@ -277,5 +281,31 @@ describe("executeProtocolTool — actionKind propagation", () => {
 
     expect(result.success).toBe(true);
     expect(result.actionKind).toBe("read");
+  });
+
+  it("a dryRun on a mutating tool WITHOUT a preview is refused, stamped with the manifest's kind, never 'read'", async () => {
+    // The handler would ignore the flag and broadcast, so the call is not a
+    // read: it is refused before any card or handler, in every mode.
+    const handler = vi.fn(async () => ({ success: true, output: "broadcast", data: {} }));
+    vi.mocked(catalog.getProtocolManifest).mockReturnValue(
+      makeManifest({
+        toolId: "test.no_preview",
+        mutating: true,
+        actionKind: "user_wallet_broadcast",
+      }),
+    );
+    vi.mocked(catalog.getProtocolHandler).mockReturnValue(handler);
+
+    for (const context of [ctx, makeProtocolContext({ sessionId: "test-session", sessionPermission: "full" })]) {
+      const result = await executeProtocolTool(
+        { toolId: "test.no_preview", params: { dryRun: true } },
+        context,
+      );
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.output).toContain("test.no_preview does not support dryRun");
+      expect(result.actionKind).toBe("user_wallet_broadcast");
+    }
+    expect(handler).not.toHaveBeenCalled();
   });
 });
