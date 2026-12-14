@@ -93,6 +93,12 @@ const STATES = [
   // Phase B's Needs-you band: the swap card waits in its own chat while the
   // welcome is on screen and her panel hidden.
   "needs-elsewhere",
+  // The chats list's marks (section 1.4, owner request 2026-12-14): the open
+  // chat and "Bridge to Arbitrum" working (three dots, held still under the
+  // spec's reduced motion), "BTC 4h read" with a decision waiting (the
+  // target), and "Lighter funding rates" with a reply nobody opened (its
+  // title in ink).
+  "chat-marks",
   "approval-kinds",
   // The question card in the composer's seat (an answer, not an approval).
   "ask-user",
@@ -384,6 +390,30 @@ async function moversChecks(page: Page, size: Size, state: string): Promise<void
   await capture(page, size, `${state}--vex-closed`);
 }
 
+/**
+ * The chats list's marks in a real browser (section 1.4): each row's name
+ * says its mark where the time was, the working dots stand still under the
+ * spec's reduced motion (no running animation), and no mark changes a row's
+ * height. Under 1280 the chats are the rail and draw no row.
+ */
+async function chatMarksChecks(page: Page): Promise<void> {
+  if ((await page.locator('[data-vex-area="sessions-sidebar"][data-rail]').count()) > 0) return;
+  const list = page.locator('[data-vex-area="sessions-sidebar"]');
+  await expect(list.getByRole("button", { name: "Swap USDC to ETH on Base Working" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "Bridge to Arbitrum Working" })).toBeVisible();
+  await expect(list.getByRole("button", { name: "BTC 4h read Needs you" })).toBeVisible();
+  await expect(list.getByRole("button", { name: /^Lighter funding rates \S+, new reply$/ })).toBeVisible();
+  const marks = await page.evaluate(() =>
+    Array.from(document.querySelectorAll<HTMLElement>('[data-vex-ls-item="row"]')).map((row) => ({
+      mark: row.dataset.chatMark ?? "idle",
+      height: Math.round(row.getBoundingClientRect().height),
+      running: row.getAnimations({ subtree: true }).filter((animation) => animation.playState === "running").length,
+    })),
+  );
+  expect(new Set(marks.map((row) => row.height)).size).toBe(1);
+  expect(marks.filter((row) => row.running > 0)).toEqual([]);
+}
+
 test.skip(
   process.env.VEX_H3_SHOTS !== "1" || OUT_DIR === "",
   "H3 parity captures run only with VEX_H3_SHOTS=1 and VEX_H3_DIR set",
@@ -435,6 +465,10 @@ test.describe("H3 parity captures", () => {
         }
         if (state === "market-overview") {
           await moversChecks(page, size, state);
+          return;
+        }
+        if (state === "chat-marks") {
+          await chatMarksChecks(page);
           return;
         }
         if (state !== "swap-waiting") return;

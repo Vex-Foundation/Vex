@@ -13,7 +13,7 @@
  * These are the reads the shell makes on every mount, found by mounting it
  * on an empty bridge and reading `window.__vexH3Harness.unanswered()`:
  * the profile, capabilities, health, environment, models, wallets, the
- * watchlist, the app-wide pending approvals, the Vex Cloud withdrawal
+ * watchlist, the app-wide pending approvals, the working chats, the Vex Cloud withdrawal
  * notices and the activity feed Vex's console lists (`fixtures/activity.ts`).
  * A state overrides any of them through its own answers.
  */
@@ -177,6 +177,9 @@ export function baseAnswers({ sessions, pendingAll }: BaseInputs): BridgeAnswers
     followedWallets: { list: () => ok(NO_FOLLOWED_WALLETS) },
     sessions: { list: () => ok(sessions) },
     approvals: { listPendingAll: () => ok(pendingAll) },
+    // The chats list's marks seed which chats are working (`ChatMarksSync`):
+    // none, unless a state says so.
+    runtime: { listWorking: () => ok({ sessionIds: [] }) },
     // Her console's recent activity reads the activity feed (S3-07).
     portfolio: { listAgentScan: () => ok(ACTIVITY_FEED) },
     vexCloud: {
