@@ -146,7 +146,12 @@ jobs:
       contents: read
     uses: ./.github/workflows/clean-machine.yml
     with:
-      legs: all
+      # v0.5.0, owner decision 2026-12-14: every leg but win32-arm64. On
+      # GitHub's windows-11-arm image of 2026-12-07 a plain process listing
+      # took 2 to 20 minutes, so that leg timed out 4 times without an app
+      # failure. The arm64 installer is still built and signed by the Windows
+      # job. Put `all` back once that image is usable again.
+      legs: darwin-arm64,darwin-x64,linux-x64,win32-x64
     secrets:
       VEX_NATIVE_RUNTIME_TOKEN: ${{ secrets.VEX_NATIVE_RUNTIME_TOKEN }}
 
