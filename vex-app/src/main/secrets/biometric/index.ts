@@ -152,8 +152,24 @@ export function reauthenticateWithBiometrics(): Promise<BiometricReauthOutcome> 
  * The confirmation with the silent glyph over `place` (macOS); the sheet
  * where it cannot be shown. The password never leaves the service.
  */
-export function reauthenticateWithBiometricsEmbedded(place: EmbeddedPlace | null): Promise<BiometricReauthOutcome> {
-  return service().reauthenticateEmbedded(place);
+export function reauthenticateWithBiometricsEmbedded(
+  place: EmbeddedPlace | null,
+  cancelMark?: number,
+): Promise<BiometricReauthOutcome> {
+  return service().reauthenticateEmbedded(place, cancelMark);
+}
+
+/**
+ * Read as a spending-limits request arrives, before anything is awaited: a
+ * stop the renderer sends after it (Confirm with a password, Cancel) then
+ * refuses that request's glyph even if it had not started listening yet.
+ */
+export function biometricReauthCancelMark(): number {
+  try {
+    return service().reauthCancelMark();
+  } catch {
+    return -1;
+  }
 }
 
 export function moveBiometricEmbedded(rect: EmbeddedRect, purpose?: EmbeddedPurpose): void {

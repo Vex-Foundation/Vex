@@ -28,6 +28,16 @@
  * handed back to the dialog rather than put under the field, because a
  * password being typed beside it must not be wiped.
  *
+ * ONE OPENING, ONE ANSWER. Each time the dialog opens it gets a new
+ * `opening` token, and the live opening is held in a ref, never read from a
+ * closure. A password or a touch is applied only to the opening it was sent
+ * for and only while that opening is still open: an answer that arrives
+ * after Cancel, Esc or Close, or for an earlier opening, runs no `onDone`
+ * and touches nothing on screen but the limits, which are read again so
+ * they show the truth if main did write. Confirm holds the dialog busy for
+ * the whole of its work, the glyph's stop included, so Cancel and Esc wait
+ * for it; Cancel stops the glyph at once.
+ *
  * REFUSALS. `spend.revision_conflict` re-reads the limits and says "The
  * limits changed elsewhere. Check them and try again." in the host's notice;
  * `spend.invalid` is main's own sentence; `spend.reauth_failed` keeps the
@@ -81,9 +91,15 @@ export interface SpendReauthModel {
   readonly busy: boolean;
   /** The line under the password: wrong, the throttle, a failed touch, main's sentence. */
   readonly error: string | null;
-  readonly submit: (reauth: SpendReauth) => Promise<void>;
+  /** This opening's token (0 while closed): a submit or a touch names the opening it is for. */
+  readonly opening: number;
+  /**
+   * Sends the change with `reauth` for `opening`, holding the dialog busy
+   * from the first moment; `before` (the glyph's stop) runs inside that hold.
+   */
+  readonly submit: (reauth: SpendReauth, opening: number, before?: () => Promise<void>) => Promise<void>;
   /** The silent touch over the dialog's fingerprint cell; see THE SILENT TOUCH. */
-  readonly listen: (place: SpendReauthPlace) => Promise<SpendTouchOutcome>;
+  readonly listen: (place: SpendReauthPlace, opening: number) => Promise<SpendTouchOutcome>;
   readonly cancel: () => void;
 }
 
@@ -105,6 +121,8 @@ export interface SpendChangeHandle {
 }
 
 interface Waiting {
+  /** Which opening of the dialog this is. */
+  readonly token: number;
   readonly change: SpendChange;
   readonly revision: number;
   readonly onDone: ((view: SpendLimitsView) => void) | null;
@@ -184,6 +202,29 @@ export function useSpendChange(): SpendChangeHandle {
   const [reauthError, setReauthError] = useState<string | null>(null);
   // One write at a time: a second press while main works is dropped.
   const inFlight = useRef(false);
+  // The live opening, read by every answer (never a closure's copy).
+  const waitingRef = useRef<Waiting | null>(null);
+  const tokenRef = useRef(0);
+
+  const openWaiting = useCallback((next: Omit<Waiting, "token">): void => {
+    tokenRef.current += 1;
+    const opened: Waiting = { ...next, token: tokenRef.current };
+    waitingRef.current = opened;
+    setWaiting(opened);
+  }, []);
+
+  /** Closes the dialog; with `only`, only if that opening is still the live one. */
+  const closeWaiting = useCallback((only?: Waiting): void => {
+    if (only !== undefined && waitingRef.current !== only) return;
+    waitingRef.current = null;
+    setWaiting(null);
+  }, []);
+
+  /** The opening `opening` names, while it is still open. */
+  const live = useCallback((opening: number): Waiting | null => {
+    const current = waitingRef.current;
+    return current !== null && current.token === opening ? current : null;
+  }, []);
 
   const settle = useCallback((): void => {
     void queryClient.invalidateQueries({ queryKey: spendLimitsKey() });
@@ -209,7 +250,7 @@ export function useSpendChange(): SpendChangeHandle {
         switch (result.error.code) {
           case "spend.reauth_required":
             setReauthError(null);
-            setWaiting({ change, revision, onDone: onDone ?? null });
+            openWaiting({ change, revision, onDone: onDone ?? null });
             return { kind: "reauth" };
           case "spend.revision_conflict":
             setNotice(SPENDING_CONFLICT);
@@ -223,27 +264,45 @@ export function useSpendChange(): SpendChangeHandle {
         settle();
       }
     },
-    [queryClient, settle],
+    [queryClient, settle, openWaiting],
   );
 
   const cancel = useCallback((): void => {
-    if (reauthBusy) return;
-    setWaiting(null);
+    // A Confirm in progress holds the dialog, from its first moment.
+    if (inFlight.current) return;
+    const current = waitingRef.current;
+    closeWaiting();
     setReauthError(null);
-  }, [reauthBusy]);
+    // The glyph stops now, not when the dialog's cleanup runs: a touch in
+    // between must find nothing listening. Main refuses one that lands as
+    // this arrives, and an answer that still comes back is not applied.
+    if (current !== null) {
+      try {
+        void Promise.resolve(window.vex?.biometricUnlock?.cancelEmbedded?.({ purpose: "reauth" })).catch(() => undefined);
+      } catch {
+        // No glyph to stop here; an answer that comes back is still dropped.
+      }
+    }
+  }, [closeWaiting]);
 
   const submit = useCallback(
-    async (reauth: SpendReauth): Promise<void> => {
-      if (waiting === null || inFlight.current) return;
+    async (reauth: SpendReauth, opening: number, before?: () => Promise<void>): Promise<void> => {
+      const current = live(opening);
+      if (current === null || inFlight.current) return;
       inFlight.current = true;
       setReauthBusy(true);
       setReauthError(null);
       try {
-        const result = await sendToMain(waiting.change, waiting.revision, reauth);
+        if (before !== undefined) await before();
+        // Closed, replaced, or already confirmed by a touch while it stopped.
+        if (waitingRef.current !== current) return;
+        const result = await sendToMain(current.change, current.revision, reauth);
+        // Never applied to an opening that is gone; `settle` reads the truth.
+        if (waitingRef.current !== current) return;
         if (result.ok) {
           storeSpendView(queryClient, result.data);
-          setWaiting(null);
-          waiting.onDone?.(result.data);
+          closeWaiting(current);
+          current.onDone?.(result.data);
           return;
         }
         switch (result.error.code) {
@@ -254,7 +313,7 @@ export function useSpendChange(): SpendChangeHandle {
           case "spend.revision_conflict":
             // The change was made against an older revision: drop it and
             // let the surface show the fresh values with the conflict line.
-            setWaiting(null);
+            closeWaiting(current);
             setNotice(SPENDING_CONFLICT);
             return;
           default:
@@ -267,23 +326,27 @@ export function useSpendChange(): SpendChangeHandle {
         settle();
       }
     },
-    [queryClient, settle, waiting],
+    [queryClient, settle, live, closeWaiting],
   );
 
   const listen = useCallback(
-    async (place: SpendReauthPlace): Promise<SpendTouchOutcome> => {
-      if (waiting === null) return { kind: "refused", line: "" };
+    async (place: SpendReauthPlace, opening: number): Promise<SpendTouchOutcome> => {
+      const current = live(opening);
+      if (current === null) return { kind: "refused", line: "" };
       try {
-        const result = await sendToMain(waiting.change, waiting.revision, { kind: "biometric", place });
+        const result = await sendToMain(current.change, current.revision, { kind: "biometric", place });
+        // Cancelled, closed, reopened, or the password already answered: a
+        // touch that still came back is not applied; `settle` reads the truth.
+        if (waitingRef.current !== current) return { kind: "refused", line: "" };
         if (result.ok) {
           storeSpendView(queryClient, result.data);
-          setWaiting(null);
-          waiting.onDone?.(result.data);
+          closeWaiting(current);
+          current.onDone?.(result.data);
           return { kind: "done" };
         }
         switch (result.error.code) {
           case "spend.revision_conflict":
-            setWaiting(null);
+            closeWaiting(current);
             setNotice(SPENDING_CONFLICT);
             return { kind: "conflict" };
           case "spend.reauth_failed":
@@ -296,7 +359,7 @@ export function useSpendChange(): SpendChangeHandle {
         settle();
       }
     },
-    [queryClient, settle, waiting],
+    [queryClient, settle, live, closeWaiting],
   );
 
   const clearNotice = useCallback((): void => setNotice(null), []);
@@ -311,6 +374,7 @@ export function useSpendChange(): SpendChangeHandle {
       change: waiting?.change ?? null,
       busy: reauthBusy,
       error: reauthError,
+      opening: waiting?.token ?? 0,
       submit,
       listen,
       cancel,

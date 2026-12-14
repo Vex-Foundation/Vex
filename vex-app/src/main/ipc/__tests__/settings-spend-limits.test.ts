@@ -36,6 +36,7 @@ const mocks = vi.hoisted(() => ({
   reauthenticateWithBiometrics: vi.fn(),
   reauthenticateWithBiometricsEmbedded: vi.fn(),
   cancelBiometricEmbedded: vi.fn(),
+  biometricReauthCancelMark: vi.fn(() => 7),
   recordAuditAfterCommit: vi.fn(),
 }));
 const NATIVE_HANDLE = vi.hoisted(() => Buffer.from([8, 7, 6, 5, 4, 3, 2, 1]));
@@ -75,7 +76,8 @@ vi.mock("../../audit-log/record-after-commit.js", () => ({
 }));
 vi.mock("../../secrets/biometric/index.js", () => ({
   reauthenticateWithBiometrics: () => mocks.reauthenticateWithBiometrics(),
-  reauthenticateWithBiometricsEmbedded: (place: unknown) => mocks.reauthenticateWithBiometricsEmbedded(place),
+  reauthenticateWithBiometricsEmbedded: (place: unknown, mark: unknown) => mocks.reauthenticateWithBiometricsEmbedded(place, mark),
+  biometricReauthCancelMark: () => mocks.biometricReauthCancelMark(),
   cancelBiometricEmbedded: (reason: unknown, purpose: unknown) => mocks.cancelBiometricEmbedded(reason, purpose),
 }));
 vi.mock("@vex-lib/local-secret-vault.js", async (importOriginal) => {
@@ -442,10 +444,10 @@ describe("Confirm it's you, silently (the system's glyph over the dialog's cell)
         event,
       );
       expect(result).toMatchObject({ ok: true, data: { perTradeUsd: 250, revision: 2 } });
-      expect(mocks.reauthenticateWithBiometricsEmbedded).toHaveBeenCalledWith({
-        contentView: NATIVE_HANDLE,
-        rect: { x: 1350, y: 768, width: 84, height: 60 },
-      });
+      expect(mocks.reauthenticateWithBiometricsEmbedded).toHaveBeenCalledWith(
+        { contentView: NATIVE_HANDLE, rect: { x: 1350, y: 768, width: 84, height: 60 } },
+        7,
+      );
       expect(mocks.reauthenticateWithBiometrics).not.toHaveBeenCalled();
       expect(mocks.recordAuditAfterCommit.mock.calls[0]?.[0]).toMatchObject({ details: { reason: "reauth_biometric" } });
       // Its listeners go with the call.
@@ -498,7 +500,7 @@ describe("Confirm it's you, silently (the system's glyph over the dialog's cell)
       event,
     );
     expect(result.ok).toBe(true);
-    expect(mocks.reauthenticateWithBiometricsEmbedded).toHaveBeenCalledWith(null);
+    expect(mocks.reauthenticateWithBiometricsEmbedded).toHaveBeenCalledWith(null, 7);
   });
 
   it.each([
@@ -516,6 +518,28 @@ describe("Confirm it's you, silently (the system's glyph over the dialog's cell)
     );
     expect(result.error).toMatchObject({ code: "spend.reauth_failed", details: { reason } });
     expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("reads the stop mark as the request arrives, before anything is awaited", async () => {
+    let mark = 3;
+    mocks.biometricReauthCancelMark.mockImplementation(() => mark);
+    // The engine database check is the first await: a stop sent during it
+    // moves the mark, and the request must still carry the one it arrived with.
+    mocks.ensureEngineDbUrl.mockImplementation(async () => {
+      mark = 4;
+      return { ok: true, data: undefined };
+    });
+    const { event } = zoomedSender(1);
+    for (const [channel, payload] of [
+      [CH.settings.updateSpendLimits, { perTradeUsd: 250, dailyUsd: 500, expectedRevision: 1, reauth: { kind: "biometric", place: { rect: RECT } } }],
+      [CH.settings.setSpendPause, { paused: false, expectedRevision: 1, reauth: { kind: "biometric", place: { rect: RECT } } }],
+    ] as const) {
+      mark = 3;
+      state.row = seed({ paused: channel === CH.settings.setSpendPause });
+      mocks.reauthenticateWithBiometricsEmbedded.mockClear();
+      await call(channel, payload, event);
+      expect(mocks.reauthenticateWithBiometricsEmbedded.mock.calls[0]?.[1]).toBe(3);
+    }
   });
 
   it("a change that does not widen never asks for the touch", async () => {

@@ -1047,4 +1047,37 @@ describe("the silent confirmation (Confirm it's you, the glyph over the dialog's
     const everything = JSON.stringify({ seen, infos, warnings, audits, file: settingsOnDisk() });
     expect(everything).not.toContain("SENTINEL-7f3a");
   });
+
+  it("a stop sent after the request arrived, before its glyph listened, refuses it: no glyph and no try", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    // The request arrives (main reads the mark), then the dialog's Confirm or
+    // Cancel stops a glyph that is not listening yet.
+    const mark = service.reauthCancelMark();
+    service.cancelEmbedded("renderer", "reauth");
+    expect(await service.reauthenticateEmbedded(PLACE, mark)).toBe("cancelled");
+    expect(silent.places).toEqual([]);
+    expect((await service.status()).state).toBe("ready");
+    // A stop for the lock screen's touch does not move it; a fresh request listens.
+    const fresh = service.reauthCancelMark();
+    service.cancelEmbedded("renderer", "unlock");
+    const outcome = service.reauthenticateEmbedded(PLACE, fresh);
+    await listening(silent, 1);
+    silent.touch();
+    expect(await outcome).toBe("verified");
+  });
+
+  it("a touch that completes after the renderer's stop confirms nothing", async () => {
+    const { backend, silent } = silentBackend();
+    const { service } = await enabledService(backend);
+    // The addon's answer to the stop comes after the finger's: the finger wins
+    // the race natively, and main still refuses it.
+    silent.cancelAnswers = false;
+    const outcome = service.reauthenticateEmbedded(PLACE, service.reauthCancelMark());
+    await listening(silent, 1);
+    service.cancelEmbedded("renderer", "reauth");
+    silent.touch();
+    expect(await outcome).toBe("cancelled");
+    expect(backend.sealed).toBe(PASSWORD);
+  });
 });

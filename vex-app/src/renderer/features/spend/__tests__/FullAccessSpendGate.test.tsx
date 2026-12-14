@@ -8,11 +8,12 @@
  */
 
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { Result } from "@shared/ipc/result.js";
 import type { SessionCreateInput } from "@shared/schemas/sessions.js";
 import type { SpendLimitsView, UpdateSpendLimitsInput } from "@shared/schemas/spend-limits.js";
-import { installSpendBridge, LIMITS, okView, refusal, TOUCH_OFF, type SpendBridge } from "./spend-bridge.js";
+import { installSpendBridge, LIMITS, okView, refusal, TOUCH_OFF, TOUCH_READY, type SpendBridge } from "./spend-bridge.js";
 
 const createMutateAsync = vi.fn<(input: SessionCreateInput) => Promise<unknown>>(async () => ({
   ok: true,
@@ -317,5 +318,138 @@ describe("main's spend.confirmation_required", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => expect(screen.getByText("Unable to complete the session operation.")).not.toBeNull());
     expect(document.querySelector('[data-vex-spend-full-access="open"]')).toBeNull();
+  });
+});
+
+describe("Confirm it's you with the silent touch: a Cancel is final", () => {
+  const CONFIRMED: SpendLimitsView = { ...UNCONFIRMED, perTradeUsd: 300, confirmedAt: "2026-12-14T10:00:00.000Z", revision: 4 };
+  const ACK = { ok: true, data: {} };
+  const STOPPED = refusal("spend.reauth_failed", "Touch ID was cancelled.", { details: { reason: "biometric_cancelled" } });
+  let touches: Array<(result: Result<SpendLimitsView>) => void>;
+  let cancelEmbedded: ReturnType<typeof vi.fn<(input?: unknown) => Promise<typeof ACK>>>;
+  let rect: { readonly mockRestore: () => void };
+
+  beforeEach(() => {
+    touches = [];
+    cancelEmbedded = vi.fn(async () => ACK);
+    bridge = installSpendBridge(UNCONFIRMED, TOUCH_READY, {
+      biometricUnlock: { unlockEmbedded: vi.fn(), moveEmbedded: vi.fn(async () => ACK), cancelEmbedded },
+    });
+    // Widening first; every silent touch is held until the test answers it.
+    bridge.updateSpendLimits.mockImplementation((input) => {
+      if (input.reauth === undefined) return Promise.resolve(refusal("spend.reauth_required"));
+      if (input.reauth.kind === "biometric") {
+        return new Promise((resolve) => {
+          touches.push(resolve);
+        });
+      }
+      bridge.setView(CONFIRMED);
+      return Promise.resolve(okView(CONFIRMED));
+    });
+    rect = vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockReturnValue(new DOMRect(900, 512, 56, 40));
+  });
+
+  afterEach(() => {
+    rect.mockRestore();
+  });
+
+  async function reauthListening(): Promise<HTMLElement> {
+    const dialog = await confirmation();
+    fireEvent.change(el('[data-vex-spend-amount="perTrade"] input[inputmode="decimal"]', dialog), {
+      target: { value: "300" },
+    });
+    fireEvent.click(el("[data-vex-spend-full-access-use]", dialog));
+    const reauth = await waitFor(() => el<HTMLElement>('[data-vex-spend-reauth="open"][open]'));
+    await waitFor(() => el('[data-vex-spend-reauth-glyph="listening"]', reauth));
+    await waitFor(() => expect(touches).toHaveLength(1));
+    return reauth;
+  }
+
+  it("a touch that lands after Cancel never chooses Full access", async () => {
+    renderSheet();
+    await limitsRead();
+    fireEvent.click(full());
+    const reauth = await reauthListening();
+    fireEvent.click(el("[data-vex-spend-reauth-cancel]", reauth));
+    expect(cancelEmbedded).toHaveBeenCalledWith({ purpose: "reauth" });
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    bridge.setView(CONFIRMED);
+    act(() => {
+      touches.shift()?.(okView(CONFIRMED));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(full().checked).toBe(false);
+    expect(restricted().checked).toBe(true);
+  });
+
+  it("after main's confirmation_required, a touch that lands after Cancel never sends the create again", async () => {
+    // This window read the limits as confirmed; main knows they were not.
+    bridge.setView(LIMITS);
+    renderSheet();
+    await limitsRead();
+    fireEvent.change(el<HTMLInputElement>("#vex-session-name"), { target: { value: "Desk run" } });
+    fireEvent.click(full());
+    bridge.setView(UNCONFIRMED);
+    createMutateAsync.mockResolvedValueOnce({
+      ok: false,
+      error: {
+        code: "spend.confirmation_required",
+        domain: "internal",
+        message: "Confirm your spending limits before choosing Full access. Nothing was changed.",
+        retryable: false,
+        userActionable: true,
+        redacted: true,
+        correlationId: "test",
+        details: { reason: "unconfirmed" },
+      },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => expect(createMutateAsync).toHaveBeenCalledTimes(1));
+    const reauth = await reauthListening();
+    fireEvent.click(el("[data-vex-spend-reauth-cancel]", reauth));
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    bridge.setView(CONFIRMED);
+    act(() => {
+      touches.shift()?.(okView(CONFIRMED));
+    });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    });
+    expect(createMutateAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("Cancel is held while Confirm stops the glyph, and nothing is created ahead of the person's Confirm", async () => {
+    let stopAnswered: () => void = () => undefined;
+    cancelEmbedded.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          stopAnswered = () => {
+            for (const answer of touches.splice(0)) answer(STOPPED);
+            resolve(ACK);
+          };
+        }),
+    );
+    renderSheet();
+    await limitsRead();
+    fireEvent.click(full());
+    const reauth = await reauthListening();
+    fireEvent.change(el("[data-vex-spend-reauth-password]", reauth), { target: { value: SENTINEL } });
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", reauth));
+    await waitFor(() => expect(cancelEmbedded).toHaveBeenCalledTimes(1));
+    const cancel = el<HTMLButtonElement>("[data-vex-spend-reauth-cancel]", reauth);
+    expect(cancel.disabled).toBe(true);
+    fireEvent.click(cancel);
+    fireEvent(el("dialog[data-vex-spend-reauth]"), new Event("cancel", { cancelable: true }));
+    // Still confirming: not closed, not chosen, no password sent yet.
+    expect(document.querySelector('[data-vex-spend-reauth="busy"]')).not.toBeNull();
+    expect(full().checked).toBe(false);
+    expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
+    act(() => {
+      stopAnswered();
+    });
+    await waitFor(() => expect(full().checked).toBe(true));
+    expect(document.body.innerHTML).not.toContain(SENTINEL);
   });
 });

@@ -22,8 +22,11 @@
  * resize or a zoom (`moveEmbedded`). It waits for the dialog's rise to
  * settle, so the glyph lands where the cell rests. The password stays fully
  * usable: Confirm first stops the glyph (`cancelEmbedded`, which spends
- * nothing) and waits for its answer, so a password and a touch never both
- * count, and a wrong password puts the glyph back. After a cancel, a failure
+ * nothing) and waits for its answer (a few seconds at most), holding Cancel
+ * and Esc while it does, so a password and a touch never both count, and a
+ * wrong password puts the glyph back. Cancel, Esc and Close stop the glyph
+ * at once, and an answer that still arrives for a closed or earlier opening
+ * is not applied. After a cancel, a failure
  * or an error the cell holds the fingerprint key and main's sentence is one
  * quiet line under the field; a press listens again. There is no "Waiting"
  * key and no USE TOUCH ID in the foot: the glyph is the cue and the cell is
@@ -116,6 +119,9 @@ async function settled(node: Element | null): Promise<void> {
   await Promise.all(dialog.getAnimations().map((animation) => animation.finished.catch(() => undefined)));
 }
 
+/** How long Confirm waits for a stopped glyph's answer before it goes on without it. */
+export const GLYPH_STOP_WAIT_MS = 4_000;
+
 /** Stops a silent touch for this dialog; spends nothing. Never throws. */
 function cancelGlyph(): Promise<unknown> {
   return Promise.resolve(window.vex?.biometricUnlock?.cancelEmbedded?.({ purpose: "reauth" })).catch(() => undefined);
@@ -142,6 +148,9 @@ function ReauthForm({
   const silent = touch && status.kind === "touch_id" && hasSilentTouchBridge();
   const kind = model.change?.kind === "pause" ? "resume" : "limits";
 
+  // The opening this form belongs to: every submit and touch names it, so an
+  // answer can never apply to a later opening.
+  const [opening] = useState(model.opening);
   const [listening, setListening] = useState(false);
   const listeningRef = useRef(false);
   // Bumped by every start and every stop of our own: an answer for an older
@@ -198,7 +207,7 @@ function ReauthForm({
     listeningRef.current = true;
     setListening(true);
     setTouchLine(null);
-    const call = model.listen({ rect });
+    const call = model.listen({ rect }, opening);
     listenCallRef.current = call;
     const outcome = await call;
     // Stopped by us (a password, the dialog going away) or replaced.
@@ -213,21 +222,37 @@ function ReauthForm({
     }
   }
 
-  /** Stops the glyph if it listens and waits for its answer; null when nothing listened. */
-  async function stopListening(): Promise<SpendTouchOutcome | null> {
-    if (!listeningRef.current) return null;
+  /**
+   * Stops the glyph if it listens and waits for its answer, at most
+   * GLYPH_STOP_WAIT_MS: main has been told to stop it, refuses it if it had
+   * not started yet, and stops it again before it checks a password, so going
+   * on without the answer is safe. Whatever the answer, it applies only if
+   * this opening is still open (`useSpendChange`).
+   */
+  async function stopListening(): Promise<void> {
+    if (!listeningRef.current) return;
     attemptRef.current += 1;
     listeningRef.current = false;
     setListening(false);
     const call = listenCallRef.current;
     listenCallRef.current = null;
-    await cancelGlyph();
-    return call === null ? null : call;
+    // The stop and the answer together are bounded: neither a stuck stop nor
+    // a stuck answer leaves the dialog busy.
+    const stopped = cancelGlyph().then(() => (call === null ? undefined : call.then(() => undefined, () => undefined)));
+    let timer = 0;
+    await Promise.race([
+      stopped,
+      new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, GLYPH_STOP_WAIT_MS);
+      }),
+    ]);
+    window.clearTimeout(timer);
   }
 
-  // The glyph goes when the dialog does. Deferred a task, so StrictMode's
-  // rehearsal unmount (which remounts at once) does not stop a glyph that
-  // stays.
+  // The glyph goes when the dialog does. Cancel, Esc and Close already
+  // stopped it (`model.cancel`); this catches any other way out. Deferred a
+  // task, so StrictMode's rehearsal unmount (which remounts at once) does not
+  // stop a glyph that stays.
   const mountedRef = useRef(false);
   useEffect(() => {
     mountedRef.current = true;
@@ -288,16 +313,13 @@ function ReauthForm({
   async function submitPassword(): Promise<void> {
     const password = passwordRef.current?.value ?? "";
     if (model.busy || password.length < PASSWORD_MIN_LENGTH) return;
-    // One of the two: the glyph stops first. A touch that landed as it
-    // stopped already confirmed the change, and the password is not sent.
-    const stopped = await stopListening();
-    if (stopped !== null && stopped.kind !== "refused") {
-      wipe();
-      return;
-    }
-    relistenRef.current = stopped !== null;
+    // One of the two: the glyph stops first, inside Confirm's hold, so Cancel
+    // and Esc wait. A touch that landed as it stopped already confirmed the
+    // change, and then the password is not sent.
+    const wasListening = listeningRef.current;
+    relistenRef.current = wasListening;
     try {
-      await model.submit({ kind: "password", password });
+      await model.submit({ kind: "password", password }, opening, wasListening ? stopListening : undefined);
     } finally {
       wipe();
     }
@@ -308,7 +330,7 @@ function ReauthForm({
     setTouching(true);
     wipe();
     try {
-      await model.submit({ kind: "biometric" });
+      await model.submit({ kind: "biometric" }, opening);
     } finally {
       setTouching(false);
     }

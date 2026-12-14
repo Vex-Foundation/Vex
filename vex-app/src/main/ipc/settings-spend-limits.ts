@@ -38,6 +38,7 @@ import { executionGateRefusal, isExecutionGateOpen } from "../lifecycle/executio
 import { log } from "../logger/index.js";
 import { SECRETS_VAULT_FILE } from "../paths/config-dir.js";
 import {
+  biometricReauthCancelMark,
   cancelBiometricEmbedded,
   reauthenticateWithBiometrics,
   reauthenticateWithBiometricsEmbedded,
@@ -58,15 +59,22 @@ async function repo(): Promise<typeof import("@vex-agent/db/repos/spend-limits.j
   return import("@vex-agent/db/repos/spend-limits.js");
 }
 
-/** The touch for a change sent from `sender`: silent over `rect`, or the sheet. */
-function touchFor(sender: WebContents): (rect: BiometricEmbeddedRect | null) => Promise<BiometricReauthOutcome> {
+/**
+ * The touch for a change sent from `sender`: silent over `rect`, or the
+ * sheet. `cancelMark` was read as the request arrived, so a stop the dialog
+ * sends after it refuses this glyph even before it listens.
+ */
+function touchFor(
+  sender: WebContents,
+  cancelMark: number,
+): (rect: BiometricEmbeddedRect | null) => Promise<BiometricReauthOutcome> {
   return (rect) =>
     rect === null
       ? reauthenticateWithBiometrics()
-      : withEmbeddedTouch(sender, rect, "reauth", (place) => reauthenticateWithBiometricsEmbedded(place));
+      : withEmbeddedTouch(sender, rect, "reauth", (place) => reauthenticateWithBiometricsEmbedded(place, cancelMark));
 }
 
-async function serviceDeps(sender: WebContents): Promise<SpendLimitsServiceDeps> {
+async function serviceDeps(sender: WebContents, cancelMark: number): Promise<SpendLimitsServiceDeps> {
   const spendLimits = await repo();
   return {
     readRow: () => spendLimits.readSpendLimits(),
@@ -80,7 +88,7 @@ async function serviceDeps(sender: WebContents): Promise<SpendLimitsServiceDeps>
         verifyPassword: (secret) => verifySecretVaultPassword(secret, { filePath: SECRETS_VAULT_FILE }),
         isWrongPassword: (cause) => cause instanceof LocalSecretVaultError && cause.code === "invalid_password",
         isVaultMissing: (cause) => cause instanceof LocalSecretVaultError && cause.code === "missing",
-        reauthenticateWithBiometrics: touchFor(sender),
+        reauthenticateWithBiometrics: touchFor(sender, cancelMark),
         cancelTouch: () => cancelBiometricEmbedded("password_reauth", "reauth"),
         warn: (message) => log.warn(message),
       }),
@@ -115,7 +123,7 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await readSpendLimitsView(await serviceDeps(ctx.event.sender));
+          return await readSpendLimitsView(await serviceDeps(ctx.event.sender, -1));
         } catch {
           return err(unexpected("getSpendLimits", ctx.requestId));
         }
@@ -128,10 +136,12 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
       inputSchema: updateSpendLimitsInputSchema,
       outputSchema: spendLimitsViewSchema,
       handle: async (input, ctx): Promise<Result<SpendLimitsView>> => {
+        // Before anything is awaited: see `touchFor`.
+        const cancelMark = biometricReauthCancelMark();
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await updateSpendLimits(input, await serviceDeps(ctx.event.sender), ctx.requestId);
+          return await updateSpendLimits(input, await serviceDeps(ctx.event.sender, cancelMark), ctx.requestId);
         } catch {
           return err(unexpected("updateSpendLimits", ctx.requestId));
         }
@@ -144,10 +154,12 @@ export function registerSpendLimitsSettingsHandlers(): Array<() => void> {
       inputSchema: setSpendPauseInputSchema,
       outputSchema: spendLimitsViewSchema,
       handle: async (input, ctx): Promise<Result<SpendLimitsView>> => {
+        // Before anything is awaited: see `touchFor`.
+        const cancelMark = biometricReauthCancelMark();
         const db = await ensureEngineDbUrl(ctx.requestId);
         if (!db.ok) return db;
         try {
-          return await setSpendPause(input, await serviceDeps(ctx.event.sender), ctx.requestId);
+          return await setSpendPause(input, await serviceDeps(ctx.event.sender, cancelMark), ctx.requestId);
         } catch {
           return err(unexpected("setSpendPause", ctx.requestId));
         }
