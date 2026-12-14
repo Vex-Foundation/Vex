@@ -28,7 +28,9 @@ vi.mock("@vex-agent/tools/protocols/catalog.js", async () => {
   );
   return {
     ...actual,
-    getProtocolHandler: (toolId: string) => (toolId === "solana.predict.buy" ? handler : actual.getProtocolHandler(toolId)),
+    // Every tool's handler is the stand-in, so a test observes whether the
+    // runtime let a call reach it at all.
+    getProtocolHandler: () => handler,
   };
 });
 vi.mock("@vex-agent/tools/protocols/runtime/capture.js", () => ({ captureExecution: vi.fn(async () => undefined) }));
@@ -91,17 +93,23 @@ describe("executeProtocolTool in Full access", () => {
     expect(result.output).toContain("over what is left of your $500 daily limit ($50)");
   });
 
-  it("a failed handler releases its reservation", async () => {
-    handler.mockResolvedValueOnce({ success: false, output: "rejected before broadcast - nothing went on-chain" });
+  it("a failure that proves nothing COUNTS; a documented refusal before broadcast releases (review C2)", async () => {
+    handler.mockResolvedValueOnce({ success: false, output: "read-back failed after broadcast" });
     await buy(40, full());
-    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["released"]);
+    handler.mockResolvedValueOnce({
+      success: false,
+      output: "rejected before broadcast - nothing went on-chain",
+      data: { _executionId: 7, status: "rejected_before_broadcast", reason: "blockhash" },
+    });
+    await buy(40, full());
+    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["committed", "released"]);
   });
 
-  it("a handler that throws releases its reservation", async () => {
-    handler.mockRejectedValueOnce(new Error("provider exploded"));
+  it("a handler that throws COUNTS: it may have thrown after broadcasting (review I1)", async () => {
+    handler.mockRejectedValueOnce(new Error("aborted during the post-deposit poll"));
     const result = await buy(40, full());
     expect(result.success).toBe(false);
-    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["released"]);
+    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["committed"]);
   });
 
   it("a failure that left a signature on chain still counts", async () => {
@@ -149,6 +157,55 @@ describe("executeProtocolTool in Full access", () => {
     expect((await buy(240, studio)).pendingApproval).toBe(true);
     await buy(20, studio);
     expect(fakeSpendStore.ledger[0]?.input.actor.projectId).toBe("project-7");
+  });
+});
+
+describe("a dryRun the tool cannot honour is refused before anything runs (review C1)", () => {
+  // Each of these handlers ignores dryRun and signs for real.
+  const AFFECTED = [
+    "solana.swap.execute",
+    "solana.predict.buy",
+    "solana.lend.deposit",
+    "solana.lend.borrowOperate",
+    "lighter.order.create",
+    "lighter.order.modify",
+    "lighter.deposit",
+    "lighter.fees.approve",
+  ];
+
+  for (const toolId of AFFECTED) {
+    it(`${toolId}: Full access, dryRun: true is refused and the handler never runs`, async () => {
+      resetFakeSpendStore({ perTradeUsd: null, dailyUsd: null });
+      const result = await executeProtocolTool({ toolId, params: { dryRun: true } }, full());
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.output).toContain(`${toolId} does not support dryRun`);
+      expect(handler).not.toHaveBeenCalled();
+    });
+  }
+
+  it("Restricted is untouched: the same call still stops at Restricted's own card", async () => {
+    const result = await executeProtocolTool(
+      { toolId: "solana.swap.execute", params: { dryRun: true } },
+      makeProtocolContext({ sessionId: "session-1" }),
+    );
+    expect(result.output).not.toContain("does not support dryRun");
+    expect(handler).not.toHaveBeenCalled();
+  });
+
+  it("dryRun: false is not a preview request and is left alone", async () => {
+    const result = await buy(40, full());
+    expect(result.success).toBe(true);
+    const off = await executeProtocolTool(
+      { toolId: "solana.predict.buy", params: { marketId: "m-1", side: "yes", amountUsdc: 40, dryRun: false } },
+      full(),
+    );
+    expect(off.success).toBe(true);
+  });
+
+  it("a tool that declares simulateOnly is pointed at it", async () => {
+    const result = await executeProtocolTool({ toolId: "virtuals.trade.execute", params: { dryRun: true } }, full());
+    expect(result.output).toContain("Pass simulateOnly: true instead");
   });
 });
 
@@ -217,9 +274,25 @@ describe("evaluateSpendGate", () => {
     }
   });
 
-  it("a simulation, a preview-only local write and a non-mutating tool are never covered", async () => {
+  it("a model-set dryRun or simulateOnly no longer skips the gate (review C1)", async () => {
+    const cases: Array<[string, Record<string, unknown>]> = [
+      ["solana.lend.borrowOperate", { dryRun: true }],
+      ["pools.holder_rewards_distribute", { simulateOnly: true }],
+    ];
+    for (const [toolId, params] of cases) {
+      const outcome = await evaluateSpendGate(manifest(toolId), { toolId }, params, full(), none);
+      if (outcome.kind !== "return") throw new Error("expected the gate to ask");
+      expect(outcome.result.pendingApproval).toBe(true);
+    }
+  });
+
+  it("only a DECLARED preview skips the gate", async () => {
     fakeSpendStore.readThrows = true;
-    expect((await evaluateSpendGate(manifest("virtuals.launch.execute"), { toolId: "virtuals.launch.execute" }, { simulateOnly: true }, full(), none)).kind).toBe("proceed");
+    expect((await evaluateSpendGate(manifest("khalani.bridge"), { toolId: "khalani.bridge" }, { dryRun: true }, full(), none)).kind).toBe("proceed");
+  });
+
+  it("a preview-only local write and a non-mutating tool are never covered", async () => {
+    fakeSpendStore.readThrows = true;
     expect((await evaluateSpendGate(manifest("pools.launch_request_form", { actionKind: "local_write" }), { toolId: "pools.launch_request_form" }, {}, full(), none)).kind).toBe("proceed");
     expect((await evaluateSpendGate(manifest("pools.read", { mutating: false, actionKind: "read" }), { toolId: "pools.read" }, {}, full(), none)).kind).toBe("proceed");
   });

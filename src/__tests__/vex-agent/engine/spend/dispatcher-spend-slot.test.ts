@@ -74,18 +74,24 @@ describe("the internal-tool spend slot", () => {
     expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["committed"]);
   });
 
-  it("a refusal before broadcast releases it", async () => {
-    handler.mockImplementation(admittingHandler(40, async () => ({ success: false, output: "Refusing to sign" })));
+  it("a failure that proves nothing still counts; a documented not-attempted refusal releases", async () => {
+    handler.mockImplementation(admittingHandler(40, async () => ({ success: false, output: "Wallet transfer failed before broadcast." })));
     await dispatch();
-    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["released"]);
+    handler.mockImplementation(admittingHandler(40, async () => ({
+      success: false,
+      output: "nonce refused",
+      data: { status: "not_attempted", retryable: true, failureCode: "broadcast_error" },
+    })));
+    await dispatch();
+    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["committed", "released"]);
   });
 
-  it("a throw releases it", async () => {
+  it("a throw counts: it may have come after the send", async () => {
     handler.mockImplementation(admittingHandler(40, async () => {
       throw new Error("rpc down");
     }));
     expect((await dispatch()).success).toBe(false);
-    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["released"]);
+    expect(fakeSpendStore.ledger.map((row) => row.status)).toEqual(["committed"]);
   });
 
   it("over a limit: pendingApproval and nothing reserved", async () => {

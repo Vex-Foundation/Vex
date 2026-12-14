@@ -72,21 +72,44 @@ describe("settlement", () => {
     expect(gate.spendOutcomeOf({ success: false, output: "reverted", data: { _explorerRefs: [{ chain: "base", txRef: "0x1" }] } })).toBe("committed");
   });
 
-  it("releases a failure with nothing sent", () => {
-    expect(gate.spendOutcomeOf({ success: false, output: "refused" })).toBe("released");
-    expect(gate.spendOutcomeOf({ success: false, output: "refused", data: { txHash: "" } })).toBe("released");
+  it("COMMITS a failure that proves nothing: the default counts (review C2)", () => {
+    expect(gate.spendOutcomeOf({ success: false, output: "refused" })).toBe("committed");
+    expect(gate.spendOutcomeOf({ success: false, output: "refused", data: { txHash: "" } })).toBe("committed");
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "pending" } })).toBe("committed");
   });
 
-  it("settles a reservation from the result, and releases it when the action throws", async () => {
+  it("finds a hash in depositTxHash and in any leg", () => {
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "not_attempted", depositTxHash: "0xd" } })).toBe("committed");
+    expect(gate.spendOutcomeOf({
+      success: false,
+      output: "x",
+      data: { status: "not_attempted", legs: [{ role: "approval", txHash: "0xa" }, { role: "deposit", txHash: null }] },
+    })).toBe("committed");
+  });
+
+  it("releases only on proof nothing was signed", () => {
+    expect(gate.spendOutcomeOf({ success: false, output: "card", pendingApproval: true })).toBe("released");
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "not_attempted" } })).toBe("released");
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "rejected_before_broadcast" } })).toBe("released");
+    expect(gate.spendOutcomeOf({ success: true, output: "would sign", data: { simulateOnly: true } }, { handlerSimulation: true })).toBe("released");
+    // A not-broadcast status on a SUCCESS is not a refusal, and a claimed
+    // simulation the caller did not run proves nothing.
+    expect(gate.spendOutcomeOf({ success: true, output: "x", data: { status: "not_attempted" } })).toBe("committed");
+    expect(gate.spendOutcomeOf({ success: true, output: "x", data: { simulateOnly: true } })).toBe("committed");
+  });
+
+  it("settles a reservation from the result, and COMMITS when the action throws (review I1)", async () => {
     await gate.runWithSpendReservation("r-1", async () => ({ success: true, output: "ok" }));
-    await gate.runWithSpendReservation("r-2", async () => ({ success: false, output: "no" }));
+    await gate.runWithSpendReservation("r-2", async () => ({ success: false, output: "no", data: { status: "not_attempted" } }));
     await expect(gate.runWithSpendReservation("r-3", async () => {
-      throw new Error("boom");
-    })).rejects.toThrow("boom");
+      throw new Error("aborted during the post-deposit poll");
+    })).rejects.toThrow("aborted");
+    await gate.runWithSpendReservation("r-4", async () => ({ success: true, output: "sim" }), { handlerSimulation: true });
     expect(settled).toEqual([
       { id: "r-1", outcome: "committed" },
       { id: "r-2", outcome: "released" },
-      { id: "r-3", outcome: "released" },
+      { id: "r-3", outcome: "committed" },
+      { id: "r-4", outcome: "released" },
     ]);
   });
 
@@ -96,7 +119,7 @@ describe("settlement", () => {
     expect(settled).toEqual([]);
   });
 
-  it("settles what a handler put in the slot, on success, failure and throw", async () => {
+  it("settles what a handler put in the slot: success and throw both commit, a card releases", async () => {
     nextDecision = { kind: "allow", reservationId: "slot-1" };
     await gate.runWithSpendSlot(async (slot) => {
       await gate.gateIntoSlot(full, slot, { toolName: "t", actionKind: "k", riskReducing: false, assess: async () => ({ usd: 5 }) });
@@ -107,9 +130,15 @@ describe("settlement", () => {
       await gate.gateIntoSlot(full, slot, { toolName: "t", actionKind: "k", riskReducing: false, assess: async () => ({ usd: 5 }) });
       throw new Error("signer crashed");
     })).rejects.toThrow("signer crashed");
+    nextDecision = { kind: "allow", reservationId: "slot-3" };
+    await gate.runWithSpendSlot(async (slot) => {
+      await gate.gateIntoSlot(full, slot, { toolName: "t", actionKind: "k", riskReducing: false, assess: async () => ({ usd: 5 }) });
+      return { success: false, output: "Transfer requires approval", pendingApproval: true };
+    });
     expect(settled).toEqual([
       { id: "slot-1", outcome: "committed" },
-      { id: "slot-2", outcome: "released" },
+      { id: "slot-2", outcome: "committed" },
+      { id: "slot-3", outcome: "released" },
     ]);
   });
 
