@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProtocolHandler } from "@vex-agent/tools/protocols/types.js";
 import { LIGHTER_TOOLS } from "@vex-agent/tools/protocols/lighter/manifest.js";
 import { executeProtocolTool } from "@vex-agent/tools/protocols/runtime.js";
+import { isPreparedActionFollowUpSource } from "@vex-agent/tools/registry/prepared-action-sources.js";
 import { makeProtocolContext } from "./_test-context.js";
 
 // The REAL handlers run, each wrapped so a test can see whether the runtime
@@ -118,6 +119,52 @@ describe("Lighter tool surface safety", () => {
       expect(result.success).toBe(false);
       expect(result.pendingApproval).toBeUndefined();
       expect(result.output).toContain(`${toolId} does not support dryRun`);
+    }
+    expect(handlerRan).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+  });
+
+  // The prepare and preview tools are not mutating, but each hands the engine
+  // a follow-up that executes the real action (with no card in Full access, as
+  // a card in Restricted), and each handler ignores dryRun. So dryRun is
+  // refused there too, in every mode, and the handler never runs to produce
+  // the follow-up (review M-2).
+  const PREPARE_TOOLS = LIGHTER_TOOLS.filter((tool) => isPreparedActionFollowUpSource(tool.toolId));
+
+  it("every Lighter prepare or preview that hands off a follow-up is covered", () => {
+    expect(PREPARE_TOOLS.map((tool) => tool.toolId).sort()).toEqual([
+      "lighter.deposit.prepare",
+      "lighter.fees.approve.prepare",
+      "lighter.key.register.prepare",
+      "lighter.order.cancel.prepare",
+      "lighter.order.cancelAll.prepare",
+      "lighter.order.create.prepare",
+      "lighter.order.modify.prepare",
+      "lighter.order.preview",
+      "lighter.position.close.prepare",
+      "lighter.position.protect",
+      "lighter.withdraw.claim.prepare",
+      "lighter.withdraw.prepare",
+    ]);
+  });
+
+  it.each(PREPARE_TOOLS)("$toolId refuses dryRun in Restricted, Full access and on an approved resume", async (manifest) => {
+    const network = vi.fn(() => { throw new Error("Unexpected network access"); });
+    vi.stubGlobal("fetch", network);
+
+    for (const context of [
+      makeProtocolContext({ sessionId: "lighter-safety-test", sessionPermission: "restricted" }),
+      makeProtocolContext({ sessionId: "lighter-safety-test", sessionPermission: "full" }),
+      makeProtocolContext({ sessionId: "lighter-safety-test", approved: true, approvalId: "approval-before-the-rule" }),
+    ]) {
+      const result = await executeProtocolTool(
+        { toolId: manifest.toolId, params: { ...manifest.exampleParams, dryRun: true } },
+        context,
+      );
+      expect(result.success).toBe(false);
+      expect(result.pendingApproval).toBeUndefined();
+      expect(result.preparedActionFollowUp).toBeUndefined();
+      expect(result.output).toContain(`${manifest.toolId} does not support dryRun`);
     }
     expect(handlerRan).not.toHaveBeenCalled();
     expect(network).not.toHaveBeenCalled();
