@@ -36,6 +36,7 @@ import { setupMissionUpdateBridge } from "./mission-update-bridge.js";
 import { setupNeedsYouBridge } from "./needs-you-bridge.js";
 import { setupPriceAlertBridge } from "./price-alert-bridge.js";
 import { setupWalletActivityBridge } from "./wallet-activity-bridge.js";
+import { setupSpendLimitsBridge } from "./spend-limits-bridge.js";
 import { setupStreamBridge } from "./stream-bridge.js";
 import { setupStudioSettlementBridge } from "./studio-settlement-bridge.js";
 import { setupTranscriptBridge } from "./transcript-bridge.js";
@@ -98,6 +99,9 @@ export function setupAgentBridges(): () => Promise<void> {
   // A followed wallet made new transactions: the in-app notice and, with no
   // window focused, an OS notification.
   teardowns.push(setupWalletActivityBridge());
+  // Spending limits for Full access: a fresh view to every window after a
+  // limits change or a ledger change, at most once every 250ms.
+  teardowns.push(setupSpendLimitsBridge());
   // Vex needs you: a system notification when an approval, a question or a
   // stopped mission starts waiting while Vex is in the background, the
   // expiry warning, and the Needs you count on the app icon.

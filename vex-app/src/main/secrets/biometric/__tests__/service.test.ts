@@ -407,6 +407,66 @@ describe("unlocking with a touch", () => {
   });
 });
 
+describe("re-authenticating with a touch (a change that widens spending limits)", () => {
+  it("verifies the sealed password, seals it again, opens no session and returns no secret", async () => {
+    const { service, backend } = await enabledService();
+    const verifyPassword = vi.fn(async (password: string) => {
+      if (password !== PASSWORD) throw new WrongPassword("invalid");
+    });
+    const verifying = createBiometricUnlockService(deps({ ok: true, backend }, { verifyPassword }));
+    await verifying.noteTypedPasswordUnlock(PASSWORD);
+    backend.calls.length = 0;
+    const outcome = await verifying.reauthenticate();
+    expect(outcome).toBe("verified");
+    expect(verifyPassword).toHaveBeenCalledWith(PASSWORD);
+    expect(backend.calls).toEqual(["open", "rearm"]);
+    expect(backend.sealed).toBe(PASSWORD);
+    expect(unlockSession).not.toHaveBeenCalled();
+    expect(JSON.stringify(outcome)).not.toContain(PASSWORD);
+    expect((await service.status()).state).toBe("ready");
+  });
+
+  it("answers cancelled or failed for a touch that did not land, and counts it", async () => {
+    const { service, backend } = await enabledService();
+    backend.nextOpen = ["cancelled", "failed", "cancelled", "cancelled", "failed"];
+    expect(await service.reauthenticate()).toBe("cancelled");
+    expect(await service.reauthenticate()).toBe("failed");
+    expect(await service.reauthenticate()).toBe("cancelled");
+    expect(await service.reauthenticate()).toBe("cancelled");
+    expect(await service.reauthenticate()).toBe("failed");
+    expect((await service.status()).state).toBe("paused_attempts");
+    const opensBefore = backend.calls.filter((call) => call === "open").length;
+    expect(await service.reauthenticate()).toBe("unavailable");
+    expect(backend.calls.filter((call) => call === "open").length).toBe(opensBefore);
+  });
+
+  it("is unavailable while the vault is locked, before the password was typed, or with the feature off", async () => {
+    const { service, backend } = await enabledService();
+    sessionUnlocked = false;
+    expect(await service.reauthenticate()).toBe("unavailable");
+    sessionUnlocked = true;
+    const fresh = createBiometricUnlockService(deps({ ok: true, backend }));
+    expect(await fresh.reauthenticate()).toBe("unavailable");
+    const off = createBiometricUnlockService(deps({ ok: false, reason: "not_offered", kind: null }));
+    expect(await off.reauthenticate()).toBe("unavailable");
+    expect(backend.calls.filter((call) => call === "open")).toEqual([]);
+  });
+
+  it("switches off when the sealed password no longer opens the vault", async () => {
+    const { service, backend } = await enabledService();
+    backend.sealed = "an older password 1";
+    expect(await service.reauthenticate()).toBe("unavailable");
+    expect(await service.status()).toMatchObject({ enabled: false, notice: "password_changed" });
+  });
+
+  it("pauses on an OS error and answers unavailable", async () => {
+    const { service, backend } = await enabledService();
+    backend.nextOpen = ["lockout"];
+    expect(await service.reauthenticate()).toBe("unavailable");
+    expect((await service.status()).state).toBe("paused_error");
+  });
+});
+
 describe("the API for other vault flows", () => {
   it("clearSecret (forgot password / new vault) forgets the seal and turns it off", async () => {
     const { service, backend } = await enabledService();

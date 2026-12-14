@@ -1,0 +1,342 @@
+/**
+ * The spending-limits IPC boundary: what it accepts, what it refuses before
+ * anything is read, and that re-auth runs through the real unlock throttle
+ * with the vault and the touch behind fakes.
+ *
+ * The renderer is untrusted here. An unknown field, a non-finite number, a
+ * wrong password and a cancelled touch must all leave the limits unwritten.
+ */
+
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { createTestWebContents, createMainFrame, createTrustedSender, type TestIpcEvent } from "./test-sender.js";
+
+type Handler = (event: TestIpcEvent, raw: unknown) => Promise<unknown>;
+const handlers = vi.hoisted(() => new Map<string, Handler>());
+
+interface Row {
+  perTradeUsd: number | null;
+  dailyUsd: number | null;
+  paused: boolean;
+  confirmedAt: string | null;
+  revision: number;
+  updatedAt: string;
+}
+
+const state = vi.hoisted(() => ({
+  row: null as Row | null,
+  used: 0,
+  password: "right password 7",
+  touch: "verified" as "verified" | "cancelled" | "failed" | "unavailable",
+}));
+
+const mocks = vi.hoisted(() => ({
+  ensureEngineDbUrl: vi.fn(),
+  writeSpendLimits: vi.fn(),
+  verifySecretVaultPassword: vi.fn(),
+  reauthenticateWithBiometrics: vi.fn(),
+  recordAuditAfterCommit: vi.fn(),
+}));
+
+vi.mock("electron", () => ({
+  ipcMain: {
+    handle: (channel: string, handler: Handler) => handlers.set(channel, handler),
+    removeHandler: (channel: string) => handlers.delete(channel),
+  },
+  app: { isPackaged: true },
+}));
+vi.mock("../../logger/index.js", () => ({
+  log: { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() },
+}));
+vi.mock("../../database/engine-db-readiness.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../../database/engine-db-readiness.js")>()),
+  ensureEngineDbUrl: (...args: unknown[]) => mocks.ensureEngineDbUrl(...args),
+}));
+vi.mock("../../audit-log/record-after-commit.js", () => ({
+  recordAuditAfterCommit: (...args: unknown[]) => mocks.recordAuditAfterCommit(...args),
+}));
+vi.mock("../../secrets/biometric/index.js", () => ({
+  reauthenticateWithBiometrics: () => mocks.reauthenticateWithBiometrics(),
+}));
+vi.mock("@vex-lib/local-secret-vault.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@vex-lib/local-secret-vault.js")>();
+  return {
+    ...actual,
+    verifySecretVaultPassword: (...args: unknown[]) => mocks.verifySecretVaultPassword(...args),
+  };
+});
+vi.mock("@vex-agent/db/repos/spend-limits.js", () => {
+  class SpendLimitsRevisionConflict extends Error {
+    constructor(readonly current: Row) {
+      super("conflict");
+    }
+  }
+  class SpendLimitsInvalid extends Error {}
+  return {
+    SpendLimitsRevisionConflict,
+    SpendLimitsInvalid,
+    readSpendLimits: async () => {
+      if (state.row === null) throw new Error("missing row");
+      return state.row;
+    },
+    usedLast24hUsd: async () => state.used,
+    writeSpendLimits: (...args: unknown[]) => mocks.writeSpendLimits(...args),
+  };
+});
+
+const { registerSpendLimitsSettingsHandlers } = await import("../settings-spend-limits.js");
+const { CH } = await import("@shared/ipc/channels.js");
+const { LocalSecretVaultError } = await import("@vex-lib/local-secret-vault.js");
+const { resetUnlockThrottle, checkUnlockAllowed } = await import("../../secrets/unlock-throttle.js");
+const { openExecutionGate, __resetExecutionGateForTests } = await import("../../lifecycle/execution-gate.js");
+const repo = await import("@vex-agent/db/repos/spend-limits.js");
+
+const sender = createTrustedSender({ sender: createTestWebContents() });
+
+interface CallResult {
+  readonly ok: boolean;
+  readonly data?: Record<string, unknown>;
+  readonly error?: {
+    readonly code: string;
+    readonly message: string;
+    readonly retryAfterMs?: number;
+    readonly details?: Record<string, unknown>;
+  };
+}
+
+async function call(channel: string, payload: unknown, event: TestIpcEvent = sender): Promise<CallResult> {
+  const handler = handlers.get(channel);
+  if (handler === undefined) throw new Error(`Handler not registered: ${channel}`);
+  const result: unknown = await handler(event, { requestId: "00000000-0000-4000-8000-000000000193", payload });
+  return result as CallResult;
+}
+
+function seed(overrides: Partial<Row> = {}): Row {
+  return {
+    perTradeUsd: 100,
+    dailyUsd: 500,
+    paused: false,
+    confirmedAt: null,
+    revision: 1,
+    updatedAt: "2026-12-14T00:00:00.000Z",
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  handlers.clear();
+  resetUnlockThrottle();
+  __resetExecutionGateForTests();
+  openExecutionGate();
+  state.row = seed();
+  state.used = 320;
+  state.touch = "verified";
+  mocks.ensureEngineDbUrl.mockResolvedValue({ ok: true, data: undefined });
+  mocks.verifySecretVaultPassword.mockImplementation(async (password: string) => {
+    if (password !== state.password) throw new LocalSecretVaultError("wrong", "invalid_password");
+  });
+  mocks.reauthenticateWithBiometrics.mockImplementation(async () => state.touch);
+  mocks.writeSpendLimits.mockImplementation(
+    async (input: { perTradeUsd: number | null; dailyUsd: number | null; paused: boolean; confirm: boolean; expectedRevision: number }) => {
+      const current = state.row ?? seed();
+      if (input.expectedRevision !== current.revision) throw new repo.SpendLimitsRevisionConflict(current);
+      state.row = {
+        perTradeUsd: input.perTradeUsd,
+        dailyUsd: input.dailyUsd,
+        paused: input.paused,
+        confirmedAt: input.confirm ? "2026-12-14T02:00:00.000Z" : current.confirmedAt,
+        revision: current.revision + 1,
+        updatedAt: "2026-12-14T02:00:00.000Z",
+      };
+      return state.row;
+    },
+  );
+  registerSpendLimitsSettingsHandlers();
+});
+
+describe("settings.getSpendLimits", () => {
+  it("returns the view with the last 24 hours' use", async () => {
+    expect(await call(CH.settings.getSpendLimits, {})).toEqual({
+      ok: true,
+      data: { perTradeUsd: 100, dailyUsd: 500, paused: false, usedLast24hUsd: 320, confirmedAt: null, revision: 1 },
+    });
+  });
+
+  it("refuses an unknown field", async () => {
+    const result = await call(CH.settings.getSpendLimits, { extra: true });
+    expect(result.error?.code).toBe("validation.invalid_input");
+  });
+
+  it("fails closed when the row cannot be read", async () => {
+    state.row = null;
+    const result = await call(CH.settings.getSpendLimits, {});
+    expect(result).toMatchObject({ ok: false, error: { code: "internal.unexpected" } });
+  });
+
+  it("refuses an untrusted sender before anything is read", async () => {
+    const untrusted: TestIpcEvent = { ...sender, senderFrame: createMainFrame("https://evil.example/index.html") };
+    const result = await call(CH.settings.getSpendLimits, {}, untrusted);
+    expect(result.error?.code).toBe("validation.invalid_sender");
+    expect(mocks.ensureEngineDbUrl).not.toHaveBeenCalled();
+  });
+});
+
+describe("settings.updateSpendLimits", () => {
+  it("lowers a limit without re-auth and audits it", async () => {
+    const result = await call(CH.settings.updateSpendLimits, { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 1 });
+    expect(result).toMatchObject({ ok: true, data: { perTradeUsd: 50, revision: 2, usedLast24hUsd: 320 } });
+    expect(mocks.verifySecretVaultPassword).not.toHaveBeenCalled();
+    expect(mocks.recordAuditAfterCommit).toHaveBeenCalledWith({
+      entityType: "spend_limits",
+      entityId: "spend_limits",
+      action: "changed",
+      from: "per trade $100, per day $500",
+      to: "per trade $50, per day $500",
+      actor: "user",
+      details: { reason: "no_reauth" },
+    });
+  });
+
+  it("refuses a raise without re-auth", async () => {
+    const result = await call(CH.settings.updateSpendLimits, { perTradeUsd: 200, dailyUsd: 500, expectedRevision: 1 });
+    expect(result.error?.code).toBe("spend.reauth_required");
+    expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("raises with the right password, through the unlock throttle, and never echoes it", async () => {
+    const result = await call(CH.settings.updateSpendLimits, {
+      perTradeUsd: 200,
+      dailyUsd: null,
+      expectedRevision: 1,
+      reauth: { kind: "password", password: state.password },
+    });
+    expect(result).toMatchObject({ ok: true, data: { perTradeUsd: 200, dailyUsd: null } });
+    expect(mocks.verifySecretVaultPassword).toHaveBeenCalledWith(state.password, expect.objectContaining({ filePath: expect.any(String) }));
+    expect(JSON.stringify(result)).not.toContain(state.password);
+    expect(JSON.stringify(mocks.recordAuditAfterCommit.mock.calls)).not.toContain(state.password);
+    expect(mocks.recordAuditAfterCommit.mock.calls[0]?.[0]).toMatchObject({ details: { reason: "reauth_password" } });
+  });
+
+  it("a wrong password is refused, arms the unlock throttle, and the next try is throttled", async () => {
+    const wrong = await call(CH.settings.updateSpendLimits, {
+      perTradeUsd: 200,
+      dailyUsd: 500,
+      expectedRevision: 1,
+      reauth: { kind: "password", password: "nope" },
+    });
+    expect(wrong.error).toMatchObject({ code: "spend.reauth_failed", details: { reason: "wrong_password" } });
+    expect(wrong.error?.retryAfterMs).toBeGreaterThan(0);
+    expect(checkUnlockAllowed().allowed).toBe(false);
+
+    mocks.verifySecretVaultPassword.mockClear();
+    const throttled = await call(CH.settings.updateSpendLimits, {
+      perTradeUsd: 200,
+      dailyUsd: 500,
+      expectedRevision: 1,
+      reauth: { kind: "password", password: state.password },
+    });
+    expect(throttled.error).toMatchObject({ code: "spend.reauth_failed", details: { reason: "throttled" } });
+    expect(mocks.verifySecretVaultPassword).not.toHaveBeenCalled();
+    expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("raises with a verified touch", async () => {
+    const result = await call(CH.settings.updateSpendLimits, {
+      perTradeUsd: 100,
+      dailyUsd: 900,
+      expectedRevision: 1,
+      reauth: { kind: "biometric" },
+    });
+    expect(result).toMatchObject({ ok: true, data: { dailyUsd: 900 } });
+    expect(mocks.reauthenticateWithBiometrics).toHaveBeenCalledTimes(1);
+    expect(mocks.recordAuditAfterCommit.mock.calls[0]?.[0]).toMatchObject({ details: { reason: "reauth_biometric" } });
+  });
+
+  it.each([
+    ["cancelled", "biometric_cancelled"],
+    ["unavailable", "biometric_unavailable"],
+  ] as const)("a %s touch is refused and writes nothing", async (touch, reason) => {
+    state.touch = touch;
+    const result = await call(CH.settings.updateSpendLimits, {
+      perTradeUsd: null,
+      dailyUsd: 500,
+      expectedRevision: 1,
+      reauth: { kind: "biometric" },
+    });
+    expect(result.error).toMatchObject({ code: "spend.reauth_failed", details: { reason } });
+    expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("a stale revision is a conflict with the current view", async () => {
+    state.row = seed({ revision: 3 });
+    const result = await call(CH.settings.updateSpendLimits, { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 2 });
+    expect(result.error).toMatchObject({ code: "spend.revision_conflict", details: { current: { revision: 3 } } });
+  });
+
+  it.each([
+    [{ perTradeUsd: -5, dailyUsd: 500 }, "spend.invalid"],
+    [{ perTradeUsd: 1.234, dailyUsd: 500 }, "spend.invalid"],
+    [{ perTradeUsd: 100, dailyUsd: 1_000_001 }, "spend.invalid"],
+    [{ perTradeUsd: "100", dailyUsd: 500 }, "validation.invalid_input"],
+    [{ perTradeUsd: Number.NaN, dailyUsd: 500 }, "validation.invalid_input"],
+  ])("refuses %o with %s", async (values, code) => {
+    const result = await call(CH.settings.updateSpendLimits, { ...values, expectedRevision: 1 });
+    expect(result.error?.code).toBe(code);
+    expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown field and a malformed reauth", async () => {
+    for (const payload of [
+      { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 1, paused: false },
+      { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 1, reauth: { kind: "password" } },
+      { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 1, reauth: { kind: "biometric", password: "x" } },
+    ]) {
+      expect((await call(CH.settings.updateSpendLimits, payload)).error?.code).toBe("validation.invalid_input");
+    }
+  });
+
+  it("is gated at start-up", async () => {
+    __resetExecutionGateForTests();
+    const result = await call(CH.settings.updateSpendLimits, { perTradeUsd: 50, dailyUsd: 500, expectedRevision: 1 });
+    expect(result.error?.code).toBe("services.runtime_starting");
+  });
+});
+
+describe("settings.setSpendPause", () => {
+  it("pauses without re-auth, even while the start-up gate is closed", async () => {
+    __resetExecutionGateForTests();
+    const result = await call(CH.settings.setSpendPause, { paused: true, expectedRevision: 1 });
+    expect(result).toMatchObject({ ok: true, data: { paused: true } });
+    expect(mocks.recordAuditAfterCommit.mock.calls[0]?.[0]).toMatchObject({ action: "paused" });
+  });
+
+  it("refuses Pause off without re-auth, and while the start-up gate is closed", async () => {
+    state.row = seed({ paused: true });
+    expect((await call(CH.settings.setSpendPause, { paused: false, expectedRevision: 1 })).error?.code).toBe(
+      "spend.reauth_required",
+    );
+    __resetExecutionGateForTests();
+    const gated = await call(CH.settings.setSpendPause, {
+      paused: false,
+      expectedRevision: 1,
+      reauth: { kind: "password", password: state.password },
+    });
+    expect(gated.error?.code).toBe("services.runtime_starting");
+    expect(mocks.verifySecretVaultPassword).not.toHaveBeenCalled();
+    expect(mocks.writeSpendLimits).not.toHaveBeenCalled();
+  });
+
+  it("resumes with the right password and audits it", async () => {
+    state.row = seed({ paused: true });
+    const result = await call(CH.settings.setSpendPause, {
+      paused: false,
+      expectedRevision: 1,
+      reauth: { kind: "password", password: state.password },
+    });
+    expect(result).toMatchObject({ ok: true, data: { paused: false } });
+    expect(mocks.recordAuditAfterCommit.mock.calls[0]?.[0]).toMatchObject({
+      action: "resumed",
+      details: { reason: "reauth_password" },
+    });
+  });
+});

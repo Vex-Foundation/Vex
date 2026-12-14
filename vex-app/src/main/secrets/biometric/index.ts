@@ -12,6 +12,9 @@
  *     off without a notice. Used by "set up a new vault"; safe to call when off.
  *   - `noteTypedPasswordUnlock(password)`: the typed-unlock hook (restart
  *     policy, and the seal for the next lock).
+ *   - `reauthenticateWithBiometrics()`: a touch to confirm a change that
+ *     widens authority (spending limits). Answers an outcome, never the
+ *     password; the sealed password is verified and sealed again.
  *   - `cancelBiometricEmbedded(reason)`: stop a silent Touch ID that is
  *     listening, before a typed password unlocks, so the two never run at
  *     once; the reason goes in the log.
@@ -32,6 +35,7 @@ import { loadBiometricAddon, type EmbeddedRect } from "./native.js";
 import {
   createBiometricUnlockService,
   type BackendLoad,
+  type BiometricReauthOutcome,
   type BiometricUnlockService,
   type EmbeddedCancelReason,
 } from "./service.js";
@@ -123,6 +127,15 @@ export function unlockWithBiometrics(): ReturnType<BiometricUnlockService["unloc
 /** The silent touch (macOS); `null` when no window can host the glyph. */
 export function unlockWithBiometricsEmbedded(place: EmbeddedPlace | null): ReturnType<BiometricUnlockService["unlockEmbedded"]> {
   return service().unlockEmbedded(place);
+}
+
+/**
+ * A touch to confirm a change that widens authority (spending limits). The
+ * sheet's wording is the seal's, fixed when the password was sealed: "unlock
+ * your vault". The password never leaves the service.
+ */
+export function reauthenticateWithBiometrics(): Promise<BiometricReauthOutcome> {
+  return service().reauthenticate();
 }
 
 export function moveBiometricEmbedded(rect: EmbeddedRect): void {

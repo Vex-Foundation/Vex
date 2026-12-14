@@ -116,6 +116,13 @@ export type EmbeddedCancelReason =
 
 type Pause = "attempts" | "error" | null;
 
+/**
+ * A touch asked for to prove the person is here, not to open the vault (a
+ * change that widens what Vex may spend). `verified` only when the OS opened
+ * the seal AND the password inside still opens the vault.
+ */
+export type BiometricReauthOutcome = "verified" | "cancelled" | "failed" | "unavailable";
+
 export interface BiometricUnlockService {
   status(): Promise<BiometricUnlockStatus>;
   enable(password: string): Promise<Result<BiometricEnableResult>>;
@@ -130,6 +137,13 @@ export interface BiometricUnlockService {
    * hides; nothing sealed is spent and its evaluation stays for the next start.
    */
   cancelEmbedded(reason: EmbeddedCancelReason): void;
+  /**
+   * Re-authentication with a touch, for a change that widens authority. Only
+   * while the vault is unlocked and the touch is `ready`; the sealed password
+   * is verified by the vault's KDF and sealed again, and never leaves here.
+   * Counts toward the same failed-touch pause as an unlock.
+   */
+  reauthenticate(): Promise<BiometricReauthOutcome>;
   noteTypedPasswordUnlock(password: string): Promise<void>;
   replaceSecret(newPassword: string): Promise<void>;
   clearSecret(): Promise<void>;
@@ -404,6 +418,56 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
     return ok({ outcome: "unlocked", status: await statusOf(load, settings) });
   }
 
+  async function reauthenticate(): Promise<BiometricReauthOutcome> {
+    const load = deps.loadBackend();
+    const settings = await read();
+    // Only from an unlocked session: the lock screen's own touch is the
+    // unlock, and its silent glyph must never share a seal with this sheet.
+    if (!deps.isSessionUnlocked()) return "unavailable";
+    const before = await statusOf(load, settings);
+    if (before.state !== "ready" || !load.ok) return "unavailable";
+    const { backend } = load;
+    const opened = await backend.open();
+    if (!opened.ok) {
+      switch (opened.code) {
+        case "cancelled":
+        case "failed":
+          failures += 1;
+          if (failures >= BIOMETRIC_MAX_ATTEMPTS) pause = "attempts";
+          return opened.code;
+        case "invalidated":
+          await switchOff(backend, settings, "fingerprints_changed");
+          return "unavailable";
+        default:
+          deps.warn(`[biometric] re-authentication refused by the OS code=${opened.code}`);
+          pause = "error";
+          return "unavailable";
+      }
+    }
+    const secret = opened.value;
+    try {
+      await deps.verifyPassword(secret);
+    } catch (cause) {
+      if (deps.isWrongPassword(cause)) {
+        // The sealed password no longer opens the vault: the same switch-off
+        // an unlock makes, so the next touch is not offered a stale secret.
+        await switchOff(backend, settings, "password_changed");
+        return "unavailable";
+      }
+      deps.warn("[biometric] re-authentication could not check the password");
+      backend.rearm(secret);
+      return "failed";
+    }
+    failures = 0;
+    pause = null;
+    const rearmed = backend.rearm(secret);
+    if (!rearmed.ok) {
+      deps.warn(`[biometric] could not seal again after a re-authentication code=${rearmed.code}`);
+      pause = "error";
+    }
+    return "verified";
+  }
+
   /** Starts the silent touch under the queue; the wait itself is outside it. */
   async function unlockEmbedded(place: EmbeddedPlace | null): Promise<Result<BiometricEmbeddedUnlockResult>> {
     type Started =
@@ -520,6 +584,7 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
     unlockEmbedded,
     moveEmbedded,
     cancelEmbedded: cancelWaiting,
+    reauthenticate: () => serial(reauthenticate),
     noteTypedPasswordUnlock: (password) => {
       // At once, not behind a touch that may still be on screen: the password
       // was typed, so the restart policy is met and any pause is over, and a

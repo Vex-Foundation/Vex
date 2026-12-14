@@ -344,6 +344,18 @@ describe("execution gate coverage", () => {
     expect(unclassified).toEqual([]);
   });
 
+  it("gates the spending-limits change and leaves Pause all as a brake", async () => {
+    const { gate } = await load();
+    // Raising or turning off a limit widens what Vex may spend on its own.
+    expect(gate.EXECUTION_GATED_CHANNELS.has(CH.settings.updateSpendLimits)).toBe(true);
+    expect(gate.EXECUTION_GATE_EXEMPT_CHANNELS.has(CH.settings.updateSpendLimits)).toBe(false);
+    // Pause on is a brake; the handler refuses Pause OFF itself while closed.
+    expect(gate.EXECUTION_GATE_EXEMPT_CHANNELS.has(CH.settings.setSpendPause)).toBe(true);
+    expect(gate.EXECUTION_GATED_CHANNELS.has(CH.settings.setSpendPause)).toBe(false);
+    // A read starts nothing.
+    expect(gate.EXECUTION_GATED_CHANNELS.has(CH.settings.getSpendLimits)).toBe(false);
+  });
+
   it("no channel is both gated and exempt", async () => {
     const { gate } = await load();
     for (const channel of gate.EXECUTION_GATED_CHANNELS) {
