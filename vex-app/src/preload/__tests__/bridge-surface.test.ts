@@ -253,6 +253,22 @@ describe("preload bridge surface", () => {
     expect(corpus).toContain("lighterSetupHandoffEventSchema");
   });
 
+  it("exposes the spending-limits methods and re-validates their event", () => {
+    const corpus = PRELOAD_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
+    for (const reference of [
+      "CH.settings.getSpendLimits",
+      "CH.settings.updateSpendLimits",
+      "CH.settings.setSpendPause",
+      "EV.settings.spendLimitsChanged",
+      "onSpendLimitsChanged",
+      "spendLimitsViewSchema",
+      "updateSpendLimitsInputSchema",
+      "setSpendPauseInputSchema",
+    ]) {
+      expect(corpus).toContain(reference);
+    }
+  });
+
   it("exposes EV.market.vex and the market-update bridge method (T1)", () => {
     const corpus = PRELOAD_FILES.map((f) => readFileSync(f, "utf8")).join("\n");
     expect(corpus, "EV.market.vex not referenced in preload").toContain(
