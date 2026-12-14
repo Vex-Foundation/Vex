@@ -50,6 +50,8 @@ export type SpendSendOutcome =
   | { readonly kind: "reauth" }
   /** A newer revision stood; the limits are being read again. */
   | { readonly kind: "conflict" }
+  /** A write was already on its way; this press did nothing and says nothing. */
+  | { readonly kind: "busy" }
   /** Refused with a sentence the caller shows where the change was made. */
   | { readonly kind: "refused"; readonly message: string };
 
@@ -173,7 +175,7 @@ export function useSpendChange(): SpendChangeHandle {
       revision: number,
       onDone?: (view: SpendLimitsView) => void,
     ): Promise<SpendSendOutcome> => {
-      if (inFlight.current) return { kind: "refused", message: SPENDING_SAVE_FAILED };
+      if (inFlight.current) return { kind: "busy" };
       inFlight.current = true;
       setPending(true);
       setNotice(null);

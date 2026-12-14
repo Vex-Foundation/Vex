@@ -289,6 +289,8 @@ function ConfirmForm({
       case "conflict":
         // The form starts again from the fresh values (its key) under the line.
         return;
+      case "busy":
+        return;
       case "refused":
         setRefusal(outcome.message);
         announce("error", outcome.message);

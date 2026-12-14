@@ -131,22 +131,31 @@ function nonEmptyString(value: unknown): boolean {
   return typeof value === "string" && value.trim().length > 0;
 }
 
-/** Whether `data` carries anything that was signed or broadcast. */
+/**
+ * Whether `data` carries anything that was signed or broadcast, ANYWHERE in it:
+ * the top level, `legs[]`, or any nested object or array (`results[]`,
+ * `inTxHashes`, ...). A miss here releases a reservation, so the scan errs
+ * toward finding evidence; it stops at a depth and node budget, and running
+ * out of budget counts as evidence (fail toward "counted").
+ */
 export function hasOnChainEvidence(data: unknown): boolean {
-  if (data === undefined || data === null || typeof data !== "object") return false;
-  const record = data as Record<string, unknown>;
-  const refs = record._explorerRefs;
-  if (Array.isArray(refs) && refs.length > 0) return true;
-  if (ON_CHAIN_EVIDENCE_KEYS.some((key) => nonEmptyString(record[key]))) return true;
-  const legs = record.legs;
-  if (Array.isArray(legs)) {
-    for (const leg of legs) {
-      if (leg === null || typeof leg !== "object") continue;
-      const legRecord = leg as Record<string, unknown>;
-      if (ON_CHAIN_EVIDENCE_KEYS.some((key) => nonEmptyString(legRecord[key]))) return true;
+  let budget = 2_000;
+  const visit = (value: unknown, depth: number): boolean => {
+    if (value === null || typeof value !== "object") return false;
+    budget -= 1;
+    if (budget < 0 || depth > 12) return true;
+    if (Array.isArray(value)) return value.some((item) => visit(item, depth + 1));
+    const record = value as Record<string, unknown>;
+    const refs = record._explorerRefs;
+    if (Array.isArray(refs) && refs.length > 0) return true;
+    if (ON_CHAIN_EVIDENCE_KEYS.some((key) => nonEmptyString(record[key]))) return true;
+    for (const key of ["inTxHashes", "txHashes", "signatures"]) {
+      const list = record[key];
+      if (Array.isArray(list) && list.some(nonEmptyString)) return true;
     }
-  }
-  return false;
+    return Object.values(record).some((child) => visit(child, depth + 1));
+  };
+  return visit(data, 0);
 }
 
 /** What the caller knows about the call itself, beyond its result. */

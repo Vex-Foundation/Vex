@@ -98,6 +98,23 @@ describe("settlement", () => {
     expect(gate.spendOutcomeOf({ success: true, output: "x", data: { simulateOnly: true } })).toBe("committed");
   });
 
+  it("finds a hash anywhere in the result, so a not-broadcast status beside it still counts", () => {
+    const refused = (data: Record<string, unknown>) => gate.spendOutcomeOf({ success: false, output: "x", data });
+    expect(refused({ status: "rejected_before_broadcast", results: [{ signature: "5sig" }] })).toBe("committed");
+    expect(refused({ status: "not_attempted", inTxHashes: ["0xin"] })).toBe("committed");
+    expect(refused({ status: "not_attempted", route: { steps: [{ detail: { txHash: "0xdeep" } }] } })).toBe("committed");
+    // Empty strings are no evidence; a plain refusal still releases.
+    expect(refused({ status: "not_attempted", results: [{ signature: "" }], inTxHashes: [""] })).toBe("released");
+  });
+
+  it("a result too deep or too large to read whole counts, never releases", () => {
+    let deep: Record<string, unknown> = { leaf: true };
+    for (let i = 0; i < 20; i += 1) deep = { next: deep };
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "not_attempted", deep } })).toBe("committed");
+    const wide = Array.from({ length: 3_000 }, () => ({ n: 1 }));
+    expect(gate.spendOutcomeOf({ success: false, output: "x", data: { status: "not_attempted", wide } })).toBe("committed");
+  });
+
   it("settles a reservation from the result, and COMMITS when the action throws (review I1)", async () => {
     await gate.runWithSpendReservation("r-1", async () => ({ success: true, output: "ok" }));
     await gate.runWithSpendReservation("r-2", async () => ({ success: false, output: "no", data: { status: "not_attempted" } }));
