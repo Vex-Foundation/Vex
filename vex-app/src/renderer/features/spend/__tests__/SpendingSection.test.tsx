@@ -685,6 +685,76 @@ describe("Confirm it's you: Touch ID listens silently in the field (macOS)", () 
     expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
   });
 
+  it("Cancel and Esc are held while Confirm stops the glyph: the dialog never closes ahead of the write", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    // The stop is slow to answer.
+    let stopAnswered: () => void = () => undefined;
+    cancelEmbedded.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          stopAnswered = () => {
+            for (const answer of touches.splice(0)) answer(CANCELLED_BY_US);
+            resolve(ACK);
+          };
+        }),
+    );
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    typePassword(dialog, SENTINEL);
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", dialog));
+    await waitFor(() => expect(cancelEmbedded).toHaveBeenCalledTimes(1));
+    // Busy from the first moment of Confirm, the stop included.
+    expect(document.querySelector('[data-vex-spend-reauth="busy"]')).not.toBeNull();
+    const cancel = el<HTMLButtonElement>("[data-vex-spend-reauth-cancel]", dialog);
+    expect(cancel.disabled).toBe(true);
+    fireEvent.click(cancel);
+    fireEvent(el("dialog[data-vex-spend-reauth]"), new Event("cancel", { cancelable: true }));
+    expect(document.querySelector('[data-vex-spend-reauth="busy"]')).not.toBeNull();
+    expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
+    act(() => {
+      stopAnswered();
+    });
+    // The person's Confirm goes on, in the open dialog, and lands.
+    await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"));
+    expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull();
+  });
+
+  it("a stop that never answers does not hold Confirm for ever", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    // Neither the stop nor the held touch ever answers.
+    cancelEmbedded.mockImplementation(() => new Promise(() => undefined));
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    typePassword(dialog, SENTINEL);
+    fireEvent.click(el("[data-vex-spend-reauth-confirm]", dialog));
+    await waitFor(() => expect(cancelEmbedded).toHaveBeenCalledTimes(1));
+    expect(document.querySelector('[data-vex-spend-reauth="busy"]')).not.toBeNull();
+    // Main stops the glyph again before it checks the password, so going on is safe.
+    await waitFor(() => expect(el("[data-vex-spend-value]", row("daily")).textContent).toBe("$900"), { timeout: 8_000 });
+    expect(bridge.updateSpendLimits).toHaveBeenLastCalledWith(
+      expect.objectContaining({ reauth: { kind: "password", password: SENTINEL } }),
+    );
+  }, 15_000);
+
+  it("Cancel stops the glyph in the same task, and a touch that lands after it changes nothing on screen", async () => {
+    answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    // The stop does not answer the held touch: a finger landed first.
+    cancelEmbedded.mockImplementation(async () => ACK);
+    const dialog = await openReauth();
+    await listeningCell(dialog);
+    fireEvent.click(el("[data-vex-spend-reauth-cancel]", dialog));
+    expect(cancelEmbedded).toHaveBeenCalledWith({ purpose: "reauth" });
+    await waitFor(() => expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull());
+    const reads = bridge.getSpendLimits.mock.calls.length;
+    act(() => {
+      touches.shift()?.(okView({ ...LIMITS, dailyUsd: 900, revision: 4 }));
+    });
+    // Not applied: the limits are read again and show what main holds.
+    await waitFor(() => expect(bridge.getSpendLimits.mock.calls.length).toBeGreaterThan(reads));
+    expect(document.querySelector('[data-vex-spend-reauth="open"]')).toBeNull();
+    expect(bridge.updateSpendLimits.mock.calls.some(([input]) => input.reauth?.kind === "password")).toBe(false);
+  });
+
   it("Windows Hello keeps its own prompt: the foot key, no cell in the field", async () => {
     bridge = installSpendBridge(LIMITS, { ...TOUCH_READY, kind: "windows_hello" }, {
       biometricUnlock: { unlockEmbedded: vi.fn(), moveEmbedded, cancelEmbedded },
