@@ -173,7 +173,15 @@ export interface BiometricUnlockService {
    * null, no embedded view, or a view the system refused: the sheet, in this
    * same call.
    */
-  reauthenticateEmbedded(place: EmbeddedPlace | null): Promise<BiometricReauthOutcome>;
+  reauthenticateEmbedded(place: EmbeddedPlace | null, cancelMark?: number): Promise<BiometricReauthOutcome>;
+  /**
+   * How many stops a confirmation's glyph has been sent from outside (the
+   * renderer, a password, a lock), waiting or not. A caller reads it when
+   * the request arrives and passes it to `reauthenticateEmbedded`: a stop
+   * sent after that, even one that found nothing waiting yet, answers the
+   * confirmation `cancelled` before any glyph is shown.
+   */
+  reauthCancelMark(): number;
   noteTypedPasswordUnlock(password: string): Promise<void>;
   replaceSecret(newPassword: string): Promise<void>;
   clearSecret(): Promise<void>;
@@ -204,6 +212,8 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
   let flight: Promise<unknown> = Promise.resolve();
   /** The silent touch now waiting, if any: the lock screen's or a confirmation's. */
   let waiting: EmbeddedAttempt | null = null;
+  /** Stops sent for a confirmation from outside, waiting or not (`reauthCancelMark`). */
+  let reauthCancels = 0;
 
   function cancelWaiting(reason: EmbeddedCancelReason, purpose?: EmbeddedPurpose): void {
     if (waiting === null) return;
@@ -520,7 +530,7 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
   }
 
   /** The silent confirmation: started under the queue, its wait outside it. */
-  async function reauthenticateEmbedded(place: EmbeddedPlace | null): Promise<BiometricReauthOutcome> {
+  async function reauthenticateEmbedded(place: EmbeddedPlace | null, cancelMark?: number): Promise<BiometricReauthOutcome> {
     type Started =
       | { readonly answer: BiometricReauthOutcome }
       | { readonly sheet: true }
@@ -541,6 +551,13 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
       // Never the lock screen's touch: it cannot be listening while the vault
       // is open, and if it ever were, this waits its turn instead of taking it.
       if (waiting !== null && waiting.purpose !== "reauth") return { answer: "unavailable" };
+      // Stopped after it was asked for but before it could listen (a
+      // password, a Cancel, a lock): no glyph, and it counts as no try.
+      // Checked here, after the reads above, so a stop during them counts.
+      if (cancelMark !== undefined && cancelMark !== reauthCancels) {
+        deps.info("[biometric] embedded for=reauth evaluation=none end=cancelled by=before_start");
+        return { answer: "cancelled" };
+      }
       // A newer request (a press on the key, a remount) replaces an older one.
       cancelWaiting("superseded", "reauth");
       const attempt: EmbeddedAttempt = { cancelledBy: null, purpose: "reauth" };
@@ -700,7 +717,11 @@ export function createBiometricUnlockService(deps: BiometricServiceDeps): Biomet
     unlock: () => serial(unlock),
     unlockEmbedded,
     moveEmbedded,
-    cancelEmbedded: cancelWaiting,
+    cancelEmbedded: (reason, purpose) => {
+      if (purpose !== "unlock") reauthCancels += 1;
+      cancelWaiting(reason, purpose);
+    },
+    reauthCancelMark: () => reauthCancels,
     reauthenticate: () => serial(reauthenticate),
     reauthenticateEmbedded,
     noteTypedPasswordUnlock: (password) => {
