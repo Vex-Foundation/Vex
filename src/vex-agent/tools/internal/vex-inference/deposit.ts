@@ -214,8 +214,9 @@ export async function handleVexInferenceDepositConfirm(
     return {
       success: false,
       output:
-        (spendSentence === null ? "" : `${spendSentence} `)
-        + `needs_user_approval: this deposit needs the user's approval before it can be signed (${value.reason}). `
+        "needs_user_approval: "
+        + (spendSentence === null ? "" : `${spendSentence} `)
+        + `this deposit needs the user's approval before it can be signed (${value.reason}). `
         + `Nothing was signed and no funds moved: intent ${intentId} stays pending until ${value.intent.expiresAt} `
         + "and is consumed only after the user approves the exact deposit shown on the card.",
       pendingApproval: true,
