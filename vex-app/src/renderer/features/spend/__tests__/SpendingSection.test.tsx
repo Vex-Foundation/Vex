@@ -479,7 +479,7 @@ describe("Confirm it's you: Touch ID listens silently in the field (macOS)", () 
   let moveEmbedded: ReturnType<typeof vi.fn<(input: BiometricEmbeddedMoveInput) => Promise<Result<BiometricEmbeddedAck>>>>;
   /** The touch call main holds open while the glyph listens; answered by the test or by a cancel. */
   let touches: Array<(result: Result<SpendLimitsView>) => void>;
-  let rect: ReturnType<typeof vi.spyOn<HTMLElement, "getBoundingClientRect">>;
+  let rect: { readonly mockRestore: () => void };
 
   function installSilent(): void {
     touches = [];
@@ -563,10 +563,12 @@ describe("Confirm it's you: Touch ID listens silently in the field (macOS)", () 
     answers(writes({ ...LIMITS, dailyUsd: 900, revision: 4 }));
     const dialog = await openReauth();
     await listeningCell(dialog);
-    act(() => {
-      window.dispatchEvent(new Event("resize"));
+    // The resize listener attaches in an effect after "listening" renders;
+    // on a loaded machine one resize can land first. Resize until it follows.
+    await waitFor(() => {
+      fireEvent(window, new Event("resize"));
+      expect(moveEmbedded).toHaveBeenCalledWith({ rect: CELL, purpose: "reauth" });
     });
-    await waitFor(() => expect(moveEmbedded).toHaveBeenCalledWith({ rect: CELL, purpose: "reauth" }));
   });
 
   it("a typed password, then Confirm: the glyph is stopped first, then the password goes alone", async () => {
