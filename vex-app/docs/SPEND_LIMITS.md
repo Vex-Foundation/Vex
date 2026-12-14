@@ -45,6 +45,13 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
    - Every change is compare-and-set on a revision and recorded in the audit log.
 7. **Fail closed.** If the limits or the ledger cannot be read, a covered action goes to a card.
 8. **Lighter approval binding.** A Lighter write that resumes from an approved card must assert its approval binding even when the session is Full access. Today a `fullAccess` handler skips `assert…ApprovalBinding`; that skip applies only to an unapproved Full-access action admitted by the guard.
+9. **A `dryRun` that would be ignored is refused, in every mode** (owner decision, 2026-12-14).
+   - Only a tool whose mutation contract declares `previewSupport` has a real `dryRun` that signs nothing. Every other mutating tool would ignore the flag and execute for real.
+   - On one of those tools, `dryRun` (any value but `false`) is refused with a sentence before the prequote, approval and spend gates and before the handler (`tools/protocols/runtime/preview-flag.ts`). The sentence says nothing was signed, and points to `simulateOnly` when the tool declares it.
+   - This holds in Full access, in Restricted and on an approved resume:
+     - Restricted raises no card for it. A card would show the real action while Vex called it a practice run, and an approval would run it for real.
+     - An approved resume (`approved === true`) is refused too. A card raised before this rule, still pending with `dryRun` in its params, fails with the sentence when approved, and settles as a failed tool result; nothing runs and the mission is not left waiting.
+   - Tools with `previewSupport` keep their real previews, unchanged: no card, no spend, `actionKind` `read`.
 
 ## The contract (code)
 
