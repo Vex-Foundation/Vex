@@ -121,6 +121,11 @@ export const EXECUTION_GATED_CHANNELS: ReadonlySet<string> = new Set<string>([
   CH.lighterTrading.prepareDeskAction,
   CH.lighterTrading.settleAgentSetup,
   CH.settings.confirmLighterLeverage,
+  // Spending limits for Full access: raising a limit or turning one off is
+  // the authority every Full-access money action is admitted under, so, like
+  // the auto top-up rule, it waits for the runtime. (Lowering waits too; the
+  // brake that never waits is Pause all, below.)
+  CH.settings.updateSpendLimits,
   // The master-password change re-seals every wallet keystore. Before the
   // runtime is up it cannot prove that no recovered mission or turn is about
   // to sign, so it waits for the gate like the signers it excludes.
@@ -149,6 +154,10 @@ export const EXECUTION_GATE_EXEMPT_CHANNELS: ReadonlySet<string> = new Set<strin
   // Cancelling a cooling Vex Inference withdrawal returns VEX to the balance;
   // refusing it during start-up would hold the user's funds on their way out.
   CH.vexCloud.cancelWithdrawal,
+  // Pause all ON is the person's brake on everything Vex spends on its own.
+  // Pause all OFF widens authority, so the handler itself refuses it with
+  // this gate's refusal while the gate is closed (`spend-limits/service.ts`).
+  CH.settings.setSpendPause,
 ]);
 
 export function isExecutionGatedChannel(channel: string): boolean {
