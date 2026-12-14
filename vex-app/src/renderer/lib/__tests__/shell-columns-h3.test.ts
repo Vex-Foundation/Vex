@@ -418,10 +418,10 @@ describe("the Lighter desk's tracks (H3-DESKTOP.md section 4.9)", () => {
 });
 
 describe("the header's cells", () => {
-  it("names each cell's lines, the VEX cell over Vex's column at the right beside the reserve", () => {
+  it("names each cell's lines, PAUSE ALL after the network, the VEX cell over Vex's column beside the reserve", () => {
     expect(shellHeadTemplateColumns({ chats: 248, vex: 280 })).toBe(
       "[chats-start] max(248px, var(--vex-lights-cell)) [chats-end title-start] minmax(0, 1fr) [title-end needs-start] auto " +
-        "[needs-end funds-start] auto [funds-end vex-start] calc(280px - var(--overlay-w)) " +
+        "[needs-end funds-start] auto [funds-end pause-start] auto [pause-end vex-start] calc(280px - var(--overlay-w)) " +
         "[vex-end reserve-start] var(--overlay-w) [reserve-end]",
     );
   });
@@ -429,7 +429,7 @@ describe("the header's cells", () => {
   it("sizes the VEX cell to what it holds where no column stands under it", () => {
     expect(shellHeadTemplateColumns({ chats: 76, vex: null })).toBe(
       "[chats-start] max(76px, var(--vex-lights-cell)) [chats-end title-start] minmax(0, 1fr) [title-end needs-start] auto " +
-        "[needs-end funds-start] auto [funds-end vex-start] auto [vex-end reserve-start] var(--overlay-w) [reserve-end]",
+        "[needs-end funds-start] auto [funds-end pause-start] auto [pause-end vex-start] auto [vex-end reserve-start] var(--overlay-w) [reserve-end]",
     );
   });
 

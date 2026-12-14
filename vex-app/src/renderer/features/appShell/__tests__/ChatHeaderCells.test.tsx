@@ -1,8 +1,8 @@
 /**
  * The chat's header cells (docs/design/H3-DESKTOP.md sections 1.3, 2.2 and
  * 4.2; Appendix A.1): after the chat's title, a static network statement,
- * MAINNET and the REAL FUNDS mark with no chevron and no menu, and the
- * caption buttons' reserve where H3 draws PAUSE ALL. The title cell's H3
+ * MAINNET and the REAL FUNDS mark with no chevron and no menu, then PAUSE
+ * ALL (its own suite, features/spend), then the caption buttons' reserve. The title cell's H3
  * type (the title over its caps kind line, 24 in) is the chat sheet's, on
  * the running head's markup.
  *
@@ -13,8 +13,14 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { render } from "@testing-library/react";
-import { describe, expect, it } from "vitest";
-import { ChatHeaderCells } from "../ChatHeaderCells.js";
+import { describe, expect, it, vi } from "vitest";
+
+// PAUSE ALL reads the spending limits; SpendPauseHeadCell.test covers it.
+vi.mock("../../spend/SpendPauseHeadCell.js", () => ({
+  SpendPauseHeadCell: () => <div data-vex-head-cell="pause" />,
+}));
+
+const { ChatHeaderCells } = await import("../ChatHeaderCells.js");
 
 const SHEET = readFileSync(
   join(process.cwd(), "src/renderer/styles/global-css/console.css"),
@@ -35,9 +41,10 @@ function cells(): HTMLElement[] {
 }
 
 describe("the chat's header cells", () => {
-  it("are the network cell and then the caption reserve, both drag regions", () => {
-    const [funds, reserve] = cells();
+  it("are the network cell, PAUSE ALL and the caption reserve, the network and the reserve drag regions", () => {
+    const [funds, pause, reserve] = cells();
     expect(funds?.getAttribute("data-vex-head-cell")).toBe("funds");
+    expect(pause?.getAttribute("data-vex-head-cell")).toBe("pause");
     expect(reserve?.getAttribute("data-vex-head-cell")).toBe("caption-reserve");
     for (const cell of [funds, reserve]) expect(cell?.classList.contains("vex-drag")).toBe(true);
   });
@@ -86,8 +93,8 @@ describe("the chat's header cells", () => {
     expect(funds?.textContent).not.toMatch(/testnet|paper|pause/i);
   });
 
-  it("leave PAUSE ALL out: its cell is the empty caption reserve, hidden from assistive tech", () => {
-    const [, reserve] = cells();
+  it("end in the empty caption reserve, hidden from assistive tech", () => {
+    const [, , reserve] = cells();
     expect(reserve?.getAttribute("aria-hidden")).toBe("true");
     expect(reserve?.childElementCount).toBe(0);
     expect(reserve?.textContent).toBe("");
