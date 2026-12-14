@@ -9,7 +9,7 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
   - **Per day**: the most Vex may spend in total over the last 24 hours without asking. Default $500.
 - **Pause all**: one switch. While it is on, Vex spends nothing on its own. Every money action asks first, as in Restricted.
 - Usage reads "Last 24 hours: $320 of $500".
-- When Full access is chosen and the limits were never confirmed, Vex shows them once to confirm or change. Until they are confirmed, nothing can be made Full access by any path (rule 9).
+- When Full access is chosen and the limits were never confirmed, Vex shows them once to confirm or change. Until they are confirmed, nothing can be made Full access by any path (rule 10).
 
 ## The rules
 
@@ -45,7 +45,14 @@ The owner's rules, in their own terms: the person sets the limits; only the pers
    - Every change is compare-and-set on a revision and recorded in the audit log.
 7. **Fail closed.** If the limits or the ledger cannot be read, a covered action goes to a card.
 8. **Lighter approval binding.** A Lighter write that resumes from an approved card must assert its approval binding even when the session is Full access. Today a `fullAccess` handler skips `assert…ApprovalBinding`; that skip applies only to an unapproved Full-access action admitted by the guard.
-9. **Full access needs the limits confirmed (owner decision, 2026-12-14).** Main refuses to make anything Full access until the person has confirmed the limits once (`spend_limits.confirmed_at` is set). The refusal is `spend.confirmation_required` and nothing is written.
+9. **A `dryRun` that would be ignored is refused, in every mode** (owner decision, 2026-12-14).
+   - Only a tool whose mutation contract declares `previewSupport` has a real `dryRun` that signs nothing. Every other mutating tool would ignore the flag and execute for real.
+   - On one of those tools, `dryRun` (any value but `false`) is refused with a sentence before the prequote, approval and spend gates and before the handler (`tools/protocols/runtime/preview-flag.ts`). The sentence says nothing was signed, and points to `simulateOnly` when the tool declares it.
+   - This holds in Full access, in Restricted and on an approved resume:
+     - Restricted raises no card for it. A card would show the real action while Vex called it a practice run, and an approval would run it for real.
+     - An approved resume (`approved === true`) is refused too. A card raised before this rule, still pending with `dryRun` in its params, fails with the sentence when approved, and settles as a failed tool result; nothing runs and the mission is not left waiting.
+   - Tools with `previewSupport` keep their real previews, unchanged: no card, no spend, `actionKind` `read`.
+10. **Full access needs the limits confirmed (owner decision, 2026-12-14).** Main refuses to make anything Full access until the person has confirmed the limits once (`spend_limits.confirmed_at` is set). The refusal is `spend.confirmation_required` and nothing is written.
    - **Gated:** every path that creates something Full or switches something to Full:
      - a session created Full, agent or mission (`vex.sessions.create`, `main/database/sessions/create.ts`); a mission's permission is its session's, so this is also the only way a Full mission is made;
      - a Full session branched into a new one (`vex.sessions.branch`, `main/database/sessions/branch.ts`), since a branch keeps its source's permission;
@@ -134,7 +141,7 @@ export async function readSpendLimits(): Promise<SpendLimitsView>;
   - `spend.reauth_failed`: wrong password, or a cancelled or failed touch. It uses the unlock throttle.
   - `spend.revision_conflict`
   - `spend.invalid`: a negative value, a value above 1,000,000, or a non-finite value.
-  - `spend.confirmation_required`: something was to be made Full access before the limits were confirmed once, or while they cannot be read (rule 9). It is answered by `vex.sessions.create`, `vex.sessions.branch`, `vex.projects.create` and `vex.projects.updateScope`, with `details.reason` `unconfirmed` or `unreadable`.
+  - `spend.confirmation_required`: something was to be made Full access before the limits were confirmed once, or while they cannot be read (rule 10). It is answered by `vex.sessions.create`, `vex.sessions.branch`, `vex.projects.create` and `vex.projects.updateScope`, with `details.reason` `unconfirmed` or `unreadable`.
 - Event `EV.settings.spendLimitsChanged` carries the view, sent to every window after any change, and after any ledger change that moves `usedLast24hUsd`.
 - Schemas in `vex-app/src/shared/schemas/spend-limits.ts` (strict zod). Bridge types, preload and `renderer/lib/api/spend-limits.ts` follow the `lighter-trading-limits` chain.
 - **Re-auth in main:**

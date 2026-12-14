@@ -1,7 +1,7 @@
 /**
  * Full access waits for the spending limits, on a real Postgres (the
  * studio-postgres lane's database, never the owner's): owner decision
- * 2026-12-14, `vex-app/docs/SPEND_LIMITS.md` rule 9.
+ * 2026-12-14, `vex-app/docs/SPEND_LIMITS.md` rule 10.
  *
  * Main's session create and branch and the engine's own `createSession`
  * refuse to make anything Full access while `spend_limits.confirmed_at` is
