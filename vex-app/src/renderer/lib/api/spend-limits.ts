@@ -15,20 +15,9 @@
  */
 
 import { useEffect } from "react";
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-  type QueryClient,
-  type UseMutationResult,
-  type UseQueryResult,
-} from "@tanstack/react-query";
+import { useQuery, useQueryClient, type QueryClient, type UseQueryResult } from "@tanstack/react-query";
 import type { Result } from "@shared/ipc/result.js";
-import type {
-  SetSpendPauseInput,
-  SpendLimitsView,
-  UpdateSpendLimitsInput,
-} from "@shared/schemas/spend-limits.js";
+import type { SpendLimitsView } from "@shared/schemas/spend-limits.js";
 
 type ViewResult = Result<SpendLimitsView>;
 
@@ -57,37 +46,9 @@ export function useSpendLimits(): UseQueryResult<ViewResult> {
   });
 }
 
-/**
- * `retry: false`: a refusal here is an answer for the person (re-auth needed,
- * wrong password, a newer revision), and an automatic second attempt would
- * raise a second Touch ID sheet or count a second wrong password.
+/*
+ * No mutation hooks on purpose: a TanStack mutation keeps its variables, the
+ * re-auth password included, in the MutationCache. Writes go straight to the
+ * bridge through `features/spend/useSpendChange.ts`, which stores the answer
+ * with the same newer-revision rule.
  */
-export function useUpdateSpendLimits(): UseMutationResult<ViewResult, Error, UpdateSpendLimitsInput> {
-  const queryClient = useQueryClient();
-  return useMutation({
-    retry: false,
-    mutationFn: (input) => window.vex.settings.updateSpendLimits(input),
-    onSuccess: (result) => {
-      if (result.ok) storeView(queryClient, result.data);
-    },
-    // On every settlement: a revision conflict means the held value is stale.
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: spendLimitsKey() });
-    },
-  });
-}
-
-/** Pause all on or off. Turning it off needs re-auth, as a widening change. */
-export function useSetSpendPause(): UseMutationResult<ViewResult, Error, SetSpendPauseInput> {
-  const queryClient = useQueryClient();
-  return useMutation({
-    retry: false,
-    mutationFn: (input) => window.vex.settings.setSpendPause(input),
-    onSuccess: (result) => {
-      if (result.ok) storeView(queryClient, result.data);
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: spendLimitsKey() });
-    },
-  });
-}
