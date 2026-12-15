@@ -162,7 +162,7 @@ Dark only: the light theme and the System choice are gone. See Before you update
 ## 08 · Notifications
 ### Told, even when VEX is in the background.
 
-![Settings · Preferences · Notifications: When Vex needs you, Count on the app icon, Turn finished, Price alerts and Wallet activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-notifications.jpg)
+![Settings · Preferences · Notifications: When Vex needs you, Count on the app icon, Turn finished, Price alerts and Wallet activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/e6af0248ff0dfd407473036c482fd9290d5166d2/vex-app/docs/release/v0.5.0/0.5.0-notifications.jpg)
 
 **01 · When VEX needs you.** A system notification tells you the moment something waits for you, even while you're in another app:
 
@@ -245,7 +245,7 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 ## 12 · Profile
 ### Your picture, your name, your time.
 
-![Personalize Vex with a picture set: Change picture, the name Vex calls you, tone, traits and risk appetite](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-profile.jpg)
+![Personalize Vex with a picture set: Change picture, the name Vex calls you, tone, traits and risk appetite](https://raw.githubusercontent.com/Vex-Foundation/Vex/e6af0248ff0dfd407473036c482fd9290d5166d2/vex-app/docs/release/v0.5.0/0.5.0-profile.jpg)
 
 **01 · In Settings.** A new **Profile** section holds your picture, the name VEX calls you, and your time zone, or follows this device's zone.
 
@@ -334,7 +334,7 @@ Find it under Watchlist in the sidebar, as **Overview**.
 ## 17 · Portfolio
 ### Your money, over time.
 
-![Portfolio: Wallet total, the change since the last snapshot, Lighter equity and unrealized PnL, over the Wallet total chart for 30 days](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-portfolio.jpg)
+![Portfolio: Wallet total, the change since the last snapshot, Lighter equity and unrealized PnL, over the Wallet total chart for 30 days](https://raw.githubusercontent.com/Vex-Foundation/Vex/e6af0248ff0dfd407473036c482fd9290d5166d2/vex-app/docs/release/v0.5.0/0.5.0-portfolio.jpg)
 
 **01 · A Wallet total chart.** Portfolio opens with a chart of your wallet total over **24 h**, **7 d**, **30 d** or **All**, drawn from the balance snapshots VEX already keeps on this computer.
 
