@@ -173,13 +173,17 @@ Dark only: the light theme and the System choice are gone. See Before you update
 - "An approval expires in 10 minutes", before a waiting approval runs out;
 - "3 things are waiting", when several arrive at once.
 
-**02 · Generic on purpose.** A notification never shows an amount, a token, an address or a chat's title, so nothing sensitive sits on your lock screen. Each item notifies you once, not over and over.
+**02 · Only while you're away.** While a VEX window is in front, VEX stays quiet: the app already shows you what waits. Things that arrive within a few seconds of each other come as one notification, like "3 things are waiting", not a stack of them.
 
-**03 · One click to the decision.** Clicking a notification opens that item in VEX, or the Needs you page if it's already gone. A notification never approves or rejects anything.
+**03 · Generic on purpose.** A notification never shows an amount, a token, an address or a chat's title, so nothing sensitive sits on your lock screen. Each item notifies you once, even across a restart. If a mission stops again later, that's new, and you're told again.
 
-**04 · A count on the app icon.** The Dock icon on a Mac, or the taskbar button on Windows, shows how many things wait for you, and clears when they're done.
+**04 · One click to the decision.** Clicking a notification brings VEX forward, even when it was minimized or every window was closed, and opens that item. If you've already dealt with it, you land on the Needs you page instead. A notification never approves or rejects anything.
 
-**05 · Yours to switch.** Settings, Preferences has a **Notifications** group: **When Vex needs you**, **Count on the app icon**, **Turn finished**, **Price alerts** and **Wallet activity**, each with its own switch. If your system blocks notifications from VEX, a line under the switch says so.
+**05 · A count on the app icon.** The Dock icon on a Mac shows how many things wait for you. On Windows, the taskbar button carries a blue square with the count, "9+" past nine. The count clears when nothing waits.
+
+**06 · Yours to switch.** Settings, Preferences has a **Notifications** group: **When Vex needs you**, **Count on the app icon**, **Turn finished**, **Price alerts** and **Wallet activity**, each with its own switch.
+
+**07 · If nothing appears.** On Windows, when the system refuses a notification, a line under the switch says so. A Mac doesn't tell apps that their notifications are off, so check System Settings, Notifications, Vex: notifications must be allowed there, and **Badge app icon** on for the Dock count.
 
 ## 09 · The chat list
 ### Every chat, at a glance.
