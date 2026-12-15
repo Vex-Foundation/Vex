@@ -1,13 +1,14 @@
 <div align="center">
 
-# Vex
+# VEX
 
-**Your keys. Your machine. Your agent.**
+**One agent, inside the limits you set.**
 
-A self-custodial, autonomous on-chain crypto agent for the desktop. It holds
-*your* keys locally and acts on-chain on your terms, not a custodian's.
+VEX Desktop is a self-custodial AI trading agent for crypto. It researches
+markets and trades for you, on your own computer, with your own keys, inside
+limits you set.
 
-[Website](https://www.projectvex.ai/) | [Studio docs](https://www.projectvex.ai/docs/studio) | [X / Twitter](https://x.com/ProjectVEXai) | [Releases](https://github.com/Vex-Foundation/Vex/releases)
+[Website](https://www.projectvex.ai/) · [Download](https://www.projectvex.ai/desktop) · [Whitepaper](https://www.projectvex.ai/whitepaper) · [Vex Inference docs](https://www.projectvex.ai/docs/inference) · [X](https://x.com/ProjectVEXai) · [Telegram](https://t.me/ProjectVexai) · [Releases](https://github.com/Vex-Foundation/Vex/releases)
 
 </div>
 
@@ -15,32 +16,66 @@ A self-custodial, autonomous on-chain crypto agent for the desktop. It holds
 
 ## What it is
 
-Vex is a desktop app that runs an autonomous crypto agent right next to your
-wallet, and the wallet is *yours*. Keys are generated and stored on your own
-machine, encrypted at rest, and never leave it. The agent can research markets
-and take real on-chain actions (swaps, transfers, and more), but by default
-every fund-moving move is gated behind an explicit human approval. No custodian
-holds your assets. No server signs for you.
+VEX Desktop runs an AI agent right next to your wallet, and the wallet is
+yours. Keys are created on your computer, encrypted at rest, and never leave
+it. VEX servers never hold your keys, and the AI never holds a key.
 
-Think "a quant that lives on your laptop, asks before it spends, and can't run
-off with the bag."
+The agent can research markets and act on-chain: swaps, bridges, transfers,
+Lighter perps and spot, and more. By default it asks before every action that
+moves money. **The model proposes. The app enforces. You decide.**
 
-## Highlights
+## How it keeps you in control
 
-- **Self-custody, for real.** EVM + Solana keys created and kept locally. Signing authority never leaves the privileged process.
-- **Approval-gated by default.** The agent proposes; you approve. State-changing actions don't execute just because a model asked.
-- **Encrypted at rest.** Vault secured with AES-256-GCM + scrypt; the master password lives only in memory and is never written to disk.
-- **Local memory.** Conversation, knowledge, and embeddings in a local Postgres + pgvector store. Your context stays on your box.
-- **Hardened desktop.** Sandboxed renderer, strict CSP, locked IPC boundary between the UI and anything that touches keys.
-- **Perpetuals on your terms.** Perpetual and spot trading on Lighter Core and Robinhood Chain. Leverage per market and the share of the account's capital the agent may commit are set by you in Settings; the agent only reads them, and Vex enforces the share before any order the agent prepares is signed.
-- **Cross-platform.** macOS (Apple Silicon + Intel), Windows and Linux; macOS builds are notarized and Windows builds are Authenticode signed.
+- **Restricted, by default.** Every action that moves money waits for your approval, on a card that shows exactly what will be signed. Approvals expire after 1 hour.
+- **Full access is an explicit, confirmed opt-in.** It comes with your own spending limits, per trade and per 24 hours, and a **Pause all** switch. Anything over a limit goes back to an approval card.
+- **Hard limits in code.** Slippage is capped at 10%. Bridges have no recipient field, so a recipient a model supplies is refused.
+- **Missions.** Longer jobs run on a contract you fill in through chat, and only your click starts them.
+- **Agent Scan.** A permanent history of every action the agent took.
+
+## Self-custody
+
+- EVM and Solana keys are created on your computer and encrypted at rest.
+- The vault uses AES-256-GCM with scrypt. The master password is held only in memory and asked for again after every restart.
+- Unlock with Touch ID on a Mac or Windows Hello on Windows, if you turn it on, and keep a recovery code for a forgotten password.
+- Signing stays in the app's privileged process, behind a sandboxed renderer, a strict CSP and a locked IPC boundary.
+- No hardware wallet support yet.
+
+## AI models
+
+VEX needs a model to think with. Choose one:
+
+- **Vex Inference.** AI models paid in $VEX, with no API key. See the [Vex Inference docs](https://www.projectvex.ai/docs/inference).
+- **Your own key.** OpenRouter, Anthropic, OpenAI, Google, or any OpenAI-compatible provider.
+
+Prompts and tool data go to the model provider you choose.
+
+## Memory, on your machine
+
+Chats, memories and documents live in a local PostgreSQL with pgvector, and
+embeddings run on a local model. All of it ships inside the app: no Docker,
+nothing else to install. Memory is context, not permission.
 
 ## Download
 
-Grab the latest signed build from the [official site](https://www.projectvex.ai/)
-or [GitHub Releases](https://github.com/Vex-Foundation/Vex/releases). macOS
-builds are Developer ID signed and notarized. The app auto-updates from signed
-releases.
+| Platform | Builds | Signing |
+|---|---|---|
+| macOS | Apple Silicon and Intel (.dmg) | Developer ID signed and notarized |
+| Windows | x64 and Arm (.exe) | Authenticode signed |
+| Linux | x64 AppImage and .deb | Unsigned |
+
+Get it from [projectvex.ai/desktop](https://www.projectvex.ai/desktop) or
+[GitHub Releases](https://github.com/Vex-Foundation/Vex/releases). The app
+updates itself from signed releases. The first launch needs the internet once,
+to download the local models.
+
+VEX Desktop works only while it runs. When your computer is off, the agent is
+too.
+
+## Fees and $VEX
+
+- **Trades:** 0.25% on swaps and bridges, Lighter perps 0.02% and Lighter spot 0.25%, charged only when the action succeeds. No fee on sends, wraps, approvals, reads or quotes.
+- **$VEX** is the utility token VEX products are paid in, on Robinhood Chain: [`0x8Ff92566f2e81BDd68EDfAa8cde73942A723796b`](https://robinhoodchain.blockscout.com/token/0x8Ff92566f2e81BDd68EDfAa8cde73942A723796b). You don't need $VEX to use VEX Desktop with your own key.
+- Staking pays no reward. Nothing here promises a price, a return or a listing. The full rules are on the [token page](https://www.projectvex.ai/token) and in the [whitepaper](https://www.projectvex.ai/whitepaper).
 
 ## Official sources, read this
 
@@ -48,11 +83,13 @@ Crypto is a target-rich environment for impersonators. Our only official
 channels are:
 
 - Website: https://www.projectvex.ai/
-- X / Twitter: https://x.com/ProjectVEXai
+- X: https://x.com/ProjectVEXai
+- Telegram: https://t.me/ProjectVexai
+- GitHub: https://github.com/Vex-Foundation
 - Releases: https://github.com/Vex-Foundation/Vex/releases
 
 We will never DM you first, never ask for your seed phrase or master password,
-and never distribute Vex through any other link. Anything else is a scam.
+and never distribute VEX through any other link. Anything else is a scam.
 
 ## Status
 
@@ -67,13 +104,15 @@ Found something? Please report it responsibly. See [`SECURITY.md`](SECURITY.md)
 
 ## License
 
-Vex is source-available, not open-source. You may read, audit, and run it for
-personal self-custody; you may not redistribute it, use it commercially, or
-ship a fork. See [`LICENSE`](LICENSE) for the exact terms.
+VEX Desktop is source-available under the VEX Source-Available License v1.0,
+not open-source. You may read, audit, and run it for personal self-custody; you
+may not redistribute it, use it commercially, or ship a fork. See
+[`LICENSE`](LICENSE) for the exact terms.
 
 ---
 
-> **Not financial advice.** Vex is a tool, not a promise. You control your keys
-> and your funds, and you are responsible for every action you approve. On-chain
-> transactions are irreversible. Agent output is directional and can be wrong.
-> Never risk more than you can afford to lose.
+> **Not financial advice.** VEX is a tool, not a promise. AI makes mistakes:
+> approvals, limits and pauses reduce losses from a wrong decision, they do not
+> remove them. You control your keys and your funds, and you are responsible for
+> every action you approve. On-chain transactions are irreversible. Never risk
+> more than you can afford to lose.
