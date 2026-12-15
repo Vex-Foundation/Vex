@@ -121,19 +121,15 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 
 **08 · Short windows.** Under about 820 pixels tall, the chats column folds its navigation to one row.
 
-**09 · A Portfolio chart.** Portfolio opens with your **Wallet total** over 24 h, 7 d, 30 d or All.
+**09 · Wide windows read bigger.** On a wide screen, chat text and cards scale up, to one and a half times at most.
 
-**10 · Chats, grouped.** The chats column groups chats under Today, Yesterday and Earlier. Search stays open while you read and says how many chats it found.
+**10 · Code you can use.** Code blocks get a bar that stays in view, with **Wrap** and **Copy**.
 
-**11 · Wide windows read bigger.** On a wide screen, chat text and cards scale up, to one and a half times at most.
+**11 · Missions say what's next.** A mission shows its next step as a bar with one key: **Review & accept contract**, **Start mission** or **Renew mission**.
 
-**12 · Code you can use.** Code blocks get a bar that stays in view, with **Wrap** and **Copy**.
+**12 · Settings, tidied.** Preferences is now four groups: Appearance, Chat, Notifications and Studio, with fuller help behind **More**. No setting was lost. Tools (MCP) puts **Add a server** first.
 
-**13 · Missions say what's next.** A mission shows its next step as a bar with one key: **Review & accept contract**, **Start mission** or **Renew mission**.
-
-**14 · Settings, tidied.** Preferences is now four groups: Appearance, Chat, Notifications and Studio, with fuller help behind **More**. No setting was lost. Tools (MCP) puts **Add a server** first.
-
-**15 · Studio remembers.** Studio reopens the project you had open last.
+**13 · Studio remembers.** Studio reopens the project you had open last.
 
 Dark only: the light theme and the System choice are gone. See Before you update.
 
@@ -163,11 +159,29 @@ Dark only: the light theme and the System choice are gone. See Before you update
 
 **03 · Under 1024.** Her circle stands alone, and **REAL FUNDS** returns to the header.
 
-**04 · A notification, even in another app.** Each decision that waits for you raises one system notification, in plain, generic words: never an amount, a token or an address. Clicking it opens that item. It never approves anything.
+## 08 · Notifications
+### Told, even when VEX is in the background.
 
-**05 · A count on the app icon.** The Dock icon on a Mac, or the taskbar button on Windows, shows how many decisions wait. Both have a switch in Settings, Preferences, and if your system blocks notifications, a line under the switch says so.
+![Settings · Preferences · Notifications: When Vex needs you, Count on the app icon, Turn finished, Price alerts and Wallet activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-notifications.jpg)
 
-## 08 · Your chats
+**01 · When VEX needs you.** A system notification tells you the moment something waits for you, even while you're in another app:
+
+- "1 approval waiting in a chat" (or "in a mission");
+- "Vex has a question for you";
+- "A mission stopped and needs you";
+- "A withdrawal you did not start needs a check";
+- "An approval expires in 10 minutes", before a waiting approval runs out;
+- "3 things are waiting", when several arrive at once.
+
+**02 · Generic on purpose.** A notification never shows an amount, a token, an address or a chat's title, so nothing sensitive sits on your lock screen. Each item notifies you once, not over and over.
+
+**03 · One click to the decision.** Clicking a notification opens that item in VEX, or the Needs you page if it's already gone. A notification never approves or rejects anything.
+
+**04 · A count on the app icon.** The Dock icon on a Mac, or the taskbar button on Windows, shows how many things wait for you, and clears when they're done.
+
+**05 · Yours to switch.** Settings, Preferences has a **Notifications** group: **When Vex needs you**, **Count on the app icon**, **Turn finished**, **Price alerts** and **Wallet activity**, each with its own switch. If your system blocks notifications from VEX, a line under the switch says so.
+
+## 09 · The chat list
 ### Every chat, at a glance.
 
 ![The chats column: a working chat with pulsing squares, one that needs you, and a new reply](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-chat-marks.jpg)
@@ -180,9 +194,17 @@ Dark only: the light theme and the System choice are gone. See Before you update
 
 **04 · Quiet by design.** The marks never change a row's width, and with reduced motion turned on the squares hold still.
 
+**05 · Grouped by day.** Chats sit under **Pinned**, **Today**, **Yesterday** and **Earlier**. Each row shows its time, or a **RUNNING** or **WAITING** tag for a mission, and its actions take that spot when you hover.
+
+**06 · Search that stays.** **Search chats** stays open while you read, has **Clear search** while there's a query, and says how many chats it found. A **Menu** key leads back to the sections.
+
+**07 · Says what's going on.** The list says plainly when it's loading, empty, has no match for your search, or couldn't load, with **Retry**.
+
+**08 · Your account.** The account cell at the foot shows your picture and opens a menu with **Lock Vex** and its shortcut on keycaps.
+
 VEX also opens straight on Chat.
 
-## 09 · Approval cards
+## 10 · Approval cards
 ### Same decision. Clearer card.
 
 ![A swap approval card in the composer's seat, with its status square, expiry and Approve swap](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-approval-card.jpg)
@@ -203,14 +225,16 @@ VEX also opens straight on Chat.
 
 **08 · Keys that say what they're doing.** Approve and Reject read **Approving…** and **Rejecting…** while they work, and the reason field asks you to **Tell Vex what to do instead**.
 
+**09 · A clear ending.** When a card stops waiting, it leaves a closed card that says only what happened, like "Rejected. Nothing was run." or "Expired. Nothing was run.", with **Dismiss** and a way to Agent Scan.
+
 Nothing about deciding has changed: two presses to approve, Reject focused first, and the same fields signed.
 
-## 10 · VEX can ask
+## 11 · VEX can ask
 ### A question, with options.
 
 ![VEX asking a question with three options, in the composer's seat](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-ask-user.jpg)
 
-**01 · Pick an answer.** When the agent needs your call, it asks with clickable options. The card takes the composer's seat, Needs you lists it, and the chat keeps the question and your answer.
+**01 · Pick an answer.** When the agent needs your call, it asks with clickable options, up to four questions on one card, with or without choices. The card takes the composer's seat, Needs you lists it, and the chat keeps the question and your answer.
 
 **02 · An answer is not an approval.** Saying "yes" to a question never moves funds. A swap or a transfer still raises its own approval card.
 
@@ -218,8 +242,10 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 
 **04 · Where it asks.** In chats and while setting up a mission. Running missions can't ask.
 
-## 11 · Profile
+## 12 · Profile
 ### Your picture, your name, your time.
+
+![Personalize Vex with a picture set: Change picture, the name Vex calls you, tone, traits and risk appetite](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-profile.jpg)
 
 **01 · In Settings.** A new **Profile** section holds your picture, the name VEX calls you, and your time zone, or follows this device's zone.
 
@@ -231,7 +257,11 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 
 **05 · Safe in the prompt.** A name with a line break or a link never reaches the model.
 
-## 12 · Audit log
+**06 · Also in Personalize Vex.** The Personalize Vex dialog takes your picture too, next to the name, tone and traits. The picture is held until you press **Save**, and Save waits while it's still being cropped.
+
+**07 · Updated everywhere at once.** When VEX changes your name or time zone after your OK, Settings and your account cell update straight away. Saving changes only the fields you edited.
+
+## 13 · Audit log
 ### Everything that changed, on the record.
 
 ![Settings · Records · Audit log: every change, newest first, with who made it](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-audit-log.jpg)
@@ -244,9 +274,13 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 
 **04 · Nothing secret.** No key, password or seed phrase is ever written to it, and the agent can't read it.
 
+**05 · Easy to read.** Each row is a sentence with its before and after, wallet addresses are shown short, and **Show older** pages back through the history.
+
+**06 · Never in the way.** Writing the log never slows down or blocks the change itself.
+
 The log starts on the day you update.
 
-## 13 · Watchlist: Lighter markets
+## 14 · Watchlist: Lighter markets
 ### Perps and spot, next to your tokens.
 
 **01 · Follow a market.** Follow, and set price alerts on, Lighter perp and spot markets, on Core and RHC, in the same list as your DEX tokens.
@@ -259,7 +293,7 @@ The log starts on the day you update.
 
 **05 · One column.** The Watchlist is a single column now: each alert sits under its token, and the add forms stay folded until you need them.
 
-## 14 · Followed wallets
+## 15 · Followed wallets
 ### Watch any address.
 
 ![Followed wallets on the Watchlist: a labelled wallet with new activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-followed-wallets.jpg)
@@ -276,7 +310,7 @@ The log starts on the day you update.
 
 Following a wallet never signs, sends, trades or creates an approval.
 
-## 15 · Market overview
+## 16 · Market overview
 ### The whole market, one page.
 
 ![Overview · Heatmap: the most traded markets coloured by their 24 hour change](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-market-overview.jpg)
@@ -297,7 +331,24 @@ Following a wallet never signs, sends, trades or creates an approval.
 
 Find it under Watchlist in the sidebar, as **Overview**.
 
-## 16 · PnL card
+## 17 · Portfolio
+### Your money, over time.
+
+![Portfolio: Wallet total, the change since the last snapshot, Lighter equity and unrealized PnL, over the Wallet total chart for 30 days](https://raw.githubusercontent.com/Vex-Foundation/Vex/__PIN__/vex-app/docs/release/v0.5.0/0.5.0-portfolio.jpg)
+
+**01 · A Wallet total chart.** Portfolio opens with a chart of your wallet total over **24 h**, **7 d**, **30 d** or **All**, drawn from the balance snapshots VEX already keeps on this computer.
+
+**02 · Real figures only.** Four tiles: **Wallet total**, the change **since the snapshot before**, **Lighter equity** and **unrealized PnL**. Lighter is shown on its own, never mixed into the wallet total.
+
+**03 · One wallet or all.** Tabs at the top switch between all your wallets and each one alone.
+
+**04 · Clear tables.** Balances, all assets, open Lighter positions and activity sit in tables, each activity row with a status word and square. Estimates read "about $X".
+
+**05 · Nothing wiped.** If a refresh fails, the figures already on screen stay, with a note and **Retry**.
+
+**06 · Share a position.** A Lighter position's menu opens its **PnL card**, below.
+
+## 18 · PnL card
 ### Share a Lighter position.
 
 ![The PnL card for a Lighter BTC long, with Save picture](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-pnl-card.jpg)
@@ -310,7 +361,7 @@ Find it under Watchlist in the sidebar, as **Overview**.
 
 The card only reads your position. It can't trade.
 
-## 17 · The Lighter desk
+## 19 · The Lighter desk
 ### Every figure under its header.
 
 **01 · Aligned.** The positions table's header and rows share one grid, so every figure sits under its own column. TP / SL stays whole.
@@ -323,7 +374,13 @@ The card only reads your position. It can't trade.
 
 **05 · One key for the panel.** The panel has one **Show / Hide** key (⇧⌘B), a two-row composer and a smaller jump-to-latest key.
 
-## 18 · Performance and verification
+**06 · Zen, redesigned.** In Zen the chart fills the window with its own toolbar (**Ask Vex**, **Exit Zen**), and the desk chat sits over the chart. Esc closes Zen's panels first, then Zen.
+
+**07 · More on each position.** A position shows the funding paid on it so far, and when it was opened, once VEX has seen every fill since.
+
+**08 · Words, not colours.** Buy, Sell, Long and Short read as words in plain text, on the desk and in Portfolio.
+
+## 20 · Performance and verification
 ### Checked before it ships.
 
 All nine CI checks passed on main before release: **26,717 core tests**, desktop suites on **Linux (18,755), macOS (18,656) and Windows (18,684)**, **1,027 real PostgreSQL tests**, packaging and bridge checks, and **235 end-to-end tests**. [Main CI results](https://github.com/Vex-Foundation/Vex/actions/runs/49299116449).
@@ -334,7 +391,7 @@ Every approval card was checked by a layout proof at five window sizes: a waitin
 
 We also tried it in the running app: raising a spending limit with Touch ID, the fingerprint in the field and no system popup, and the chats column marking a chat that was still working while another one was open.
 
-## 19 · Before you update
+## 21 · Before you update
 ### What to know.
 
 **Dark only.** VEX 0.5.0 has one theme. If you used Celeris (light) or System, VEX opens in the dark theme, and the theme picker is gone from Settings.
@@ -365,7 +422,7 @@ Nothing existing is removed, and existing rows keep their values.
 
 **A little bigger.** Animated Kimm adds about 15 MB to the app, about 10 MB to the download.
 
-## 20 · Bug fixes
+## 22 · Bug fixes
 ### Fixed since 0.4.3.
 
 ### The app
