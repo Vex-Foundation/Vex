@@ -21,7 +21,7 @@ This release covers the work merged after **0.4.3**.
 ## 01 · Your own keys
 ### Bring the key you already have.
 
-![Settings · Models on the Own key side: Anthropic as the default key, OpenAI and OpenRouter, all verified, and Add key with the provider menu open](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-models-own-keys.jpg)
+![Settings · Models on the Own key side: Anthropic as the default key, OpenAI and OpenRouter, all verified, and Add key with the provider menu open](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-models-own-keys.jpg)
 
 **01 · Anthropic, OpenAI and Google, direct.** Bring a key straight from **Anthropic**, **OpenAI** or **Google Gemini** and VEX talks to Claude, GPT or Gemini directly, with no middleman in between: Claude and Gemini through each provider's official SDK, GPT through OpenAI's own API. Streaming, tools, Claude's prompt caching and each model's reasoning levels all work on your key.
 
@@ -44,7 +44,7 @@ This release covers the work merged after **0.4.3**.
 ## 02 · Spending limits
 ### Full access, with a ceiling.
 
-![Settings · Spending: Per trade $100, Per day $500, the last 24 hours, Pause all, and PAUSE ALL in the header](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-spending-limits.jpg)
+![Settings · Spending: Per trade $100, Per day $500, the last 24 hours, Pause all, and PAUSE ALL in the header](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-spending-limits.jpg)
 
 **01 · Two limits you set.** In Settings, **Spending**: **Per trade**, $100 to start, and **Per day**, $500 over the last 24 hours. Above either one, VEX stops and asks with the usual approval card, and a mission pauses until you decide. A line shows how much VEX has spent on its own in the last 24 hours.
 
@@ -63,7 +63,7 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 ## 03 · Touch ID and your password
 ### Just touch.
 
-![The lock screen: Touch ID or your password, with the fingerprint in the password field](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-touch-id-unlock.jpg)
+![The lock screen: Touch ID or your password, with the fingerprint in the password field](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-touch-id-unlock.jpg)
 
 **01 · Unlock with a touch.** Turn on **Unlock with Touch ID** in Settings, Vault (Windows Hello on Windows). On a Mac the lock screen listens quietly, with no popup: touch the sensor and you're in. On Windows, Windows Hello opens its own dialog by itself. Type your password once after each launch, and Touch ID does the rest.
 
@@ -82,7 +82,7 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 ## 04 · The model picker
 ### Every model, one menu.
 
-![The model picker on an Anthropic key: search, prices per million tokens, and the reasoning levels](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-model-picker.jpg)
+![The model picker on an Anthropic key: search, prices per million tokens, and the reasoning levels](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-model-picker.jpg)
 
 **01 · Know what you're running.** The composer's model key shows the maker's mark and the model's name, like `claude-sonnet-5-5` with Anthropic's mark. Press it for the picker.
 
@@ -103,7 +103,7 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 ## 05 · The new look
 ### One design, every screen.
 
-![The main window: chats on the left, the conversation in the middle, Kimm's panel at the top right](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-new-look.jpg)
+![The main window: chats on the left, the conversation in the middle, Kimm's panel at the top right](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-new-look.jpg)
 
 **01 · Square and ruled.** Square cells cut by fine rules, Be Vietnam Pro for words and Roboto Mono for figures, caps labels, and one blue key per view: the one thing you are most likely to press. Status words come in green and red with a pattern too, so colour never carries the meaning alone.
 
@@ -140,7 +140,7 @@ Dark only: the light theme and the System choice are gone. See Before you update
 ## 06 · Kimm
 ### She moves now.
 
-![Kimm's panel and her header circle showing NEEDS YOU while a swap waits](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-kimm-needs-you.jpg)
+![Kimm's panel and her header circle showing NEEDS YOU while a swap waits](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-kimm-needs-you.jpg)
 
 **01 · Animated.** Kimm's figure is now a live Live2D model. She blinks and moves on her own, follows your pointer with her eyes, smiles when it rests on her panel, and reacts when you click her. On the lock screen she's livelier still.
 
@@ -170,7 +170,7 @@ Dark only: the light theme and the System choice are gone. See Before you update
 ## 08 · Your chats
 ### Every chat, at a glance.
 
-![The chats column: a working chat with pulsing squares, one that needs you, and a new reply](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-chat-marks.jpg)
+![The chats column: a working chat with pulsing squares, one that needs you, and a new reply](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-chat-marks.jpg)
 
 **01 · Working.** Switch away from a chat while VEX is replying and its row shows three small squares, pulsing gently where the time was.
 
@@ -185,7 +185,7 @@ VEX also opens straight on Chat.
 ## 09 · Approval cards
 ### Same decision. Clearer card.
 
-![A swap approval card in the composer's seat, with its status square, expiry and Approve swap](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-approval-card.jpg)
+![A swap approval card in the composer's seat, with its status square, expiry and Approve swap](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-approval-card.jpg)
 
 **01 · One grammar.** Every card has a status square and a live expiry in your local time, a failure line right above the keys, and a true **N more lines below** cue when it is taller than its room. Swaps, transfers and bridges end with a receipt.
 
@@ -208,7 +208,7 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 ## 10 · VEX can ask
 ### A question, with options.
 
-![VEX asking a question with three options, in the composer's seat](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-ask-user.jpg)
+![VEX asking a question with three options, in the composer's seat](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-ask-user.jpg)
 
 **01 · Pick an answer.** When the agent needs your call, it asks with clickable options. The card takes the composer's seat, Needs you lists it, and the chat keeps the question and your answer.
 
@@ -234,7 +234,7 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 ## 12 · Audit log
 ### Everything that changed, on the record.
 
-![Settings · Records · Audit log: every change, newest first, with who made it](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-audit-log.jpg)
+![Settings · Records · Audit log: every change, newest first, with who made it](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-audit-log.jpg)
 
 **01 · In Settings.** A new **Records** group holds the **Audit log**: every change in your account, newest first, with its time, what changed ("Exchange key verified (unverified → verified)"), and who did it: you, Vex after your approval, or a service such as approval expiry.
 
@@ -262,7 +262,7 @@ The log starts on the day you update.
 ## 14 · Followed wallets
 ### Watch any address.
 
-![Followed wallets on the Watchlist: a labelled wallet with new activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-followed-wallets.jpg)
+![Followed wallets on the Watchlist: a labelled wallet with new activity](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-followed-wallets.jpg)
 
 **01 · Any wallet.** Follow up to **10 addresses**, yours or anyone's, with a label of up to 40 characters. From the Watchlist page or from chat.
 
@@ -279,7 +279,7 @@ Following a wallet never signs, sends, trades or creates an approval.
 ## 15 · Market overview
 ### The whole market, one page.
 
-![Overview · Heatmap: the most traded markets coloured by their 24 hour change](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-market-overview.jpg)
+![Overview · Heatmap: the most traded markets coloured by their 24 hour change](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-market-overview.jpg)
 
 **01 · Movers.** The top movers across Binance (spot and USDⓈ-M), Bybit, OKX, Lighter and Hyperliquid. No keys, read only.
 
@@ -300,7 +300,7 @@ Find it under Watchlist in the sidebar, as **Overview**.
 ## 16 · PnL card
 ### Share a Lighter position.
 
-![The PnL card for a Lighter BTC long, with Save picture](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-pnl-card.jpg)
+![The PnL card for a Lighter BTC long, with Save picture](https://raw.githubusercontent.com/Vex-Foundation/Vex/59f2b13ba4ae0058a33b63bfde86537f1153fb8e/vex-app/docs/release/v0.5.0/0.5.0-pnl-card.jpg)
 
 **01 · From the position.** Press the **%** key on a position row on the Lighter desk, or choose **PnL card** from a row's menu on Portfolio.
 
