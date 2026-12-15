@@ -4,28 +4,28 @@ Release 024 · December 2026 · Current
 
 ## Your model. Your limits. *Your Vex.*
 
-The biggest VEX since launch. Run the agent on the model you already pay for, Claude and Gemini included. Give it Full access and decide exactly how much it may spend on its own, per trade and per day, with one key to pause it all. Unlock with a touch, and see every chat at once: the ones working, the ones waiting for you, and the ones with something new to say.
+The biggest VEX since launch. Run the agent on the model you already pay for: Claude, GPT and Gemini, straight from Anthropic, OpenAI and Google. Give it Full access and decide exactly how much it may spend on its own, per trade and per day, with one key to pause it all. Unlock with a touch, and see every chat at once: the ones working, the ones waiting for you, and the ones with something new to say.
 
 Around it, every screen is rebuilt on one design: dark, square, ruled, with one blue key per view. Kimm takes over from K2. She lives in a panel at the top right and in a small circle in the header, and she comes alive while you work. When a decision is yours, the header tells you once, with a real count.
 
-And there's more: a new Models page and model picker, an audit log of everything that changed in your account, a profile picture, questions with options, your name and time zone, Lighter markets and any wallet on your watchlist, the whole market on one page, and a PnL card for a Lighter position.
+And there's more: a new Models page and model picker, Change password, a notification when VEX needs you, a Portfolio chart, an audit log of everything that changed in your account, a profile picture, questions with options, your name and time zone, Lighter markets and any wallet on your watchlist, the whole market on one page, and a PnL card for a Lighter position.
 
-Nothing here weakens a money decision. Approve still takes two presses, Reject still has the first focus, and nothing that is signed has changed.
+Nothing here weakens a money decision. On every approval card, Approve still takes two presses, Reject still has the first focus, and nothing that is signed has changed.
 
 This release covers the work merged after **0.4.3**.
 
-**1,109 commits · Your own keys, Claude and Gemini included · Spending limits and Pause all · Touch ID · A new look · Kimm, animated · Chats that show what they are doing · Audit log · Questions with options · Followed wallets · Market overview · PnL cards · Nine database migrations, applied on first launch**
+**1,109 commits · Your own keys: Anthropic, OpenAI and Google · Spending limits and Pause all · Touch ID and Change password · Notifications when VEX needs you · A new look · Kimm, animated · Chats that show what they are doing · Audit log · Questions with options · Followed wallets · Market overview · PnL cards · Nine database migrations, applied on first launch**
 
 ---
 
 ## 01 · Your own keys
 ### Bring the key you already have.
 
-![Settings · Models on the Own key side: three saved keys, one failing its check, and Add key with the provider menu open](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-models-own-keys.jpg)
+![Settings · Models on the Own key side: Anthropic as the default key, OpenAI and OpenRouter, all verified, and Add key with the provider menu open](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-models-own-keys.jpg)
 
-**01 · Claude and Gemini, direct.** Bring a key straight from **Anthropic** or **Google Gemini** and VEX talks to Claude or Gemini directly, through each provider's official SDK, with no middleman. Streaming, tools, Claude's prompt caching and each model's reasoning levels all work on your key.
+**01 · Anthropic, OpenAI and Google, direct.** Bring a key straight from **Anthropic**, **OpenAI** or **Google Gemini** and VEX talks to Claude, GPT or Gemini directly, with no middleman in between: Claude and Gemini through each provider's official SDK, GPT through OpenAI's own API. Streaming, tools, Claude's prompt caching and each model's reasoning levels all work on your key.
 
-**02 · And the providers you already use.** **OpenAI, DeepSeek, Groq, Mistral and xAI** sit next to OpenRouter. **Ollama** and **LM Studio** run a model on your own computer, with no key and nothing leaving your machine for the model. **Custom** takes any OpenAI-compatible address: https only, plain http only for `localhost` and `127.0.0.1`.
+**02 · And the providers you already use.** **DeepSeek, Groq, Mistral and xAI** sit next to OpenRouter. **Ollama** and **LM Studio** run a model on your own computer, with no key and nothing leaving your machine for the model. **Custom** takes any OpenAI-compatible address: https only, plain http only for `localhost` and `127.0.0.1`.
 
 **03 · Settings, Models.** The Inference tab is now **Models**: a switch between **Vex Inference** (recommended) and **Own key**. The Vex Inference side shows your connected wallet, your balance and a **Quick top-up** with $5, $10, $25 or Max. The top-up still goes through the same deposit approval card, two presses as before.
 
@@ -52,7 +52,7 @@ This release covers the work merged after **0.4.3**.
 
 **03 · Only you can loosen them.** Lowering a limit or pausing takes effect at once. Raising a limit, turning one off or resuming asks for your master password or Touch ID. VEX itself can never change your limits, and every change is in the Audit log.
 
-**04 · When in doubt, it asks.** If VEX can't price an action before it runs, it asks you. Closing a position, cancelling an order and withdrawing to your own wallet never count against a limit, so VEX can always reduce risk.
+**04 · When in doubt, it asks.** If VEX can't price an action before it runs, it asks you. Closing a position, cancelling an order, reduce-only orders, OCO protection legs, and withdrawals or claims to your own wallet never count against a limit, so VEX can always reduce risk. A token launch has no approval card, so in Full access a launch over a limit is refused and points you to the launch form.
 
 **05 · Shown before you start.** The first time you choose Full access, for a chat or a Studio project, VEX shows you the limits to confirm.
 
@@ -60,18 +60,24 @@ This release covers the work merged after **0.4.3**.
 
 Limits cover what VEX does on its own in Full access. Anything you approve on a card, and anything you do yourself on the Lighter desk or a deposit screen, is yours and never counted.
 
-## 03 · Touch ID
+## 03 · Touch ID and your password
 ### Just touch.
 
 ![The lock screen: Touch ID or your password, with the fingerprint in the password field](https://raw.githubusercontent.com/Vex-Foundation/Vex/5b32778bab898feb72e80f379780308dda7ee540/vex-app/docs/release/v0.5.0/0.5.0-touch-id-unlock.jpg)
 
-**01 · Unlock with a touch.** Turn on **Unlock with Touch ID** in Settings, Vault (Windows Hello on Windows). The lock screen listens quietly, with no popup: touch the sensor and you're in. Type your password once after each launch, and Touch ID does the rest.
+**01 · Unlock with a touch.** Turn on **Unlock with Touch ID** in Settings, Vault (Windows Hello on Windows). On a Mac the lock screen listens quietly, with no popup: touch the sensor and you're in. On Windows, Windows Hello opens its own dialog by itself. Type your password once after each launch, and Touch ID does the rest.
 
 **02 · Confirm with a touch.** Raising a spending limit works the same way, with the fingerprint right in the password field.
 
-**03 · Five tries.** After five failed touches, Touch ID steps aside until you use your password. If your fingerprints or your password change, it switches itself off and tells you why.
+**03 · Five tries.** After five failed touches, Touch ID steps aside until you use your password. If your fingerprints change, it switches itself off and tells you why. When you change your password, Touch ID moves over to the new one by itself (Windows Hello asks you to set it up again).
 
 **04 · A recovery code.** Settings, Vault can show you a recovery code, once, to write down and keep offline. If you forget your master password, **I forgot my password** takes the code, opens your vault and asks for a new password. Your wallets, chats and settings stay. Keep it like a seed phrase: anyone with the code and this computer can open your vault.
+
+**05 · Change password.** Settings, Vault now has **Change password**, with the same rules as setup. It re-seals the vault and every wallet's keystore, and survives being interrupted halfway. It is refused while anything could still sign, and offers a fresh backup when it's done. A wallet backup made before the change still restores with its old password.
+
+**06 · Asked at setup.** A new vault asks you to save its recovery code and type its last group back, so the code is written down before you need it.
+
+**07 · A tip, once.** When this computer has Touch ID or Windows Hello but you haven't turned it on, one quiet line under Unlock says where to.
 
 ## 04 · The model picker
 ### Every model, one menu.
@@ -89,6 +95,10 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 **05 · Checked before it runs.** VEX checks the chosen key and model before the message goes out. If a key was removed or stopped working, the chat runs on your default and tells you why. Missions keep the model they were accepted with.
 
 **06 · Manage keys.** The foot of the picker opens Settings, Models.
+
+**07 · Choose before you start.** The new-chat screen has the picker too, so you can pick a model before the first message.
+
+**08 · Long lists, kept short.** A source with more than 30 models shows a short list first, then **Show all N models**. A provider you have no key for shows **Connect**. Models that only run in batches or only make images are left out.
 
 ## 05 · The new look
 ### One design, every screen.
@@ -111,6 +121,20 @@ Limits cover what VEX does on its own in Full access. Anything you approve on a 
 
 **08 · Short windows.** Under about 820 pixels tall, the chats column folds its navigation to one row.
 
+**09 · A Portfolio chart.** Portfolio opens with your **Wallet total** over 24 h, 7 d, 30 d or All.
+
+**10 · Chats, grouped.** The chats column groups chats under Today, Yesterday and Earlier. Search stays open while you read and says how many chats it found.
+
+**11 · Wide windows read bigger.** On a wide screen, chat text and cards scale up, to one and a half times at most.
+
+**12 · Code you can use.** Code blocks get a bar that stays in view, with **Wrap** and **Copy**.
+
+**13 · Missions say what's next.** A mission shows its next step as a bar with one key: **Review & accept contract**, **Start mission** or **Renew mission**.
+
+**14 · Settings, tidied.** Preferences is now four groups: Appearance, Chat, Notifications and Studio, with fuller help behind **More**. No setting was lost. Tools (MCP) puts **Add a server** first.
+
+**15 · Studio remembers.** Studio reopens the project you had open last.
+
 Dark only: the light theme and the System choice are gone. See Before you update.
 
 ## 06 · Kimm
@@ -124,7 +148,11 @@ Dark only: the light theme and the System choice are gone. See Before you update
 
 **03 · She tells you when it's your turn.** While a decision waits, her circle shows **NEEDS YOU** in reversed type.
 
-**04 · She sleeps when you can't see her.** The animation stops when she is off screen, when the window is hidden or locked, and when her panel is closed. At rest she runs at 30 frames a second. With reduced motion or Save-Data turned on, she stays still.
+**04 · She sleeps when you can't see her.** The animation stops when she is off screen, when the window is hidden or locked, and when her panel is closed. At rest she runs at 30 frames a second. With reduced motion or Save-Data turned on, she stays still. On a lighter computer (under 4 GB of memory or 4 processor cores, or without WebGL2) she stays still too.
+
+**05 · On the lock screen.** She says hello, leans in while you type your password, looks away while it's shown, and shakes her head at a wrong one. She gets sleepy after 45 seconds and is calmer between 22:00 and 06:00.
+
+**06 · A new shortcut.** **Cmd+Shift+B** (Ctrl+Shift+B on Windows and Linux) shows or hides her. The old Cmd+Shift+Period still works in this release only.
 
 ## 07 · Needs you
 ### A count only when it counts.
@@ -134,6 +162,10 @@ Dark only: the light theme and the System choice are gone. See Before you update
 **02 · A band when it's out of sight.** If a decision waits somewhere you can't see it (another chat, a page, with her panel closed), a **Needs you** band appears from 1024 pixels wide, in the main window and in Studio. Its **Review** key opens the Needs you page at that item. The band never approves or rejects anything.
 
 **03 · Under 1024.** Her circle stands alone, and **REAL FUNDS** returns to the header.
+
+**04 · A notification, even in another app.** Each decision that waits for you raises one system notification, in plain, generic words: never an amount, a token or an address. Clicking it opens that item. It never approves anything.
+
+**05 · A count on the app icon.** The Dock icon on a Mac, or the taskbar button on Windows, shows how many decisions wait. Both have a switch in Settings, Preferences, and if your system blocks notifications, a line under the switch says so.
 
 ## 08 · Your chats
 ### Every chat, at a glance.
@@ -164,6 +196,12 @@ VEX also opens straight on Chat.
 **04 · Words, not ids.** Card titles and toasts read like "pools.fun · Launch" and "EVM transaction · confirm". Lighter prices, triggers and notionals group their digits.
 
 **05 · Only fees we can stand behind.** Swap and bridge cards drop the Network fee row until VEX can bind a real estimate to it. A plain transfer keeps its single "Fees: Not available" row.
+
+**06 · Review lands on Reject.** **Review** brings you to the card with Reject focused, never Approve.
+
+**07 · Plain warnings.** A transfer card says a transfer can't be reversed, and a bridge card says the funds move between chains. A Lighter order that can still be cancelled no longer says it can't be undone.
+
+**08 · Keys that say what they're doing.** Approve and Reject read **Approving…** and **Rejecting…** while they work, and the reason field asks you to **Tell Vex what to do instead**.
 
 Nothing about deciding has changed: two presses to approve, Reject focused first, and the same fields signed.
 
@@ -200,7 +238,7 @@ Nothing about deciding has changed: two presses to approve, Reject focused first
 
 **01 · In Settings.** A new **Records** group holds the **Audit log**: every change in your account, newest first, with its time, what changed ("Exchange key verified (unverified → verified)"), and who did it: you, Vex after your approval, or a service such as approval expiry.
 
-**02 · What it records.** Wallets created, imported, removed or restored; exchange keys; AI permission, risk and trading limits; spending limits and Pause all; mission contracts accepted, renewed, paused or stopped; approval decisions; auto top-up rules and withdrawals; MCP servers and tools; followed wallets and price alerts; profile changes. **Show** narrows it to one group.
+**02 · What it records.** Wallets created, imported, removed or restored; exchange keys; AI permission, risk and trading limits; spending limits and Pause all; mission contracts accepted, renewed, paused or stopped; approval decisions; auto top-up rules and withdrawals; MCP servers and tools; followed wallets and price alerts; profile changes; password changes, recovery codes created or used to open the vault; and your model keys. **Show** narrows it to one group.
 
 **03 · Can't be rewritten.** The log can only be added to. The database itself refuses any edit or delete.
 
@@ -219,6 +257,8 @@ The log starts on the day you update.
 
 **04 · Several at once.** Ask "add BTC and ETH perps on RHC" and the agent can add or alert on up to 10 assets in one go. Once a list passes 10 rows, a filter appears.
 
+**05 · One column.** The Watchlist is a single column now: each alert sits under its token, and the add forms stay folded until you need them.
+
 ## 14 · Followed wallets
 ### Watch any address.
 
@@ -226,7 +266,7 @@ The log starts on the day you update.
 
 **01 · Any wallet.** Follow up to **10 addresses**, yours or anyone's, with a label of up to 40 characters. From the Watchlist page or from chat.
 
-**02 · Chains.** Ethereum, Base, Arbitrum, Optimism, Polygon, Robinhood Chain, Arc and Solana. Any other EVM chain works once you set its Blockscout address in Settings.
+**02 · Chains.** Ethereum, Base, Arbitrum, Optimism, Polygon, Robinhood Chain, Arc and Solana. Other EVM chains VEX knows become followable once you set their Blockscout address in Settings, API keys, Chain endpoints.
 
 **03 · News, not history.** About every 5 minutes VEX checks for new transactions. The first read only marks where you started, so old history never arrives as news.
 
@@ -249,7 +289,11 @@ Following a wallet never signs, sends, trades or creates an approval.
 
 **04 · Polite.** The page refreshes every 60 seconds and only while it is open. A venue that is down gets its own notice while the rest keep working. Stock contracts are hidden unless you turn on **Stocks**.
 
-**05 · In chat too.** Ask for movers, a heatmap or where a coin trades, and the answer comes with the same card.
+**05 · A coin up close.** Click a mover, a tile or a lookup result for its price, 24 h change, volume and venues, with **Add to watchlist** and **Ask Vex**, which writes a question for you to send, and never sends it itself.
+
+**06 · Easier to read.** The heatmap has a legend on a fixed ±5% scale. Movers sit in two columns with a change bar, and tiny prices are written short, like $0.0₇4428.
+
+**07 · In chat too.** Ask for movers, a heatmap or where a coin trades, and the answer comes with the same card.
 
 Find it under Watchlist in the sidebar, as **Overview**.
 
@@ -277,10 +321,14 @@ The card only reads your position. It can't trade.
 
 **04 · A calmer panel.** When nothing needs you and no mission runs, the desk's VEX panel folds to one quiet line, **All clear · No mission running**.
 
+**05 · One key for the panel.** The panel has one **Show / Hide** key (⇧⌘B), a two-row composer and a smaller jump-to-latest key.
+
 ## 18 · Performance and verification
 ### Checked before it ships.
 
 All nine CI checks passed on main before release: **26,717 core tests**, desktop suites on **Linux (18,755), macOS (18,656) and Windows (18,684)**, **1,027 real PostgreSQL tests**, packaging and bridge checks, and **235 end-to-end tests**. [Main CI results](https://github.com/Vex-Foundation/Vex/actions/runs/49299116449).
+
+Each installer is first run on a clean machine, quit and relaunched before anything is signed. This time the Windows on ARM installer skipped that run on a real ARM machine: GitHub's ARM machines were too slow for it to finish. That installer is built and signed as usual, and the same check runs on Windows x64, macOS and Linux.
 
 Every approval card was checked by a layout proof at five window sizes: a waiting card never moves while Kimm's panel opens or closes, a band appears or a decision arrives (58 checks). 338 screen captures were checked against the design.
 
@@ -307,9 +355,15 @@ We also tried it in the running app: raising a spending limit with Touch ID, the
 
 Nothing existing is removed, and existing rows keep their values.
 
-**Everything carries over.** Sessions, missions, memory, wallets, your watchlist and alerts, and your settings. If you run on your own key today (OpenRouter or another provider), it becomes the first key in Settings, Models, set as the default. If you run on Vex Inference, nothing changes.
+**Everything carries over.** Sessions, missions, memory, wallets, your watchlist and alerts, and your settings. If you run on your own OpenRouter key today, it becomes the first key in Settings, Models, set as the default. If you run on Vex Inference, nothing changes.
 
 **Settings, Inference is now Settings, Models.**
+
+**Gone from Settings.** The **Background image** setting is gone; an image you set is kept but no longer shown. **Show avatar** is now part of showing or hiding Kimm, which VEX remembers.
+
+**A new shortcut for Kimm.** Cmd+Shift+B (Ctrl+Shift+B). The old Cmd+Shift+Period works for this release only.
+
+**A little bigger.** Animated Kimm adds about 15 MB to the app, about 10 MB to the download.
 
 ## 20 · Bug fixes
 ### Fixed since 0.4.3.
@@ -317,15 +371,20 @@ Nothing existing is removed, and existing rows keep their values.
 ### The app
 
 - A log that could grow without end and fill your disk is fixed. Logs now rotate.
-- The model list closes when you pick a model.
+- The model list closes when you pick a model, and a model picked on an OpenAI-compatible default key is the one the message is sent with.
 - After you make a backup, the dialog says you're done instead of asking again.
 - A greyed-out confirm key no longer shows a stray blue line.
+- On a Mac, the window buttons no longer overlap the folded sidebar at any zoom.
+- The update card no longer sits over the sidebar.
+- Sidebar search has a Menu key back to the sections.
+- Vault, Wallets, Memory and Models no longer show a Done key that saved nothing.
+- Saving a profile picture waits until the picture is cropped.
 
 ### Approvals
 
 - **Review** on a Studio approval opened "Session not found". It now opens the card on the Needs you page.
 - A stack of approvals no longer shows two Approve rows.
-- Card expiry shows in your local time.
+- An approval's expiry shows in your local time.
 
 ### Pages and lists
 
@@ -337,10 +396,16 @@ Nothing existing is removed, and existing rows keep their values.
 ### Lighter desk
 
 - Position figures line up under their headers, and the desk no longer cuts figures to "…" at common window sizes.
+- Esc in Zen no longer closes the VEX panel.
+- The market list no longer fails on spot markets that report open interest as text.
 
 ### Studio
 
-- The terminal no longer leaves empty columns after it starts; it refits to its pane.
+- The terminal no longer leaves empty columns after it starts; it refits to its pane once its font loads.
+
+### Market overview
+
+- Pool search falls back to a second source when the first is down.
 
 ### Names
 
@@ -348,4 +413,4 @@ Nothing existing is removed, and existing rows keep their values.
 
 ### Security
 
-- Dependency updates clear published advisories: cross-spawn 7.1.1, ws 7.5.14 and 8.23.0, and css-what 8.1.0.
+- Dependency updates clear published advisories: cross-spawn 7.1.1, ws 7.5.14 and 8.23.0, css-what 8.1.0, and follow-redirects 1.16.2.
