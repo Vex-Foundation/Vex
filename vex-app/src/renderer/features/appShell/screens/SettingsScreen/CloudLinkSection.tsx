@@ -60,8 +60,8 @@ function Body({
     case "none":
       return (
         <Row
-          title="Not connected"
-          help="Your browser opens VEX Cloud. Press Connect there, then come back here."
+          title="Connect your account"
+          help="Sign in to VEX Cloud in your browser and approve this computer."
           problem={view.problem === null ? null : CLOUD_LINK_PROBLEMS[view.problem]}
         >
           <Button disabled={busy} onClick={() => run("start")}>
@@ -71,7 +71,7 @@ function Body({
       );
     case "waiting":
       return (
-        <Row title="Waiting for your browser" help="Press Connect on the VEX Cloud page, then come back here.">
+        <Row title="Finish in your browser" help="Sign in to VEX Cloud and press Connect. Then come back to Vex.">
           <Button variant="quiet" onClick={() => run("cancel")}>
             Cancel
           </Button>
@@ -82,7 +82,7 @@ function Body({
         <Row
           title="Is this your account?"
           account={view.account}
-          help="Say yes only if you know this account. This computer will be connected to it."
+          help="Only say yes if you recognize it."
         >
           <Button variant="quiet" disabled={busy} onClick={() => run("no")}>
             No
@@ -94,7 +94,7 @@ function Body({
       );
     case "connected":
       return (
-        <Row title="Connected to" account={view.account} help={`Until ${day(view.expiresAt)}, or after 90 days without use.`}>
+        <Row title="Connected to" account={view.account} help={`Stays connected until ${day(view.expiresAt)}, unless unused for 90 days.`}>
           <Button variant="quiet" disabled={busy} onClick={() => run("disconnect")}>
             {busy ? "Disconnecting..." : "Disconnect"}
           </Button>
@@ -103,9 +103,9 @@ function Body({
     case "ending":
       return (
         <Row
-          title="Disconnected on this computer"
+          title="Not fully disconnected yet"
           account={view.account}
-          help="VEX Cloud has not confirmed it yet. Vex tries again each time you unlock it. You can also disconnect this computer in VEX Cloud."
+          help="This computer has stopped using the account, but VEX Cloud could not be reached. Vex will try again."
         >
           <Button variant="quiet" disabled={busy} onClick={() => run("disconnect")}>
             {busy ? "Trying..." : "Try again"}

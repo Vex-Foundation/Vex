@@ -6,7 +6,7 @@ import type { SettingsStatus } from "./settings-sections.js";
 export const CLOUD_LINK_NAME = "VEX Cloud";
 export const CLOUD_LINK_HINT = "Connect this computer to your VEX Cloud account";
 export const CLOUD_LINK_LEAD =
-  "Connect this computer to your VEX Cloud account. Nothing is copied, and your wallets and keys stay on this computer.";
+  "Use this computer with your VEX Cloud account. Your wallets and keys stay here.";
 
 /** What went wrong and what to do about it. */
 export const CLOUD_LINK_PROBLEMS: Readonly<Record<CloudLinkProblem, string>> = {
@@ -28,13 +28,13 @@ export function cloudLinkRegisterStatus(view: CloudLinkView | null): SettingsSta
     case "locked":
       return { word: "-", tone: "neutral" };
     case "none":
-      return { word: "Not set", tone: "neutral" };
+      return { word: "Off", tone: "neutral" };
     case "waiting":
-      return { word: "Linking", tone: "neutral" };
+      return { word: "Connecting", tone: "neutral" };
     case "asking":
       return { word: "Confirm", tone: "warning" };
     case "connected":
-      return { word: "Linked", tone: "success" };
+      return { word: "Connected", tone: "success" };
     case "ending":
       return { word: "Ending", tone: "warning" };
   }

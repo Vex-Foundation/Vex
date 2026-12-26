@@ -43,7 +43,7 @@ describe("Settings > VEX Cloud", () => {
     await screen.findByRole("button", { name: "Connect" });
     expect(main.start).not.toHaveBeenCalled();
     await press("Connect");
-    await screen.findByText("Waiting for your browser");
+    await screen.findByText("Finish in your browser");
     main.move({ status: "asking", account: ACCOUNT });
     await screen.findByText("Is this your account?", {}, { timeout: 3_000 });
     expect(screen.getByText(ACCOUNT)).toBeTruthy();
@@ -70,7 +70,7 @@ describe("Settings > VEX Cloud", () => {
       { disconnect: { status: "ending", account: ACCOUNT } },
     );
     await press("Disconnect");
-    await screen.findByText("Disconnected on this computer");
+    await screen.findByText("Not fully disconnected yet");
     expect(main.disconnect).toHaveBeenCalledOnce();
   });
 
