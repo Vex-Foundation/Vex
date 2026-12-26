@@ -103,6 +103,8 @@ export type SettingsSection =
   | "wallets"
   | "apiKeys"
   | "superboardKey"
+  /** This computer's link to a VEX Cloud account. */
+  | "cloudLink"
   /** The user's own MCP servers and their read-only tools (F12). */
   | "userMcp"
   /** Records: the audit log of the user's own changes, read-only. */

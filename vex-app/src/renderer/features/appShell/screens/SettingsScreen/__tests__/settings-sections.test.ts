@@ -108,7 +108,7 @@ describe("the Settings nav", () => {
       ["preferences"],
       ["vault", "spending", "wallets", "apiKeys"],
       ["profile", "inference", "memory", "tuning", "localRuntime"],
-      ["superboardKey", "userMcp", "lighterPoints"],
+      ["cloudLink", "superboardKey", "userMcp", "lighterPoints"],
       ["auditLog"],
     ]);
     // Flattened, the sections keep the order the registry declares.
@@ -134,6 +134,7 @@ describe("the Settings nav", () => {
       ["memory", "Memory", "The embedding endpoint behind long-term recall"],
       ["tuning", "Tuning", "Context, output, and sampling limits"],
       ["localRuntime", "Local runtime", "The database and embeddings server running on this computer"],
+      ["cloudLink", "VEX Cloud", "Connect this computer to your VEX Cloud account"],
       ["superboardKey", "Superboard key", "One code you paste into Superboard"],
       ["userMcp", "Tools (MCP)", "MCP servers you add, and the read-only tools your chats may use"],
       [
