@@ -17,6 +17,7 @@
  * remove, plus an explicit preserve list that wins over them.
  */
 
+import { withoutManagedSecretEnv } from "@vex-lib/secret-keys.js";
 import type { IProcessEnvironment } from "./types.js";
 
 /**
@@ -39,6 +40,13 @@ import type { IProcessEnvironment } from "./types.js";
  * split VS Code makes between `sanitizeProcessEnvironment` and the workbench's
  * `createTerminalEnvironment`. Preserving the launcher's value instead would
  * export whatever the launcher happened to set, including nothing.
+ *
+ * THE VAULT-MANAGED KEYS are denied too, by exact name from the catalog in
+ * `secret-keys.ts` rather than by a pattern here, so a key added to the vault
+ * is covered without touching this file. Unlocking puts them on main's
+ * `process.env`; main strips them at the fork (`pty-host-starter.ts`), and this
+ * is the second lock. A user who exported the same name themselves loses that
+ * copy as well: unlocking overwrites it, so the two cannot be told apart.
  *
  * `CLAUDE_CODE_*` IS DELIBERATELY NOT DENIED (rejected 2026-09-03). Vex
  * launched from inside a Claude Code session passes that session's markers -
@@ -92,14 +100,17 @@ const ASSERTED_WHEN_MISSING: ReadonlyArray<readonly [string, string]> = [
   ["LANG", "en_US.UTF-8"],
 ];
 
-/** Apply the deny-list to a copy. The input is never mutated. */
+/**
+ * Apply the deny-list to a copy. The input is never mutated. `preserve` can
+ * bring back a denied pattern, never a vault-managed key.
+ */
 export function scrubEnvironment(
   source: NodeJS.ProcessEnv,
   preserve: readonly string[] = TERMINAL_ENV_PRESERVE,
 ): IProcessEnvironment {
   const kept = new Set(preserve);
   const out: IProcessEnvironment = {};
-  for (const [key, value] of Object.entries(source)) {
+  for (const [key, value] of Object.entries(withoutManagedSecretEnv(source))) {
     if (value === undefined) continue;
     if (!kept.has(key) && DENIED_PATTERNS.some((pattern) => pattern.test(key))) {
       continue;

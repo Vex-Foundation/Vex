@@ -16,6 +16,7 @@
 import { EventEmitter } from "node:events";
 import type { UtilityProcess } from "electron";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { MANAGED_SECRET_ENV_KEYS } from "@vex-lib/secret-keys.js";
 
 const defaultForkMock = vi.hoisted(() => vi.fn());
 
@@ -333,4 +334,38 @@ it("places host identity in both child argv and the OS command line", async () =
     child.emit("exit", 0);
     await disposal;
   } finally { vi.useRealTimers(); }
+});
+
+/**
+ * Unlocking the vault puts the user's saved keys on main's `process.env`. The
+ * host must be forked without them: a filter that ran only inside the host
+ * would still leave them in the host process's own environment.
+ */
+it("forks the host WITHOUT the vault-managed keys, and with everything else", async () => {
+  vi.useFakeTimers();
+  try {
+    for (const key of MANAGED_SECRET_ENV_KEYS) vi.stubEnv(key, "unlocked-secret");
+    vi.stubEnv("GITHUB_TOKEN", "the-users-own");
+    const child = new FakeChild();
+    defaultForkMock.mockReset().mockReturnValue(child);
+    const starter = new PtyHostStarter({ onTerminalExit: vi.fn(), onNotice: vi.fn(),
+      onAvailabilityChanged: vi.fn(), onHostTerminated: vi.fn() });
+    expect(starter.ensureStarted()).toBe(true);
+
+    const env = (defaultForkMock.mock.calls[0]?.[2] as { env: NodeJS.ProcessEnv }).env;
+    for (const key of MANAGED_SECRET_ENV_KEYS) expect(env).not.toHaveProperty(key);
+    expect(JSON.stringify(env)).not.toContain("unlocked-secret");
+    expect(env["GITHUB_TOKEN"]).toBe("the-users-own");
+    expect(env["PATH"]).toBe(process.env["PATH"]);
+    expect(env["VEX_PTY_SNAPSHOT_DIR"]).toBeDefined();
+    // Main still needs them: the engine reads its model key from here.
+    expect(process.env["OPENROUTER_API_KEY"]).toBe("unlocked-secret");
+
+    const disposal = starter.dispose();
+    child.emit("exit", 0);
+    await disposal;
+  } finally {
+    vi.unstubAllEnvs();
+    vi.useRealTimers();
+  }
 });

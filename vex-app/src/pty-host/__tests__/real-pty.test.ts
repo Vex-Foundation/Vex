@@ -63,7 +63,8 @@ import fs from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { Terminal as HeadlessTerminal } from "@xterm/headless";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MANAGED_SECRET_ENV_KEYS } from "@vex-lib/secret-keys.js";
 import {
   TERMINAL_ACK_CHARS,
   TERMINAL_FLOW_HIGH_WATERMARK_CHARS,
@@ -960,6 +961,39 @@ describe("flow control against a real pty", () => {
 /* ------------------------------------------------------------------ *
  * (b) Real TUI bytes
  * ------------------------------------------------------------------ */
+
+describe("the environment a real shell sees", () => {
+  traceWindowsPhase("describe: shell environment");
+  it("holds none of the vault-managed keys of an unlocked session", async () => {
+    try {
+      for (const key of MANAGED_SECRET_ENV_KEYS) vi.stubEnv(key, "unlocked-secret");
+      vi.stubEnv("GITHUB_TOKEN", "the-users-own");
+      const service = buildService();
+      const port = new RecordingPort();
+      await send(service, { kind: "attachWindow", windowId: WINDOW, nonce: "n".repeat(32) }, [
+        port,
+      ]);
+      // Written to a file, so the assertion reads what the shell had rather
+      // than what a terminal width did to it.
+      await createTerminal(service, "t1", {
+        args: ["-c", "env > env.txt; echo ENV_WRITTEN; read _"],
+      });
+      port.receive({ kind: "attach", terminalId: "t1" });
+      await until(() => dataOf(port).includes("ENV_WRITTEN"), "the shell to write its environment");
+
+      // Only NAMES reach an assertion: a failure must not print the whole
+      // environment of whoever ran the suite.
+      const lines = (await fs.readFile(path.join(workDir, "env.txt"), "utf8")).split(/\r?\n/);
+      expect(lines.includes("GITHUB_TOKEN=the-users-own")).toBe(true);
+      const leaked = lines
+        .filter((line) => line.includes("unlocked-secret"))
+        .map((line) => line.split("=")[0]);
+      expect(leaked).toEqual([]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+});
 
 describe("a real curses program", () => {
   traceWindowsPhase("describe: curses program");
