@@ -191,6 +191,14 @@ export function poolsAttestationEnabled(): boolean {
 export const VEX_CLOUD_API_URL = "https://inference.projectvex.ai";
 
 /**
+ * The VEX Cloud web app this app links to (Settings, Connections). A BUILT-IN
+ * constant for the same reason as `VEX_CLOUD_API_URL`: the link's pass is sent
+ * here and the browser is opened here, so no stored value may repoint it.
+ * Development may set `VEX_DEV_CLOUD_APP_URL`, which a packaged build ignores.
+ */
+export const VEX_CLOUD_APP_URL = "https://projectvex.ai";
+
+/**
  * The Vex Cloud deposit address this build sends VEX to (plan 15.6). A
  * BUILT-IN constant for the same reason as `VEX_CLOUD_API_URL`: a deposit's
  * destination must not come from a stored setting, the server or the model.

@@ -14,10 +14,12 @@
  * never thought about it.
  */
 
-import { VEX_CLOUD_API_URL } from "../config/store.js";
+import { VEX_CLOUD_API_URL, VEX_CLOUD_APP_URL } from "../config/store.js";
 
 /** Development-only override; a packaged build ignores it. */
 export const VEX_CLOUD_DEV_API_URL_ENV = "VEX_DEV_CLOUD_API_URL";
+/** The same, for the VEX Cloud web app this computer links to. */
+export const VEX_CLOUD_DEV_APP_URL_ENV = "VEX_DEV_CLOUD_APP_URL";
 
 let devOverrideAllowed = false;
 
@@ -54,6 +56,12 @@ function parseOrigin(raw: string): string | null {
   return url.origin;
 }
 
+/** The override as an origin, or null when main did not allow it or it is unusable. */
+function devOrigin(value: string | undefined): string | null {
+  const raw = value?.trim();
+  return devOverrideAllowed && raw !== undefined && raw.length > 0 ? parseOrigin(raw) : null;
+}
+
 /**
  * The Vex Cloud origin in effect, without a trailing slash. The development
  * override applies only when main allowed it AND it parses as a bare origin;
@@ -63,14 +71,18 @@ function parseOrigin(raw: string): string | null {
 export function resolveVexCloudOrigin(
   env: Readonly<Record<string, string | undefined>> = process.env,
 ): string {
-  if (devOverrideAllowed) {
-    const raw = env[VEX_CLOUD_DEV_API_URL_ENV]?.trim();
-    if (raw !== undefined && raw.length > 0) {
-      const origin = parseOrigin(raw);
-      if (origin !== null) return origin;
-    }
-  }
-  return VEX_CLOUD_API_URL;
+  return devOrigin(env[VEX_CLOUD_DEV_API_URL_ENV]) ?? VEX_CLOUD_API_URL;
+}
+
+/**
+ * The VEX Cloud web app's origin, for the browser page that approves a link
+ * and for the link's own requests: one resolver, so both always reach the
+ * same place. Same override rule as the inference origin.
+ */
+export function resolveVexCloudAppOrigin(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+): string {
+  return devOrigin(env[VEX_CLOUD_DEV_APP_URL_ENV]) ?? VEX_CLOUD_APP_URL;
 }
 
 /** The OpenRouter-dialect base the inference SDK appends `/chat/completions` and `/models` to. */
