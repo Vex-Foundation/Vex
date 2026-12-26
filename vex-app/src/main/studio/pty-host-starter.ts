@@ -49,6 +49,7 @@
  */
 
 import { PTY_HOST_MARKER, PTY_PARENT_ARG } from "@shared/schemas/pty-lifetime.js";
+import { withoutManagedSecretEnv } from "@vex-lib/secret-keys.js";
 import { randomUUID } from "node:crypto";
 import fs from "node:fs/promises";
 import path from "node:path";
@@ -558,7 +559,10 @@ function defaultFork(entry: string, env: Record<string, string>): UtilityProcess
     serviceName: "vex-studio-pty-host",
     // The host's own configuration rides the environment and is DELETED by the
     // child before it captures the base every shell inherits (`config.ts`).
-    env: { ...process.env, ...env },
+    // The user's saved keys never go to the host at all: while the vault is
+    // unlocked they are on main's `process.env`, and every shell inherits what
+    // the host was given. The host's own scrub is the second lock.
+    env: { ...withoutManagedSecretEnv(process.env), ...env },
     stdio: "inherit",
   });
 }

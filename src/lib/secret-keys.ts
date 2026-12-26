@@ -110,3 +110,26 @@ export function isVaultSecretKey(key: string): key is VaultSecretKey {
 export function isManagedSecretEnvKey(key: string): boolean {
   return (MANAGED_SECRET_ENV_KEYS as readonly string[]).includes(key);
 }
+
+// Windows env var names are case-insensitive and preserve first-set casing, so
+// a mixed-case duplicate of a managed key must be matched too.
+const MANAGED_SECRET_ENV_KEYS_LOWER: ReadonlySet<string> = new Set(
+  MANAGED_SECRET_ENV_KEYS.map((key) => key.toLowerCase()),
+);
+
+/**
+ * A copy of `env` without any `MANAGED_SECRET_ENV_KEYS` entry, in any casing.
+ *
+ * For every child process that has no business holding the user's saved keys:
+ * they sit on main's `process.env` for as long as the vault is unlocked, and a
+ * child inherits whatever it is handed. Never mutates `env`, even when it is
+ * `process.env` itself, because the engine still reads its keys from there.
+ */
+export function withoutManagedSecretEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  const stripped: NodeJS.ProcessEnv = {};
+  for (const [key, value] of Object.entries(env)) {
+    if (MANAGED_SECRET_ENV_KEYS_LOWER.has(key.toLowerCase())) continue;
+    stripped[key] = value;
+  }
+  return stripped;
+}

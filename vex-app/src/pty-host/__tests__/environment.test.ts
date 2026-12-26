@@ -20,6 +20,7 @@ import {
   TERMINAL_SCROLLBACK_ROWS,
   ptyHostEnvironment,
 } from "@shared/schemas/terminal.js";
+import { MANAGED_SECRET_ENV_KEYS } from "@vex-lib/secret-keys.js";
 import { readAndClearPtyHostConfig } from "../config.js";
 import {
   TERMINAL_ENV_PRESERVE,
@@ -54,6 +55,30 @@ describe("scrubEnvironment", () => {
     // The patterns are anchored, so a variable that merely starts with the same
     // letters is not collateral damage.
     expect(scrubEnvironment({ [key]: value })[key]).toBe(value);
+  });
+
+  // Unlocking the vault puts the user's saved keys on main's `process.env`.
+  // Driven from the catalog, so a key added there is covered here at once.
+  it.each([...MANAGED_SECRET_ENV_KEYS])("REMOVES the vault-managed key %s", (key) => {
+    const scrubbed = scrubEnvironment({ [key]: "secret", PATH: "/usr/bin" });
+    expect(scrubbed).toEqual({ PATH: "/usr/bin" });
+  });
+
+  it("REMOVES a vault-managed key in any casing, because Windows names ignore case", () => {
+    expect(
+      scrubEnvironment({ Openrouter_Api_Key: "secret", PATH: "/usr/bin" }),
+    ).toEqual({ PATH: "/usr/bin" });
+  });
+
+  it("KEEPS the user's own credentials, which Vex did not put there", () => {
+    const own = { GITHUB_TOKEN: "ghp", AWS_SECRET_ACCESS_KEY: "aws", MY_OPENAI_API_KEY: "mine" };
+    expect(scrubEnvironment(own)).toEqual(own);
+  });
+
+  it("never lets a preserve entry bring a vault-managed key back", () => {
+    expect(
+      scrubEnvironment({ OPENAI_API_KEY: "secret" }, ["OPENAI_API_KEY"]),
+    ).not.toHaveProperty("OPENAI_API_KEY");
   });
 
   it("honours an explicit preserve entry over the deny-list", () => {
