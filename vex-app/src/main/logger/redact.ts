@@ -45,6 +45,7 @@ const SECRET_PATTERNS: ReadonlyArray<RegExp> = [
   // Provider keys first, so a key is replaced whole before a shorter shape
   // (base58) takes only its tail.
   /\bsk-(?:ant-|or-)?[A-Za-z0-9_-]{20,}/g, // Anthropic, OpenRouter and other sk- provider keys
+  /\bvxd_[A-Za-z0-9_-]{43}(?![A-Za-z0-9_-])/g, // this computer's VEX Cloud link
   /\bAIza[A-Za-z0-9_-]{30,}/g, // Google API keys (Gemini)
   /\b0x[a-fA-F0-9]{64}\b/g, // EVM private key
   /\b0x[a-fA-F0-9]{40}\b/g, // EVM address
