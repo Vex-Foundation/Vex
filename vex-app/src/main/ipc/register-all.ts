@@ -58,6 +58,7 @@ import { registerBoardChartHandlers } from "./board-chart.js";
 import { registerImagesHandlers } from "./images.js";
 import { registerPoolsLaunchHandlers } from "./pools-launch.js";
 import { registerVexCloudHandlers } from "./vex-cloud.js";
+import { registerCloudLinkHandlers } from "./cloud-link.js";
 import { registerPortfolioHandlers } from "./portfolio.js";
 import { registerProjectsHandlers } from "./projects/index.js";
 import { registerAgentCoreHandler } from "./onboarding/agent-core.js";
@@ -197,6 +198,8 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   teardowns.push(...registerPoolsLaunchHandlers());
   // Vex Cloud sign-in and account (phase 1). `signIn` signs, so it is gated.
   teardowns.push(...registerVexCloudHandlers());
+  // This computer's link to a VEX Cloud account. No agent or wallet work: not gated.
+  teardowns.push(...registerCloudLinkHandlers());
   // T1: read-only VEX market snapshot for the welcome-screen price widget. The
   // handler serves main's in-memory cache; the external poll + EV.market.vex
   // broadcast are owned by the market service, started in index.ts.

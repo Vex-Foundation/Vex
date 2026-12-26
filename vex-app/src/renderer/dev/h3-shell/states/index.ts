@@ -16,6 +16,7 @@ import { askUser } from "./ask-user.js";
 import { chatMarks } from "./chat-marks.js";
 import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
 import { toolsMcp } from "./tools-mcp.js";
+import { cloudLinkAsking, cloudLinkConnected, cloudLinkNone } from "./cloud-link.js";
 import { board } from "./board.js";
 import { filled } from "./filled.js";
 import { howVexWorks } from "./how-vex-works.js";
@@ -159,6 +160,9 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   auditLogShow,
   // Settings > Tools (MCP): Add a server first, a connected server below.
   toolsMcp,
+  cloudLinkNone,
+  cloudLinkAsking,
+  cloudLinkConnected,
   // Settings > Vault's Unlock with Touch ID (section 4.24): off, the password
   // asked for, on, a dev build, and switched off after a fingerprint change.
   vaultTouchOff,

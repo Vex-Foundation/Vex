@@ -215,6 +215,10 @@ vi.mock("../../../../lib/api/lighter-points.js", () => ({
 // The runtime mode decides whether the native-only Local runtime row is
 // listed; the section itself has its own suite (LocalRuntimeSection.test.tsx).
 const runtimeMode = vi.hoisted(() => ({ native: false }));
+vi.mock("../../../../lib/api/cloud-link.js", () => ({
+  useCloudLink: () => ({ status: "none", problem: null }),
+  useCloudLinkStep: () => ({ mutate: () => undefined, isPending: false }),
+}));
 vi.mock("../../../../lib/api/system.js", () => ({
   useIsNativeRuntime: () => runtimeMode.native,
 }));
@@ -379,6 +383,7 @@ describe("SettingsScreen", () => {
       "inference",
       "memory",
       "tuning",
+      "cloudLink",
       "superboardKey",
       "userMcp",
       "lighterPoints",
@@ -424,7 +429,7 @@ describe("SettingsScreen", () => {
     await waitFor(() =>
       expect(document.querySelector("[data-vex-settings-preferences]")).not.toBeNull(),
     );
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(13);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(14);
     expect(screen.queryByRole("region", { name: "Chain endpoints" })).toBeNull();
   });
 
@@ -668,7 +673,7 @@ describe("SettingsScreen", () => {
     const rows = Array.from(document.querySelectorAll("[data-vex-settings-row]"));
     expect(rows.map((row) => row.getAttribute("data-vex-settings-row"))).toEqual([
       "preferences", "vault", "spending", "wallets", "apiKeys", "profile", "inference", "memory", "tuning", "localRuntime",
-      "superboardKey", "userMcp", "lighterPoints", "auditLog",
+      "cloudLink", "superboardKey", "userMcp", "lighterPoints", "auditLog",
     ]);
     const localRuntime = rows.find(
       (row) => row.getAttribute("data-vex-settings-row") === "localRuntime",
@@ -687,7 +692,7 @@ describe("SettingsScreen", () => {
     await screen.findByRole("region", { name: "Settings" });
     expect(screen.queryByText("Local runtime (stub)")).toBeNull();
     // Preferences and the twelve sections every runtime lists.
-    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(13);
+    expect(document.querySelectorAll("[data-vex-settings-row]")).toHaveLength(14);
     expect(document.querySelector('[data-vex-settings-row="localRuntime"]')).toBeNull();
   });
 });

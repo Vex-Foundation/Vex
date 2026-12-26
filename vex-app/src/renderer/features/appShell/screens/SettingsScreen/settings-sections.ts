@@ -6,6 +6,8 @@
  * retired review cards read.
  */
 
+import type { CloudLinkView } from "@shared/schemas/cloud-link.js";
+import { CLOUD_LINK_HINT, CLOUD_LINK_LEAD, CLOUD_LINK_NAME, cloudLinkRegisterStatus } from "./cloud-link-copy.js";
 import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import type { UserMcpListDto } from "@shared/schemas/user-mcp.js";
@@ -135,6 +137,14 @@ export const SETTINGS_SECTIONS: ReadonlyArray<SectionMeta> = [
     hint: LOCAL_RUNTIME_SECTION_HINT,
     lead: LOCAL_RUNTIME_LEDE,
     nativeOnly: true,
+  },
+  {
+    id: "cloudLink",
+    group: "Connections",
+    icon: "desktop",
+    name: CLOUD_LINK_NAME,
+    hint: CLOUD_LINK_HINT,
+    lead: CLOUD_LINK_LEAD,
   },
   {
     id: "superboardKey",
@@ -322,7 +332,9 @@ export function settingsSectionStatus(
   userMcp: UserMcpListDto | null = null,
   profile: UserProfile | null = null,
   spend: SpendLimitsView | null = null,
+  cloudLink: CloudLinkView | null = null,
 ): SettingsStatus {
+  if (section === "cloudLink") return cloudLinkRegisterStatus(cloudLink);
   if (section === "spending") return spendingRegisterStatus(spend);
   if (section === "profile") return profileRegisterStatus(profile);
   if (section === "superboardKey") return superboardRegisterStatus(superboard);

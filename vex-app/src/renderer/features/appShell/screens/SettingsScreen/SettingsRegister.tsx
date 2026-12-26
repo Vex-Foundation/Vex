@@ -12,6 +12,7 @@ import type { EnvState } from "@shared/schemas/onboarding.js";
 import type { SuperboardKeyStatus } from "@shared/schemas/superboard-key.js";
 import { LineIcon } from "../../../../components/icons/line/index.js";
 import { Swatch } from "../../../../components/ui/swatch.js";
+import { useCloudLink } from "../../../../lib/api/cloud-link.js";
 import { useIsNativeRuntime } from "../../../../lib/api/system.js";
 import { useSpendLimits } from "../../../../lib/api/spend-limits.js";
 import { useNativeRuntimeStatus } from "../../../runtime/bootstrap/useNativeRuntimeStatus.js";
@@ -43,6 +44,7 @@ export function SettingsRegister({
 }): JSX.Element {
   const idBase = useId();
   const native = useIsNativeRuntime();
+  const cloudLink = useCloudLink();
   // Main's live runtime status; `idle` and unused outside the native runtime.
   const { status: runtimeStatus } = useNativeRuntimeStatus();
   // Spending's word is the live limits (main broadcasts every change).
@@ -62,7 +64,7 @@ export function SettingsRegister({
                 // Preferences and the audit log have no state to name.
                 item.id === "preferences" || item.id === "auditLog"
                   ? null
-                  : settingsSectionStatus(item.id, env, superboard, runtimeStatus, userMcp, profile, spend);
+                  : settingsSectionStatus(item.id, env, superboard, runtimeStatus, userMcp, profile, spend, cloudLink);
               return (
                 <button
                   key={item.id}

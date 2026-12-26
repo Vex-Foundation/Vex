@@ -139,6 +139,7 @@ export const VEX_DOMAINS = [
   "pictures",
   "poolsLaunch",
   "vexCloud",
+  "cloudLink",
   "sessions",
   "projects",
   "preload",

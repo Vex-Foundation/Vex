@@ -34,6 +34,7 @@ import type { TelemetryBridge } from "./telemetry.js";
 import type { UpdaterBridge } from "./updater.js";
 import type { WalletBridge } from "./wallet.js";
 import type { VexCloudBridge } from "./vex-cloud.js";
+import type { CloudLinkBridge } from "./cloud-link.js";
 
 export type { CapabilitiesBridge } from "./capabilities.js";
 export type { DatabaseBridge } from "./database.js";
@@ -58,6 +59,7 @@ export type { TelemetryBridge } from "./telemetry.js";
 export type { UpdaterBridge } from "./updater.js";
 export type { WalletBridge } from "./wallet.js";
 export type { VexCloudBridge } from "./vex-cloud.js";
+export type { CloudLinkBridge } from "./cloud-link.js";
 
 export interface VexShellBridge {
   readonly capabilities: CapabilitiesBridge;
@@ -87,4 +89,6 @@ export interface VexShellBridge {
   readonly search: SearchBridge;
   /** Vex Cloud sign-in and account (the inference provider paid in VEX). */
   readonly vexCloud: VexCloudBridge;
+  /** This computer's link to a VEX Cloud account. */
+  readonly cloudLink: CloudLinkBridge;
 }

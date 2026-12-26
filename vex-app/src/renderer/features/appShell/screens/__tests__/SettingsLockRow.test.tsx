@@ -21,6 +21,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import type { SectionMeta } from "../SettingsScreen/settings-sections.js";
 
 const feature = vi.hoisted(() => ({ enabled: true }));
+vi.mock("../../../../lib/api/cloud-link.js", () => ({
+  useCloudLink: () => ({ status: "none", problem: null }),
+  useCloudLinkStep: () => ({ mutate: () => undefined, isPending: false }),
+}));
 vi.mock("@shared/lock-button.js", () => ({
   get LOCK_BUTTON() {
     return feature.enabled;

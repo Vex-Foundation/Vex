@@ -51,6 +51,7 @@ function LocalRuntimeHead({ meta }: { readonly meta: SectionMeta }): JSX.Element
     />
   );
 }
+import { CloudLinkSection } from "./CloudLinkSection.js";
 import { SuperboardKeySection } from "./SuperboardKeySection.js";
 import { ChainEndpointsSection } from "./ChainEndpointsSection.js";
 import { UserMcpSection } from "./UserMcpSection.js";
@@ -102,7 +103,7 @@ export function SettingsSectionView({
     >
       {meta.id === "localRuntime" ? (
         <LocalRuntimeHead meta={meta} />
-      ) : meta.id === "auditLog" || meta.id === "inference" || meta.id === "spending" ? null /* each draws its own head */ : meta.stepId === undefined ? (
+      ) : meta.id === "auditLog" || meta.id === "cloudLink" || meta.id === "inference" || meta.id === "spending" ? null /* each draws its own head */ : meta.stepId === undefined ? (
         <SettingsHead
           title={meta.name}
           status={settingsSectionStatus(
@@ -144,6 +145,8 @@ function renderSectionContent(
   switch (meta.id) {
     case "profile":
       return <ProfileSection />;
+    case "cloudLink":
+      return <CloudLinkSection />;
     case "superboardKey":
       return <SuperboardKeySection />;
     case "userMcp":
