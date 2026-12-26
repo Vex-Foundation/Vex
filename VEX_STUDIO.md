@@ -69,7 +69,7 @@ Tree documented: `feat/lighter-integration` (Vex-Foundation/vex), assembled 2026
   - [Terminal Tabs And Keyboard Behavior](#terminal-tabs-and-keyboard-behavior)
   - [The File Viewer And Syntax Highlighting](#the-file-viewer-and-syntax-highlighting)
   - [The Terminal: A Separate Privileged Process](#the-terminal-a-separate-privileged-process)
-  - [What A Studio Terminal Can See: An Unresolved Question](#what-a-studio-terminal-can-see-an-unresolved-question)
+  - [What A Studio Terminal Can See](#what-a-studio-terminal-can-see)
   - [Every Screen And Dialog, At A Glance](#every-screen-and-dialog-at-a-glance)
 - [Part 8 - Sessions, Dispatch, And Logging](#part-8-sessions-dispatch-and-logging)
   - [The Studio Backing Session](#the-studio-backing-session)
@@ -386,21 +386,17 @@ an approved-but-undispatched action cannot slip through under authority that no 
 time it fires. The model or external agent never holds keys and never signs; it proposes, a human
 decides in the app, and the app's own machine signs.
 
-#### The one open question this document tracks
+#### Your saved API keys do not reach a Studio terminal
 
-Stated plainly, without alarm: while your secret vault is unlocked, the vault-managed provider and
-tool API keys you saved in Vex (things like an OpenRouter or a Jupiter API key) sit on the main
-process's live environment for the life of that unlocked session, and a shell you or an agent opens
-in a Vex Studio terminal inherits that environment nearly wholesale. The terminal host's own
-scrub only strips four narrow patterns - Vex's own `VEX_*` variables, Electron's runtime markers,
-and two Linux packaging leftovers - and none of the five vault secret names match any of them. A
-command run in that terminal that reads its own environment will print a live vault key for as
-long as the vault stays unlocked. This is not the same thing as wallet-key exposure: the wallet's
-own signing key and the master vault password are each independently protected and never reach
-that environment. It is a real, currently open gap in how far a Studio terminal's environment is
-filtered, tracked here rather than resolved (see [What A Studio Terminal Can See: An Unresolved Question](#what-a-studio-terminal-can-see-an-unresolved-question)) and listed among this
-document's open questions (see [Open Questions Requiring A Product Or Security Decision](#open-questions-requiring-a-product-or-security-decision)). It is not scrubbed, it is not closed, and it
-should not be read as settled by anything in this section.
+While your secret vault is unlocked, the provider and tool API keys you saved in Vex (an OpenRouter
+or a Jupiter API key, for example) sit on the main process's live environment, because the engine
+reads them from there. A Studio terminal does not receive them. They are removed when the terminal
+host is started, and removed again by the host before any shell opens, so a command or an external
+agent running in that terminal cannot read them from its environment. The wallet's signing key and
+the master vault password never reach that environment either. See
+[What A Studio Terminal Can See](#what-a-studio-terminal-can-see).
+
+Variables you exported yourself, such as `GITHUB_TOKEN`, are yours and still reach your terminals.
 
 
 ## Part 2 - Transport And The Bridge
@@ -2904,21 +2900,22 @@ spawn fails, the domain revives as many terminals as it safely can and reports t
 omission from the returned layout plus a logged warning naming the count that stopped, rather than
 failing the whole revive over one bad assignment (`vex-app/src/main/studio/terminals.ts:947-959`).
 
-### What A Studio Terminal Can See: An Unresolved Question
+### What A Studio Terminal Can See
 
 A Studio terminal's shell does not inherit the main process's environment wholesale, and it is not
-scrubbed to a minimal safe set either. It is a constructed environment built in two stages, and the
-construction has a confirmed gap.
+scrubbed to a minimal safe set either. It is a constructed environment built in two stages, with the
+user's vault-managed keys removed at both ends of the first.
 
 #### Stage A: the base, captured once at host boot
 
-The pty host child process is forked with the MAIN process's `process.env` spread in full,
+The pty host child process is forked with a copy of the MAIN process's `process.env` that has every
+vault-managed key removed (`withoutManagedSecretEnv`, `src/lib/secret-keys.ts`, repo root),
 overlaid with four boot-only `VEX_PTY_*` keys
 (`vex-app/src/shared/schemas/terminal.ts:1525-1529`, spread at fork in
 `vex-app/src/main/studio/pty-host-starter.ts:209,550-555`). Before any shell spawns,
 `scrubEnvironment(process.env)` runs once and captures a "base" environment
 (`vex-app/src/pty-host/index.ts:101`, deny-list at `vex-app/src/pty-host/process-env.ts:96-110`)
-against exactly four regex patterns:
+against the same vault-managed names, by exact name in any casing, and four regex patterns:
 
 | Pattern | Purpose |
 |---|---|
@@ -2930,7 +2927,8 @@ against exactly four regex patterns:
 (`vex-app/src/pty-host/process-env.ts:53-58`). `TERMINAL_ENV_PRESERVE`, the override that would win
 over the deny-list, is declared empty (`vex-app/src/pty-host/process-env.ts:74`) and asserted empty
 by test (`vex-app/src/pty-host/__tests__/environment.test.ts:65-69`). **Nothing else is stripped**:
-any variable not matching one of the four patterns survives into the base and every Studio terminal.
+any other variable survives into the base and every Studio terminal, including credentials the user
+exported themselves, such as `GITHUB_TOKEN`.
 
 #### Stage B: the per-terminal overlay
 
@@ -2956,51 +2954,32 @@ itself deletes it right after applying the vault (`vex-app/src/main/secrets/sess
 `/^VEX_.+$/` deny pattern above, "the second lock on the same door"
 (`vex-app/src/pty-host/config.ts:14-17`).
 
-#### The confirmed gap: five vault-managed API keys are not covered by either mechanism
+#### Vault-managed API keys: two independent locks
 
-`applySecretVaultToProcessEnv` (`src/lib/local-secret-vault/env.ts:7-18`, repo root) sets
-`process.env[key] = value` for every key in `VAULT_SECRET_KEYS` (`src/lib/secret-keys.ts:3-16`,
-repo root): `OPENROUTER_API_KEY`, `JUPITER_API_KEY`, `TAVILY_API_KEY`, `RETTIWT_API_KEY`,
-`RELAY_API_KEY`. This runs on every unlock, from `initializeMasterPassword`
-(`vex-app/src/main/secrets/session.ts:217`) and `unlockSecretSession`
-(`vex-app/src/main/secrets/session.ts:246`). None is `VEX_`-prefixed, so none matches the
-deny-list, and unlike the master password they have no inject-and-delete pattern: they stay on
-`process.env` for the whole unlocked session, cleared only when `scrubUnlockedRuntime` sweeps
-`MANAGED_SECRET_ENV_KEYS` on relock (`vex-app/src/main/secrets/session.ts:405-409`).
+`applySecretVaultToProcessEnv` (`src/lib/local-secret-vault/env.ts`, repo root) sets
+`process.env[key] = value` for every key in `VAULT_SECRET_KEYS` (`src/lib/secret-keys.ts`, repo
+root) on each unlock. They stay on main's `process.env` until relock, because the engine reads its
+model keys from there. Neither lock below changes that; both decide what a child is handed.
 
-Because the pty host fork copies `process.env` wholesale
-(`vex-app/src/main/studio/pty-host-starter.ts:555`) and `scrubEnvironment`'s pattern list does not
-name any of these five keys, they land in the pty host child's captured base whenever the fork
-happens during an unlocked session. That capture runs once (`vex-app/src/pty-host/index.ts:101`),
-and every terminal the host spawns reuses the same cached base
-(`vex-app/src/pty-host/terminal-process.ts:290`, via `vex-app/src/pty-host/host-service.ts:467`) -
-the relock scrub touches only main's `process.env` and never re-scrubs a running pty host.
-**Any command in a Studio terminal spawned by a host that forked while the vault was unlocked can
-read these five keys, for as long as that host keeps running** - `echo $OPENROUTER_API_KEY` or
-`env | grep API_KEY` prints the live value, and relocking does not end this for a terminal on that
-host. This is reachable by construction, not a bypass: no scrub, overlay-delete, or capability
-check touches these five names.
+1. **At the fork.** `defaultFork` (`vex-app/src/main/studio/pty-host-starter.ts`) passes the host a
+   copy without any `MANAGED_SECRET_ENV_KEYS` entry, so the keys are not in the host process at all.
+2. **In the host.** `scrubEnvironment` (`vex-app/src/pty-host/process-env.ts`) removes the same names
+   before it captures the base. A preserve entry cannot bring one back.
 
-No test says otherwise: the deny-list's coverage file exercises only innocuous KEEPS names
-(`PATH`, `HOME`, `SHELL`, near-miss prefixes), and its logging-sanitizer test uses `GITHUB_TOKEN`
-only to prove log-redaction, not shell absence
-(`vex-app/src/pty-host/__tests__/environment.test.ts:158-169`). `sanitizeEnvForLogging` replaces
-every value with its character length before a log sees it
-(`vex-app/src/pty-host/process-env.ts:151-159`, used at
-`vex-app/src/pty-host/node-pty-spawner.ts:61-67`) - a logging control, not a process boundary; it
-does nothing about a live shell reading its own environment.
+Both read the one catalog, so a key added to the vault is covered without touching either. The tests
+walk that catalog, and one of them opens a real shell and reads the environment it was given
+(`vex-app/src/pty-host/__tests__/real-pty.test.ts`).
 
-#### Why the gap exists: a stated design principle that does not currently reach vault secrets
+One consequence is deliberate. If a user launches Vex from a shell that already exported a managed
+name, such as `OPENAI_API_KEY`, that copy does not reach their Studio terminals either: unlocking
+overwrites the same variable, so the two cannot be told apart. A value set in the user's own shell
+profile is set again by the shell itself when it reads that profile.
 
-The deny-list's own code comment states its principle as removing "what THIS process set"
-(`vex-app/src/pty-host/process-env.ts:49-50`) - the same reasoning that leaves `CLAUDE_CODE_*`
-variables unstripped, since those belong to a third party, not Vex. The five vault-managed keys are
-also something this process set - Vex's own unlock path puts them there - but they are not
-`VEX_`-prefixed, so the pattern list omits them: principle and pattern list are in tension. This is
-not a bug to patch unilaterally. Whether the reachability is an accepted tradeoff (the local-first
-posture that the user's own machine and keys are the user's business), an unreviewed gap, or a case
-for an inverted preserve-style scrub is a product and security decision the code has not made, and
-this document does not make it either.
+This covers the environment only. A program in a Studio terminal runs as the user, with the user's
+own access to files.
+
+`sanitizeEnvForLogging` (`vex-app/src/pty-host/process-env.ts`) is separate: it keeps values out of
+the spawn log, and is a logging control rather than a process boundary.
 
 ### Every Screen And Dialog, At A Glance
 
@@ -3933,29 +3912,6 @@ This section names questions this documentation pass found in the code but could
 not, resolve on its own authority. Each changes user-facing safety, security posture, or the
 accuracy of a written claim, so each is named here instead of being quietly decided by a
 docs-mapping pass.
-
-#### The terminal environment secret-exposure gap
-
-A Studio terminal's shell environment is built in two stages: the pty host child forks with the
-main process's `process.env` spread in full (`vex-app/src/main/studio/pty-host-starter.ts:548-557`),
-then a `scrubEnvironment()` pass applies a four-pattern deny-list once, at host boot
-(`vex-app/src/pty-host/process-env.ts:53-58`): `ELECTRON_.+`, `VEX_.+`, `SNAP(|_.*)`, `GDK_PIXBUF_.+`.
-While the secret vault is unlocked, five provider and tool API keys sit resident on the main
-process's own `process.env` for the whole unlocked session - `OPENROUTER_API_KEY`, `JUPITER_API_KEY`,
-`TAVILY_API_KEY`, `RETTIWT_API_KEY`, `RELAY_API_KEY` (`VAULT_SECRET_KEYS`, `src/lib/secret-keys.ts:3-18`,
-applied by `applySecretVaultToProcessEnv`, `src/lib/local-secret-vault/env.ts:7-18`). None start with
-`VEX_`, so none match the deny-list, and no scrub or overlay-delete removes them before a shell
-spawns. A command run inside any Studio terminal - by the user, or by an external agent's own shell
-tool invoked through that terminal - that reads its own environment prints the live key for as long
-as the vault stays unlocked. `VEX_KEYSTORE_PASSWORD` does not share this gap: it is deleted from
-`process.env` immediately after use and is separately covered by the `VEX_.+` pattern.
-
-The deny-list's own code comment states its principle as "removes what THIS process set" - in
-tension with the current pattern list, since the five vault secrets are also things this process
-set, just not `VEX_`-prefixed. Whether this is an accepted tradeoff under the local-first posture
-(the user's own machine, keys already in their own vault) or an unreviewed gap that should join the
-deny-list is an owner decision. **This must not be described as safe or fixed in any published copy
-until that ruling happens.**
 
 #### Whether an approved-but-undispatched action survives a scope edit: resolved, not open
 
