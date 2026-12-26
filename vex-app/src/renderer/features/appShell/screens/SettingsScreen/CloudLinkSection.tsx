@@ -19,16 +19,22 @@ const day = (iso: string): string =>
 export function CloudLinkSection(): JSX.Element {
   const view = useCloudLink();
   const step = useCloudLinkStep();
-  const { mutate } = step;
-  useEffect(() => mutate("refresh"), [mutate]);
-  // The check made on opening is not something the user is waiting for.
-  const busy = step.isPending && step.variables !== "refresh";
-  const failure = step.data?.ok === false && step.variables !== "refresh" ? step.data.error.message : null;
+  // Apart from the buttons: this check is not something the user is waiting for.
+  const { mutate: recheck } = useCloudLinkStep();
+  // On opening, and on coming back to Vex: the link may have been ended in the browser meanwhile.
+  useEffect(() => {
+    const check = (): void => recheck("refresh");
+    check();
+    window.addEventListener("focus", check);
+    return () => window.removeEventListener("focus", check);
+  }, [recheck]);
+  const busy = step.isPending;
+  const failure = step.data?.ok === false ? step.data.error.message : null;
   return (
     <>
       <SettingsHead title={CLOUD_LINK_NAME} status={cloudLinkRegisterStatus(view)} lead={CLOUD_LINK_LEAD} />
       <div data-vex-cloud-link={view?.status ?? "loading"} aria-live="polite">
-        {view === null ? null : <Body view={view} busy={busy} run={mutate} />}
+        {view === null ? null : <Body view={view} busy={busy} run={step.mutate} />}
         {failure === null ? null : (
           <p role="alert" className="vex-pref__alert">
             {failure}

@@ -74,6 +74,14 @@ describe("Settings > VEX Cloud", () => {
     expect(main.disconnect).toHaveBeenCalledOnce();
   });
 
+  it("notices, on coming back to Vex, that the link was ended in VEX Cloud", async () => {
+    const main = open({ status: "connected", account: ACCOUNT, expiresAt: EXPIRES });
+    await screen.findByText("Connected to");
+    main.move({ status: "none", problem: "link_ended" });
+    fireEvent.focus(window);
+    await screen.findByText(/no longer connected/);
+  });
+
   it("says what went wrong, and what a locked Vex needs", async () => {
     open({ status: "none", problem: "too_many_links" });
     await screen.findByText(/Disconnect one in VEX Cloud/);
