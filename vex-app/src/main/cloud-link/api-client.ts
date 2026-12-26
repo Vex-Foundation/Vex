@@ -8,20 +8,14 @@
  * network never makes the app forget a working link.
  */
 
+import type { CloudLinkProblem } from "@shared/schemas/cloud-link.js";
 import { z } from "zod";
 import { log } from "../logger/index.js";
 
 const TIMEOUT_MS = 15_000;
 const MAX_RESPONSE_BYTES = 16 * 1024;
 
-export type CloudLinkFailure =
-  | "unavailable"
-  | "link_ended"
-  | "invalid_code"
-  | "too_many_links"
-  | "account_unnamed"
-  | "not_available"
-  | "rate_limited";
+export type CloudLinkFailure = Exclude<CloudLinkProblem, "locked" | "browser_failed" | "timed_out">;
 
 export type CloudLinkCall<T> =
   | { readonly ok: true; readonly value: T }

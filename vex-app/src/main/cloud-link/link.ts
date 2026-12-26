@@ -13,31 +13,15 @@
  */
 
 import { createHash, randomBytes } from "node:crypto";
+import type { CloudLinkProblem, CloudLinkView } from "@shared/schemas/cloud-link.js";
 import type { CloudLinkRead, StoredCloudLink } from "../secrets/cloud-link-credential.js";
-import type { CloudLinkApi, CloudLinkFailure } from "./api-client.js";
+import type { CloudLinkApi } from "./api-client.js";
 import type { BrowserReturn } from "./browser-return.js";
 
 /** How long the browser has to come back. */
 const BROWSER_WAIT_MS = 10 * 60_000;
 /** The exchange is repeated while Cloud cannot answer: its code lives 60 s and repeating it is safe. */
 const EXCHANGE_TRIES = 4;
-
-export type CloudLinkProblem =
-  | CloudLinkFailure
-  | "locked"
-  | "browser_failed"
-  | "timed_out";
-
-export type CloudLinkView =
-  | { readonly status: "locked" }
-  | { readonly status: "none"; readonly problem: CloudLinkProblem | null }
-  /** The browser is open; the member has not come back yet. */
-  | { readonly status: "waiting" }
-  /** Approved in the browser: is this account yours? */
-  | { readonly status: "asking"; readonly account: string }
-  | { readonly status: "connected"; readonly account: string; readonly expiresAt: string }
-  /** Disconnected here; Cloud has not confirmed it yet. */
-  | { readonly status: "ending"; readonly account: string };
 
 export interface CloudLinkDeps {
   readonly api: CloudLinkApi;

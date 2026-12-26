@@ -152,6 +152,8 @@ export type VexDomain =
    * `permissions.denied`, `provider.unavailable`, `internal.unexpected`).
    */
   | "vexCloud"
+  /** This computer's link to a VEX Cloud account. A routing label only: no new error code. */
+  | "cloudLink"
   /**
    * Used by the read-only `sessions.getModel` handler (global runtime
    * model resolution). Existing sessions handlers

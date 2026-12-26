@@ -788,6 +788,20 @@ export const CH = {
   },
 
   /**
+   * This computer's link to a VEX Cloud account (Settings, Connections). Not
+   * `vexCloud`, which is Vex Inference. Main holds the pass, the one-time code
+   * and every address; each channel answers only where the link stands.
+   */
+  cloudLink: {
+    view: "vex:cloudLink:view",
+    refresh: "vex:cloudLink:refresh",
+    start: "vex:cloudLink:start",
+    answer: "vex:cloudLink:answer",
+    cancel: "vex:cloudLink:cancel",
+    disconnect: "vex:cloudLink:disconnect",
+  },
+
+  /**
    * Vex Studio projects (stage P). A project is a folder under the projects
    * root plus one backing `sessions` row (`mode = 'agent'`,
    * `scope = 'vex_studio'`).
