@@ -79,6 +79,15 @@ describe("text that shows everything it holds", () => {
 
   it("never cuts a character in half", () => expect(clip("ab\u{1F600}", 3)).toBe("ab"));
 
+  it("stays quick on long runs", () => {
+    for (const text of ["\u200D", "\u0645\u200C", "\u{1F468}\u200D", "\uFE0F", "1\uFE0F", "\u3164 "].map((part) => part.repeat(10_000))) {
+      const start = performance.now();
+      cleanText(text);
+      cleanLine(text);
+      expect(performance.now() - start).toBeLessThan(400);
+    }
+  });
+
   it("stays clean wherever it is cut", () => {
     const parts = [
       "a", " ", "\n", "1", "!", "\u0645", "\u06CC", "\u0915\u094D", "\u0434", "\u6F22", "\u200C", "\u200D", "\uFE0F", "\u20E3", "\u200B", "\uD83D",

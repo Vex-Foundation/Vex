@@ -26,6 +26,10 @@ const SECRETS: Readonly<Record<string, readonly string[]>> = {
     `private key: ${HEX}`,
     "coingecko 5f4dcc3b5aa765d61d8327deb882cf99",
     "a94a8fe5ccb19ba61c4c0873d391e987982fbbd3",
+    HEX.replace(/.{4}(?=.)/g, "$& "),
+    `my key: ${HEX.replace(/.{8}(?=.)/g, "$&-")}`,
+    `be ${HEX.slice(0, 32).replace(/.{2}(?=.)/g, "$&:")}`,
+    `0x${HEX.replace(/.{16}(?=.)/g, "$& ")}`,
     `[${BYTES.join(",")}]`,
     BYTES.join(", "),
     BYTES.slice(0, 32).map((byte) => `0x${byte.toString(16)}`).join(" "),
@@ -44,6 +48,9 @@ const SECRETS: Readonly<Record<string, readonly string[]>> = {
     `wJalrXUtnFEMI/K7MDENG/bPxRfi${"CYEXAMPLEKEY"}`,
     `aws=wJalrXUtnFEMI/K7MDENG/bPxRfi${"CYEXAMPLEKEY"}`,
     `eyJ${"hbGciOiJI".repeat(2)}.${"eyJzdWIiOi".repeat(2)}.${"SflKxwRJSM".repeat(2)}`,
+    "token=abc123def456",
+    "Token: 'q8Zr-11x_kk'",
+    "https://a.com/?token=abc123def",
     "https://me:hunter@example.com/",
   ],
   passwords: [
@@ -92,6 +99,13 @@ describe("ordinary text", () => {
     "Follow 0x00000000219ab540356cBB839Cbe05303d7705Fa on ethereum",
     "SOL is So11111111111111111111111111111111111111112",
     "USDC on Solana is EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v, system 11111111111111111111111111111111",
+    "Token: 0x00000000219ab540356cBB839Cbe05303d7705Fa.",
+    "token: base:0x00000000219ab540356cBB839Cbe05303d7705Fa",
+    "token=EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v",
+    "Token: governance only",
+    "0x0000 0000 219a b540 356c BB83 9Cbe 0530 3d77 05Fa",
+    "Buy at 4000 4100 4200 4300 4400 4500 4600 4700 4800",
+    "Order 9f3b2c71-55aa-4a0e-9b1c-2f2b8c1d7e10",
     "Send BTC to bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
     "I forgot my password last week",
     "Never share your password with anyone",
@@ -123,6 +137,7 @@ it("stays quick on text made to slow it down", () => {
     "password".repeat(2_500), "password ".repeat(2_200), "abandon ".repeat(2_500), `api_key${" ".repeat(19_000)}`, "a".repeat(20_000),
     `secret${" ".repeat(50)}`.repeat(350), `eyJ${"a".repeat(19_000)}`, `eyJ${"a".repeat(12)}.`.repeat(1_200), "1 ".repeat(10_000),
     "-----BEGIN KEY-----".repeat(1_000), "://a:".repeat(4_000), "\u6F22".repeat(20_000), "a-".repeat(10_000), "x/".repeat(10_000),
+    "ab ".repeat(7_000), `${"ab ".repeat(7_000)}z`, "ab abc ".repeat(3_000), "token:".repeat(3_500), "token: a1".repeat(2_500),
   ];
   for (const text of long) {
     const start = performance.now();

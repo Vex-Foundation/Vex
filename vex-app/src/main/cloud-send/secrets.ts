@@ -27,6 +27,10 @@ const SERVICE_TOKENS = [
 /** A key as a list of bytes: 32 or more small numbers in a row. */
 const BYTES = /(?<![0-9a-z])(?:(?:0x)?[0-9a-f]{1,3}[\s,;:-]{1,4}){31,}(?:0x)?[0-9a-f]{1,3}(?![0-9a-z])/gi;
 const HEX = /(?<![0-9a-z])(?:0x)?[0-9a-f]{32,}(?![0-9a-z])/gi;
+/** Hex in groups, as keys are often written down: judged by `hideGroupedHex`. */
+const HEX_GROUPS = /(?<![0-9a-z])(?:0x)?[0-9a-f]{2,}(?:[ :-]{1,3}[0-9a-f]{2,})+(?![0-9a-z])/gi;
+/** `token: x` or `token=x`. */
+const TOKEN = /(?<![\p{L}\p{N}])tokens?["'`]?\s{0,3}[:=]\s{0,3}["'`]?([^\s"'`,;&]{8,})/giu;
 /** Letters and digits without a break, long enough to be a key. */
 const RUN = /(?<![A-Za-z0-9])[A-Za-z0-9]{24,}(?![A-Za-z0-9])/g;
 const DASHED_RUN = /(?<![A-Za-z0-9+_-])[A-Za-z0-9+_-]{32,}={0,2}/g;
@@ -41,6 +45,34 @@ const hasBoth = (run: string): boolean => /\d/.test(run) && /[a-z]/i.test(run);
 const hasAll = (run: string): boolean => /\d/.test(run) && /[a-z]/.test(run) && /[A-Z]/.test(run);
 
 const REMOVED = "[removed]";
+
+/** Equal groups in a row that make 32 or more digits. Decimals alone are prices or dates, and an EVM address may be grouped too. */
+function hideGroupedHex(run: string): string {
+  const groups = [...run.matchAll(/(0x)?([0-9a-f]{2,})/gi)].map(({ 0: all, 1: prefix, 2: digits = "", index }) => ({
+    start: index,
+    end: index + all.length,
+    prefix: prefix !== undefined,
+    digits,
+  }));
+  const found: Found[] = [];
+  for (let first = 0; first < groups.length; ) {
+    let last = first;
+    while (groups[last + 1] !== undefined && groups[last + 1]?.digits.length === groups[first]?.digits.length) last += 1;
+    const row = groups.slice(first, last + 1);
+    const digits = row.map((group) => group.digits).join("");
+    const isPublic = row[0]?.prefix === true && digits.length === 40;
+    if (row.length > 1 && digits.length >= 32 && /[a-f]/i.test(digits) && !isPublic)
+      found.push({ start: row[0]?.start ?? 0, end: row[row.length - 1]?.end ?? 0 });
+    first = last + 1;
+  }
+  return cut(run, found);
+}
+
+/** A named token, unless it is a coin's address: "token" means that more often here. */
+function hideToken(all: string, value: string): string {
+  const last = value.replace(/[.)\]!?]+$/, "").split(/[/:]/).pop() ?? "";
+  return hasBoth(value) && !isAddress(last) ? REMOVED : all;
+}
 
 function cut(text: string, found: readonly Found[]): string {
   let out = "";
@@ -59,6 +91,7 @@ function redact(text: string): string {
   out = cut(out, findPhrases(out));
   out = cut(out, findNamed(out));
   for (const shape of [API_KEY_PREFIX_RE, JWT_RE, ...SERVICE_TOKENS, BYTES]) out = out.replace(shape, REMOVED);
+  out = out.replace(TOKEN, hideToken).replace(HEX_GROUPS, hideGroupedHex);
   for (const [shape, isKey] of [
     [HEX, () => true],
     [SLASHED_RUN, hasAll],
