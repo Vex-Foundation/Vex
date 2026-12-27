@@ -6,12 +6,12 @@ import type { SettingsStatus } from "./settings-sections.js";
 export const CLOUD_LINK_NAME = "VEX Cloud";
 export const CLOUD_LINK_HINT = "Connect this computer to your VEX Cloud account";
 export const CLOUD_LINK_LEAD =
-  "Use this computer with your VEX Cloud account. Your wallets and keys stay here.";
+  "Send copies of what you pick to your VEX Cloud account. Your keys, passwords and wallet files stay here.";
 
 /** What went wrong and what to do about it. */
 export const CLOUD_LINK_PROBLEMS: Readonly<Record<CloudLinkProblem, string>> = {
   unavailable: "VEX Cloud could not be reached. Check your internet connection, then try again.",
-  link_ended: "This computer is no longer connected. Connect it again to use the link.",
+  link_ended: "This computer is no longer connected. Connect it again to send items.",
   invalid_code: "The approval was too old or already used. Connect again.",
   too_many_links: "Your account already has the most computers it can have. Disconnect one in VEX Cloud, then try again.",
   account_unnamed: "Your VEX Cloud account has no email or wallet to show here. Add one in VEX Cloud, then try again.",
