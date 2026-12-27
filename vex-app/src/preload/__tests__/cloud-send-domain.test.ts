@@ -9,14 +9,20 @@ const { CH } = await import("../../shared/ipc/channels.js");
 beforeEach(() => invoke.mockClear());
 
 describe("the cloudSend bridge", () => {
-  it("offers these four calls, each on its own channel", async () => {
-    expect(Object.keys(cloudSend).sort()).toEqual(["openReview", "options", "sendItems", "summarizeChat"]);
+  it("offers these seven calls, each on its own channel", async () => {
+    expect(Object.keys(cloudSend).sort()).toEqual([
+      "chat", "continueChat", "openContinued", "openReview", "options", "sendItems", "summarizeChat",
+    ]);
     await cloudSend.options();
     await cloudSend.openReview();
     await cloudSend.sendItems({ picks: [{ kind: "memory", id: "1", seal: "s", text: "Edited." }] });
     await cloudSend.summarizeChat({ sessionId: "c", useModel: true }).promise;
+    await cloudSend.chat({ sessionId: "c" });
+    await cloudSend.continueChat({ sessionId: "c", seal: "s", text: "Note." });
+    await cloudSend.openContinued({ sessionId: "c" });
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
       CH.cloudSend.options, CH.cloudSend.openReview, CH.cloudSend.send, CH.cloudSend.summarizeChat,
+      CH.cloudSend.chat, CH.cloudSend.continueChat, CH.cloudSend.openContinued,
     ]);
   });
 

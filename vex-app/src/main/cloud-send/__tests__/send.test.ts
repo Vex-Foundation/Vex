@@ -206,6 +206,77 @@ describe("the same sending again", () => {
   });
 });
 
+describe("continuing one chat in Cloud", () => {
+  const page = (key: string | undefined): string => `https://cloud.test/app/from-desktop?continue=${key}`;
+  async function shown(pc: ReturnType<typeof computer>) {
+    const answer = await pc.sender.chat("c1", new AbortController().signal);
+    if (answer.status !== "ready") throw new Error(answer.problem);
+    return { sessionId: "c1", seal: answer.chat.seal ?? "" };
+  }
+
+  it("reads that chat only, sends it alone and opens it under its own key", async () => {
+    const pc = computer();
+    const chat = await shown(pc);
+    expect(pc.read).toHaveBeenLastCalledWith("chat", ["c1"]);
+    expect(await pc.sender.continueChat({ ...chat, text: "We compared." })).toMatchObject({ status: "sent", count: 1, opened: true });
+    expect(pc.sendImport.mock.calls[0]?.[1].items).toEqual([{ kind: "chat", title: "Funding", summary: "We compared." }]);
+    expect(pc.opened).toEqual([page(pc.keys()[0])]);
+  });
+
+  it("opens the same page again, also when the browser failed first", async () => {
+    const pc = computer();
+    const chat = await shown(pc);
+    pc.openBrowser.mockRejectedValueOnce(new Error("no browser"));
+    expect(await pc.sender.continueChat({ ...chat, text: "One." })).toMatchObject({ status: "sent", opened: false });
+    // Another sending in between does not take its place.
+    await pc.send(memory("1"));
+    expect(await pc.sender.openContinued("c1")).toEqual({ status: "opened" });
+    expect(pc.opened).toEqual(["https://cloud.test/app/from-desktop", page(pc.keys()[0])]);
+    await pc.sender.openContinued("unknown");
+    expect(pc.opened.at(-1)).toBe("https://cloud.test/app/from-desktop");
+  });
+
+  it("keeps its key after an unclear answer, and opens nothing until it is sent", async () => {
+    const answers: Answer[] = [no("unavailable")];
+    const pc = computer(async (request) => answers.shift() ?? got(request));
+    const input = { ...(await shown(pc)), text: "One." };
+    expect(await pc.sender.continueChat(input)).toMatchObject({ problem: "unavailable" });
+    expect(pc.opened).toEqual([]);
+    expect(await pc.sender.continueChat(input)).toMatchObject({ status: "sent" });
+    const [first, second] = pc.keys();
+    expect(second).toBe(first);
+    expect(pc.opened).toEqual([page(first)]);
+  });
+
+  it("refuses a chat that changed, holds a key, is gone or cannot be read", async () => {
+    const pc = computer();
+    const chat = await shown(pc);
+    expect(await pc.sender.continueChat({ ...chat, text: `My key is ${KEY}` })).toMatchObject({ items: [{ reason: REASONS.secret }] });
+    pc.stores.chat = [chatDraft({ id: "c1", title: "Renamed", startedAt: "2026-12-01", hasSummary: true, hasText: true })];
+    expect(await pc.sender.continueChat({ ...chat, text: "One." })).toMatchObject({ items: [{ reason: REASONS.changed }] });
+    pc.stores.chat = [];
+    const { signal } = new AbortController();
+    expect(await pc.sender.chat("c1", signal)).toMatchObject({ problem: "chat_gone" });
+    pc.read.mockRejectedValueOnce(new Error("down"));
+    expect(await pc.sender.chat("c1", signal)).toMatchObject({ problem: "data_unavailable" });
+    expect(pc.sendImport).not.toHaveBeenCalled();
+    pc.lock();
+    expect(await pc.sender.chat("c1", signal)).toMatchObject({ problem: "locked" });
+    expect(await pc.sender.openContinued("c1")).toMatchObject({ problem: "locked" });
+  });
+
+  it("does not start while another sending is on its way", async () => {
+    let finish = (): void => undefined;
+    const pc = computer((request) => new Promise((resolve) => (finish = () => resolve(got(request)))));
+    const chat = await shown(pc);
+    const first = pc.send(memory("1"));
+    expect(await pc.sender.continueChat({ ...chat, text: "One." })).toMatchObject({ problem: "busy" });
+    await vi.waitFor(() => expect(pc.sendImport).toHaveBeenCalledOnce());
+    finish();
+    expect(await first).toMatchObject({ status: "sent" });
+  });
+});
+
 describe("what changed since it was shown", () => {
   const watched = (label: string): Draft =>
     watchlistDraft({
