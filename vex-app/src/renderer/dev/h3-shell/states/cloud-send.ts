@@ -17,7 +17,7 @@ import { cloudLinkConnected } from "./cloud-link.js";
 import type { HarnessState } from "./types.js";
 
 function item(id: string, label: string, over: Partial<CloudSendOption> = {}): CloudSendOption {
-  return { id, label, detail: null, state: "ready", reason: null, warning: null, text: null, maxText: null, hasSummary: null, ...over };
+  return { id, label, detail: null, state: "ready", reason: null, warning: null, text: null, maxText: null, hasSummary: null, seal: id, ...over };
 }
 
 const LONG_TEXT =

@@ -164,6 +164,13 @@ describe("a name that is cut to size", () => {
 });
 
 describe("tools", () => {
+  it("shows a long address whole, as it is sent", () => {
+    const endpoint = `https://mcp.example.com/${"docs/".repeat(200)}mcp`;
+    const draft = tool({ endpoint });
+    expect(draft.option.detail).toBe(endpoint);
+    expect(draft.build()).toMatchObject({ item: { endpoint } });
+  });
+
   it("sends the name and the address, never that a token exists", () => {
     expect(tool().build()).toEqual({ item: { kind: "tool", name: "Docs", endpoint: "https://mcp.example.com/sse" } });
     expect(JSON.stringify(tool().option)).not.toMatch(/token/i);

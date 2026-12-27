@@ -44,7 +44,7 @@ export const cloudSendOptionSchema = z
     id,
     label: z.string().min(1).max(200),
     /** What goes with it, in words. */
-    detail: z.string().max(400).nullable(),
+    detail: z.string().max(2_000).nullable(),
     /** `ready`: can go as it is. `edit`: goes only with `text`. `blocked`: cannot go. */
     state: z.enum(["ready", "edit", "blocked"]),
     /** Why it is not `ready`, as a sentence. */
@@ -57,6 +57,8 @@ export const cloudSendOptionSchema = z
     maxText: z.number().int().positive().nullable(),
     /** A chat only: whether a summary is already stored, so making one calls no model. */
     hasSummary: z.boolean().nullable(),
+    /** Given back with the pick, so an item that changed since it was shown is not sent. Null when blocked. */
+    seal: z.string().max(64).nullable(),
   })
   .strict();
 export type CloudSendOption = z.infer<typeof cloudSendOptionSchema>;
@@ -126,13 +128,13 @@ export const cloudSendOptionsResultSchema = z.discriminatedUnion("status", [
 ]);
 export type CloudSendOptionsResult = z.infer<typeof cloudSendOptionsResultSchema>;
 
-const plainPick = z.object({ kind: z.enum(["watchlist", "wallet", "alert", "profile", "tool"]), id }).strict();
-/** `text` is required for a chat; without it a memory or a mission goes as stored. */
+const seal = z.string().min(1).max(64);
+const plainPick = z.object({ kind: z.enum(["watchlist", "wallet", "alert", "profile", "tool"]), id, seal }).strict();
+/** The words the user saw always come along, so a text that changed since cannot take their place. */
 const textPick = z
-  .object({ kind: z.enum(["memory", "mission"]), id, text: z.string().max(RAW_TEXT_MAX).optional() })
+  .object({ kind: z.enum(["memory", "mission", "chat"]), id, seal, text: z.string().max(RAW_TEXT_MAX) })
   .strict();
-const chatPick = z.object({ kind: z.literal("chat"), id, text: z.string().max(RAW_TEXT_MAX) }).strict();
-export const cloudSendPickSchema = z.union([plainPick, textPick, chatPick]);
+export const cloudSendPickSchema = z.union([plainPick, textPick]);
 export type CloudSendPick = z.infer<typeof cloudSendPickSchema>;
 
 export const cloudSendInputSchema = z

@@ -39,6 +39,7 @@ export function refused(
 /** Why one item cannot go, or cannot go as it is. */
 export const REASONS = {
   gone: "It is no longer saved in Vex.",
+  changed: "It changed since you saw it. Check it again, then send it.",
   secret: "It seems to hold a password or a key, so Vex will not send it.",
   empty: "There is no text to send.",
   tooLong: (max: number) => `It is too long. Shorten it to ${max.toLocaleString("en-US")} characters.`,

@@ -22,8 +22,13 @@ import { REASONS } from "./words.js";
 
 export type Built = { readonly item: CloudImportItem } | { readonly reason: string };
 
+/** An option before its seal is made. */
+export type DraftOption = Omit<CloudSendOption, "seal">;
+
 export interface Draft {
-  readonly option: CloudSendOption;
+  readonly option: DraftOption;
+  /** What would go besides the words the user edits, or null when the item cannot go. */
+  readonly fixed: object | null;
   /** What to send, with the words the user edited where the kind allows it. */
   readonly build: (text?: string) => Built;
 }
@@ -39,15 +44,16 @@ function fixed(shown: Shown, built: Built): Draft {
   const reason = "reason" in built ? built.reason : null;
   return {
     option: option(shown, { state: reason === null ? "ready" : "blocked", reason }),
+    fixed: "item" in built ? built.item : null,
     build: () => built,
   };
 }
 
-function option(shown: Shown, over: Partial<CloudSendOption>): CloudSendOption {
+function option(shown: Shown, over: Partial<DraftOption>): DraftOption {
   return {
     id: shown.id,
     label: clip(cleanLine(shown.label), 200) || "Unnamed",
-    detail: shown.detail === null ? null : clip(cleanLine(shown.detail), 400),
+    detail: shown.detail === null ? null : clip(cleanLine(shown.detail), 2_000),
     state: "ready",
     reason: null,
     warning: null,
@@ -129,8 +135,10 @@ function edited(
   stored: string,
   max: number,
   clean: (value: string) => string,
+  /** What goes with the words. */
+  fixed: object,
   build: (text: string) => Built,
-  over: Partial<CloudSendOption> = {},
+  over: Partial<DraftOption> = {},
 ): Draft {
   const check = (text: string): Built => {
     if (text === "") return { reason: REASONS.empty };
@@ -147,6 +155,7 @@ function edited(
     return {
       // A secret is not repeated on the screen either.
       option: option(why === REASONS.secret ? { ...shown, detail: null } : shown, { ...over, state: "blocked", reason: why }),
+      fixed: null,
       build: () => ({ reason: why }),
     };
   }
@@ -158,6 +167,7 @@ function edited(
       text: clip(text, 20_000),
       maxText: max,
     }),
+    fixed,
     build: (words) => (words === undefined ? asStored : check(clean(words))),
   };
 }
@@ -169,7 +179,7 @@ function refusedDraft(shown: Shown, reason: string): Draft {
 export function memoryDraft(row: MemoryRow): Draft {
   const shown = { id: String(row.id), label: holdsSecret(row.title) ? "Memory" : row.title, detail: null };
   if (!row.active) return refusedDraft(shown, REASONS.memoryInactive);
-  return edited(shown, row.summary, CLOUD_SEND_TEXT_LIMITS.memory, cleanLine, (text) => ({ item: { kind: "memory", text } }));
+  return edited(shown, row.summary, CLOUD_SEND_TEXT_LIMITS.memory, cleanLine, {}, (text) => ({ item: { kind: "memory", text } }));
 }
 
 export function missionDraft(row: MissionRow): Draft {
@@ -181,6 +191,7 @@ export function missionDraft(row: MissionRow): Draft {
     row.goal ?? "",
     CLOUD_SEND_TEXT_LIMITS.mission,
     cleanText,
+    { title },
     (goal) => ({ item: { kind: "mission", title, goal } }),
     row.running ? { warning: REASONS.missionRunning } : {},
   );
@@ -195,6 +206,7 @@ export function chatDraft(row: ChatRow): Draft {
   const reason = row.hasSummary ? REASONS.chatReadSummary : REASONS.chatNeedsSummary;
   return {
     option: option(shown, { state: "edit", reason, maxText: max, hasSummary: row.hasSummary }),
+    fixed: { title },
     build: (words) => {
       if (words === undefined) return { reason };
       const summary = cleanText(words);
@@ -259,7 +271,7 @@ export function toolDraft(server: UserMcpServer, check: (endpoint: string) => En
     return unlessSecret({ kind: "tool", name, endpoint: checked.endpoint }, [server.name]);
   })();
   // An address that may hold a sign-in shows only its host.
-  const detail = "item" in built ? server.endpoint : hostOf(server.endpoint);
+  const detail = "item" in built && built.item.kind === "tool" ? built.item.endpoint : hostOf(server.endpoint);
   return fixed({ id: server.id, label: name, detail }, built);
 }
 

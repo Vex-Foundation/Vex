@@ -23,6 +23,7 @@ import {
 import type { CloudImportFailure, CloudLinkApi, CloudLinkCall } from "../cloud-link/api-client.js";
 import type { CloudLink } from "../cloud-link/link.js";
 import { log } from "../logger/index.js";
+import type { Seal } from "./seal.js";
 import type { ReadDrafts } from "./sources.js";
 import { type CloudImportItem, cloudImportRequestSchema, MAX_BODY_BYTES } from "./wire.js";
 import { KIND_NAMES, REASONS, refused } from "./words.js";
@@ -35,6 +36,7 @@ export interface CloudSendDeps {
   readonly api: Pick<CloudLinkApi, "sendImport">;
   readonly whenReadable: (signal: AbortSignal) => Promise<void>;
   readonly read: ReadDrafts;
+  readonly seal: Seal;
   readonly openBrowser: (url: string) => Promise<void>;
   readonly origin: () => string;
 }
@@ -79,8 +81,12 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
       for (const pick of [...picked].sort((a, b) => (a.id < b.id ? -1 : 1))) {
         const draft = found.get(pick.id);
         const built = draft?.build("text" in pick ? pick.text : undefined) ?? { reason: REASONS.gone };
-        if ("item" in built) items.push(built.item);
-        else wrong.push({ kind, id: pick.id, label: draft?.option.label ?? null, reason: built.reason });
+        const same = draft !== undefined && deps.seal(kind, draft) === pick.seal;
+        if ("item" in built && same) items.push(built.item);
+        else {
+          const reason = "item" in built ? REASONS.changed : built.reason;
+          wrong.push({ kind, id: pick.id, label: draft?.option.label ?? null, reason });
+        }
       }
     }
     return wrong.length > 0 ? refused("items_refused", wrong) : items;
@@ -162,7 +168,7 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
         const groups = await Promise.all(
           CLOUD_SEND_KINDS.map(async (kind) => {
             const { drafts, more } = await deps.read(kind);
-            return { kind, max: CLOUD_SEND_LIMITS[kind], items: drafts.map((draft) => draft.option), more };
+            return { kind, max: CLOUD_SEND_LIMITS[kind], items: drafts.map((draft) => ({ ...draft.option, seal: deps.seal(kind, draft) })), more };
           }),
         );
         return { status: "ready", groups };

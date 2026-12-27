@@ -53,7 +53,7 @@ describe("vex.cloudSend", () => {
   it("answers its four channels, and nothing else is registered", async () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(CH.cloudSend).sort());
     expect(await call(CH.cloudSend.options, {})).toMatchObject({ ok: true, data: { status: "ready" } });
-    expect(await call(CH.cloudSend.send, { picks: [{ kind: "wallet", id: "1" }] })).toMatchObject({ ok: true, data: { count: 1 } });
+    expect(await call(CH.cloudSend.send, { picks: [{ kind: "wallet", id: "1", seal: "s" }] })).toMatchObject({ ok: true, data: { count: 1 } });
     expect(await call(CH.cloudSend.summarizeChat, { sessionId: "c", useModel: false })).toMatchObject({ ok: true, data: { source: "stored" } });
     expect(await call(CH.cloudSend.openReview, {})).toMatchObject({ ok: true, data: { status: "opened" } });
   });
@@ -61,11 +61,12 @@ describe("vex.cloudSend", () => {
   it.each([
     ["an address", { picks: [], url: "https://evil.test" }],
     ["a request key", { picks: [], requestKey: "x" }],
-    ["content for a kind without words", { picks: [{ kind: "wallet", id: "1", text: "0xabc" }] }],
-    ["another field", { picks: [{ kind: "tool", id: "1", endpoint: "https://evil.test" }] }],
-    ["a chat without its summary", { picks: [{ kind: "chat", id: "1" }] }],
-    ["an unknown kind", { picks: [{ kind: "key", id: "1" }] }],
-    ["the same item twice", { picks: [{ kind: "memory", id: "1" }, { kind: "memory", id: "1", text: "a" }] }],
+    ["content for a kind without words", { picks: [{ kind: "wallet", id: "1", seal: "s", text: "0xabc" }] }],
+    ["another field", { picks: [{ kind: "tool", id: "1", seal: "s", endpoint: "https://evil.test" }] }],
+    ["a chat without its summary", { picks: [{ kind: "chat", id: "1", seal: "s" }] }],
+    ["an item without its seal", { picks: [{ kind: "wallet", id: "1" }] }],
+    ["an unknown kind", { picks: [{ kind: "key", id: "1", seal: "s" }] }],
+    ["the same item twice", { picks: [{ kind: "memory", id: "1", seal: "s", text: "b" }, { kind: "memory", id: "1", seal: "s", text: "a" }] }],
   ])("refuses %s from the renderer", async (_what, payload) => {
     expect(await call(CH.cloudSend.send, payload)).toMatchObject({ ok: false, error: { code: "validation.invalid_input", domain: "cloudSend" } });
     expect(parts.sender.send).not.toHaveBeenCalled();

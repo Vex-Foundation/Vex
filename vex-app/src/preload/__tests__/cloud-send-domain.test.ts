@@ -13,7 +13,7 @@ describe("the cloudSend bridge", () => {
     expect(Object.keys(cloudSend).sort()).toEqual(["openReview", "options", "sendItems", "summarizeChat"]);
     await cloudSend.options();
     await cloudSend.openReview();
-    await cloudSend.sendItems({ picks: [{ kind: "memory", id: "1", text: "Edited." }] });
+    await cloudSend.sendItems({ picks: [{ kind: "memory", id: "1", seal: "s", text: "Edited." }] });
     await cloudSend.summarizeChat({ sessionId: "c", useModel: true }).promise;
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
       CH.cloudSend.options, CH.cloudSend.openReview, CH.cloudSend.send, CH.cloudSend.summarizeChat,
@@ -21,7 +21,7 @@ describe("the cloudSend bridge", () => {
   });
 
   it("refuses content beside an id, so nothing but edited words can cross", async () => {
-    const extra = { kind: "wallet", id: "1", address: "0xabc" } as { kind: "wallet"; id: string };
+    const extra = { kind: "wallet", id: "1", seal: "s", address: "0xabc" } as { kind: "wallet"; id: string; seal: string };
     expect((await cloudSend.sendItems({ picks: [extra] })).ok).toBe(false);
     expect(invoke).not.toHaveBeenCalled();
   });

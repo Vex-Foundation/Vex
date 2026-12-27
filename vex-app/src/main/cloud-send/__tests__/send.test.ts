@@ -7,7 +7,8 @@ vi.mock("../../logger/index.js", () => ({ log }));
 import type { CloudImportFailure, CloudLinkApi, CloudLinkCall } from "../../cloud-link/api-client.js";
 import { createCloudLink } from "../../cloud-link/link.js";
 import type { CloudLinkRead, StoredCloudLink } from "../../secrets/cloud-link-credential.js";
-import { chatDraft, type Draft, memoryDraft, missionDraft } from "../items.js";
+import { chatDraft, type Draft, memoryDraft, missionDraft, watchlistDraft } from "../items.js";
+import { createSeal } from "../seal.js";
 import { createCloudSend } from "../send.js";
 import type { CloudImportRequest } from "../wire.js";
 import { REASONS } from "../words.js";
@@ -21,7 +22,9 @@ const got = (request: CloudImportRequest): Answer => ({
   value: { importId: "8d6c1a52-0f4e-4a57-9d1a-6f0f3f3a1b11", items: request.items.length, expiresAt: "2027-01-03T00:00:00.000Z" },
 });
 const no = (failure: CloudImportFailure): Answer => ({ ok: false, failure });
-const memory = (id: string, text?: string): CloudSendPick => ({ kind: "memory", id, ...(text !== undefined && { text }) });
+/** A pick as a test writes it: the seal is what the list said, unless the test gives another. */
+type Pick = Omit<CloudSendPick, "seal"> & { readonly text?: string; readonly seal?: string };
+const memory = (id: string, text = `Memory ${id}.`): Pick => ({ kind: "memory", id, text });
 
 /** This computer, connected, over the real link, with a Cloud that answers what the test says. */
 function computer(answer: (request: CloudImportRequest, signal: AbortSignal) => Promise<Answer> = async (request) => got(request)) {
@@ -59,11 +62,22 @@ function computer(answer: (request: CloudImportRequest, signal: AbortSignal) => 
     computer: { platform: "macos", appVersion: "0.5.0" },
     wait: async () => undefined,
   });
-  const sender = createCloudSend({ link, api: { sendImport }, whenReadable, read, openBrowser, origin: () => "https://cloud.test" });
+  const seal = createSeal();
+  const sealed = (picks: readonly Pick[]): CloudSendPick[] =>
+    picks.map((pick): CloudSendPick => {
+      const draft = stores[pick.kind]?.find(({ option }) => option.id === pick.id);
+      const mark = pick.seal ?? (draft === undefined ? null : seal(pick.kind, draft)) ?? "none";
+      const { id, text = "" } = pick;
+      return pick.kind === "chat" || pick.kind === "memory" || pick.kind === "mission"
+        ? { kind: pick.kind, id, text, seal: mark }
+        : { kind: pick.kind, id, seal: mark };
+    });
+  const sender = createCloudSend({ seal, link, api: { sendImport }, whenReadable, read, openBrowser, origin: () => "https://cloud.test" });
   const keys = () => sendImport.mock.calls.map(([, request]) => request.requestKey);
   return {
     sender, link, sendImport, opened, openBrowser, read, whenReadable, stores, keys,
-    send: (...picks: CloudSendPick[]) => sender.send({ picks }),
+    sealed,
+    send: (...picks: Pick[]) => sender.send({ picks: sealed(picks) }),
     vault: () => vault,
     lock: () => {
       locked = true;
@@ -141,10 +155,10 @@ describe("sending", () => {
     pc.stores.chat = Array.from({ length: 10 }, (_, n) => chatDraft({ id: `c${n}`, title: "A", startedAt: "2026-12-01", hasSummary: true, hasText: true }));
     pc.stores.mission = Array.from({ length: 10 }, (_, n) => missionDraft({ id: `m${n}`, title: null, goal: wide, running: false }));
     pc.stores.memory = Array.from({ length: 100 }, (_, n) => memoryDraft({ id: n, title: "A", summary: "\u6f22".repeat(280), active: true }));
-    const picks: CloudSendPick[] = [
+    const picks: Pick[] = [
       ...Array.from({ length: 10 }, (_, n) => ({ kind: "chat" as const, id: `c${n}`, text: wide })),
-      ...Array.from({ length: 10 }, (_, n) => ({ kind: "mission" as const, id: `m${n}` })),
-      ...Array.from({ length: 100 }, (_, n) => memory(String(n))),
+      ...Array.from({ length: 10 }, (_, n) => ({ kind: "mission" as const, id: `m${n}`, text: wide })),
+      ...Array.from({ length: 100 }, (_, n) => memory(String(n), "\u6f22".repeat(280))),
     ];
     expect(await pc.send(...picks)).toMatchObject({ problem: "too_large" });
     expect(pc.sendImport).not.toHaveBeenCalled();
@@ -189,6 +203,52 @@ describe("the same sending again", () => {
     await pc.send(memory("1"));
     await pc.send(memory("1"));
     expect(new Set(pc.keys()).size).toBe(2);
+  });
+});
+
+describe("what changed since it was shown", () => {
+  const watched = (label: string): Draft =>
+    watchlistDraft({
+      id: "w1", assetKind: "token", chain: "base", address: "0x00000000000000000000000000000000000000bb", assetKey: "k", label,
+      quoteAsset: null, createdAt: "2026-12-01",
+    });
+  const pick: Pick = { kind: "watchlist", id: "w1" };
+
+  it("is refused by name, and nothing is sent until the new one was seen", async () => {
+    const pc = computer();
+    pc.stores.watchlist = [watched("OLD")];
+    const shown = pc.sealed([pick, memory("1")]);
+    pc.stores.watchlist = [watched("NEW")];
+    expect(await pc.sender.send({ picks: shown })).toMatchObject({
+      problem: "items_refused",
+      items: [{ kind: "watchlist", id: "w1", label: "NEW", reason: REASONS.changed }],
+    });
+    expect(pc.sendImport).not.toHaveBeenCalled();
+    expect(await pc.send(pick)).toMatchObject({ status: "sent" });
+  });
+
+  it("counts for the title that goes with a chat or a mission too", async () => {
+    const pc = computer();
+    const shown = pc.sealed([{ kind: "chat", id: "c1", text: "We compared." }]);
+    pc.stores.chat = [chatDraft({ id: "c1", title: "Renamed", startedAt: "2026-12-01", hasSummary: true, hasText: true })];
+    expect(await pc.sender.send({ picks: shown })).toMatchObject({ items: [{ kind: "chat", reason: REASONS.changed }] });
+  });
+
+  it("cannot be passed with another item's seal or a made-up one", async () => {
+    const pc = computer();
+    pc.stores.watchlist = [watched("A")];
+    const [other] = pc.sealed([memory("1")]);
+    for (const seal of [other?.seal ?? "", "made-up"])
+      expect(await pc.send({ ...pick, seal })).toMatchObject({ items: [{ reason: REASONS.changed }] });
+    expect(pc.sendImport).not.toHaveBeenCalled();
+  });
+
+  it("the seal says nothing of the item, and is another one after a restart", () => {
+    const draft = watched("A");
+    const [one, two] = [createSeal()("watchlist", draft), createSeal()("watchlist", draft)];
+    expect(one).toMatch(/^[\w-]{43}$/);
+    expect(one).not.toBe(two);
+    expect(createSeal()("memory", memoryDraft({ id: 1, title: "A", summary: "B", active: false }))).toBeNull();
   });
 });
 
@@ -289,6 +349,16 @@ describe("races", () => {
     expect(await pc.sender.options(new AbortController().signal)).toMatchObject({ problem: "locked" });
     expect(pc.read).not.toHaveBeenCalled();
   });
+});
+
+it("lists a sendable item with its seal, and the unclear answer sends the user to look first", async () => {
+  const pc = computer(async () => no("unavailable"));
+  const result = await pc.sender.options(new AbortController().signal);
+  if (result.status !== "ready") throw new Error("not ready");
+  const shown = result.groups.find(({ kind }) => kind === "memory")?.items[0];
+  expect(shown?.seal).toBe(pc.sealed([memory("1")])[0]?.seal);
+  const refusal = await pc.send(memory("1"));
+  expect(refusal.status === "refused" && refusal.message).toMatch(/Look there first/);
 });
 
 it("lists all eight kinds with their limits", async () => {

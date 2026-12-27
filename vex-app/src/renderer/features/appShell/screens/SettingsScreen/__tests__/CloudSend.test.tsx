@@ -21,7 +21,7 @@ const CONNECTED: CloudLinkView = { status: "connected", account: "me@example.com
 const SENT: CloudSendResult = { status: "sent", count: 2, expiresAt: "2027-01-03T12:00:00.000Z", opened: true };
 
 function item(id: string, label: string, over: Partial<CloudSendOption> = {}): CloudSendOption {
-  return { id, label, detail: null, state: "ready", reason: null, warning: null, text: null, maxText: null, hasSummary: null, ...over };
+  return { id, label, detail: null, state: "ready", reason: null, warning: null, text: null, maxText: null, hasSummary: null, seal: `seal-${id}`, ...over };
 }
 const refusal = (problem: CloudSendProblem, message: string, items: CloudSendRefused["items"] = []): CloudSendRefused => ({
   status: "refused",
@@ -170,7 +170,7 @@ describe("Send to VEX Cloud: a chat's summary", () => {
     fireEvent.change(words, { target: { value: "We wait." } });
     await press("Preview");
     await press("Send 1 item");
-    expect(main.sendItems).toHaveBeenCalledWith({ picks: [{ kind: "chat", id: "c1", text: "We wait." }] });
+    expect(main.sendItems).toHaveBeenCalledWith({ picks: [{ kind: "chat", id: "c1", seal: "seal-c1", text: "We wait." }] });
   });
 
   it("can be cancelled, and an answer that comes later changes nothing", async () => {
@@ -231,10 +231,10 @@ describe("Send to VEX Cloud: preview and sending", () => {
     await press("Send 4 items");
     expect(main.sendItems).toHaveBeenCalledExactlyOnceWith({
       picks: [
-        { kind: "wallet", id: "f1" },
-        { kind: "memory", id: "m1", text: "Prefers limit orders." },
-        { kind: "memory", id: "m2", text: "Two lines." },
-        { kind: "mission", id: "g1", text: "Every Monday." },
+        { kind: "wallet", id: "f1", seal: "seal-f1" },
+        { kind: "memory", id: "m1", seal: "seal-m1", text: "Prefers limit orders." },
+        { kind: "memory", id: "m2", seal: "seal-m2", text: "Two lines." },
+        { kind: "mission", id: "g1", seal: "seal-g1", text: "Every Monday." },
       ],
     });
   });
@@ -310,7 +310,7 @@ describe("Send to VEX Cloud: preview and sending", () => {
     expect(screen.getByText("Followed wallets: It is no longer saved in Vex.")).toBeTruthy();
     await press("Preview");
     await press("Send 1 item");
-    expect(main.sendItems).toHaveBeenLastCalledWith({ picks: [{ kind: "wallet", id: "f2" }] });
+    expect(main.sendItems).toHaveBeenLastCalledWith({ picks: [{ kind: "wallet", id: "f2", seal: "seal-f2" }] });
   });
 
   it("stays on the preview when trying again is all there is to do", async () => {

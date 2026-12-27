@@ -109,9 +109,9 @@ export function pickedGroups(choices: Choices, groups: readonly OptionGroup[]): 
 /** The words always go along, so a text that changed since cannot replace the one shown. */
 export function picksOf(groups: readonly PickedGroup[]): CloudSendPick[] {
   return groups.flatMap(({ kind, items }) =>
-    items.map(({ option: { id }, words }): CloudSendPick => {
-      if (kind === "chat" || kind === "memory" || kind === "mission") return { kind, id, text: words ?? "" };
-      return { kind, id };
+    items.map(({ option: { id, seal }, words }): CloudSendPick => {
+      if (kind === "chat" || kind === "memory" || kind === "mission") return { kind, id, seal: seal ?? "", text: words ?? "" };
+      return { kind, id, seal: seal ?? "" };
     }),
   );
 }
