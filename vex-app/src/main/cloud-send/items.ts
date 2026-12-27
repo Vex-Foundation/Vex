@@ -7,6 +7,7 @@
  */
 
 import { CLOUD_SEND_TEXT_LIMITS, type CloudSendOption } from "@shared/schemas/cloud-send.js";
+import { cleanLine, cleanText, clip } from "@shared/plain-text.js";
 import { isKnownTimezone, isPlainDisplayName } from "@shared/schemas/user-profile.js";
 import type { FollowedWalletRow } from "@vex-agent/db/repos/followed-wallets.js";
 import type { PriceAlertRow, WatchlistItemRow } from "@vex-agent/db/repos/price-alerts.js";
@@ -14,7 +15,8 @@ import type { UserProfile } from "@vex-agent/db/repos/soul.js";
 import type { UserMcpServer } from "@vex-agent/db/repos/user-mcp.js";
 import type { EndpointCheck } from "@vex-agent/user-mcp/egress.js";
 import type { ChatRow, MemoryRow, MissionRow } from "../database/cloud-send-db.js";
-import { addressHoldsSecret, cleanLine, cleanText, clip, holdsSecret } from "./text.js";
+import { addressHoldsSecret } from "./endpoint.js";
+import { holdsSecret } from "./secrets.js";
 import type { CloudImportAsset, CloudImportItem } from "./wire.js";
 import { REASONS } from "./words.js";
 
@@ -56,7 +58,7 @@ function option(shown: Shown, over: Partial<CloudSendOption>): CloudSendOption {
   };
 }
 
-/** The item, unless one of its words looks like a secret. */
+/** The item, unless one of its words, whole and not yet cut to size, looks like a secret. */
 function unlessSecret(item: CloudImportItem, words: readonly (string | null)[]): Built {
   return words.some((word) => word !== null && holdsSecret(word)) ? { reason: REASONS.secret } : { item };
 }
@@ -88,7 +90,7 @@ export function watchlistDraft(row: WatchlistItemRow): Draft {
   const label = clip(cleanLine(row.label), 80);
   return fixed(
     { id: row.id, label: label || row.label, detail: placeOf(row) },
-    asset === null || label === "" ? { reason: REASONS.unusual } : unlessSecret({ kind: "watchlist", asset, label }, [label]),
+    asset === null || label === "" ? { reason: REASONS.unusual } : unlessSecret({ kind: "watchlist", asset, label }, [row.label]),
   );
 }
 
@@ -104,7 +106,7 @@ export function alertDraft(row: PriceAlertRow): Draft {
     if (row.status === "triggered") return { reason: REASONS.alertFired };
     if (row.status === "cancelled") return { reason: REASONS.alertCancelled };
     if (asset === null || label === "" || row.value.length > 40 || (note?.length ?? 0) > 140) return { reason: REASONS.unusual };
-    return unlessSecret({ kind: "alert", asset, label, condition: row.condition, value: row.value, note }, [label, note]);
+    return unlessSecret({ kind: "alert", asset, label, condition: row.condition, value: row.value, note }, [row.label, row.note]);
   })();
   const words = `${CONDITIONS[row.condition]} ${amount}, ${placeOf(row)}${note === null ? "" : `. Note: ${note}`}`;
   return fixed({ id: row.id, label: label || row.label, detail: words }, built);
@@ -172,7 +174,7 @@ export function memoryDraft(row: MemoryRow): Draft {
 
 export function missionDraft(row: MissionRow): Draft {
   const name = row.title === null ? null : clip(cleanLine(row.title), 120) || null;
-  const title = name !== null && holdsSecret(name) ? null : name;
+  const title = holdsSecret(row.title ?? "") ? null : name;
   const shown = { id: row.id, label: title ?? "Untitled mission", detail: null };
   return edited(
     shown,
@@ -186,7 +188,7 @@ export function missionDraft(row: MissionRow): Draft {
 
 export function chatDraft(row: ChatRow): Draft {
   const name = clip(cleanLine(row.title ?? ""), 120) || "Untitled chat";
-  const title = holdsSecret(name) ? "Untitled chat" : name;
+  const title = holdsSecret(row.title ?? "") ? "Untitled chat" : name;
   const shown = { id: row.id, label: title, detail: `Started ${row.startedAt.slice(0, 10)}` };
   if (!row.hasSummary && !row.hasText) return refusedDraft(shown, REASONS.chatEmpty);
   const max = CLOUD_SEND_TEXT_LIMITS.chat;
@@ -254,7 +256,7 @@ export function toolDraft(server: UserMcpServer, check: (endpoint: string) => En
     if (checked.networkScope === "local" || server.networkScope === "local") return { reason: REASONS.toolLocal };
     if (server.endpoint.includes("?") || addressHoldsSecret(checked.endpoint)) return { reason: REASONS.toolSignIn };
     if (name === "" || checked.endpoint.length > 2_000) return { reason: REASONS.unusual };
-    return unlessSecret({ kind: "tool", name, endpoint: checked.endpoint }, [name]);
+    return unlessSecret({ kind: "tool", name, endpoint: checked.endpoint }, [server.name]);
   })();
   // An address that may hold a sign-in shows only its host.
   const detail = "item" in built ? server.endpoint : hostOf(server.endpoint);

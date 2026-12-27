@@ -149,6 +149,20 @@ describe("profile", () => {
   });
 });
 
+describe("a name that is cut to size", () => {
+  const half = (at: number): string => `${"x".repeat(at)} 0x${"ab12".repeat(16)}`;
+
+  it("is searched whole, so no half of a key goes", () => {
+    blockedFor(watchlistDraft(watch({ label: half(70) })), REASONS.secret);
+    blockedFor(alertDraft(alert({ label: half(70) })), REASONS.secret);
+    blockedFor(tool({ name: half(90) }), REASONS.secret);
+    const chat = chatDraft({ id: "c", title: half(105), startedAt: AT, hasSummary: true, hasText: true });
+    expect(chat.option.label).toBe("Untitled chat");
+    expect(chat.build("Fine.")).toMatchObject({ item: { title: "Untitled chat" } });
+    expect(missionDraft({ id: "m", title: half(105), goal: "B", running: false }).build()).toMatchObject({ item: { title: null } });
+  });
+});
+
 describe("tools", () => {
   it("sends the name and the address, never that a token exists", () => {
     expect(tool().build()).toEqual({ item: { kind: "tool", name: "Docs", endpoint: "https://mcp.example.com/sse" } });

@@ -5,7 +5,7 @@
 
 import { z } from "zod";
 import { CLOUD_SEND_LIMITS, CLOUD_SEND_TEXT_LIMITS } from "@shared/schemas/cloud-send.js";
-import { cleanLine, cleanText } from "./text.js";
+import { cleanLine, cleanText } from "@shared/plain-text.js";
 
 /** The largest body Cloud reads. */
 export const MAX_BODY_BYTES = 256 * 1024;

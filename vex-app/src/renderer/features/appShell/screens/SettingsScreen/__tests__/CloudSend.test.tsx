@@ -218,7 +218,7 @@ describe("Send to VEX Cloud: preview and sending", () => {
     fireEvent.click(box("Fund"));
     for (const name of ["Memories", "Missions"]) await flip(name);
     for (const name of ["Orders", "Long one", "Rebalance"]) fireEvent.click(box(name));
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: "  Two\nlines. " } });
+    fireEvent.change(screen.getByRole("textbox"), { target: { value: "  Two\nlin\u200B\u3164es. " } });
     await press("Preview");
     expect(document.activeElement?.textContent).toBe("Check what will be sent");
     expect(within(preview("wallet") as HTMLElement).getAllByRole("listitem").map((one) => one.textContent)).toEqual(["Desk"]);

@@ -60,7 +60,7 @@ describe("a chat's summary", () => {
     expect(prompt).not.toContain(KEY);
     expect(prompt.match(/<\/chat>/g)).toHaveLength(1);
     expect(result.status === "ready" && result.summary.length).toBeLessThanOrEqual(4_000);
-    expect(deps.messages).toHaveBeenCalledWith("c", 120, 2_000);
+    expect(deps.messages).toHaveBeenCalledWith("c", 120, 2_600);
   });
 
   it("asks no model unless the user was told it would", async () => {

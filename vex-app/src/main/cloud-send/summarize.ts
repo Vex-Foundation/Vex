@@ -10,18 +10,21 @@
 
 import { CLOUD_SEND_TEXT_LIMITS, type CloudSendSummaryResult } from "@shared/schemas/cloud-send.js";
 import type { Result } from "@shared/ipc/result.js";
+import { cleanText, clip } from "@shared/plain-text.js";
 import type { JudgeProvider } from "@vex-agent/memory/manager/judge.js";
 import type { CloudLink } from "../cloud-link/link.js";
 import { readStoredSummary, readWrittenMessages, type WrittenMessage } from "../database/cloud-send-db.js";
 import { log } from "../logger/index.js";
 import { linkRefusal } from "./send.js";
-import { cleanText, clip, hideSecrets } from "./text.js";
+import { hideSecrets } from "./secrets.js";
 import { refused } from "./words.js";
 
 const TIMEOUT_MS = 90_000;
 /** The newest words the model reads. */
 const MAX_MESSAGES = 120;
 const MAX_MESSAGE_CHARS = 2_000;
+/** Read beyond that, so a key at the cut is seen whole before it is cut. */
+const CUT_MARGIN = 600;
 const MAX_CHARS = 24_000;
 
 const INSTRUCTIONS = [
@@ -73,7 +76,7 @@ function transcriptOf(newestFirst: readonly WrittenMessage[]): string {
   const kept: string[] = [];
   let size = 0;
   for (const { role, content } of newestFirst) {
-    const words = hideSecrets(cleanText(content)).replace(/<(\/?)chat>/gi, "($1chat)");
+    const words = clip(hideSecrets(cleanText(content)), MAX_MESSAGE_CHARS).replace(/<(\/?)chat>/gi, "($1chat)");
     if (words === "") continue;
     const entry = `${role === "user" ? "User" : "VEX"}: ${words}`;
     if (size + entry.length > MAX_CHARS) break;
@@ -90,7 +93,7 @@ export function createSummarizer(deps: SummarizeDeps): Summarizer {
   const running = new Map<string, AbortController>();
 
   async function ask(sessionId: string, signal: AbortSignal): Promise<CloudSendSummaryResult> {
-    const read = await deps.messages(sessionId, MAX_MESSAGES, MAX_MESSAGE_CHARS);
+    const read = await deps.messages(sessionId, MAX_MESSAGES, MAX_MESSAGE_CHARS + CUT_MARGIN);
     if (!read.ok) return refused("data_unavailable");
     const transcript = transcriptOf(read.data);
     if (transcript === "") return refused("chat_empty");

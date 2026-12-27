@@ -7,6 +7,7 @@
  * options: an item that is gone or blocked by then is no longer picked.
  */
 
+import { cleanLine, cleanText } from "@shared/plain-text.js";
 import type { CloudSendKind, CloudSendOption, CloudSendOptionsResult, CloudSendPick, CloudSendRefusedItem } from "@shared/schemas/cloud-send.js";
 
 export type OptionGroup = Extract<CloudSendOptionsResult, { status: "ready" }>["groups"][number];
@@ -70,9 +71,9 @@ export function mark(choices: Choices, items: readonly CloudSendRefusedItem[]): 
   return { ...choices, refused: new Map(items.map(({ kind, id, reason }) => [keyOf(kind, id), reason])) };
 }
 
-/** The words as they are sent: a memory is one line, the rest keep their lines. */
+/** The words exactly as they are sent: a memory is one line, the rest keep their lines. */
 export function sentWords(kind: CloudSendKind, text: string): string {
-  return kind === "memory" ? text.replace(/\s+/g, " ").trim() : text.replace(/\r\n?/g, "\n").trim();
+  return kind === "memory" ? cleanLine(text) : cleanText(text);
 }
 
 /** What an item still needs before it can go. */
