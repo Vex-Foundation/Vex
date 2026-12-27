@@ -164,7 +164,12 @@ it("reads the other kinds from the stores their own pages use", async () => {
   await execute(
     "INSERT INTO user_mcp_servers (id, name, endpoint, network_scope, has_token) VALUES (gen_random_uuid(), 'Docs', 'https://mcp.example.com/sse', 'public', true)",
   );
-  await execute("UPDATE soul SET user_display_name = 'Ada', user_timezone = 'Europe/Warsaw', user_style_preset = 'concise' WHERE id = 1");
+  // Another file of the same run may have removed the one profile row.
+  await execute(
+    `INSERT INTO soul (id, user_display_name, user_timezone, user_style_preset) VALUES (1, 'Ada', 'Europe/Warsaw', 'concise')
+     ON CONFLICT (id) DO UPDATE SET user_display_name = EXCLUDED.user_display_name,
+       user_timezone = EXCLUDED.user_timezone, user_style_preset = EXCLUDED.user_style_preset`,
+  );
   const built = async (kind: Parameters<typeof readDrafts>[0]) => (await readDrafts(kind)).drafts.map((draft) => draft.build());
   expect(await built("watchlist")).toEqual([{ item: { kind: "watchlist", asset: { type: "token", chain: "base", address: at }, label: "TEST" } }]);
   const alerts = await readDrafts("alert");
