@@ -140,6 +140,7 @@ export const VEX_DOMAINS = [
   "poolsLaunch",
   "vexCloud",
   "cloudLink",
+  "cloudSend",
   "sessions",
   "projects",
   "preload",

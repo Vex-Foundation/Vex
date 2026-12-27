@@ -1,0 +1,21 @@
+import type { Result } from "../../../ipc/result.js";
+import type {
+  CloudSendInput,
+  CloudSendOpenResult,
+  CloudSendOptionsResult,
+  CloudSendResult,
+  CloudSendSummarizeInput,
+  CloudSendSummaryResult,
+} from "../../../schemas/cloud-send.js";
+import type { AbortableInvocation } from "../common.js";
+
+/** Sending picked items to the connected VEX Cloud account. A refusal is a value with words to show. */
+export interface CloudSendBridge {
+  /** The eight kinds, each item with why it cannot go when it cannot. */
+  readonly options: () => Promise<Result<CloudSendOptionsResult>>;
+  /** The chat's stored summary, else one call to the user's own model. Call it from a press only. */
+  readonly summarizeChat: (input: CloudSendSummarizeInput) => AbortableInvocation<CloudSendSummaryResult>;
+  /** Sends all picks or none, then opens the review page in the browser. */
+  readonly sendItems: (input: CloudSendInput) => Promise<Result<CloudSendResult>>;
+  readonly openReview: () => Promise<Result<CloudSendOpenResult>>;
+}

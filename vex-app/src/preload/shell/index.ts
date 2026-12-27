@@ -39,6 +39,7 @@ import { updater } from "./updater.js";
 import { wallet } from "./wallet.js";
 import { vexCloud } from "./vex-cloud.js";
 import { cloudLink } from "./cloud-link.js";
+import { cloudSend } from "./cloud-send.js";
 
 export const shellBridge = {
   capabilities,
@@ -65,4 +66,5 @@ export const shellBridge = {
   search,
   vexCloud,
   cloudLink,
+  cloudSend,
 } satisfies VexShellBridge;

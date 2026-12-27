@@ -154,6 +154,8 @@ export type VexDomain =
   | "vexCloud"
   /** This computer's link to a VEX Cloud account. A routing label only: no new error code. */
   | "cloudLink"
+  /** Sending picked items to that account. A routing label only: no new error code. */
+  | "cloudSend"
   /**
    * Used by the read-only `sessions.getModel` handler (global runtime
    * model resolution). Existing sessions handlers
