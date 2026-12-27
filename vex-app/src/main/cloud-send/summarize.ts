@@ -59,8 +59,11 @@ export const productionSummarizeSources: Pick<SummarizeDeps, "stored" | "message
 };
 
 export interface Summarizer {
-  /** Throws an AbortError when `signal` ended it. */
-  summarize(sessionId: string, signal: AbortSignal): Promise<CloudSendSummaryResult>;
+  /**
+   * Throws an AbortError when `signal` ended it. Without `useModel` only a
+   * stored summary is read, so nothing is spent that the user was not told of.
+   */
+  summarize(sessionId: string, useModel: boolean, signal: AbortSignal): Promise<CloudSendSummaryResult>;
   /** The vault was locked, or the app is quitting. */
   stop(): void;
 }
@@ -118,7 +121,7 @@ export function createSummarizer(deps: SummarizeDeps): Summarizer {
     }
   }
 
-  async function summarize(sessionId: string, signal: AbortSignal): Promise<CloudSendSummaryResult> {
+  async function summarize(sessionId: string, useModel: boolean, signal: AbortSignal): Promise<CloudSendSummaryResult> {
     const refusal = await linkRefusal(deps.link);
     if (refusal !== null) return refusal;
     try {
@@ -132,11 +135,12 @@ export function createSummarizer(deps: SummarizeDeps): Summarizer {
     if (!stored.ok) return refused("data_unavailable");
     if (stored.data === undefined) return refused("chat_gone");
     const summary = summaryOf(stored.data ?? "");
-    return summary === "" ? ask(sessionId, signal) : { status: "ready", summary, source: "stored" };
+    if (summary !== "") return { status: "ready", summary, source: "stored" };
+    return useModel ? ask(sessionId, signal) : refused("no_summary");
   }
 
   return {
-    async summarize(sessionId, signal) {
+    async summarize(sessionId, useModel, signal) {
       if (running.get(sessionId)?.signal.aborted === false) return refused("busy");
       const own = new AbortController();
       const cancel = (): void => own.abort();
@@ -145,7 +149,7 @@ export function createSummarizer(deps: SummarizeDeps): Summarizer {
       signal.addEventListener("abort", cancel, { once: true });
       running.set(sessionId, own);
       try {
-        return await summarize(sessionId, own.signal);
+        return await summarize(sessionId, useModel, own.signal);
       } finally {
         signal.removeEventListener("abort", cancel);
         if (running.get(sessionId) === own) running.delete(sessionId);

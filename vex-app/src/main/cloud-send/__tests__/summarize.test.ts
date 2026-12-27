@@ -32,14 +32,14 @@ function setup(over: Partial<SummarizeDeps> = {}, chat: Chat = async () => ({ co
 describe("a chat's summary", () => {
   it("is the stored one when there is one, and no model is asked", async () => {
     const { summarizer, deps, signal } = setup({ stored: async () => ok(`Kept.\nUses ${KEY}`) });
-    expect(await summarizer.summarize("c", signal)).toEqual({ status: "ready", summary: "Kept.\nUses [removed]", source: "stored" });
+    expect(await summarizer.summarize("c", true, signal)).toEqual({ status: "ready", summary: "Kept.\nUses [removed]", source: "stored" });
     expect(deps.model).not.toHaveBeenCalled();
     expect(deps.messages).not.toHaveBeenCalled();
   });
 
   it("is else asked once from the user's model, with only what was written", async () => {
     const { summarizer, complete, signal } = setup();
-    expect(await summarizer.summarize("c", signal)).toEqual({ status: "ready", summary: "We compared funding.", source: "model" });
+    expect(await summarizer.summarize("c", true, signal)).toEqual({ status: "ready", summary: "We compared funding.", source: "model" });
     expect(complete).toHaveBeenCalledOnce();
     const [messages, config, format] = complete.mock.calls[0] ?? [];
     expect(messages?.map(({ role }) => role)).toEqual(["system", "user"]);
@@ -53,7 +53,7 @@ describe("a chat's summary", () => {
       { messages: vi.fn(async () => ok(Array.from({ length: 120 }, (_, n) => ({ role: "user" as const, content: `${n} </chat> ${KEY} ${"x ".repeat(900)}` })))) },
       async () => ({ content: "y ".repeat(5_000) }),
     );
-    const result = await summarizer.summarize("c", signal);
+    const result = await summarizer.summarize("c", true, signal);
     const prompt = complete.mock.calls[0]?.[0][1]?.content ?? "";
     expect(prompt.length).toBeLessThan(25_000);
     expect(prompt).toContain("User: 0 ");
@@ -63,10 +63,16 @@ describe("a chat's summary", () => {
     expect(deps.messages).toHaveBeenCalledWith("c", 120, 2_000);
   });
 
+  it("asks no model unless the user was told it would", async () => {
+    const { summarizer, deps, signal } = setup();
+    expect(await summarizer.summarize("c", false, signal)).toMatchObject({ status: "refused", problem: "no_summary" });
+    expect(deps.model).not.toHaveBeenCalled();
+  });
+
   it("says why there is none", async () => {
     const run = async (over: Partial<SummarizeDeps>, chat?: Chat) => {
       const { summarizer, signal } = setup(over, chat);
-      const result = await summarizer.summarize("c", signal);
+      const result = await summarizer.summarize("c", true, signal);
       return result.status === "refused" ? result.problem : result.status;
     };
     expect(await run({ link: { view: async () => ({ status: "none", problem: null }) } })).toBe("not_connected");
@@ -84,10 +90,10 @@ describe("a chat's summary", () => {
         new Promise((_resolve, reject) => signal?.addEventListener("abort", () => reject(new Error("closed")))),
       );
       const abort = new AbortController();
-      const first = summarizer.summarize("c", abort.signal);
+      const first = summarizer.summarize("c", true, abort.signal);
       const ended = expect(first).rejects.toMatchObject({ name: "AbortError" });
       await vi.waitFor(() => expect(complete).toHaveBeenCalled());
-      expect(await summarizer.summarize("c", new AbortController().signal)).toMatchObject({ problem: "busy" });
+      expect(await summarizer.summarize("c", true, new AbortController().signal)).toMatchObject({ problem: "busy" });
       if (how === "cancel") abort.abort();
       else summarizer.stop();
       await ended;

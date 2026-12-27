@@ -23,6 +23,7 @@ const MESSAGES: Readonly<Record<CloudSendProblem, string>> = {
   browser_failed: "Your browser could not be opened. Try again.",
   chat_gone: "That chat is no longer there.",
   chat_empty: "There is nothing in this chat to summarize.",
+  no_summary: "The saved summary is no longer there. Go back and open this list again, or write it yourself.",
   no_model: "Set up a model in Settings first, or write the summary yourself.",
   model_failed: "Your model could not write the summary. Try again, or write it yourself.",
 };

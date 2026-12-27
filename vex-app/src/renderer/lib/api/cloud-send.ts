@@ -43,8 +43,8 @@ export function useSendToCloud() {
 }
 
 /** Call from a press; `cancel()` stops the model. A cancelled call answers `internal.cancelled`. */
-export function summarizeChatForCloud(sessionId: string): AbortableInvocation<CloudSendSummaryResult> {
-  return window.vex.cloudSend.summarizeChat({ sessionId });
+export function summarizeChatForCloud(sessionId: string, useModel: boolean): AbortableInvocation<CloudSendSummaryResult> {
+  return window.vex.cloudSend.summarizeChat({ sessionId, useModel });
 }
 
 export function useOpenCloudReview() {

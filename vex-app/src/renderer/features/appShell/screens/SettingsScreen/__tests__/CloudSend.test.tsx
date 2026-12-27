@@ -59,7 +59,7 @@ async function open(first: CloudSendOptionsResult = optionsOf()) {
   const read = vi.fn(async () => good(view));
   const sendItems = vi.fn(async (_input: CloudSendInput): Promise<Outcome<CloudSendResult>> => good(SENT));
   const cancel = vi.fn();
-  const summarizeChat = vi.fn((_input: { sessionId: string }) => ({
+  const summarizeChat = vi.fn((_input: { sessionId: string; useModel: boolean }) => ({
     promise: Promise.resolve(good<CloudSendSummaryResult>({ status: "ready", summary: "We chose to wait.", source: "stored" })),
     cancel,
   }));
@@ -165,7 +165,7 @@ describe("Send to VEX Cloud: a chat's summary", () => {
     await press("Show summary, Kept chat");
     const words = await screen.findByRole<HTMLTextAreaElement>("textbox", { name: "Summary to send, Kept chat" });
     expect(words.value).toBe("We chose to wait.");
-    expect(main.summarizeChat).toHaveBeenCalledExactlyOnceWith({ sessionId: "c1" });
+    expect(main.summarizeChat).toHaveBeenCalledExactlyOnceWith({ sessionId: "c1", useModel: false });
     fireEvent.click(box("New chat"));
     fireEvent.change(words, { target: { value: "We wait." } });
     await press("Preview");

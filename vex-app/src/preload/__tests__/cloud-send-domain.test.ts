@@ -14,7 +14,7 @@ describe("the cloudSend bridge", () => {
     await cloudSend.options();
     await cloudSend.openReview();
     await cloudSend.sendItems({ picks: [{ kind: "memory", id: "1", text: "Edited." }] });
-    await cloudSend.summarizeChat({ sessionId: "c" }).promise;
+    await cloudSend.summarizeChat({ sessionId: "c", useModel: true }).promise;
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
       CH.cloudSend.options, CH.cloudSend.openReview, CH.cloudSend.send, CH.cloudSend.summarizeChat,
     ]);
@@ -27,7 +27,7 @@ describe("the cloudSend bridge", () => {
   });
 
   it("cancels its own summary by request id", async () => {
-    const call = cloudSend.summarizeChat({ sessionId: "c" });
+    const call = cloudSend.summarizeChat({ sessionId: "c", useModel: true });
     call.cancel();
     await call.promise;
     const [first, second] = invoke.mock.calls;

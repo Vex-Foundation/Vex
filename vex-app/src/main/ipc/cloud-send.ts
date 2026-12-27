@@ -68,7 +68,7 @@ export function registerCloudSendHandlers(parts: {
       domain: DOMAIN,
       inputSchema: cloudSendSummarizeInputSchema,
       outputSchema: cloudSendSummaryResultSchema,
-      handle: (input, ctx) => answered(() => summarizer.summarize(input.sessionId, ctx.signal), ctx),
+      handle: (input, ctx) => answered(() => summarizer.summarize(input.sessionId, input.useModel, ctx.signal), ctx),
     }),
     registerHandler({
       channel: CH.cloudSend.send,

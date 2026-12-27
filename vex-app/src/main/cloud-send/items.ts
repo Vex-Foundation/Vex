@@ -87,7 +87,7 @@ export function watchlistDraft(row: WatchlistItemRow): Draft {
   const asset = assetOf(row);
   const label = clip(cleanLine(row.label), 80);
   return fixed(
-    { id: row.id, label: row.label, detail: placeOf(row) },
+    { id: row.id, label: label || row.label, detail: placeOf(row) },
     asset === null || label === "" ? { reason: REASONS.unusual } : unlessSecret({ kind: "watchlist", asset, label }, [label]),
   );
 }
@@ -107,7 +107,7 @@ export function alertDraft(row: PriceAlertRow): Draft {
     return unlessSecret({ kind: "alert", asset, label, condition: row.condition, value: row.value, note }, [label, note]);
   })();
   const words = `${CONDITIONS[row.condition]} ${amount}, ${placeOf(row)}${note === null ? "" : `. Note: ${note}`}`;
-  return fixed({ id: row.id, label: row.label, detail: words }, built);
+  return fixed({ id: row.id, label: label || row.label, detail: words }, built);
 }
 
 export function walletDraft(row: FollowedWalletRow): Draft {

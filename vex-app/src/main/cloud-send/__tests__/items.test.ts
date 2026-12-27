@@ -42,6 +42,14 @@ function blockedFor(draft: Draft, reason: string): void {
 }
 
 describe("markets", () => {
+  it("shows a long name exactly as it is sent", () => {
+    for (const draft of [watchlistDraft(watch({ label: "L".repeat(120) })), alertDraft(alert({ label: "L".repeat(120) }))]) {
+      const built = draft.build();
+      expect(draft.option.label).toBe("L".repeat(80));
+      expect("item" in built && "label" in built.item && built.item.label).toBe(draft.option.label);
+    }
+  });
+
   it("sends a token by chain and address, and a Lighter market by its symbol", () => {
     expect(watchlistDraft(watch()).build()).toEqual({
       item: { kind: "watchlist", asset: { type: "token", chain: "base", address: token.address }, label: "TEST" },

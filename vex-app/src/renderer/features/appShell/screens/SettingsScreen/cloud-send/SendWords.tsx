@@ -96,7 +96,7 @@ export function ChatSummary({
   };
   const start = async (): Promise<void> => {
     if (call.current !== null) return;
-    const mine = summarizeChatForCloud(option.id);
+    const mine = summarizeChatForCloud(option.id, option.hasSummary !== true);
     call.current = mine;
     follow.current = true;
     setFailure(null);

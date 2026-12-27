@@ -54,7 +54,7 @@ describe("vex.cloudSend", () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(CH.cloudSend).sort());
     expect(await call(CH.cloudSend.options, {})).toMatchObject({ ok: true, data: { status: "ready" } });
     expect(await call(CH.cloudSend.send, { picks: [{ kind: "wallet", id: "1" }] })).toMatchObject({ ok: true, data: { count: 1 } });
-    expect(await call(CH.cloudSend.summarizeChat, { sessionId: "c" })).toMatchObject({ ok: true, data: { source: "stored" } });
+    expect(await call(CH.cloudSend.summarizeChat, { sessionId: "c", useModel: false })).toMatchObject({ ok: true, data: { source: "stored" } });
     expect(await call(CH.cloudSend.openReview, {})).toMatchObject({ ok: true, data: { status: "opened" } });
   });
 

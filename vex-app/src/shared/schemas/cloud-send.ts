@@ -82,6 +82,7 @@ export const cloudSendProblemSchema = z.enum([
   "browser_failed",
   "chat_gone",
   "chat_empty",
+  "no_summary",
   "no_model",
   "model_failed",
 ]);
@@ -161,7 +162,8 @@ export const cloudSendResultSchema = z.discriminatedUnion("status", [
 ]);
 export type CloudSendResult = z.infer<typeof cloudSendResultSchema>;
 
-export const cloudSendSummarizeInputSchema = z.object({ sessionId: id }).strict();
+/** `useModel` only when the user was told that their own model writes it and may cost something. */
+export const cloudSendSummarizeInputSchema = z.object({ sessionId: id, useModel: z.boolean() }).strict();
 export type CloudSendSummarizeInput = z.infer<typeof cloudSendSummarizeInputSchema>;
 
 export const cloudSendSummaryResultSchema = z.discriminatedUnion("status", [
