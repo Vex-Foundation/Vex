@@ -3,7 +3,8 @@
  *
  * The user picks; main reads every picked item again, refuses all of it when
  * one may not go, sends it once and opens Cloud's review page. Nothing is
- * added there before the user keeps it. Disconnecting or locking Vex ends a
+ * added there before the user keeps it. A chat may also go alone, to be
+ * carried on there: then Cloud is told which sending to open. Disconnecting or locking Vex ends a
  * sending at once. Only the user's own press reaches this module: no tool,
  * engine host or MCP export may.
  */
@@ -12,6 +13,8 @@ import { createHash, randomUUID } from "node:crypto";
 import {
   CLOUD_SEND_KINDS,
   CLOUD_SEND_LIMITS,
+  type CloudSendChatResult,
+  type CloudSendContinueInput,
   type CloudSendInput,
   type CloudSendOpenResult,
   type CloudSendOptionsResult,
@@ -31,6 +34,16 @@ import { KIND_NAMES, REASONS, refused } from "./words.js";
 /** Unanswered sendings remembered, so trying one again is the same sending. */
 const REMEMBERED = 20;
 
+/** Sets it as the newest, and lets go of the oldest over the limit. */
+function remember(map: Map<string, string>, key: string, value: string): void {
+  map.delete(key);
+  map.set(key, value);
+  for (const oldest of map.keys()) {
+    if (map.size <= REMEMBERED) break;
+    map.delete(oldest);
+  }
+}
+
 export interface CloudSendDeps {
   readonly link: Pick<CloudLink, "view" | "use">;
   readonly api: Pick<CloudLinkApi, "sendImport">;
@@ -46,9 +59,23 @@ export interface CloudSend {
   send(input: CloudSendInput): Promise<CloudSendResult>;
   /** Cloud's review page, for when the browser did not open by itself. */
   openReview(): Promise<CloudSendOpenResult>;
+  /** One chat as it may be carried on with in Cloud. */
+  chat(sessionId: string, signal: AbortSignal): Promise<CloudSendChatResult>;
+  /** Sends that chat alone and opens it in Cloud. */
+  continueChat(input: CloudSendContinueInput): Promise<CloudSendResult>;
+  /** The page of the chat's last sending, once more. */
+  openContinued(sessionId: string): Promise<CloudSendOpenResult>;
 }
 
-type Sent = Extract<CloudSendResult, { status: "sent" }>;
+/** What a sending came to, with the key it was sent under once Cloud has it. */
+interface Delivery {
+  readonly result: CloudSendResult;
+  readonly requestKey: string | null;
+  readonly linkId: string | null;
+}
+const undelivered = (result: CloudSendResult): Delivery => ({ result, requestKey: null, linkId: null });
+
+const continuedAs = (linkId: string, sessionId: string): string => `${linkId}:${sessionId}`;
 
 /** Why this link cannot be used now, or null. */
 export async function linkRefusal(link: Pick<CloudLink, "view">): Promise<CloudSendRefused | null> {
@@ -67,6 +94,8 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
   let sending = false;
   /** What had no clear answer yet, by link and content, with the key it was sent under. */
   const unanswered = new Map<string, string>();
+  /** The key each continued chat was last sent under, by link and chat, to open the same page again. */
+  const continued = new Map<string, string>();
 
   /** The picked items as they are stored now, or what is wrong with them. */
   async function collect(picks: readonly CloudSendPick[]): Promise<CloudImportItem[] | CloudSendRefused> {
@@ -95,7 +124,7 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
   async function sendWith(
     picks: readonly CloudSendPick[],
     access: { readonly linkId: string; readonly pass: string; readonly signal: AbortSignal },
-  ): Promise<CloudLinkCall<CloudSendResult, CloudImportFailure>> {
+  ): Promise<CloudLinkCall<Delivery, CloudImportFailure>> {
     let items: CloudImportItem[] | CloudSendRefused;
     try {
       await deps.whenReadable(access.signal);
@@ -104,9 +133,9 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
       log.warn(`[cloud-send] outcome=data_unavailable type=${cause instanceof Error ? cause.name : typeof cause}`);
       return access.signal.aborted
         ? { ok: false, failure: "unavailable" }
-        : { ok: true, value: refused("data_unavailable") };
+        : { ok: true, value: undelivered(refused("data_unavailable")) };
     }
-    if (!Array.isArray(items)) return { ok: true, value: items };
+    if (!Array.isArray(items)) return { ok: true, value: undelivered(items) };
 
     const content = createHash("sha256").update(JSON.stringify([access.linkId, items])).digest("hex");
     const requestKey = unanswered.get(content) ?? randomUUID();
@@ -114,33 +143,39 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
     if (!request.success) {
       const at = request.error.issues[0]?.path.filter((part) => typeof part === "string").join(".");
       log.warn(`[cloud-send] outcome=off_contract at=${at ?? ""}`);
-      return { ok: true, value: refused("invalid_request") };
+      return { ok: true, value: undelivered(refused("invalid_request")) };
     }
-    if (Buffer.byteLength(JSON.stringify(request.data)) > MAX_BODY_BYTES) return { ok: true, value: refused("too_large") };
+    if (Buffer.byteLength(JSON.stringify(request.data)) > MAX_BODY_BYTES)
+      return { ok: true, value: undelivered(refused("too_large")) };
     if (access.signal.aborted) return { ok: false, failure: "unavailable" };
 
-    unanswered.delete(content);
-    unanswered.set(content, requestKey);
-    for (const oldest of unanswered.keys()) {
-      if (unanswered.size <= REMEMBERED) break;
-      unanswered.delete(oldest);
-    }
+    remember(unanswered, content, requestKey);
     const answer = await deps.api.sendImport(access.pass, request.data, access.signal);
     const clear = answer.ok || (answer.failure !== "unavailable" && answer.failure !== "rate_limited");
     if (clear) unanswered.delete(content);
     log.info(`[cloud-send] outcome=${answer.ok ? "sent" : answer.failure} items=${counts(items)}`);
     if (!answer.ok) return answer;
-    return { ok: true, value: { status: "sent", count: answer.value.items, expiresAt: answer.value.expiresAt, opened: false } };
+    const { items: count, expiresAt } = answer.value;
+    return { ok: true, value: { result: { status: "sent", count, expiresAt, opened: false }, requestKey, linkId: access.linkId } };
   }
 
-  async function openPage(): Promise<boolean> {
+  /** The review page; with a key, Cloud goes on to the chat that came under it. */
+  async function openPage(requestKey?: string): Promise<boolean> {
     try {
-      await deps.openBrowser(new URL("/app/from-desktop", deps.origin()).href);
+      const url = new URL("/app/from-desktop", deps.origin());
+      if (requestKey !== undefined) url.searchParams.set("continue", requestKey);
+      await deps.openBrowser(url.href);
       return true;
     } catch {
       log.warn("[cloud-send] review page did not open");
       return false;
     }
+  }
+
+  async function deliver(picks: readonly CloudSendPick[]): Promise<Delivery> {
+    const use = await deps.link.use((access) => sendWith(picks, access));
+    if (use.kind !== "done") return undelivered(refused(use.kind));
+    return use.result.ok ? use.result.value : undelivered(refused(use.result.failure));
   }
 
   async function send({ picks }: CloudSendInput): Promise<CloudSendResult> {
@@ -150,13 +185,39 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
       if (picks.filter((pick) => pick.kind === kind).length > max)
         return refused("too_many", [], `Send at most ${max} ${KIND_NAMES[kind]} at once.`);
     }
-    const use = await deps.link.use((access) => sendWith(picks, access));
-    if (use.kind !== "done") return refused(use.kind);
-    if (!use.result.ok) return refused(use.result.failure);
-    const result = use.result.value;
-    if (result.status !== "sent") return result;
-    const sent: Sent = { ...result, opened: await openPage() };
-    return sent;
+    const { result } = await deliver(picks);
+    return result.status === "sent" ? { ...result, opened: await openPage() } : result;
+  }
+
+  async function continueChat({ sessionId, seal, text }: CloudSendContinueInput): Promise<CloudSendResult> {
+    const { result, requestKey, linkId } = await deliver([{ kind: "chat", id: sessionId, seal, text }]);
+    if (result.status !== "sent" || requestKey === null || linkId === null) return result;
+    remember(continued, continuedAs(linkId, sessionId), requestKey);
+    return { ...result, opened: await openPage(requestKey) };
+  }
+
+  /** Another account may be connected since: its page does not know the key. */
+  async function openContinued(sessionId: string): Promise<CloudSendOpenResult> {
+    const use = await deps.link.use<string, never>(async ({ linkId }) => ({ ok: true, value: linkId }));
+    const linkId = use.kind === "done" && use.result.ok ? use.result.value : null;
+    return reopen(linkId === null ? undefined : continued.get(continuedAs(linkId, sessionId)));
+  }
+
+  /** A second press while the first is on its way changes nothing. */
+  async function once(run: () => Promise<CloudSendResult>): Promise<CloudSendResult> {
+    if (sending) return refused("busy");
+    sending = true;
+    try {
+      return await run();
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function reopen(requestKey?: string): Promise<CloudSendOpenResult> {
+    const refusal = await linkRefusal(deps.link);
+    if (refusal !== null) return refusal;
+    return (await openPage(requestKey)) ? { status: "opened" } : refused("browser_failed");
   }
 
   return {
@@ -177,20 +238,24 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
         return refused("data_unavailable");
       }
     },
-    async send(input) {
-      // A second press while the first is on its way changes nothing.
-      if (sending) return refused("busy");
-      sending = true;
-      try {
-        return await send(input);
-      } finally {
-        sending = false;
-      }
-    },
-    async openReview() {
+    send: (input) => once(() => send(input)),
+    openReview: () => reopen(),
+    async chat(sessionId, signal) {
       const refusal = await linkRefusal(deps.link);
       if (refusal !== null) return refusal;
-      return (await openPage()) ? { status: "opened" } : refused("browser_failed");
+      try {
+        await deps.whenReadable(signal);
+        const { drafts } = await deps.read("chat", [sessionId]);
+        const draft = drafts.find(({ option }) => option.id === sessionId);
+        if (draft === undefined) return refused("chat_gone");
+        return { status: "ready", chat: { ...draft.option, seal: deps.seal("chat", draft) } };
+      } catch (cause) {
+        log.warn(`[cloud-send] chat failed type=${cause instanceof Error ? cause.name : typeof cause}`);
+        return refused("data_unavailable");
+      }
     },
+    continueChat: (input) => once(() => continueChat(input)),
+    // A key no longer known, after a restart, opens the review page, where the chat waits too.
+    openContinued,
   };
 }

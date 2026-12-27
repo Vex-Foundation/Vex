@@ -164,8 +164,27 @@ export const cloudSendResultSchema = z.discriminatedUnion("status", [
 ]);
 export type CloudSendResult = z.infer<typeof cloudSendResultSchema>;
 
-/** `useModel` only when the user was told that their own model writes it and may cost something. */
-export const cloudSendSummarizeInputSchema = z.object({ sessionId: id, useModel: z.boolean() }).strict();
+/** One chat to carry on with in Cloud: the only item of its sending. */
+export const cloudSendChatInputSchema = z.object({ sessionId: id }).strict();
+export type CloudSendChatInput = z.infer<typeof cloudSendChatInputSchema>;
+
+export const cloudSendChatResultSchema = z.discriminatedUnion("status", [
+  z.object({ status: z.literal("ready"), chat: cloudSendOptionSchema }).strict(),
+  refusedSchema,
+]);
+export type CloudSendChatResult = z.infer<typeof cloudSendChatResultSchema>;
+
+export const cloudSendContinueInputSchema = z.object({ sessionId: id, seal, text: z.string().max(RAW_TEXT_MAX) }).strict();
+export type CloudSendContinueInput = z.infer<typeof cloudSendContinueInputSchema>;
+
+/**
+ * `useModel` only when the user was told that their own model writes it and may cost something.
+ * `renew` has it write a new summary where one is already stored.
+ */
+export const cloudSendSummarizeInputSchema = z
+  .object({ sessionId: id, useModel: z.boolean(), renew: z.boolean().optional() })
+  .strict()
+  .refine(({ useModel, renew }) => useModel || renew !== true, { message: "Only a model writes a new summary." });
 export type CloudSendSummarizeInput = z.infer<typeof cloudSendSummarizeInputSchema>;
 
 export const cloudSendSummaryResultSchema = z.discriminatedUnion("status", [

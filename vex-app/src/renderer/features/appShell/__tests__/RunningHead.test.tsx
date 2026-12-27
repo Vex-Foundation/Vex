@@ -60,6 +60,10 @@ vi.mock("../MissionRail.js", () => ({
   MissionRail: ({ activeSessionId }: { activeSessionId: string | null }) =>
     activeSessionId === null ? null : <div data-testid="mission-rail" />,
 }));
+vi.mock("../CloudContinueControl.js", () => ({
+  CloudContinueControl: ({ activeSessionId }: { activeSessionId: string | null }) =>
+    activeSessionId === null ? null : <div data-testid="cloud-continue" />,
+}));
 vi.mock("../SessionExportControl.js", () => ({
   SessionExportControl: ({ activeSessionId }: { activeSessionId: string | null }) =>
     activeSessionId === null ? null : <div data-testid="export-control" />,
@@ -468,7 +472,7 @@ describe("the right cluster", () => {
     const order = Array.from(flank?.querySelectorAll("[data-testid]") ?? []).map((el) =>
       el.getAttribute("data-testid"),
     );
-    expect(order).toEqual(["export-control", "notices"]);
+    expect(order).toEqual(["cloud-continue", "export-control", "notices"]);
     // Needs you is the console's (H3-DESKTOP.md section 4.8): R3's
     // "Needs you · N" control is gone from the title cell.
     expect(head.querySelector("[data-vex-area='needs-you-control']")).toBeNull();
@@ -507,6 +511,7 @@ describe("the right cluster", () => {
     renderHead("studio", null);
     expect(screen.queryByTestId("mission-rail")).toBeNull();
     expect(screen.queryByTestId("export-control")).toBeNull();
+    expect(screen.queryByTestId("cloud-continue")).toBeNull();
   });
 
   it("STUDIO gets no session parts even when a session is still selected", () => {
@@ -516,6 +521,7 @@ describe("the right cluster", () => {
     renderHead("studio", SESSION);
     expect(screen.queryByTestId("mission-rail")).toBeNull();
     expect(screen.queryByTestId("export-control")).toBeNull();
+    expect(screen.queryByTestId("cloud-continue")).toBeNull();
     // ... and the app-wide list's voice is NOT gated with them.
     expect(document.querySelector("[data-vex-area='needs-you-announcer']")).not.toBeNull();
   });

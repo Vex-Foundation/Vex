@@ -17,6 +17,7 @@ import { chatMarks } from "./chat-marks.js";
 import { auditLog, auditLogEmpty, auditLogShow } from "./audit-log.js";
 import { toolsMcp } from "./tools-mcp.js";
 import { cloudLinkAsking, cloudLinkConnected, cloudLinkNone } from "./cloud-link.js";
+import { CLOUD_CONTINUE_STATES } from "./cloud-continue.js";
 import { CLOUD_SEND_STATES } from "./cloud-send.js";
 import { board } from "./board.js";
 import { filled } from "./filled.js";
@@ -165,6 +166,7 @@ export const HARNESS_STATES: readonly HarnessState[] = [
   cloudLinkAsking,
   cloudLinkConnected,
   ...CLOUD_SEND_STATES,
+  ...CLOUD_CONTINUE_STATES,
   // Settings > Vault's Unlock with Touch ID (section 4.24): off, the password
   // asked for, on, a dev build, and switched off after a fingerprint change.
   vaultTouchOff,

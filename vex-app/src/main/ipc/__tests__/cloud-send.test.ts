@@ -31,11 +31,15 @@ const { registerCloudSendHandlers } = await import("../cloud-send.js");
 const { CH } = await import("@shared/ipc/channels.js");
 
 const event = createTrustedSender({ sender: createTestWebContents() });
+const CHAT = { id: "c", label: "Chat", detail: null, state: "edit" as const, reason: null, warning: null, text: null, maxText: 4_000, hasSummary: true, seal: "s" };
 const parts = {
   sender: {
     options: vi.fn(async () => ({ status: "ready" as const, groups: [] })),
     send: vi.fn(async () => ({ status: "sent" as const, count: 1, expiresAt: "2027-01-03T00:00:00.000Z", opened: true })),
     openReview: vi.fn(async () => ({ status: "opened" as const })),
+    chat: vi.fn(async () => ({ status: "ready" as const, chat: { ...CHAT } })),
+    continueChat: vi.fn(async () => ({ status: "sent" as const, count: 1, expiresAt: "2027-01-03T00:00:00.000Z", opened: true })),
+    openContinued: vi.fn(async () => ({ status: "opened" as const })),
   },
   summarizer: { summarize: vi.fn(async () => ({ status: "ready" as const, summary: "Short.", source: "stored" as const })), stop: vi.fn() },
 };
@@ -50,12 +54,30 @@ beforeEach(() => {
 });
 
 describe("vex.cloudSend", () => {
-  it("answers its four channels, and nothing else is registered", async () => {
+  it("answers its seven channels, and nothing else is registered", async () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(CH.cloudSend).sort());
     expect(await call(CH.cloudSend.options, {})).toMatchObject({ ok: true, data: { status: "ready" } });
     expect(await call(CH.cloudSend.send, { picks: [{ kind: "wallet", id: "1", seal: "s" }] })).toMatchObject({ ok: true, data: { count: 1 } });
     expect(await call(CH.cloudSend.summarizeChat, { sessionId: "c", useModel: false })).toMatchObject({ ok: true, data: { source: "stored" } });
     expect(await call(CH.cloudSend.openReview, {})).toMatchObject({ ok: true, data: { status: "opened" } });
+    expect(await call(CH.cloudSend.chat, { sessionId: "c" })).toMatchObject({ ok: true, data: { chat: { seal: "s" } } });
+    expect(await call(CH.cloudSend.continueChat, { sessionId: "c", seal: "s", text: "Note." })).toMatchObject({ ok: true, data: { opened: true } });
+    expect(await call(CH.cloudSend.openContinued, { sessionId: "c" })).toMatchObject({ ok: true, data: { status: "opened" } });
+  });
+
+  it.each([
+    ["an address", { sessionId: "c", seal: "s", text: "Note.", url: "https://evil.test" }],
+    ["a request key", { sessionId: "c", seal: "s", text: "Note.", requestKey: "x" }],
+    ["another title", { sessionId: "c", seal: "s", text: "Note.", title: "Other" }],
+    ["no seal", { sessionId: "c", text: "Note." }],
+  ])("refuses to continue a chat with %s", async (_what, payload) => {
+    expect(await call(CH.cloudSend.continueChat, payload)).toMatchObject({ ok: false, error: { code: "validation.invalid_input" } });
+    expect(parts.sender.continueChat).not.toHaveBeenCalled();
+  });
+
+  it("refuses a new summary without the word that a model may be used", async () => {
+    expect(await call(CH.cloudSend.summarizeChat, { sessionId: "c", useModel: false, renew: true })).toMatchObject({ ok: false });
+    expect(parts.summarizer.summarize).not.toHaveBeenCalled();
   });
 
   it.each([

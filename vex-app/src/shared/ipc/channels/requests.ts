@@ -810,6 +810,9 @@ export const CH = {
     summarizeChat: "vex:cloudSend:summarizeChat",
     send: "vex:cloudSend:send",
     openReview: "vex:cloudSend:openReview",
+    chat: "vex:cloudSend:chat",
+    continueChat: "vex:cloudSend:continueChat",
+    openContinued: "vex:cloudSend:openContinued",
   },
 
   /**
