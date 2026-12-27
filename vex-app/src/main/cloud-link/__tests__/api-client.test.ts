@@ -34,4 +34,49 @@ describe("createCloudLinkApi", () => {
     });
     expect(await api(offline).status(PASS)).toEqual({ ok: false, failure: "unavailable" });
   });
+
+  describe("a sending", () => {
+    const request = { requestKey: "3f0c9c1e-6a57-4a0e-9b1c-2f2b8c1d7e10", items: [{ kind: "memory" as const, text: "Short." }] };
+    const receipt = { importId: "8d6c1a52-0f4e-4a57-9d1a-6f0f3f3a1b11", items: 1, expiresAt: "2027-01-03T00:00:00.000Z" };
+    const send = (fetch: typeof globalThis.fetch, signal = new AbortController().signal) => api(fetch).sendImport(PASS, request, signal);
+
+    it("posts once to the one path, with no cookies and no redirects", async () => {
+      const fetch = answering(200, JSON.stringify(receipt));
+      expect(await send(fetch)).toEqual({ ok: true, value: receipt });
+      expect(fetch).toHaveBeenCalledOnce();
+      const [url, init] = fetch.mock.calls[0] ?? [];
+      expect(url).toBe("https://cloud.test/api/desktop-link/imports");
+      expect(init).toMatchObject({ method: "POST", credentials: "omit", redirect: "error", headers: { authorization: `Bearer ${PASS}` } });
+      expect(JSON.parse(String(init?.body))).toEqual(request);
+      expect(String(init?.body)).not.toContain(PASS);
+    });
+
+    it.each([
+      [401, "link_ended"],
+      [409, "unconfirmed"],
+      [404, "not_available"],
+      [400, "invalid_request"],
+      [413, "too_large"],
+      [409, "too_many_imports"],
+      [409, "request_changed"],
+      [429, "rate_limited"],
+      [503, "unavailable"],
+    ])("reads %i %s, and only with its own status", async (status, error) => {
+      expect(await send(answering(status, JSON.stringify({ error })))).toEqual({ ok: false, failure: error });
+      expect(await send(answering(418, JSON.stringify({ error })))).toEqual({ ok: false, failure: "unavailable" });
+    });
+
+    it("calls everything unclear unavailable, an ended call included", async () => {
+      expect(await send(answering(200, "{}"))).toEqual({ ok: false, failure: "unavailable" });
+      expect(await send(answering(413, "<html></html>"))).toEqual({ ok: false, failure: "unavailable" });
+      const abort = new AbortController();
+      const hanging = vi.fn<typeof fetch>(
+        async (_url, init) =>
+          new Promise((_resolve, reject) => init?.signal?.addEventListener("abort", () => reject(new Error("aborted")))),
+      );
+      const pending = send(hanging, abort.signal);
+      abort.abort();
+      expect(await pending).toEqual({ ok: false, failure: "unavailable" });
+    });
+  });
 });

@@ -1,5 +1,6 @@
 /**
- * The four requests VEX Desktop makes to VEX Cloud about its own link.
+ * The requests VEX Desktop makes to VEX Cloud: four about its own link, and
+ * one that sends the items the user picked.
  *
  * The pass travels only in the `Authorization` header, to the one built-in
  * origin, with no cookies and no redirects. Answers are read under a size
@@ -10,6 +11,7 @@
 
 import type { CloudLinkProblem } from "@shared/schemas/cloud-link.js";
 import { z } from "zod";
+import type { CloudImportRequest } from "../cloud-send/wire.js";
 import { log } from "../logger/index.js";
 
 const TIMEOUT_MS = 15_000;
@@ -17,9 +19,21 @@ const MAX_RESPONSE_BYTES = 16 * 1024;
 
 export type CloudLinkFailure = Exclude<CloudLinkProblem, "locked" | "browser_failed" | "timed_out">;
 
-export type CloudLinkCall<T> =
+/** How Cloud can refuse a sending. `unavailable` is also "no clear answer". */
+export type CloudImportFailure =
+  | "link_ended"
+  | "unconfirmed"
+  | "not_available"
+  | "invalid_request"
+  | "too_large"
+  | "too_many_imports"
+  | "request_changed"
+  | "rate_limited"
+  | "unavailable";
+
+export type CloudLinkCall<T, F extends string = CloudLinkFailure> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly failure: CloudLinkFailure };
+  | { readonly ok: false; readonly failure: F };
 
 const exchangeSchema = z.object({
   linkId: z.string().min(1).max(64),
@@ -35,8 +49,16 @@ const statusSchema = z.object({
 });
 const endSchema = z.object({ status: z.literal("revoked") });
 
+const importSchema = z.object({
+  importId: z.uuid(),
+  items: z.number().int().min(1).max(200),
+  expiresAt: z.string().min(1).max(40),
+});
+
+type Refusals<F extends string> = Readonly<Record<string, { readonly status: number; readonly failure: F }>>;
+
 /** Cloud's refusals by name, each with the status it must come with. */
-const REFUSALS: Readonly<Record<string, { readonly status: number; readonly failure: CloudLinkFailure }>> = {
+const REFUSALS: Refusals<CloudLinkFailure> = {
   link_ended: { status: 401, failure: "link_ended" },
   invalid_code: { status: 400, failure: "invalid_code" },
   too_many_links: { status: 409, failure: "too_many_links" },
@@ -45,10 +67,21 @@ const REFUSALS: Readonly<Record<string, { readonly status: number; readonly fail
   rate_limited: { status: 429, failure: "rate_limited" },
 };
 
-function refusalOf(status: number, text: string): CloudLinkFailure {
+const IMPORT_REFUSALS: Refusals<CloudImportFailure> = {
+  link_ended: { status: 401, failure: "link_ended" },
+  unconfirmed: { status: 409, failure: "unconfirmed" },
+  not_available: { status: 404, failure: "not_available" },
+  invalid_request: { status: 400, failure: "invalid_request" },
+  too_large: { status: 413, failure: "too_large" },
+  too_many_imports: { status: 409, failure: "too_many_imports" },
+  request_changed: { status: 409, failure: "request_changed" },
+  rate_limited: { status: 429, failure: "rate_limited" },
+};
+
+function refusalOf<F extends string>(refusals: Refusals<F>, status: number, text: string): F | "unavailable" {
   try {
     const { error } = z.object({ error: z.string() }).parse(JSON.parse(text));
-    const refusal = Object.hasOwn(REFUSALS, error) ? REFUSALS[error] : undefined;
+    const refusal = Object.hasOwn(refusals, error) ? refusals[error] : undefined;
     if (refusal?.status === status) return refusal.failure;
   } catch {
     // Not Cloud's own answer.
@@ -87,19 +120,26 @@ export interface CloudLinkApi {
   confirm(pass: string): Promise<CloudLinkCall<z.infer<typeof confirmSchema>>>;
   status(pass: string): Promise<CloudLinkCall<z.infer<typeof statusSchema>>>;
   end(pass: string): Promise<CloudLinkCall<z.infer<typeof endSchema>>>;
+  /** One sending. Repeating it with the same request key never makes a second one. */
+  sendImport(
+    pass: string,
+    request: CloudImportRequest,
+    signal: AbortSignal,
+  ): Promise<CloudLinkCall<z.infer<typeof importSchema>, CloudImportFailure>>;
 }
 
 export function createCloudLinkApi(options: {
   readonly origin: () => string;
   readonly fetch: typeof fetch;
 }): CloudLinkApi {
-  async function call<T>(
+  async function call<T, F extends string>(
+    refusals: Refusals<F>,
     operation: string,
     path: string,
     init: { readonly method: "GET" | "POST" | "DELETE"; readonly body?: unknown; readonly pass?: string },
     schema: z.ZodType<T>,
     signal?: AbortSignal,
-  ): Promise<CloudLinkCall<T>> {
+  ): Promise<CloudLinkCall<T, F | "unavailable">> {
     const limit = AbortSignal.timeout(TIMEOUT_MS);
     let status: number;
     let text: string | null;
@@ -123,7 +163,7 @@ export function createCloudLinkApi(options: {
       return { ok: false, failure: "unavailable" };
     }
     if (status !== 200) {
-      const failure = refusalOf(status, text ?? "");
+      const failure = refusalOf(refusals, status, text ?? "");
       log.info(`[cloud-link] call=${operation} status=${status} outcome=${failure}`);
       return { ok: false, failure };
     }
@@ -137,9 +177,11 @@ export function createCloudLinkApi(options: {
 
   return {
     exchange: (request, signal) =>
-      call("exchange", "/token", { method: "POST", body: request }, exchangeSchema, signal),
-    confirm: (pass) => call("confirm", "/confirm", { method: "POST", pass }, confirmSchema),
-    status: (pass) => call("status", "", { method: "GET", pass }, statusSchema),
-    end: (pass) => call("end", "", { method: "DELETE", pass }, endSchema),
+      call(REFUSALS, "exchange", "/token", { method: "POST", body: request }, exchangeSchema, signal),
+    confirm: (pass) => call(REFUSALS, "confirm", "/confirm", { method: "POST", pass }, confirmSchema),
+    status: (pass) => call(REFUSALS, "status", "", { method: "GET", pass }, statusSchema),
+    end: (pass) => call(REFUSALS, "end", "", { method: "DELETE", pass }, endSchema),
+    sendImport: (pass, request, signal) =>
+      call(IMPORT_REFUSALS, "import", "/imports", { method: "POST", body: request, pass }, importSchema, signal),
   };
 }

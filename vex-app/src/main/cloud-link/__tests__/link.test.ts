@@ -238,3 +238,49 @@ describe("a saved link", () => {
     expect(revoked.vault()).toBeNull();
   });
 });
+
+describe("using the link", () => {
+  it("lends the pass only while connected", async () => {
+    const step = vi.fn(async () => ({ ok: true as const, value: 1 }));
+    const pc = computer();
+    expect(await pc.link.use(step)).toEqual({ kind: "not_connected" });
+    for (const status of ["confirming", "ending"] as const) {
+      pc.put(saved(status));
+      expect(await pc.link.use(step)).toEqual({ kind: "not_connected" });
+    }
+    expect(step).not.toHaveBeenCalled();
+    pc.put(saved("active"));
+    expect(await pc.link.use(step)).toEqual({ kind: "done", result: { ok: true, value: 1 } });
+    expect(step).toHaveBeenCalledWith({ linkId: "link-1", pass: saved("active").pass, signal: expect.any(AbortSignal) });
+    pc.lock();
+    expect(await pc.link.use(step)).toEqual({ kind: "locked" });
+  });
+
+  it("removes the link when Cloud says it ended", async () => {
+    const pc = computer();
+    pc.put(saved("active"));
+    expect(await pc.link.use(async () => ended)).toEqual({ kind: "done", result: ended });
+    expect(pc.vault()).toBeNull();
+    expect(await pc.link.view()).toEqual({ status: "none", problem: "link_ended" });
+  });
+
+  it.each(["disconnect", "stop"] as const)("%s ends a use at once, and one still waiting never starts", async (how) => {
+    const pc = computer();
+    pc.put(saved("active"));
+    const started = vi.fn();
+    const running = pc.link.use(async ({ signal }) => {
+      started();
+      await new Promise<void>((resolve) => signal.addEventListener("abort", () => resolve()));
+      return down;
+    });
+    const waiting = vi.fn(async () => down);
+    const second = pc.link.use(waiting);
+    await vi.waitFor(() => expect(started).toHaveBeenCalled());
+    const ending = pc.link[how]();
+    expect(await running).toEqual({ kind: "stopped" });
+    expect(await second).toEqual({ kind: "stopped" });
+    expect(waiting).not.toHaveBeenCalled();
+    await ending;
+    expect(pc.vault()).toEqual(how === "disconnect" ? null : saved("active"));
+  });
+});

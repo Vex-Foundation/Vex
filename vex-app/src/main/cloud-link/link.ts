@@ -15,7 +15,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { CloudLinkProblem, CloudLinkView } from "@shared/schemas/cloud-link.js";
 import type { CloudLinkRead, StoredCloudLink } from "../secrets/cloud-link-credential.js";
-import type { CloudLinkApi } from "./api-client.js";
+import type { CloudLinkApi, CloudLinkCall } from "./api-client.js";
 import type { BrowserReturn } from "./browser-return.js";
 
 /** How long the browser has to come back. */
@@ -24,7 +24,8 @@ const BROWSER_WAIT_MS = 10 * 60_000;
 const EXCHANGE_TRIES = 4;
 
 export interface CloudLinkDeps {
-  readonly api: CloudLinkApi;
+  /** Everything about the link itself; sending is not this module's to do. */
+  readonly api: Omit<CloudLinkApi, "sendImport">;
   readonly read: () => Promise<CloudLinkRead>;
   readonly write: (link: StoredCloudLink | null) => Promise<void>;
   readonly listen: (state: string, timeoutMs: number) => Promise<BrowserReturn>;
@@ -44,6 +45,17 @@ interface Attempt {
   approved: { readonly linkId: string; readonly pass: string; readonly account: string } | null;
 }
 
+/** What one use of the link gets: the pass stays in main, and the signal ends the use. */
+export interface CloudLinkAccess {
+  readonly linkId: string;
+  readonly pass: string;
+  readonly signal: AbortSignal;
+}
+
+export type CloudLinkUse<T, F extends string> =
+  | { readonly kind: "locked" | "not_connected" | "stopped" }
+  | { readonly kind: "done"; readonly result: CloudLinkCall<T, F> };
+
 export interface CloudLink {
   view(): Promise<CloudLinkView>;
   /** Opens the browser. Returns once it is open; `view` tells the rest. */
@@ -54,6 +66,14 @@ export interface CloudLink {
   disconnect(): Promise<CloudLinkView>;
   /** Asks Cloud whether the link still stands, and finishes an unfinished confirm or disconnect. */
   refresh(): Promise<CloudLinkView>;
+  /**
+   * Runs one step with a connected link. Disconnecting, locking or quitting
+   * aborts it (`stopped`), and Cloud's `link_ended` removes the link here as
+   * a refresh would.
+   */
+  use<T, F extends string>(
+    step: (access: CloudLinkAccess) => Promise<CloudLinkCall<T, F>>,
+  ): Promise<CloudLinkUse<T, F>>;
   /** The vault was locked, or the app is quitting. */
   stop(): void;
 }
@@ -62,6 +82,7 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
   let attempt: Attempt | null = null;
   let problem: CloudLinkProblem | null = null;
   let answering = false;
+  const uses = new Set<AbortController>();
   let tail: Promise<unknown> = Promise.resolve();
 
   /** Steps that change the saved link take turns, so a late answer cannot undo a newer choice. */
@@ -240,18 +261,50 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
     return settleEnd(link);
   }
 
+  function stopUses(): void {
+    for (const abort of uses) abort.abort();
+  }
+
+  function use<T, F extends string>(
+    step: (access: CloudLinkAccess) => Promise<CloudLinkCall<T, F>>,
+  ): Promise<CloudLinkUse<T, F>> {
+    // Made before the turn comes, so a disconnect or a lock also ends a use that still waits.
+    const abort = new AbortController();
+    uses.add(abort);
+    return inTurn(async (): Promise<CloudLinkUse<T, F>> => {
+      if (abort.signal.aborted) return { kind: "stopped" };
+      const stored = await deps.read();
+      if (stored.kind === "locked") return { kind: "locked" };
+      if (stored.kind === "none" || stored.link.status !== "active") return { kind: "not_connected" };
+      if (abort.signal.aborted) return { kind: "stopped" };
+      const { linkId, pass } = stored.link;
+      const result = await step({ linkId, pass, signal: abort.signal });
+      if (!result.ok && result.failure === "link_ended") {
+        problem = "link_ended";
+        // A vault locked meanwhile keeps the entry; the next refresh removes it.
+        await deps.write(null).catch(() => undefined);
+      } else if (!result.ok && abort.signal.aborted) return { kind: "stopped" };
+      return { kind: "done", result };
+    }).finally(() => uses.delete(abort));
+  }
+
   return {
     view,
+    use,
     start: () => inTurn(start),
     answer: (mine) => inTurn(() => answer(mine)),
     refresh: () => inTurn(refresh),
-    disconnect: () => inTurn(disconnect),
+    disconnect: () => {
+      stopUses();
+      return inTurn(disconnect);
+    },
     async cancel() {
       if (attempt) drop(attempt);
       problem = null;
       return view();
     },
     stop() {
+      stopUses();
       if (attempt) drop(attempt);
     },
   };
