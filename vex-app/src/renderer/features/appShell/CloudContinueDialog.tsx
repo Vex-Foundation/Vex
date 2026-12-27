@@ -26,9 +26,10 @@ import {
 import { ErrorCallout } from "../../components/ui/error-callout.js";
 import { useLiveAnnouncer, type AnnouncementSeverity } from "../../components/ui/live-region.js";
 import { summarizeChatForCloud, useCloudChat, useContinueInCloud, useOpenContinuedChat } from "../../lib/api/cloud-send.js";
+import { useCloudLink } from "../../lib/api/cloud-link.js";
 import { useRuntimeState } from "../../lib/api/runtime.js";
 import { useUiStore } from "../../stores/uiStore.js";
-import { CONTINUE, CONTINUED, expiryLine, NOTE, stillHereLine } from "./cloud-continue-copy.js";
+import { accountLine, CONTINUE, CONTINUED, expiryLine, NOTE, stillHereLine } from "./cloud-continue-copy.js";
 import { sentWords } from "./screens/SettingsScreen/cloud-send/choices.js";
 import { WordsBox } from "./screens/SettingsScreen/cloud-send/SendWords.js";
 
@@ -151,6 +152,7 @@ function WriteStep({
   readonly onSettings: () => void;
 }): JSX.Element {
   const why = useId();
+  const link = useCloudLink();
   const going = useContinueInCloud();
   const [text, setText] = useState<string | undefined>(undefined);
   const [writing, setWriting] = useState(false);
@@ -217,6 +219,7 @@ function WriteStep({
           announce={announce}
         />
         <ul className="vex-send__facts">
+          {link?.status === "connected" ? <li>{accountLine(link.account)}</li> : null}
           {CONTINUE.facts.map((fact) => (
             <li key={fact}>{fact}</li>
           ))}

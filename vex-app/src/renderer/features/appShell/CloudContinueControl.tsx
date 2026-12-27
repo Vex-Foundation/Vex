@@ -10,17 +10,19 @@ import { useSession } from "../../lib/api/sessions.js";
 import { CloudContinueDialog } from "./CloudContinueDialog.js";
 import { CONTINUE } from "./cloud-continue-copy.js";
 
-export function CloudContinueControl({ activeSessionId }: { readonly activeSessionId: string | null }): JSX.Element | null {
+export function CloudContinueControl({ activeSessionId }: { readonly activeSessionId: string | null }): JSX.Element {
   const { data } = useSession(activeSessionId);
-  const [open, setOpen] = useState(false);
+  /** The chat the dialog was opened for: it stays that one's when another chat comes up behind it. */
+  const [chat, setChat] = useState<string | null>(null);
   const session = activeSessionId !== null && data?.ok ? data.data : null;
-  if (session === null || session.mode === "mission") return null;
   return (
     <>
-      <button type="button" aria-label={CONTINUE.name} title={CONTINUE.name} onClick={() => setOpen(true)} className="vex-tb-key">
-        <Glyph name="cloud" size={16} />
-      </button>
-      <CloudContinueDialog key={session.id} sessionId={session.id} open={open} onClose={() => setOpen(false)} />
+      {session === null || session.mode === "mission" ? null : (
+        <button type="button" aria-label={CONTINUE.name} title={CONTINUE.name} onClick={() => setChat(session.id)} className="vex-tb-key">
+          <Glyph name="cloud" size={16} />
+        </button>
+      )}
+      {chat === null ? null : <CloudContinueDialog key={chat} sessionId={chat} open onClose={() => setChat(null)} />}
     </>
   );
 }

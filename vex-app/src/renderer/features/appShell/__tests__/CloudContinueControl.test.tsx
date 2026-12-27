@@ -18,7 +18,7 @@ import type { RuntimeActivity } from "@shared/schemas/runtime.js";
 import type { SessionListItem } from "@shared/schemas/sessions.js";
 import { useUiStore } from "../../../stores/uiStore.js";
 import { CloudContinueControl } from "../CloudContinueControl.js";
-import { CONTINUE, CONTINUED, NOTE } from "../cloud-continue-copy.js";
+import { accountLine, CONTINUE, CONTINUED, NOTE } from "../cloud-continue-copy.js";
 
 const ID = "00000000-0000-4000-8000-0000000000e1";
 const SESSION: SessionListItem = {
@@ -63,7 +63,8 @@ beforeEach(() => {
   Object.defineProperty(window, "vex", {
     configurable: true,
     value: {
-      sessions: { get: async () => good(calls.session) },
+      sessions: { get: async ({ id }: { id: string }) => good({ ...calls.session, id }) },
+      cloudLink: { view: async () => good({ status: "connected", account: "ada@example.com", expiresAt: "2027-06-01T00:00:00.000Z" }) },
       runtime: {
         getState: async () =>
           calls.runtimeOk ? good({ sessionId: ID, activity: calls.activity, stoppable: calls.stoppable }) : { ok: false, error: {} },
@@ -109,6 +110,35 @@ describe("the key", () => {
     );
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+describe("another chat coming up behind the dialog", () => {
+  const OTHER = "00000000-0000-4000-8000-0000000000e2";
+
+  it("leaves the dialog, its text and what it sends with the chat it was opened for", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const at = (id: string | null) => (
+      <QueryClientProvider client={client}>
+        <CloudContinueControl activeSessionId={id} />
+      </QueryClientProvider>
+    );
+    const view = render(at(ID));
+    fireEvent.click(await screen.findByRole("button", { name: CONTINUE.name }));
+    await waitFor(() => expect(box().value).toBe("Kept."));
+    expect(await screen.findByText(accountLine("ada@example.com"))).toBeTruthy();
+    fireEvent.change(box(), { target: { value: "Edited." } });
+    for (const id of [OTHER, null, OTHER]) view.rerender(at(id));
+    await waitFor(() => expect(client.isFetching()).toBe(0));
+    expect(box().value).toBe("Edited.");
+    fireEvent.click(sendKey());
+    await screen.findByText(CONTINUED.title);
+    expect(calls.go.mock.calls).toEqual([[{ sessionId: ID, seal: "seal-1", text: "Edited." }]]);
+    fireEvent.click(screen.getByRole("button", { name: CONTINUED.done }));
+    await waitFor(() => expect(document.querySelector("dialog")).toBeNull());
+    // Closed is closed: the other chat does not open one by itself.
+    view.rerender(at(ID));
+    expect(document.querySelector("dialog")).toBeNull();
   });
 });
 

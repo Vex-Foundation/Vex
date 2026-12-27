@@ -19,6 +19,9 @@ export const CONTINUE = {
   ],
 } as const;
 
+/** Whose VEX Cloud it goes to: the browser may be signed in to another account. */
+export const accountLine = (account: string): string => `It goes to the VEX Cloud account ${account}.`;
+
 export const NOTE = {
   reading: "Loading the summary...",
   writing: "Writing the summary...",
