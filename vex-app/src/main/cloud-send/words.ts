@@ -16,7 +16,7 @@ const MESSAGES: Readonly<Record<CloudSendProblem, string>> = {
   unconfirmed: "This link was never confirmed. Disconnect, then connect again.",
   not_available: "VEX Cloud does not take items from Vex yet. Try again later.",
   invalid_request: "VEX Cloud did not accept these items. Update Vex, then try again.",
-  too_many_imports: "VEX Cloud already holds five sendings for you to review. Review one, then send again.",
+  too_many_imports: "VEX Cloud cannot take more right now. Review what is waiting there. If nothing is waiting, you reached this week's limit: try again in a few days.",
   request_changed: "The items changed since the last try. Send them again.",
   rate_limited: "Too many tries. Wait a minute, then send again.",
   unavailable: "VEX Cloud gave no clear answer. Look there first. If the items did not arrive, send them again.",
