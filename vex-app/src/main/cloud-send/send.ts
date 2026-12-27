@@ -71,8 +71,11 @@ export interface CloudSend {
 interface Delivery {
   readonly result: CloudSendResult;
   readonly requestKey: string | null;
+  readonly linkId: string | null;
 }
-const undelivered = (result: CloudSendResult): Delivery => ({ result, requestKey: null });
+const undelivered = (result: CloudSendResult): Delivery => ({ result, requestKey: null, linkId: null });
+
+const continuedAs = (linkId: string, sessionId: string): string => `${linkId}:${sessionId}`;
 
 /** Why this link cannot be used now, or null. */
 export async function linkRefusal(link: Pick<CloudLink, "view">): Promise<CloudSendRefused | null> {
@@ -91,7 +94,7 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
   let sending = false;
   /** What had no clear answer yet, by link and content, with the key it was sent under. */
   const unanswered = new Map<string, string>();
-  /** The key each continued chat was last sent under, to open the same page again. */
+  /** The key each continued chat was last sent under, by link and chat, to open the same page again. */
   const continued = new Map<string, string>();
 
   /** The picked items as they are stored now, or what is wrong with them. */
@@ -153,7 +156,7 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
     log.info(`[cloud-send] outcome=${answer.ok ? "sent" : answer.failure} items=${counts(items)}`);
     if (!answer.ok) return answer;
     const { items: count, expiresAt } = answer.value;
-    return { ok: true, value: { result: { status: "sent", count, expiresAt, opened: false }, requestKey } };
+    return { ok: true, value: { result: { status: "sent", count, expiresAt, opened: false }, requestKey, linkId: access.linkId } };
   }
 
   /** The review page; with a key, Cloud goes on to the chat that came under it. */
@@ -187,10 +190,17 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
   }
 
   async function continueChat({ sessionId, seal, text }: CloudSendContinueInput): Promise<CloudSendResult> {
-    const { result, requestKey } = await deliver([{ kind: "chat", id: sessionId, seal, text }]);
-    if (result.status !== "sent" || requestKey === null) return result;
-    remember(continued, sessionId, requestKey);
+    const { result, requestKey, linkId } = await deliver([{ kind: "chat", id: sessionId, seal, text }]);
+    if (result.status !== "sent" || requestKey === null || linkId === null) return result;
+    remember(continued, continuedAs(linkId, sessionId), requestKey);
     return { ...result, opened: await openPage(requestKey) };
+  }
+
+  /** Another account may be connected since: its page does not know the key. */
+  async function openContinued(sessionId: string): Promise<CloudSendOpenResult> {
+    const use = await deps.link.use<string, never>(async ({ linkId }) => ({ ok: true, value: linkId }));
+    const linkId = use.kind === "done" && use.result.ok ? use.result.value : null;
+    return reopen(linkId === null ? undefined : continued.get(continuedAs(linkId, sessionId)));
   }
 
   /** A second press while the first is on its way changes nothing. */
@@ -246,6 +256,6 @@ export function createCloudSend(deps: CloudSendDeps): CloudSend {
     },
     continueChat: (input) => once(() => continueChat(input)),
     // A key no longer known, after a restart, opens the review page, where the chat waits too.
-    openContinued: (sessionId) => reopen(continued.get(sessionId)),
+    openContinued,
   };
 }

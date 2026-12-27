@@ -79,6 +79,9 @@ function computer(answer: (request: CloudImportRequest, signal: AbortSignal) => 
     sealed,
     send: (...picks: Pick[]) => sender.send({ picks: sealed(picks) }),
     vault: () => vault,
+    relink: (linkId: string) => {
+      if (vault !== null) vault = { ...vault, linkId };
+    },
     lock: () => {
       locked = true;
       link.stop();
@@ -234,6 +237,17 @@ describe("continuing one chat in Cloud", () => {
     expect(pc.opened).toEqual(["https://cloud.test/app/from-desktop", page(pc.keys()[0])]);
     await pc.sender.openContinued("unknown");
     expect(pc.opened.at(-1)).toBe("https://cloud.test/app/from-desktop");
+  });
+
+  it("does not open a page of the account that was connected before", async () => {
+    const pc = computer();
+    await pc.sender.continueChat({ ...(await shown(pc)), text: "One." });
+    pc.relink("link-2");
+    await pc.sender.openContinued("c1");
+    expect(pc.opened.at(-1)).toBe("https://cloud.test/app/from-desktop");
+    pc.relink("link-1");
+    await pc.sender.openContinued("c1");
+    expect(pc.opened.at(-1)).toBe(page(pc.keys()[0]));
   });
 
   it("keeps its key after an unclear answer, and opens nothing until it is sent", async () => {
