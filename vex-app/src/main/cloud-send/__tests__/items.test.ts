@@ -14,6 +14,7 @@ import {
   walletDraft,
   watchlistDraft,
 } from "../items.js";
+import { cloudImportRequestSchema } from "../wire.js";
 import { REASONS } from "../words.js";
 
 const AT = "2026-12-01T00:00:00.000Z";
@@ -150,6 +151,20 @@ describe("profile", () => {
 });
 
 describe("a name that is cut to size", () => {
+  it("may be cut inside a joined emoji and still goes", () => {
+    const title = `${"x".repeat(116)}!\u{1F468}\u200D\u{1F469}\u200D\u{1F467}`;
+    const sent = `${"x".repeat(116)}!\u{1F468}`;
+    for (const built of [
+      chatDraft({ id: "c", title, startedAt: AT, hasSummary: true, hasText: true }).build("Fine."),
+      missionDraft({ id: "m", title, goal: "B", running: false }).build(),
+    ]) {
+      if (!("item" in built)) throw new Error("refused");
+      expect(built.item).toMatchObject({ title: sent });
+      const request = { requestKey: "3f0c9c1e-6a57-4a0e-9b1c-2f2b8c1d7e10", items: [built.item] };
+      expect(cloudImportRequestSchema.safeParse(request).success).toBe(true);
+    }
+  });
+
   const half = (at: number): string => `${"x".repeat(at)} 0x${"ab12".repeat(16)}`;
 
   it("is searched whole, so no half of a key goes", () => {

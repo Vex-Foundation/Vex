@@ -42,7 +42,7 @@ export function searchable(value: string): string {
   return value.replace(UNSEEN, (found) => (/[\t-\r\u2028\u2029]/.test(found) ? found : "")).replace(/[\u200C\u200D\uFE0F]/g, "").normalize("NFKC");
 }
 
-/** At most `max` characters, never half of one. */
+/** At most `max` characters of cleaned text, never half of one, and still clean: what the cut leaves loose goes too. */
 export function clip(value: string, max: number): string {
-  return value.length <= max ? value : value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "").trimEnd();
+  return value.length <= max ? value : withoutLoose(value.slice(0, max).replace(/[\uD800-\uDBFF]$/, "")).trimEnd();
 }

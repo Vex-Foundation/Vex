@@ -78,4 +78,26 @@ describe("text that shows everything it holds", () => {
   });
 
   it("never cuts a character in half", () => expect(clip("ab\u{1F600}", 3)).toBe("ab"));
+
+  it("stays clean wherever it is cut", () => {
+    const parts = [
+      "a", " ", "\n", "1", "!", "\u0645", "\u06CC", "\u0915\u094D", "\u0434", "\u6F22", "\u200C", "\u200D", "\uFE0F", "\u20E3", "\u200B", "\uD83D",
+      "\u2764", "\u{1F600}", "\u{1F3FD}", "\u{1F468}", FAMILY, "1\uFE0F\u20E3",
+    ];
+    // A small fixed generator, so a failure can be run again.
+    let seed = 7;
+    const next = (below: number): number => (seed = (seed * 48_271) % 2_147_483_647) % below;
+    for (let round = 0; round < 3_000; round += 1) {
+      const text = Array.from({ length: 1 + next(14) }, () => parts[next(parts.length)]).join("");
+      for (const clean of [cleanLine, cleanText]) {
+        const whole = clean(text);
+        expect(clean(whole)).toBe(whole);
+        for (let max = 0; max <= whole.length; max += 1) {
+          const cut = clip(whole, max);
+          expect(cut.length).toBeLessThanOrEqual(max);
+          expect(clean(cut), JSON.stringify([text, max])).toBe(cut);
+        }
+      }
+    }
+  });
 });
