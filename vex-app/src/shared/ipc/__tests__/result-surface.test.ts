@@ -193,6 +193,8 @@ describe("result barrel surface", () => {
       "vexCloud",
       // This computer's VEX Cloud link: a routing label, no new error code.
       "cloudLink",
+      // Sending items over that link: a routing label, no new error code.
+      "cloudSend",
       "sessions",
       // Vex Studio projects (stage P): the project entity itself. It grants no
       // authority of its own - a project's permission and wallet scope are

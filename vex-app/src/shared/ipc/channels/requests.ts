@@ -802,6 +802,17 @@ export const CH = {
   },
 
   /**
+   * Sending picked items to that account. The renderer names items by id and
+   * may supply only edited words; main reads, filters and sends.
+   */
+  cloudSend: {
+    options: "vex:cloudSend:options",
+    summarizeChat: "vex:cloudSend:summarizeChat",
+    send: "vex:cloudSend:send",
+    openReview: "vex:cloudSend:openReview",
+  },
+
+  /**
    * Vex Studio projects (stage P). A project is a folder under the projects
    * root plus one backing `sessions` row (`mode = 'agent'`,
    * `scope = 'vex_studio'`).

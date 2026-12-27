@@ -3,17 +3,21 @@
 import { app, net, shell } from "electron";
 import { resolveVexCloudAppOrigin } from "@vex-lib/vex-cloud-endpoint.js";
 import { readCloudLink, writeCloudLink } from "../secrets/cloud-link-credential.js";
-import { createCloudLinkApi } from "./api-client.js";
+import { type CloudLinkApi, createCloudLinkApi } from "./api-client.js";
 import { listenForBrowserReturn } from "./browser-return.js";
 import { type CloudLink, createCloudLink } from "./link.js";
 
+export function productionCloudLinkApi(): CloudLinkApi {
+  return createCloudLinkApi({
+    origin: () => resolveVexCloudAppOrigin(),
+    // Electron's own networking follows the system's proxy, as the browser does.
+    fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
+  });
+}
+
 export function productionCloudLink(): CloudLink {
   return createCloudLink({
-    // Electron's own networking follows the system's proxy, as the browser does.
-    api: createCloudLinkApi({
-      origin: () => resolveVexCloudAppOrigin(),
-      fetch: (input, init) => net.fetch(input instanceof URL ? input.href : input, init),
-    }),
+    api: productionCloudLinkApi(),
     read: readCloudLink,
     write: writeCloudLink,
     listen: listenForBrowserReturn,

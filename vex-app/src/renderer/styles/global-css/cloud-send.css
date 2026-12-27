@@ -1,0 +1,239 @@
+/* SETTINGS > VEX CLOUD > SEND TO VEX CLOUD: three steps in the section's own
+ * column. The switches are the Preferences rows; the items of a kind that is
+ * on stand under its row, a soft rule between them; the keys stay in sight at
+ * the foot of the sheet however long the step is. */
+.vex-send {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.vex-send__title {
+  margin: 0 0 6px;
+  font-size: 18px;
+  font-weight: 400;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  color: var(--vex-alias-label-primary);
+  /* Room above it when its focus brings the sheet back up. */
+  scroll-margin-top: 160px;
+}
+/* The focus is put here for the reader's place, not as a control. */
+.vex-send__title:focus {
+  outline: none;
+}
+.vex-send__kind {
+  border-bottom: 1px solid var(--vex-alias-rule);
+}
+.vex-send__kind:last-child,
+.vex-send__kind > .vex-pref {
+  border-bottom: 0;
+}
+.vex-send__open {
+  border-top: 1px solid var(--vex-alias-rule-soft);
+}
+.vex-send__limit {
+  margin: 0;
+  padding: 10px 16px;
+  border-bottom: 1px solid var(--vex-alias-rule-soft);
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__items {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+/* A long list scrolls in its own box, so the switches under it stay near. */
+.vex-send__open > .vex-send__items {
+  max-height: 440px;
+  overflow-y: auto;
+}
+.vex-send__item {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  padding: 10px 16px;
+}
+.vex-send__item + .vex-send__item,
+.vex-send__sent + .vex-send__sent {
+  border-top: 1px solid var(--vex-alias-rule-soft);
+}
+.vex-send__item[data-refused] {
+  background: var(--vex-alias-interactive-hover);
+}
+.vex-send__refused {
+  scroll-margin-block: 96px;
+}
+/* A focused control never hides under the keys. */
+.vex-send :is(input, textarea, button) {
+  scroll-margin-block: 96px;
+}
+.vex-send__item-name {
+  display: block;
+  margin: 0;
+  font-size: 14px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__item-name[data-held] {
+  color: var(--vex-alias-label-tertiary);
+}
+.vex-send__detail,
+.vex-send__glance,
+.vex-send__note,
+.vex-send__count {
+  margin: 2px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-tertiary);
+}
+/* In the list a long text shows its start; the preview shows all of it. */
+.vex-send__glance {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+}
+.vex-send__said {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__said[data-state="error"] {
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__words {
+  margin-top: 10px;
+}
+.vex-send__words-label {
+  display: block;
+  margin: 0 0 6px;
+  font-size: 13px;
+  line-height: 1.3;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__box {
+  display: block;
+  width: 100%;
+  padding: 10px 12px;
+  resize: vertical;
+  border: 1px solid var(--vex-alias-edge);
+  background: var(--vex-alias-field);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__box:focus-visible {
+  outline: 2px solid var(--vex-alias-focus);
+  outline-offset: 2px;
+}
+.vex-send__count {
+  margin-top: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.vex-send__count[data-over] {
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__summary {
+  margin-top: 10px;
+}
+.vex-send__ask {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.vex-send__words + .vex-send__ask {
+  margin-top: 8px;
+}
+.vex-send__ask > .vex-send__note {
+  margin: 0;
+}
+/* The preview: a box per kind, its head as the MCP boxes' head. */
+.vex-send__group {
+  border: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-card);
+}
+.vex-send__group-title {
+  display: flex;
+  min-height: 44px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--vex-alias-rule);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: var(--tracking-label);
+  text-transform: uppercase;
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__sent {
+  padding: 10px 16px;
+}
+.vex-send__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__item-name + .vex-send__text {
+  margin-top: 4px;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__readable {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin: 0;
+  padding: 12px 16px;
+  border: 1px solid var(--vex-alias-edge);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--vex-alias-label-primary);
+}
+.vex-send__facts,
+.vex-send__wrong {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__bar {
+  position: sticky;
+  /* The sheet's own foot padding, so the band stands on the sheet's edge. */
+  bottom: -56px;
+  z-index: 1;
+  display: flex;
+  min-height: 64px;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 12px 0;
+  border-top: 1px solid var(--vex-alias-rule);
+  background: var(--vex-alias-bg-base);
+}
+.vex-send__why {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--vex-alias-label-secondary);
+}
+.vex-send__keys {
+  display: flex;
+  margin-left: auto;
+  gap: 8px;
+}
