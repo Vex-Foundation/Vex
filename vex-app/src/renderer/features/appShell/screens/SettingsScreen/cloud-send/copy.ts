@@ -55,7 +55,7 @@ export const PREVIEW = {
     "A copy is sent. The originals stay on this computer.",
     "Nothing is added in VEX Cloud until you keep it there.",
     "VEX Cloud deletes what you do not review within 7 days.",
-    "Keys, passwords and wallet files are never sent.",
+    "Vex looks for keys and passwords and holds back what it finds. Check the text yourself.",
   ],
 } as const;
 

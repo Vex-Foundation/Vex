@@ -3,7 +3,7 @@
  *
  * `useCloudSendOptions` lists what may go. Sending, summarizing and opening
  * the review page run from a press only and are never retried here: a second
- * try is the user's choice, and main makes it the same sending.
+ * try is the user's choice.
  */
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";

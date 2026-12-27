@@ -244,7 +244,7 @@ describe("Send to VEX Cloud: preview and sending", () => {
     await flip("Followed wallets");
     await press("Preview");
     expect(screen.queryByText(/VEX can read them/)).toBeNull();
-    expect(screen.getByText("Keys, passwords and wallet files are never sent.")).toBeTruthy();
+    expect(screen.getByText("Vex looks for keys and passwords and holds back what it finds. Check the text yourself.")).toBeTruthy();
     await press("Back");
     for (const name of ["Memories", "Missions"]) await flip(name);
     for (const name of ["Orders", "Rebalance"]) fireEvent.click(box(name));

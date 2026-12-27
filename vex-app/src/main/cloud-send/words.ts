@@ -19,7 +19,7 @@ const MESSAGES: Readonly<Record<CloudSendProblem, string>> = {
   too_many_imports: "VEX Cloud already holds five sendings for you to review. Review one, then send again.",
   request_changed: "The items changed since the last try. Send them again.",
   rate_limited: "Too many tries. Wait a minute, then send again.",
-  unavailable: "VEX Cloud gave no clear answer. Send the same items again: they will not arrive twice.",
+  unavailable: "VEX Cloud gave no clear answer. Look there first. If the items did not arrive, send them again.",
   browser_failed: "Your browser could not be opened. Try again.",
   chat_gone: "That chat is no longer there.",
   chat_empty: "There is nothing in this chat to summarize.",

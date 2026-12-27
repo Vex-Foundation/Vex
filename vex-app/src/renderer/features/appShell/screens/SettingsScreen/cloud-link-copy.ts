@@ -6,7 +6,7 @@ import type { SettingsStatus } from "./settings-sections.js";
 export const CLOUD_LINK_NAME = "VEX Cloud";
 export const CLOUD_LINK_HINT = "Connect this computer to your VEX Cloud account";
 export const CLOUD_LINK_LEAD =
-  "Send copies of what you pick to your VEX Cloud account. Your keys, passwords and wallet files stay here.";
+  "Send copies of what you pick to your VEX Cloud account. Wallet files and saved keys are not read for this.";
 
 /** What went wrong and what to do about it. */
 export const CLOUD_LINK_PROBLEMS: Readonly<Record<CloudLinkProblem, string>> = {
