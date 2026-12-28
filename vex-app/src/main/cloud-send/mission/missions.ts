@@ -352,8 +352,7 @@ export function createCloudMissions(deps: CloudMissionsDeps): CloudMissions {
       if (await deps.link.hasEnded(row.linkId)) return "unknown";
       return refused("not_connected", [], NO_ANSWER);
     }
-    if (use.kind === "locked") return refused("locked");
-    if (use.kind === "stopped") return refused("stopped", [], NO_ANSWER);
+    if (use.kind !== "done") return use.kind === "locked" ? refused("locked") : refused("stopped", [], NO_ANSWER);
     if (use.result.ok) return refused("mission_other_account", [], OTHER_LINK);
     return refused(use.result.failure, [], use.result.failure === "rate_limited" ? WAIT : NO_ANSWER);
   }
