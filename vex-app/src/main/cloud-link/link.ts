@@ -33,6 +33,8 @@ export interface CloudLinkDeps {
   readonly hasEnded: (linkId: string) => Promise<boolean>;
   readonly listen: (state: string, timeoutMs: number) => Promise<BrowserReturn>;
   readonly openBrowser: (url: string) => Promise<void>;
+  /** The browser is done: Vex comes to the front, where the question is asked. */
+  readonly comeForward: () => void;
   readonly origin: () => string;
   readonly computer: { readonly platform: "macos" | "windows" | "linux"; readonly appVersion: string };
   readonly wait: (ms: number) => Promise<void>;
@@ -131,6 +133,7 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
       problem = "timed_out";
       return;
     }
+    deps.comeForward();
     const pass = `vxd_${random()}`;
     const request = {
       code,

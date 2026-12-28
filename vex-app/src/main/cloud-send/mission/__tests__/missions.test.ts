@@ -95,6 +95,7 @@ function computer() {
       throw new Error("not here");
     },
     openBrowser: async () => undefined,
+    comeForward: () => undefined,
     origin: () => "https://cloud.test",
     computer: { platform: "macos", appVersion: "0.5.0" },
     wait: async () => undefined,

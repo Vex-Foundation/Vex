@@ -32,7 +32,7 @@ describe("listenForBrowserReturn", () => {
     const back = await listen();
     const page = await request(back.port, GOOD);
     expect(page.status).toBe(200);
-    expect(page.body).toContain("Go back to VEX Desktop");
+    expect(page.body).toContain("One step left in VEX Desktop");
     expect(page.body).not.toContain(CODE);
     expect(await back.code).toBe(CODE);
     await expect(request(back.port, GOOD)).rejects.toThrow();

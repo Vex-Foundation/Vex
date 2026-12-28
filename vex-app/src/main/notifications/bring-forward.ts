@@ -28,6 +28,15 @@ export interface BringForwardDeps {
 /** A recreated window loads before React subscribes; the route is sent again after this. */
 export const REOPEN_ROUTE_DELAY_MS = 1_000;
 
+/** Restores, shows and focuses the window. False when there is none. */
+export function showVex(window: Omit<ForwardWindow, "webContents" | "isDestroyed"> | null): boolean {
+  if (window === null) return false;
+  if (window.isMinimized()) window.restore();
+  window.show();
+  window.focus();
+  return true;
+}
+
 export async function bringVexForward(
   deps: BringForwardDeps,
   channel: string,
@@ -35,9 +44,7 @@ export async function bringVexForward(
 ): Promise<void> {
   const existing = deps.getWindow();
   if (existing !== null) {
-    if (existing.isMinimized()) existing.restore();
-    existing.show();
-    existing.focus();
+    showVex(existing);
     existing.webContents.send(channel, ...payload);
     return;
   }

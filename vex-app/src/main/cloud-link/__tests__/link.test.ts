@@ -57,6 +57,7 @@ function computer(over: Partial<CloudLinkApi> = {}) {
     openBrowser: async (url) => {
       opened.push(new URL(url));
     },
+    comeForward: vi.fn(),
     origin: () => "https://cloud.test",
     computer: { platform: "macos", appVersion: "0.5.0" },
     wait: async () => undefined,
@@ -100,6 +101,18 @@ describe("connecting", () => {
     expect(pc.api.confirm).not.toHaveBeenCalled();
     expect(await pc.link.answer(true)).toEqual({ status: "connected", account: ACCOUNT, expiresAt: EXPIRES });
     expect(pc.vault()?.status).toBe("active");
+  });
+
+  it("comes to the front once the browser is done, and not when it never came back", async () => {
+    const pc = computer();
+    await pc.link.start();
+    expect(pc.deps.comeForward).not.toHaveBeenCalled();
+    await pc.approve();
+    expect(pc.deps.comeForward).toHaveBeenCalledTimes(1);
+    const cancelled = computer();
+    await cancelled.link.start();
+    await cancelled.link.cancel();
+    expect(cancelled.deps.comeForward).not.toHaveBeenCalled();
   });
 
   it("puts no secret and no name in the address, and proves itself in the exchange", async () => {

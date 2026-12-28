@@ -22,8 +22,10 @@ export interface BrowserReturn {
 const CODE = /^[A-Za-z0-9_-]{43}$/;
 
 const PAGE = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Go back to VEX Desktop</title>
-<style>body{margin:0;min-height:100vh;display:grid;place-items:center;background:#000;color:#fff;font:18px system-ui}</style>
-<h1 style="font-size:28px;font-weight:500">Go back to VEX Desktop to finish.</h1>
+<style>body{margin:0;min-height:100vh;display:grid;place-content:center;gap:12px;padding:24px;box-sizing:border-box;text-align:center;background:#000;color:#fff;font:18px system-ui}h1{margin:0;font-size:28px;font-weight:500}p{margin:0;color:#aaa}</style>
+<h1>One step left in VEX Desktop</h1>
+<p>VEX Desktop should be in front now. If it is not, open it and confirm your account there.</p>
+<p>You can close this tab.</p>
 <script>history.replaceState(null,"","/done")</script></html>`;
 
 const HEADERS = {

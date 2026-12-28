@@ -3,6 +3,8 @@
 import { app, net, shell } from "electron";
 import { resolveVexCloudAppOrigin } from "@vex-lib/vex-cloud-endpoint.js";
 import { endCloudLink, hasCloudLinkEnded, readCloudLink, writeCloudLink } from "../secrets/cloud-link-credential.js";
+import { showVex } from "../notifications/bring-forward.js";
+import { getMainWindow } from "../windows/main-window-ref.js";
 import { type CloudLinkApi, createCloudLinkApi } from "./api-client.js";
 import { listenForBrowserReturn } from "./browser-return.js";
 import { type CloudLink, createCloudLink } from "./link.js";
@@ -24,6 +26,11 @@ export function productionCloudLink(): CloudLink {
     hasEnded: hasCloudLinkEnded,
     listen: listenForBrowserReturn,
     openBrowser: (url) => shell.openExternal(url),
+    comeForward: () => {
+      showVex(getMainWindow());
+      // macOS keeps the browser in front unless the app itself asks. The user just approved this there.
+      if (process.platform === "darwin") app.focus({ steal: true });
+    },
     origin: () => resolveVexCloudAppOrigin(),
     computer: {
       platform: process.platform === "darwin" ? "macos" : process.platform === "win32" ? "windows" : "linux",
