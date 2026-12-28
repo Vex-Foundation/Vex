@@ -10,6 +10,16 @@ import type {
   CloudSendSummarizeInput,
   CloudSendSummaryResult,
 } from "../../../schemas/cloud-send.js";
+import type {
+  CloudMissionContinueInput,
+  CloudMissionHandover,
+  CloudMissionInput,
+  CloudMissionSent,
+  CloudMissionSessionInput,
+  CloudMissionTakeBackInput,
+  CloudMissionTakeBackResult,
+  CloudMissionView,
+} from "../../../schemas/cloud-mission.js";
 import type { AbortableInvocation } from "../common.js";
 
 /** Sending picked items to the connected VEX Cloud account. A refusal is a value with words to show. */
@@ -27,4 +37,15 @@ export interface CloudSendBridge {
   readonly continueChat: (input: CloudSendContinueInput) => Promise<Result<CloudSendResult>>;
   /** The page `continueChat` opened, once more. */
   readonly openContinued: (input: CloudSendChatInput) => Promise<Result<CloudSendOpenResult>>;
+  /** This chat's mission as it may go on in Cloud, or why it cannot, or that it is there already. */
+  readonly mission: (input: CloudMissionSessionInput) => Promise<Result<CloudMissionView>>;
+  /** Stops it, waits until it is proven quiet, sends it and opens it in the browser. */
+  readonly continueMission: (input: CloudMissionContinueInput) => Promise<Result<CloudMissionSent>>;
+  /** The same sending once more, after one without a clear answer. */
+  readonly sendMissionAgain: (input: CloudMissionInput) => Promise<Result<CloudMissionSent>>;
+  readonly openMission: (input: CloudMissionInput) => Promise<Result<CloudSendOpenResult>>;
+  /** Whether the mission, or one it was renewed from, is in Cloud. */
+  readonly missionHandover: (input: CloudMissionInput) => Promise<Result<CloudMissionHandover>>;
+  /** Asks Cloud for it back, so it may run here again. */
+  readonly takeBackMission: (input: CloudMissionTakeBackInput) => Promise<Result<CloudMissionTakeBackResult>>;
 }

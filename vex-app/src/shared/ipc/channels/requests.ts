@@ -813,6 +813,12 @@ export const CH = {
     chat: "vex:cloudSend:chat",
     continueChat: "vex:cloudSend:continueChat",
     openContinued: "vex:cloudSend:openContinued",
+    mission: "vex:cloudSend:mission",
+    continueMission: "vex:cloudSend:continueMission",
+    sendMissionAgain: "vex:cloudSend:sendMissionAgain",
+    openMission: "vex:cloudSend:openMission",
+    missionHandover: "vex:cloudSend:missionHandover",
+    takeBackMission: "vex:cloudSend:takeBackMission",
   },
 
   /**

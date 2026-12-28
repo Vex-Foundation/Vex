@@ -42,6 +42,14 @@ const parts = {
     openContinued: vi.fn(async () => ({ status: "opened" as const })),
   },
   summarizer: { summarize: vi.fn(async () => ({ status: "ready" as const, summary: "Short.", source: "stored" as const })), stop: vi.fn() },
+  missions: {
+    view: vi.fn(async () => ({ status: "handed_over" as const, missionId: "m", state: "offered" as const })),
+    continueMission: vi.fn(async () => ({ status: "sent" as const, expiresAt: "2027-01-03T00:00:00.000Z", opened: true })),
+    sendAgain: vi.fn(async () => ({ status: "sent" as const, expiresAt: "2027-01-03T00:00:00.000Z", opened: true })),
+    open: vi.fn(async () => ({ status: "opened" as const })),
+    handover: vi.fn(async () => ({ state: null })),
+    takeBack: vi.fn(async () => ({ status: "unsure" as const })),
+  },
 };
 const call = (channel: string, payload: unknown, from: TestIpcEvent = event) =>
   handlers.get(channel)?.(from, { requestId: "00000000-0000-4000-8000-000000000f05", payload });
@@ -54,7 +62,7 @@ beforeEach(() => {
 });
 
 describe("vex.cloudSend", () => {
-  it("answers its seven channels, and nothing else is registered", async () => {
+  it("answers its channels, and nothing else is registered", async () => {
     expect([...handlers.keys()].sort()).toEqual(Object.values(CH.cloudSend).sort());
     expect(await call(CH.cloudSend.options, {})).toMatchObject({ ok: true, data: { status: "ready" } });
     expect(await call(CH.cloudSend.send, { picks: [{ kind: "wallet", id: "1", seal: "s" }] })).toMatchObject({ ok: true, data: { count: 1 } });
@@ -63,6 +71,15 @@ describe("vex.cloudSend", () => {
     expect(await call(CH.cloudSend.chat, { sessionId: "c" })).toMatchObject({ ok: true, data: { chat: { seal: "s" } } });
     expect(await call(CH.cloudSend.continueChat, { sessionId: "c", seal: "s", text: "Note." })).toMatchObject({ ok: true, data: { opened: true } });
     expect(await call(CH.cloudSend.openContinued, { sessionId: "c" })).toMatchObject({ ok: true, data: { status: "opened" } });
+    const mission = { sessionId: "c", missionId: "m" };
+    expect(await call(CH.cloudSend.mission, { sessionId: "c" })).toMatchObject({ ok: true, data: { state: "offered" } });
+    expect(await call(CH.cloudSend.continueMission, { ...mission, seal: "s", progress: "" })).toMatchObject({ ok: true, data: { opened: true } });
+    expect(await call(CH.cloudSend.sendMissionAgain, mission)).toMatchObject({ ok: true, data: { status: "sent" } });
+    expect(await call(CH.cloudSend.openMission, mission)).toMatchObject({ ok: true, data: { status: "opened" } });
+    expect(await call(CH.cloudSend.missionHandover, mission)).toMatchObject({ ok: true, data: { state: null } });
+    expect(await call(CH.cloudSend.takeBackMission, { ...mission, confirmed: false })).toMatchObject({ ok: true, data: { status: "unsure" } });
+    expect(await call(CH.cloudSend.takeBackMission, mission)).toMatchObject({ ok: false });
+    expect(await call(CH.cloudSend.continueMission, { ...mission, seal: "s", progress: "", goal: "Other." })).toMatchObject({ ok: false });
   });
 
   it.each([

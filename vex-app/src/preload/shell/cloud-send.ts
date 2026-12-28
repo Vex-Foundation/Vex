@@ -6,6 +6,12 @@ import {
   cloudSendInputSchema,
   cloudSendSummarizeInputSchema,
 } from "../../shared/schemas/cloud-send.js";
+import {
+  cloudMissionContinueInputSchema,
+  cloudMissionInputSchema,
+  cloudMissionSessionInputSchema,
+  cloudMissionTakeBackInputSchema,
+} from "../../shared/schemas/cloud-mission.js";
 import type { CloudSendBridge } from "../../shared/types/bridge/shell/cloud-send.js";
 import { abortableInvoke, invokeWithSchema } from "../_dispatch.js";
 
@@ -18,4 +24,10 @@ export const cloudSend = {
   chat: (input) => invokeWithSchema(CH.cloudSend.chat, input, cloudSendChatInputSchema),
   continueChat: (input) => invokeWithSchema(CH.cloudSend.continueChat, input, cloudSendContinueInputSchema),
   openContinued: (input) => invokeWithSchema(CH.cloudSend.openContinued, input, cloudSendChatInputSchema),
+  mission: (input) => invokeWithSchema(CH.cloudSend.mission, input, cloudMissionSessionInputSchema),
+  continueMission: (input) => invokeWithSchema(CH.cloudSend.continueMission, input, cloudMissionContinueInputSchema),
+  sendMissionAgain: (input) => invokeWithSchema(CH.cloudSend.sendMissionAgain, input, cloudMissionInputSchema),
+  openMission: (input) => invokeWithSchema(CH.cloudSend.openMission, input, cloudMissionInputSchema),
+  missionHandover: (input) => invokeWithSchema(CH.cloudSend.missionHandover, input, cloudMissionInputSchema),
+  takeBackMission: (input) => invokeWithSchema(CH.cloudSend.takeBackMission, input, cloudMissionTakeBackInputSchema),
 } satisfies CloudSendBridge;
