@@ -63,7 +63,8 @@ describe("the VEX Cloud link in the vault", () => {
     session.unlocked = false;
     expect(await hasCloudLinkEnded("link-1")).toBe(false);
     await expect(endCloudLink("link-1")).rejects.toBeInstanceOf(CloudLinkLockedError);
-  });
+    // Many real key derivations: slow on a Windows CI machine.
+  }, 60_000);
 
   it("an entry this version cannot read counts as no link", async () => {
     await writeSecretVaultExtraSecrets(
