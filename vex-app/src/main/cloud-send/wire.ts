@@ -37,6 +37,16 @@ function isPlainHttps(value: string): boolean {
   }
 }
 
+/** What goes with a mission that was stopped here to go on there. */
+const handoverSchema = z.strictObject({
+  successCriteria: text(2_000).nullable(),
+  venues: z.array(line(40)).max(20),
+  endsAt: z.iso.datetime().nullable(),
+  stoppedAt: z.iso.datetime(),
+  progress: text(4_000).nullable(),
+  staysBehind: z.array(line(200)).max(50),
+});
+
 const itemSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("watchlist"), asset: assetSchema, label: line(80) }),
   z.strictObject({ kind: z.literal("wallet"), chain: line(64), address: line(128), label: line(40).nullable() }),
@@ -59,6 +69,7 @@ const itemSchema = z.discriminatedUnion("kind", [
     kind: z.literal("mission"),
     title: line(120).nullable(),
     goal: text(CLOUD_SEND_TEXT_LIMITS.mission),
+    handover: handoverSchema.optional(),
   }),
   z.strictObject({ kind: z.literal("tool"), name: line(100), endpoint: line(2_000).refine(isPlainHttps) }),
 ]);
@@ -76,6 +87,8 @@ export const cloudImportRequestSchema = z.strictObject({
           ctx.addIssue({ code: "custom", message: `At most ${max} of ${kind}.` });
       const fields = items.flatMap((item) => (item.kind === "profile" ? [item.field] : []));
       if (new Set(fields).size !== fields.length) ctx.addIssue({ code: "custom", message: "One of each profile field." });
+      if (items.length > 1 && items.some((item) => item.kind === "mission" && item.handover !== undefined))
+        ctx.addIssue({ code: "custom", message: "A mission that goes on there is sent alone." });
     }),
 });
 export type CloudImportRequest = z.infer<typeof cloudImportRequestSchema>;

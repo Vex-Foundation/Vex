@@ -26,6 +26,7 @@ function computer(over: Partial<CloudLinkApi> = {}) {
     confirm: vi.fn(async () => ({ ok: true as const, value: { expiresAt: EXPIRES } })),
     status: vi.fn(async () => ({ ok: true as const, value: { status: "active" as const, expiresAt: EXPIRES } })),
     end: vi.fn(async () => ({ ok: true as const, value: { status: "revoked" as const } })),
+    withdrawImport: vi.fn(async () => ({ ok: true as const, value: { status: "unknown" as const } })),
     ...over,
   };
   const deps: CloudLinkDeps = {

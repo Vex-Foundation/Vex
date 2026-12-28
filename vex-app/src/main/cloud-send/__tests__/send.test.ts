@@ -47,6 +47,7 @@ function computer(answer: (request: CloudImportRequest, signal: AbortSignal) => 
     confirm: async () => ({ ok: false, failure: "unavailable" }),
     status: async () => ({ ok: false, failure: "unavailable" }),
     end: async () => ({ ok: true, value: { status: "revoked" } }),
+    withdrawImport: async () => ({ ok: false, failure: "unavailable" }),
   };
   const link = createCloudLink({
     api: linkApi,

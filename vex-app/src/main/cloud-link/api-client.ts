@@ -1,6 +1,7 @@
 /**
- * The requests VEX Desktop makes to VEX Cloud: four about its own link, and
- * one that sends the items the user picked.
+ * The requests VEX Desktop makes to VEX Cloud: four about its own link, one
+ * that sends the items the user picked, and one that takes a mission back and
+ * learns only whether it was started there.
  *
  * The pass travels only in the `Authorization` header, to the one built-in
  * origin, with no cookies and no redirects. Answers are read under a size
@@ -54,6 +55,9 @@ const importSchema = z.object({
   items: z.number().int().min(1).max(200),
   expiresAt: z.string().min(1).max(40),
 });
+
+const withdrawSchema = z.object({ status: z.enum(["withdrawn", "started", "unknown"]) });
+export type CloudWithdrawal = z.infer<typeof withdrawSchema>["status"];
 
 type Refusals<F extends string> = Readonly<Record<string, { readonly status: number; readonly failure: F }>>;
 
@@ -126,6 +130,15 @@ export interface CloudLinkApi {
     request: CloudImportRequest,
     signal: AbortSignal,
   ): Promise<CloudLinkCall<z.infer<typeof importSchema>, CloudImportFailure>>;
+  /**
+   * Takes a sending back, unless a mission of it was started. `unknown` is no
+   * proof that it was not. Asking again gives the same answer.
+   */
+  withdrawImport(
+    pass: string,
+    requestKey: string,
+    signal: AbortSignal,
+  ): Promise<CloudLinkCall<z.infer<typeof withdrawSchema>, CloudImportFailure>>;
 }
 
 export function createCloudLinkApi(options: {
@@ -183,5 +196,7 @@ export function createCloudLinkApi(options: {
     end: (pass) => call(REFUSALS, "end", "", { method: "DELETE", pass }, endSchema),
     sendImport: (pass, request, signal) =>
       call(IMPORT_REFUSALS, "import", "/imports", { method: "POST", body: request, pass }, importSchema, signal),
+    withdrawImport: (pass, requestKey, signal) =>
+      call(IMPORT_REFUSALS, "withdraw", "/imports/withdraw", { method: "POST", body: { requestKey }, pass }, withdrawSchema, signal),
   };
 }

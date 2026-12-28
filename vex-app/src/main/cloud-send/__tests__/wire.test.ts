@@ -40,4 +40,17 @@ describe("the sending's body", () => {
     const name = { kind: "profile", field: "display_name", value: "A" };
     expect(accepts(name, name)).toBe(false);
   });
+
+  it("sends a mission that goes on there alone and whole", () => {
+    const handover = { successCriteria: null, venues: ["lighter"], endsAt: null, stoppedAt: "2026-12-28T12:00:00.000Z", progress: "One.\nTwo.", staysBehind: ["Open order."] };
+    const mission = { kind: "mission", title: null, goal: "Trade ETH." };
+    expect(accepts({ ...mission, handover })).toBe(true);
+    expect(accepts({ ...mission, handover }, mission)).toBe(false);
+    expect(accepts({ kind: "memory", text: "a" }, { ...mission, handover })).toBe(false);
+    for (const wrong of [
+      { running: true }, { stoppedAt: "yesterday" }, { endsAt: "2026-12-28" }, { progress: "x".repeat(4_001) },
+      { successCriteria: "x".repeat(2_001) }, { venues: Array(21).fill("a") }, { staysBehind: Array(51).fill("a") }, { staysBehind: ["x".repeat(201)] },
+    ])
+      expect(accepts({ ...mission, handover: { ...handover, ...wrong } })).toBe(false);
+  });
 });
