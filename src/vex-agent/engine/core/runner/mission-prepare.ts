@@ -138,7 +138,12 @@ export type PrepareMissionStartOutcome =
    * The gate consumed the stop in the same transaction, so this is "your Stop
    * landed first, start again" and a retry proceeds normally.
    */
-  | { readonly outcome: "session_stop_pending" };
+  | { readonly outcome: "session_stop_pending" }
+  /**
+   * The mission, or the one it was renewed from, was sent to VEX Cloud
+   * (`db/repos/cloud-handovers.ts`). It must not run in both places.
+   */
+  | { readonly outcome: "continued_in_cloud" };
 
 export interface PrepareMissionStartInput {
   readonly missionId: string;
@@ -360,5 +365,7 @@ function mapCommitOutcomeToPrepareOutcome(
       };
     case "session_stop_pending":
       return { outcome: "session_stop_pending" };
+    case "continued_in_cloud":
+      return { outcome: "continued_in_cloud" };
   }
 }

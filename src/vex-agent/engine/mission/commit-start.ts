@@ -43,6 +43,7 @@ import {
   setStatus,
   type Mission,
 } from "../../db/repos/missions.js";
+import { findBlockingHandover } from "../../db/repos/cloud-handovers.js";
 import * as missionRunsRepo from "../../db/repos/mission-runs.js";
 import * as sessionPlansRepo from "../../db/repos/session-plans.js";
 
@@ -124,7 +125,12 @@ export type CommitMissionStartOutcome =
    * The gate that detected it also APPLIED and consumed it, so the session is
    * now clean — this is "your Stop landed first, start again", not a dead end.
    */
-  | { readonly outcome: "session_stop_pending" };
+  | { readonly outcome: "session_stop_pending" }
+  /**
+   * The mission, or the one it was renewed from, was sent to VEX Cloud
+   * (`db/repos/cloud-handovers.ts`). It must not run in both places.
+   */
+  | { readonly outcome: "continued_in_cloud" };
 
 /**
  * The mission's session, read without a lock so it can precede the session
@@ -188,6 +194,12 @@ export async function commitMissionStart(
     const mission = await getMissionForUpdate(client, input.missionId);
     if (!mission) {
       return { outcome: "mission_not_found" };
+    }
+
+    // 1b. Continued in VEX Cloud: under the lock that wrote the row, so a run
+    //     and a handover can never both win.
+    if ((await findBlockingHandover(mission.id, client)) !== null) {
+      return { outcome: "continued_in_cloud" };
     }
 
     // 2. acceptance four-tuple + exact version match. v2 stays accepted here

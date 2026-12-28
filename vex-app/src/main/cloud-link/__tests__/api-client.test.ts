@@ -79,4 +79,26 @@ describe("createCloudLinkApi", () => {
       expect(await pending).toEqual({ ok: false, failure: "unavailable" });
     });
   });
+
+  describe("taking a sending back", () => {
+    const requestKey = "3f0c9c1e-6a57-4a0e-9b1c-2f2b8c1d7e10";
+    const withdraw = (fetch: typeof globalThis.fetch) => api(fetch).withdrawImport(PASS, requestKey, new AbortController().signal);
+
+    it("posts the key alone, and reads the three answers", async () => {
+      for (const status of ["withdrawn", "started", "unknown"]) {
+        const fetch = answering(200, JSON.stringify({ status }));
+        expect(await withdraw(fetch)).toEqual({ ok: true, value: { status } });
+        const [url, init] = fetch.mock.calls[0] ?? [];
+        expect(url).toBe("https://cloud.test/api/desktop-link/imports/withdraw");
+        expect(init).toMatchObject({ method: "POST", credentials: "omit", redirect: "error", headers: { authorization: `Bearer ${PASS}` } });
+        expect(JSON.parse(String(init?.body))).toEqual({ requestKey });
+      }
+    });
+
+    it("takes no other answer for a yes", async () => {
+      for (const [status, body] of [[200, "{}"], [200, '{"status":"gone"}'], [404, '{"status":"withdrawn"}'], [500, ""]] as const)
+        expect(await withdraw(answering(status, body))).toEqual({ ok: false, failure: "unavailable" });
+      expect(await withdraw(answering(429, '{"error":"rate_limited"}'))).toEqual({ ok: false, failure: "rate_limited" });
+    });
+  });
 });

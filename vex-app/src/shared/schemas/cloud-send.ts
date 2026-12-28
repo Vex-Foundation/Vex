@@ -87,6 +87,14 @@ export const cloudSendProblemSchema = z.enum([
   "no_summary",
   "no_model",
   "model_failed",
+  "mission_gone",
+  "mission_never_ran",
+  "mission_cannot_move",
+  "mission_changed",
+  "mission_not_stopped",
+  "mission_not_quiet",
+  "mission_sent",
+  "mission_other_account",
 ]);
 export type CloudSendProblem = z.infer<typeof cloudSendProblemSchema>;
 
@@ -95,7 +103,7 @@ const refusedItemSchema = z
   .strict();
 export type CloudSendRefusedItem = z.infer<typeof refusedItemSchema>;
 
-const refusedSchema = z
+export const cloudSendRefusedSchema = z
   .object({
     status: z.literal("refused"),
     problem: cloudSendProblemSchema,
@@ -105,7 +113,8 @@ const refusedSchema = z
     items: z.array(refusedItemSchema),
   })
   .strict();
-export type CloudSendRefused = z.infer<typeof refusedSchema>;
+const refusedSchema = cloudSendRefusedSchema;
+export type CloudSendRefused = z.infer<typeof cloudSendRefusedSchema>;
 
 export const cloudSendOptionsResultSchema = z.discriminatedUnion("status", [
   z

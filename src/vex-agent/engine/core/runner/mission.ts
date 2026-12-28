@@ -114,6 +114,8 @@ export async function startMission(missionId: string): Promise<TurnResult> {
       throw new Error(
         `Mission ${missionId} was not started: an operator Stop for this session landed first. Start again.`,
       );
+    case "continued_in_cloud":
+      throw new Error(`Mission ${missionId} was continued in VEX Cloud and cannot run here.`);
     case "provider_unavailable":
       throw new Error("No inference provider available");
   }

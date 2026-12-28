@@ -61,6 +61,7 @@ import { registerVexCloudHandlers } from "./vex-cloud.js";
 import { registerCloudLinkHandlers } from "./cloud-link.js";
 import { registerCloudSendHandlers } from "./cloud-send.js";
 import { productionCloudLink } from "../cloud-link/production.js";
+import { productionCloudMissions } from "../cloud-send/mission/production.js";
 import { productionCloudSend } from "../cloud-send/production.js";
 import { registerPortfolioHandlers } from "./portfolio.js";
 import { registerProjectsHandlers } from "./projects/index.js";
@@ -205,7 +206,7 @@ export function registerAllIpcHandlers(): () => Promise<void> {
   const cloudLink = productionCloudLink();
   teardowns.push(...registerCloudLinkHandlers(cloudLink));
   // The items the user sends over that link, from a press only.
-  teardowns.push(...registerCloudSendHandlers(productionCloudSend(cloudLink)));
+  teardowns.push(...registerCloudSendHandlers({ ...productionCloudSend(cloudLink), missions: productionCloudMissions(cloudLink) }));
   // T1: read-only VEX market snapshot for the welcome-screen price widget. The
   // handler serves main's in-memory cache; the external poll + EV.market.vex
   // broadcast are owned by the market service, started in index.ts.

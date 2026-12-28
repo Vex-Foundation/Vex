@@ -9,9 +9,10 @@ const { CH } = await import("../../shared/ipc/channels.js");
 beforeEach(() => invoke.mockClear());
 
 describe("the cloudSend bridge", () => {
-  it("offers these seven calls, each on its own channel", async () => {
+  it("offers these calls, each on its own channel", async () => {
     expect(Object.keys(cloudSend).sort()).toEqual([
-      "chat", "continueChat", "openContinued", "openReview", "options", "sendItems", "summarizeChat",
+      "chat", "continueChat", "continueMission", "mission", "missionHandover", "openContinued", "openMission", "openReview",
+      "options", "sendItems", "sendMissionAgain", "summarizeChat", "takeBackMission",
     ]);
     await cloudSend.options();
     await cloudSend.openReview();
@@ -20,9 +21,18 @@ describe("the cloudSend bridge", () => {
     await cloudSend.chat({ sessionId: "c" });
     await cloudSend.continueChat({ sessionId: "c", seal: "s", text: "Note." });
     await cloudSend.openContinued({ sessionId: "c" });
+    const mission = { sessionId: "c", missionId: "m" };
+    await cloudSend.mission({ sessionId: "c" });
+    await cloudSend.continueMission({ ...mission, seal: "s", progress: "Note." });
+    await cloudSend.sendMissionAgain(mission);
+    await cloudSend.openMission(mission);
+    await cloudSend.missionHandover(mission);
+    await cloudSend.takeBackMission({ ...mission, confirmed: false });
     expect(invoke.mock.calls.map(([channel]) => channel)).toEqual([
       CH.cloudSend.options, CH.cloudSend.openReview, CH.cloudSend.send, CH.cloudSend.summarizeChat,
       CH.cloudSend.chat, CH.cloudSend.continueChat, CH.cloudSend.openContinued,
+      CH.cloudSend.mission, CH.cloudSend.continueMission, CH.cloudSend.sendMissionAgain, CH.cloudSend.openMission,
+      CH.cloudSend.missionHandover, CH.cloudSend.takeBackMission,
     ]);
   });
 

@@ -13,6 +13,11 @@ import { requireUnlockedMasterPassword } from "./session.js";
 import { unlockedSessionVaultOptions } from "./vault-key-cache.js";
 
 const KEY = "cloud-link:v1";
+/** Ids of links whose end Cloud confirmed: no secret, but written together with the removal. */
+const ENDED_KEY = "cloud-link-ended:v1";
+/** Far more than a person makes; the oldest go first. */
+const ENDED_MAX = 500;
+const endedSchema = z.array(z.string().min(1).max(64));
 
 const storedLinkSchema = z.object({
   linkId: z.string().min(1).max(64),
@@ -57,6 +62,49 @@ export function writeCloudLink(link: StoredCloudLink | null): Promise<void> {
   const result = mutationTail.then(run, run);
   mutationTail = result.catch(() => undefined);
   return result;
+}
+
+function parseEnded(raw: unknown): readonly string[] {
+  if (typeof raw !== "string") return [];
+  try {
+    return endedSchema.parse(JSON.parse(raw));
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * Removes the link because Cloud confirmed that it ended, and remembers that
+ * in the same write. `writeCloudLink(null)` only forgets it here, which
+ * proves nothing about Cloud.
+ */
+export function endCloudLink(linkId: string): Promise<void> {
+  const run = async (): Promise<void> => {
+    const password = requireUnlockedMasterPassword();
+    if (!password.ok) throw new CloudLinkLockedError();
+    const contents = await unlockSecretVault(password.data, unlockedSessionVaultOptions("secret_read"));
+    const others = parseEnded(contents.extraSecrets?.[ENDED_KEY]).filter((id) => id !== linkId);
+    await writeSecretVaultExtraSecrets(
+      password.data,
+      { [KEY]: null, [ENDED_KEY]: JSON.stringify([...others, linkId].slice(-ENDED_MAX)) },
+      unlockedSessionVaultOptions("secrets_write"),
+    );
+  };
+  const result = mutationTail.then(run, run);
+  mutationTail = result.catch(() => undefined);
+  return result;
+}
+
+/** True only when Cloud confirmed the end of this link. A locked vault answers false. */
+export async function hasCloudLinkEnded(linkId: string): Promise<boolean> {
+  const password = requireUnlockedMasterPassword();
+  if (!password.ok) return false;
+  try {
+    const contents = await unlockSecretVault(password.data, unlockedSessionVaultOptions("secret_read"));
+    return parseEnded(contents.extraSecrets?.[ENDED_KEY]).includes(linkId);
+  } catch {
+    return false;
+  }
 }
 
 /** The stored link. An entry this version cannot read counts as none. */

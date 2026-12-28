@@ -128,6 +128,9 @@ export default defineConfig({
       // drive; only this lane starts a database for them.
       "vex-app/src/main/**/__tests__/*.int.test.ts",
       "src/__tests__/integration/repos/money-state-reader.int.test.ts",
+      // A mission continued in VEX Cloud (194): the quiet proof, the one
+      // blocking row, and a start racing it for the same lock.
+      "src/__tests__/integration/engine/cloud-handover.int.test.ts",
       // WP8: the wallet-scoped reading of that same money-state doctrine, plus
       // the activity-table lock the snapshot publisher depends on.
       "src/__tests__/integration/repos/snapshot-publication-gate.int.test.ts",

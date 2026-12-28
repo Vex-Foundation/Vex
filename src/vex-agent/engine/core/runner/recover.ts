@@ -56,6 +56,8 @@ export async function recoverFailedMissionRun(
       throw new Error(
         "Recovery did not start: an operator Stop for this session landed first. Try again.",
       );
+    case "continued_in_cloud":
+      throw new Error("This mission was continued in VEX Cloud and cannot run here.");
     case "provider_unavailable":
       throw new Error("No inference provider available");
   }

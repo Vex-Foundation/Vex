@@ -26,6 +26,7 @@ import { ASK_WHAT_HAPPENED, EDIT_CONTRACT_HINT, MissionControls } from "../Missi
 import { readDraft, resetDraftsForTest, writeDraft } from "../../../lib/composer-drafts.js";
 import { MISSION_SETUP_STALL_PROMPT_MS } from "../MissionSetupProgress.js";
 import { resetMissionContractRequests } from "../mission-contract-request.js";
+import { CONTINUED_IN_CLOUD_NOTICE, HANDED, MISSION_IN_CLOUD } from "../cloud-mission-copy.js";
 import { resetNextStepRiseMemory } from "../MissionControls/MissionNextStepBar.js";
 import {
   clearMissionStripCell,
@@ -52,6 +53,7 @@ const renewMock = vi.fn();
 const chatSubmitMock = vi.fn();
 const getPlanMock = vi.fn();
 const listPendingMock = vi.fn();
+const handoverMock = vi.fn();
 const onTranscriptAppendMock = vi.fn(() => vi.fn());
 import type { MissionUpdateEvent } from "@shared/schemas/mission-update.js";
 type MissionUpdateListener = (event: MissionUpdateEvent) => void;
@@ -77,6 +79,7 @@ function setVex(): void {
         stop: stopMock,
         renew: renewMock,
       },
+      cloudSend: { missionHandover: handoverMock, mission: async () => ok({ status: "handed_over", missionId: MISSION, state: "offered" }) },
       chat: { submit: chatSubmitMock },
       approvals: { listPending: listPendingMock },
       engine: makeEngineBridgeStub({
@@ -185,6 +188,7 @@ beforeEach(() => {
   getPlanMock.mockResolvedValue(ok({ enabled: false, accepted: false, planMd: "" }));
   // Nothing waiting in the chat by default: the next-step bar keeps its blue.
   listPendingMock.mockResolvedValue(ok([]));
+  handoverMock.mockResolvedValue(ok({ state: null }));
   useUiStore.setState({ reviewModal: "none" });
 });
 
@@ -1349,5 +1353,42 @@ describe("MissionControls - the next-step bar", () => {
       expect(key.getAttribute("data-vex-button")).toBe("primary");
       expect(key.hasAttribute("data-vex-rise")).toBe(false);
     });
+  });
+});
+
+describe("MissionControls - a mission in VEX Cloud", () => {
+  it.each(["sending", "offered", "started"] as const)("offers no start while it is %s", async (state) => {
+    getStateMock.mockResolvedValue(runtimeState({ hasActiveRun: false }));
+    getDraftMock.mockResolvedValue(draftReady());
+    getDiffMock.mockResolvedValue(diffAccepted(true));
+    handoverMock.mockResolvedValue(ok({ state }));
+    renderControls();
+    const key = await screen.findByRole("button", { name: MISSION_IN_CLOUD[state].key });
+    expect(handoverMock).toHaveBeenCalledWith({ sessionId: SESSION, missionId: MISSION });
+    expect(screen.queryByRole("button", { name: "Start mission" })).toBeNull();
+    fireEvent.click(key);
+    expect(await screen.findByRole("heading", { name: HANDED.offered.title })).toBeTruthy();
+    expect(startMock).not.toHaveBeenCalled();
+  });
+
+  it("offers no renewal and no restart of one that ended here", async () => {
+    getStateMock.mockResolvedValue(runtimeState({ hasActiveRun: false }));
+    getDraftMock.mockResolvedValue(ok(null));
+    getRenewableMock.mockResolvedValue(ok({ missionId: MISSION }));
+    handoverMock.mockResolvedValue(ok({ state: "offered" }));
+    renderControls();
+    await screen.findByRole("button", { name: MISSION_IN_CLOUD.offered.key });
+    expect(screen.queryByRole("button", { name: "Renew mission" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tell Vex what to do differently" })).toBeNull();
+  });
+
+  it("says so when main refuses a start this screen did not expect", async () => {
+    getStateMock.mockResolvedValue(runtimeState({ hasActiveRun: false }));
+    getDraftMock.mockResolvedValue(draftReady());
+    getDiffMock.mockResolvedValue(diffAccepted(true));
+    startMock.mockResolvedValue(ok({ outcome: "continued_in_cloud" }));
+    renderControls();
+    fireEvent.click(await screen.findByRole("button", { name: "Start mission" }));
+    expect(await screen.findByText(CONTINUED_IN_CLOUD_NOTICE)).toBeTruthy();
   });
 });

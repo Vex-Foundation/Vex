@@ -26,6 +26,7 @@ import type { MissionRestartWithInstructionResult } from "@shared/schemas/missio
 import type { Result } from "@shared/ipc/result.js";
 import { useMissionRestartWithInstruction } from "../../lib/api/mission.js";
 import { Button } from "../../components/ui/button.js";
+import { CONTINUED_IN_CLOUD_NOTICE } from "./cloud-mission-copy.js";
 
 export interface MissionRestartAffordanceProps {
   readonly sessionId: string;
@@ -64,6 +65,8 @@ export function restartNoticeFor(
       // Not an error and not a dead end: the operator's own Stop reached the
       // session first and was consumed, so pressing Restart again works.
       return "Your Stop landed first. Press Restart again to start a fresh run.";
+    case "continued_in_cloud":
+      return CONTINUED_IN_CLOUD_NOTICE;
     case "mission_not_found":
     case "session_mismatch":
       return "This mission is no longer available in this session.";

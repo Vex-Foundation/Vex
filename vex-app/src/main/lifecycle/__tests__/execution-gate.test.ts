@@ -319,6 +319,7 @@ const NOT_EXECUTION: ReadonlySet<string> = new Set<string>([
   CH.cloudLink.cancel, // stops waiting for that browser
   CH.cloudSend.send, // copies picked items to VEX Cloud for review; no agent work, nothing signs
   CH.cloudSend.continueChat, // the same for one chat, then opens its page; no agent work, nothing signs
+  CH.cloudSend.continueMission, // stops a mission, then sends its words for review; starts and signs nothing
   CH.biometric.cancelEmbedded, // stops the lock screen's Touch ID glyph; opens nothing, nothing signs
 ]);
 

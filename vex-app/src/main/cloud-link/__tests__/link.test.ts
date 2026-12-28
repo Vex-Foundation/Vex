@@ -26,8 +26,10 @@ function computer(over: Partial<CloudLinkApi> = {}) {
     confirm: vi.fn(async () => ({ ok: true as const, value: { expiresAt: EXPIRES } })),
     status: vi.fn(async () => ({ ok: true as const, value: { status: "active" as const, expiresAt: EXPIRES } })),
     end: vi.fn(async () => ({ ok: true as const, value: { status: "revoked" as const } })),
+    withdrawImport: vi.fn(async () => ({ ok: true as const, value: { status: "unknown" as const } })),
     ...over,
   };
+  const gone = new Set<string>();
   const deps: CloudLinkDeps = {
     api,
     read: async (): Promise<CloudLinkRead> =>
@@ -36,6 +38,12 @@ function computer(over: Partial<CloudLinkApi> = {}) {
       if (locked) throw new Error("locked");
       vault = link;
     },
+    end: async (linkId) => {
+      if (locked) throw new Error("locked");
+      vault = null;
+      gone.add(linkId);
+    },
+    hasEnded: async (linkId) => gone.has(linkId),
     listen: async () => ({
       port: 51234,
       code: new Promise((resolve) => {
@@ -282,5 +290,41 @@ describe("using the link", () => {
     expect(waiting).not.toHaveBeenCalled();
     await ending;
     expect(pc.vault()).toEqual(how === "disconnect" ? null : saved("active"));
+  });
+});
+
+describe("whether Cloud confirmed that a link ended", () => {
+  it("knows it from a disconnect that was answered, never from one that was not", async () => {
+    let up = false;
+    const pc = computer({ end: async () => (up ? { ok: true, value: { status: "revoked" } } : down) });
+    pc.put(saved("active"));
+    await pc.link.disconnect();
+    expect(await pc.link.hasEnded("link-1")).toBe(false);
+    up = true;
+    await pc.link.refresh();
+    expect(await pc.link.hasEnded("link-1")).toBe(true);
+  });
+
+  it("knows it when Cloud says that the pass ended, on any call", async () => {
+    const told: ((pc: ReturnType<typeof computer>) => Promise<unknown>)[] = [
+      (pc) => pc.link.refresh(),
+      (pc) => pc.link.disconnect(),
+      (pc) => pc.link.use(async () => ended),
+    ];
+    for (const tell of told) {
+      const pc = computer({ status: async () => ended, end: async () => ended });
+      pc.put(saved("active"));
+      await tell(pc);
+      expect(pc.vault()).toBeNull();
+      expect(await pc.link.hasEnded("link-1")).toBe(true);
+    }
+  });
+
+  it("does not take a link that was removed here for one that ended", async () => {
+    const pc = computer({ confirm: async () => ({ ok: false, failure: "not_available" }) });
+    pc.put(saved("confirming"));
+    await pc.link.refresh();
+    expect(pc.vault()).toBeNull();
+    expect(await pc.link.hasEnded("link-1")).toBe(false);
   });
 });

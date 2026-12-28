@@ -2,7 +2,7 @@
 
 import { app, net, shell } from "electron";
 import { resolveVexCloudAppOrigin } from "@vex-lib/vex-cloud-endpoint.js";
-import { readCloudLink, writeCloudLink } from "../secrets/cloud-link-credential.js";
+import { endCloudLink, hasCloudLinkEnded, readCloudLink, writeCloudLink } from "../secrets/cloud-link-credential.js";
 import { type CloudLinkApi, createCloudLinkApi } from "./api-client.js";
 import { listenForBrowserReturn } from "./browser-return.js";
 import { type CloudLink, createCloudLink } from "./link.js";
@@ -20,6 +20,8 @@ export function productionCloudLink(): CloudLink {
     api: productionCloudLinkApi(),
     read: readCloudLink,
     write: writeCloudLink,
+    end: endCloudLink,
+    hasEnded: hasCloudLinkEnded,
     listen: listenForBrowserReturn,
     openBrowser: (url) => shell.openExternal(url),
     origin: () => resolveVexCloudAppOrigin(),

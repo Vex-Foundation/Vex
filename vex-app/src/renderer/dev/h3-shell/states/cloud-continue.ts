@@ -6,9 +6,13 @@
  *   - `cloud-continue-new`      no summary yet, in a chat that still works here
  *   - `cloud-continue-sent`     sent, but the browser did not open
  *   - `cloud-continue-connect`  this computer is not connected
+ *   - `cloud-mission`           a running mission that can move
+ *   - `cloud-mission-sent`      a mission that waits in VEX Cloud
+ *   - `cloud-mission-unsure`    taking it back without a clear answer
  */
 
 import type { CloudSendChatResult } from "@shared/schemas/cloud-send.js";
+import type { CloudMissionView } from "@shared/schemas/cloud-mission.js";
 import { mergeAnswers, ok, type BridgeAnswers } from "../bridge.js";
 import { FUNDING_CHAT } from "../fixtures/sessions.js";
 import { twoDayChat } from "./two-day-chat.js";
@@ -96,6 +100,31 @@ const WORKING: BridgeAnswers = {
   },
 };
 
+const mission = (view: CloudMissionView): BridgeAnswers => ({
+  sessions: { get: () => ok({ ...FUNDING_CHAT, mode: "mission" }) },
+  cloudSend: { mission: () => ok(view), takeBackMission: () => ok({ status: "unsure" }) },
+});
+const CAN_MOVE: CloudMissionView = {
+  status: "ready",
+  missionId: "mission-1",
+  title: "Weekly ETH buys",
+  goal: "Buy 50 USDC of ETH every week, and hold a small short on Lighter while funding is positive.",
+  running: true,
+  goesOn: ["Lighter", "Token swaps, on Uniswap"],
+  cannotGoOn: ["Pendle"],
+  staysBehind: [
+    "Open position: ETH, size -0.5, on Lighter.",
+    "Open stop order: buy 0.5 ETH, starts at 4200, on Lighter.",
+    "Tokens it bought and still holds in your wallet here: ETH.",
+  ],
+  notes: [],
+  progress:
+    "This mission ran in Vex Desktop for 6 days and 2 hours, until December 28, 2026, 11:00 UTC.\nIts wallets held about $500.00 at the start. This is an estimate.\nFinished so far:\n* 3 swap on uniswap",
+  seal: "seal",
+};
+const WAITING: CloudMissionView = { status: "handed_over", missionId: "mission-1", state: "offered" };
+const BACK = "dialog[open] .vex-dialog-foot button:nth-of-type(2)";
+
 export const CLOUD_CONTINUE_STATES: readonly HarnessState[] = [
   state("cloud-continue", "a summary to read", chat(true), { presses: [KEY], ready: "dialog[open] textarea" }),
   state("cloud-continue-new", "no summary, still working here", chat(false), {
@@ -118,4 +147,19 @@ export const CLOUD_CONTINUE_STATES: readonly HarnessState[] = [
     },
     { presses: [KEY], ready: SEND },
   ),
+  state("cloud-mission", "a mission that can move", chat(true), {
+    presses: [KEY],
+    ready: "dialog[open] textarea",
+    more: mission(CAN_MOVE),
+  }),
+  state("cloud-mission-sent", "a mission that waits there", chat(true), {
+    presses: [KEY],
+    ready: 'dialog[open] h2[tabindex="-1"]',
+    more: mission(WAITING),
+  }),
+  state("cloud-mission-unsure", "taking it back, no clear answer", chat(true), {
+    presses: [KEY, BACK],
+    ready: 'dialog[open] [data-vex-button="ink"]',
+    more: mission(WAITING),
+  }),
 ];

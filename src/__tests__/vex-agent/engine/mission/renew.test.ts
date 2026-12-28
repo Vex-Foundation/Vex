@@ -25,6 +25,12 @@ vi.mock("@vex-agent/db/repos/missions.js", () => ({
     mockGetPendingDraftForSession(...a),
 }));
 
+// The guard's own SQL is proven against Postgres (cloud-handover.int.test.ts).
+const mockFindBlockingHandover = vi.fn<() => Promise<unknown>>(async () => null);
+vi.mock("@vex-agent/db/repos/cloud-handovers.js", () => ({
+  findBlockingHandover: () => mockFindBlockingHandover(),
+}));
+
 vi.mock("@vex-agent/db/repos/mission-runs.js", () => ({
   getActiveRun: (...a: unknown[]) => mockGetActiveRun(...a),
   getActiveRunBySession: (...a: unknown[]) => mockGetActiveRunBySession(...a),

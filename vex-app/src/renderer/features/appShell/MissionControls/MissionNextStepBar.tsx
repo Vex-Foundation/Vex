@@ -40,7 +40,7 @@ import { Glyph } from "../../../components/icons/glyph/Glyph.js";
 import { prefersStillFrame } from "../../../lib/motion/use-still-frame.js";
 
 /** Which next step the bar stands for (`data-vex-next-step`). */
-export type MissionNextStep = "review" | "start" | "renew";
+export type MissionNextStep = "review" | "start" | "renew" | "cloud";
 
 /**
  * The square beside the eyebrow: the blinking running square while the
@@ -51,6 +51,7 @@ const STEP_SQUARE: Readonly<Record<MissionNextStep, "ongoing" | "warning">> = {
   review: "ongoing",
   start: "ongoing",
   renew: "warning",
+  cloud: "warning",
 };
 
 export interface MissionNextStepBarProps {

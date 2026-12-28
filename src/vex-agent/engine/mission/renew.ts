@@ -48,6 +48,7 @@ import {
   getPendingDraftForSession,
   lockSessionForRenew,
 } from "../../db/repos/missions.js";
+import { findBlockingHandover } from "../../db/repos/cloud-handovers.js";
 import * as missionRunsRepo from "../../db/repos/mission-runs.js";
 import { cloneMissionAsDraft } from "./renew-internals.js";
 import { reconcileDraftReadiness } from "./draft-readiness.js";
@@ -99,7 +100,12 @@ export type RenewMissionOutcome =
      */
     readonly outcome: "session_has_pending_draft";
     readonly missionId: string;
-  };
+  }
+  /**
+   * The mission, or the one it was renewed from, was sent to VEX Cloud
+   * (`db/repos/cloud-handovers.ts`). It must not run in both places.
+   */
+  | { readonly outcome: "continued_in_cloud" };
 
 /** Clone an accepted + terminal mission into a fresh draft row. */
 export async function renewMission(
@@ -128,6 +134,12 @@ export async function renewMission(
         outcome: "session_mismatch",
         expectedSessionId: source.rootSessionId,
       };
+    }
+
+    // 2b. Sent to VEX Cloud: a copy of it must not run here meanwhile. The
+    //     handover locks this same row, so the two are strictly ordered.
+    if ((await findBlockingHandover(source.id, client)) !== null) {
+      return { outcome: "continued_in_cloud" };
     }
 
     // 3. Acceptance gate — only accepted contracts can be renewed. v2 stays

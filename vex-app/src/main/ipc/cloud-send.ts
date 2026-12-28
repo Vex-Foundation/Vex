@@ -3,8 +3,9 @@
  *
  * The renderer lists what may go, asks for a chat's summary, and sends its
  * picks by id. A refusal is a value with words to show. Nothing here signs or
- * starts agent work, so no channel sits behind the execution gate; every one
- * needs an unlocked vault and a connected link.
+ * starts agent work: continuing a mission stops it, and taking it back only
+ * lets the mission's own channels start it again. So no channel sits behind
+ * the execution gate.
  */
 
 import { CH } from "@shared/ipc/channels.js";
@@ -21,6 +22,17 @@ import {
   cloudSendSummarizeInputSchema,
   cloudSendSummaryResultSchema,
 } from "@shared/schemas/cloud-send.js";
+import {
+  cloudMissionContinueInputSchema,
+  cloudMissionHandoverSchema,
+  cloudMissionInputSchema,
+  cloudMissionSentSchema,
+  cloudMissionSessionInputSchema,
+  cloudMissionTakeBackInputSchema,
+  cloudMissionTakeBackResultSchema,
+  cloudMissionViewSchema,
+} from "@shared/schemas/cloud-mission.js";
+import type { CloudMissions } from "../cloud-send/mission/missions.js";
 import type { CloudSend } from "../cloud-send/send.js";
 import type { Summarizer } from "../cloud-send/summarize.js";
 import { log } from "../logger/index.js";
@@ -52,8 +64,9 @@ async function answered<T>(step: () => Promise<T>, ctx: HandlerContext): Promise
 export function registerCloudSendHandlers(parts: {
   readonly sender: CloudSend;
   readonly summarizer: Summarizer;
+  readonly missions: CloudMissions;
 }): ReadonlyArray<() => void> {
-  const { sender, summarizer } = parts;
+  const { sender, summarizer, missions } = parts;
   // The link ends its own use on a lock; a model call must end with it.
   const stopWatching = onSecretSessionLifecycle((state) => {
     if (state === "locked") summarizer.stop();
@@ -107,6 +120,48 @@ export function registerCloudSendHandlers(parts: {
       inputSchema: cloudSendChatInputSchema,
       outputSchema: cloudSendOpenResultSchema,
       handle: (input, ctx) => answered(() => sender.openContinued(input.sessionId), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.mission,
+      domain: DOMAIN,
+      inputSchema: cloudMissionSessionInputSchema,
+      outputSchema: cloudMissionViewSchema,
+      handle: (input, ctx) => answered(() => missions.view(input.sessionId, ctx.signal), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.continueMission,
+      domain: DOMAIN,
+      inputSchema: cloudMissionContinueInputSchema,
+      outputSchema: cloudMissionSentSchema,
+      handle: (input, ctx) => answered(() => missions.continueMission(input), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.sendMissionAgain,
+      domain: DOMAIN,
+      inputSchema: cloudMissionInputSchema,
+      outputSchema: cloudMissionSentSchema,
+      handle: (input, ctx) => answered(() => missions.sendAgain(input), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.openMission,
+      domain: DOMAIN,
+      inputSchema: cloudMissionInputSchema,
+      outputSchema: cloudSendOpenResultSchema,
+      handle: (input, ctx) => answered(() => missions.open(input), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.missionHandover,
+      domain: DOMAIN,
+      inputSchema: cloudMissionInputSchema,
+      outputSchema: cloudMissionHandoverSchema,
+      handle: (input, ctx) => answered(() => missions.handover(input), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.takeBackMission,
+      domain: DOMAIN,
+      inputSchema: cloudMissionTakeBackInputSchema,
+      outputSchema: cloudMissionTakeBackResultSchema,
+      handle: (input, ctx) => answered(() => missions.takeBack(input), ctx),
     }),
     () => {
       stopWatching();
