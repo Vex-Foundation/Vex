@@ -25,6 +25,7 @@ import { commitMissionStart } from "@vex-agent/engine/mission/commit-start.js";
 import { computeContractHash, CONTRACT_HASH_VERSION } from "@vex-agent/engine/mission/contract-hash.js";
 import { missionToDraft } from "@vex-agent/engine/mission/mapper.js";
 import { renewMission } from "@vex-agent/engine/mission/renew.js";
+import { restartMissionWithInstruction } from "@vex-agent/engine/mission/restart-with-instruction.js";
 import { buildMissionRunContractSnapshot } from "@vex-agent/engine/mission/run-contract.js";
 import { claimRunLeaseAndFlipToRunning } from "@vex-agent/engine/runtime/lease-and-status.js";
 import { makeSession, resetDb } from "../setup/fixtures.js";
@@ -275,6 +276,33 @@ describe("no run begins here meanwhile", () => {
     expect(await renewMission({ sessionId, previousMissionId: missionId })).toEqual({ outcome: "continued_in_cloud" });
     expect(await start(copy)).toEqual({ outcome: "continued_in_cloud" });
     expect(await start(second)).toEqual({ outcome: "continued_in_cloud" });
+  });
+
+  it("not by any member of its family, whichever one was sent", async () => {
+    const child = await mission({ renewed_from_mission_id: missionId });
+    const sibling = await mission({ renewed_from_mission_id: missionId });
+    const grandchild = await mission({ renewed_from_mission_id: child });
+    await execute(`UPDATE mission_runs SET status = 'failed'`);
+    const childRun = await run(child, "stopped", 30);
+    const sent = { sessionId, missionId: child, linkId: "link-1", requestKey: randomUUID(), requestText: "{}" };
+    expect(await recordMissionHandover(sent)).toEqual({ outcome: "recorded" });
+    await execute(`DELETE FROM mission_runs WHERE id <> $1 AND id <> $2`, [runId, childRun]);
+
+    expect(await prepareMissionRecover({ sessionId })).toEqual({ outcome: "continued_in_cloud" });
+    expect(await renewMission({ sessionId, previousMissionId: missionId })).toEqual({ outcome: "continued_in_cloud" });
+    for (const id of [missionId, child, sibling, grandchild]) expect(await start(id)).toEqual({ outcome: "continued_in_cloud" });
+    expect(await restartMissionWithInstruction({ sessionId, missionId, instruction: "Go on." })).toEqual({ outcome: "continued_in_cloud" });
+    // Nor is another of them sent beside it.
+    expect(await record()).toEqual({ outcome: "already_handed_over" });
+    expect(await findBlockingHandover(sibling)).toMatchObject({ missionId: child, requestKey: sent.requestKey });
+  });
+
+  it("finds an answer in a family that goes in a circle", async () => {
+    const child = await mission({ renewed_from_mission_id: missionId });
+    await execute(`UPDATE missions SET renewed_from_mission_id = $2 WHERE id = $1`, [missionId, child]);
+    expect(await findBlockingHandover(missionId)).toBeNull();
+    await record();
+    expect(await start(child)).toEqual({ outcome: "continued_in_cloud" });
   });
 
   it("not by resuming, retrying or waking the run that ended", async () => {

@@ -1,8 +1,8 @@
 /**
  * Missions continued in VEX Cloud (migration 194).
  *
- * A blocking row keeps its mission, and every mission renewed from it, from
- * running here. Only `engine/mission/cloud-handover.ts` inserts one, inside
+ * A blocking row keeps its mission's whole family from running here: what it
+ * was renewed from, and everything renewed from any of those. Only `engine/mission/cloud-handover.ts` inserts one, inside
  * the transaction that proves the mission quiet.
  */
 
@@ -14,7 +14,7 @@ export type BlockingHandoverState = Extract<CloudHandoverState, "sending" | "off
 
 export interface BlockingHandover {
   readonly id: string;
-  /** The mission that was sent: the one asked about, or one it was renewed from. */
+  /** The mission that was sent: the one asked about, or another of its family. */
   readonly missionId: string;
   readonly sessionId: string;
   readonly linkId: string;
@@ -24,22 +24,30 @@ export interface BlockingHandover {
   readonly state: BlockingHandoverState;
 }
 
-/** The row that keeps this mission from running here, or null. */
+/**
+ * The row that keeps this mission from running here, or null. It walks the
+ * renewals both ways; `UNION` drops a mission already seen, so it ends even
+ * if they went in a circle.
+ */
 export async function findBlockingHandover(
   missionId: string,
   executor: Executor = getPool(),
 ): Promise<BlockingHandover | null> {
   return queryOneWith<BlockingHandover>(
     executor,
-    `WITH RECURSIVE line(id) AS (
+    `WITH RECURSIVE family(id) AS (
        SELECT $1::text
        UNION
-       SELECT m.renewed_from_mission_id FROM missions m JOIN line ON line.id = m.id
-        WHERE m.renewed_from_mission_id IS NOT NULL
+       SELECT next.id FROM family CROSS JOIN LATERAL (
+         SELECT m.renewed_from_mission_id AS id FROM missions m
+          WHERE m.id = family.id AND m.renewed_from_mission_id IS NOT NULL
+         UNION ALL
+         SELECT m.id FROM missions m WHERE m.renewed_from_mission_id = family.id
+       ) next
      )
      SELECT h.id, h.mission_id AS "missionId", h.session_id AS "sessionId", h.link_id AS "linkId",
             h.request_key AS "requestKey", h.request_text AS "requestText", h.state
-       FROM cloud_handovers h JOIN line ON line.id = h.mission_id
+       FROM cloud_handovers h JOIN family ON family.id = h.mission_id
       WHERE h.state IN ('sending', 'offered', 'started')
       ORDER BY (h.state = 'started') DESC, h.created_at DESC
       LIMIT 1`,
