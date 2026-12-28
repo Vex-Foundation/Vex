@@ -68,15 +68,15 @@ export const HANDED_KEYS = {
 
 export const UNSURE = {
   title: "Check VEX Cloud first",
-  line: "VEX Cloud could not say if this mission was started there. If it runs in both places, both trade. Open VEX Cloud and look before you go on.",
+  line: "VEX Cloud could not confirm that this mission is not running there. If it runs in both places, both trade. Open VEX Cloud and check that it is not running. If it still waits there, do not start it.",
   confirm: "I checked, it is not running there",
   back: "Back",
 } as const;
 
 export const FREE = {
   title: "It can run here again",
-  line: "VEX Cloud no longer has this mission waiting. Nothing has started. Start it from this chat when you are ready.",
-  lineChecked: "You said it is not running in VEX Cloud. Nothing has started. Start it from this chat when you are ready.",
+  line: "Nothing keeps this mission from running here. Nothing has started. Start it from this chat when you are ready.",
+  lineChecked: "You checked that it is not running in VEX Cloud. If you still see it there, do not start it. Nothing has started here. Start it from this chat when you are ready.",
 } as const;
 
 /** The bar that stands where Start or Renew would. */

@@ -40,7 +40,7 @@ interface Refusal {
 }
 
 /** Mended in Settings > VEX Cloud. */
-const LINK: ReadonlySet<CloudSendProblem> = new Set(["not_connected", "link_ended", "unconfirmed", "mission_other_account"]);
+const LINK: ReadonlySet<CloudSendProblem> = new Set(["not_connected", "link_ended", "unconfirmed"]);
 const mendedInSettings = (problem: CloudSendProblem | null): boolean => problem !== null && LINK.has(problem);
 
 const day = (iso: string): string =>
@@ -120,7 +120,11 @@ function Steps({
   const takeBack = async (input: CloudMissionInput, confirmed: boolean): Promise<void> => {
     const answer = await work(async () => back.mutateAsync({ ...input, confirmed }), HANDED_KEYS.failed);
     if (answer === null) return;
-    if (answer.status === "refused") return refuse(answer.message, answer.problem);
+    if (answer.status === "refused") {
+      // Without an answer there is nothing for the user to confirm.
+      setAfter(null);
+      return refuse(answer.message, answer.problem);
+    }
     setSent(null);
     setAfter(answer.status === "started" ? null : answer.status === "unsure" ? "unsure" : confirmed ? "checked" : "free");
   };

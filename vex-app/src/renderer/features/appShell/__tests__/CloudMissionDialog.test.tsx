@@ -163,6 +163,22 @@ describe("a mission that was sent", () => {
     expect(back).toHaveBeenLastCalledWith({ sessionId: ID, missionId: "m1", confirmed: true });
   });
 
+  it("offers no confirmation without an answer", async () => {
+    view = handed("offered");
+    await open();
+    back.mockImplementationOnce(async () => good(refused("unavailable", "VEX Cloud gave no answer.")));
+    await press(HANDED_KEYS.takeBack);
+    expect((await screen.findAllByText("VEX Cloud gave no answer.")).length).toBeGreaterThan(0);
+    expect(screen.queryByRole("button", { name: UNSURE.confirm })).toBeNull();
+    // Nor is it left standing when the answer is lost after the question.
+    back.mockImplementationOnce(async () => good({ status: "unsure" }));
+    await press(HANDED_KEYS.takeBack);
+    back.mockImplementationOnce(async () => good(refused("unavailable", "VEX Cloud gave no answer.")));
+    await press(UNSURE.confirm);
+    expect(await screen.findByRole("heading", { name: HANDED.offered.title })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: UNSURE.confirm })).toBeNull();
+  });
+
   it("never comes back once it was started", async () => {
     view = handed("offered");
     await open();
