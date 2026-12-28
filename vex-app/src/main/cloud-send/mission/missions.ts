@@ -6,7 +6,9 @@
  * is written after the proof and before the sending, so no crash and no lost
  * answer leaves a mission that may run in both places. A sending that was
  * clearly refused frees the mission again; one without a clear answer keeps
- * it blocked, and trying again is the same sending under the same key.
+ * it blocked, and trying again is the same sending under the same key. Only
+ * VEX Cloud's own answer frees a mission that may be there: silence never
+ * does, whatever the user says.
  *
  * Nothing here cancels or closes an order, a stop or a position. Only the
  * user's own press reaches this module.
@@ -28,7 +30,7 @@ import { cleanLine, cleanText, clip } from "@shared/plain-text.js";
 import type { BlockingHandover } from "@vex-agent/db/repos/cloud-handovers.js";
 import type { MissionHandoverFacts } from "@vex-agent/db/repos/mission-handover-facts.js";
 import type { MissionQuiet, NotQuietReason, RecordHandoverOutcome } from "@vex-agent/engine/mission/cloud-handover.js";
-import type { CloudImportFailure, CloudLinkApi, CloudLinkCall } from "../../cloud-link/api-client.js";
+import type { CloudImportFailure, CloudLinkApi, CloudLinkCall, CloudWithdrawal } from "../../cloud-link/api-client.js";
 import type { CloudLink } from "../../cloud-link/link.js";
 import { log } from "../../logger/index.js";
 import { holdsSecret } from "../secrets.js";
@@ -56,7 +58,7 @@ export interface MissionStore {
 }
 
 export interface CloudMissionsDeps {
-  readonly link: Pick<CloudLink, "view" | "use">;
+  readonly link: Pick<CloudLink, "view" | "use" | "refresh" | "hasEnded">;
   readonly api: Pick<CloudLinkApi, "sendImport" | "withdrawImport">;
   readonly store: MissionStore;
   readonly whenReadable: (signal: AbortSignal) => Promise<void>;
@@ -88,6 +90,12 @@ const STILL: Readonly<Record<NotQuietReason, string>> = {
   money_unresolved: "the outcome of a transaction is not known yet",
   lighter_unresolved: "the outcome of an order or another action on Lighter is not known yet",
 };
+
+const NO_ANSWER =
+  "VEX Cloud gave no answer, so this mission may still be waiting or running there. It stays stopped here. Try again when this computer is connected to VEX Cloud.";
+const WAIT = "VEX Cloud asks to wait. This mission stays stopped here. Try again in a minute.";
+const OTHER_LINK =
+  "This mission was sent over another connection, and VEX Cloud has not confirmed that it ended. The mission may still be waiting or running there, so it stays stopped here.";
 
 function notQuiet(reasons: readonly NotQuietReason[]): CloudSendRefused {
   const why = [...new Set(reasons.map((reason) => STILL[reason]))].slice(0, 2).join(", and ");
@@ -326,19 +334,38 @@ export function createCloudMissions(deps: CloudMissionsDeps): CloudMissions {
     return finish(use, key);
   }
 
+  /**
+   * What VEX Cloud says of a mission it was sent. `unknown`: it answered that
+   * it has no such sending, or it confirmed that the link it came over ended.
+   * Neither says that the mission is not running there. Silence is a refusal.
+   */
+  async function askFor(row: BlockingHandover): Promise<CloudWithdrawal | CloudSendRefused> {
+    const use = await deps.link.use(async ({ linkId, pass, signal }): Promise<CloudLinkCall<{ status: CloudWithdrawal | "other" }, CloudImportFailure>> =>
+      // The key never goes out with another link's pass.
+      linkId === row.linkId ? deps.api.withdrawImport(pass, row.requestKey, signal) : { ok: true, value: { status: "other" } },
+    );
+    if (use.kind === "done" && use.result.ok && use.result.value.status !== "other") return use.result.value.status;
+    if (await deps.link.hasEnded(row.linkId)) return "unknown";
+    if (use.kind === "not_connected") {
+      // A disconnect that was not answered yet is asked once more.
+      await deps.link.refresh();
+      if (await deps.link.hasEnded(row.linkId)) return "unknown";
+      return refused("not_connected", [], NO_ANSWER);
+    }
+    if (use.kind === "locked") return refused("locked");
+    if (use.kind === "stopped") return refused("stopped", [], NO_ANSWER);
+    if (use.result.ok) return refused("mission_other_account", [], OTHER_LINK);
+    return refused(use.result.failure, [], use.result.failure === "rate_limited" ? WAIT : NO_ANSWER);
+  }
+
   async function takeBack(input: CloudMissionTakeBackInput): Promise<CloudMissionTakeBackResult> {
     try {
       const row = await blocking(input);
       if (row === null) return { status: "free" };
       if (row.state === "started") return { status: "started" };
-      const use = await deps.link.use(async ({ linkId, pass, signal }) => {
-        // Another account's Cloud knows nothing of it, and its "unknown" would mean nothing.
-        if (linkId !== row.linkId) return { ok: true as const, value: { status: "unknown" as const } };
-        return deps.api.withdrawImport(pass, row.requestKey, signal);
-      });
-      if (use.kind === "locked") return refused("locked");
-      const said = use.kind === "done" && use.result.ok ? use.result.value.status : "unknown";
-      log.info(`[cloud-mission] take back outcome=${said} confirmed=${input.confirmed}`);
+      const said = await askFor(row);
+      log.info(`[cloud-mission] take back outcome=${typeof said === "string" ? said : said.problem} confirmed=${input.confirmed}`);
+      if (typeof said !== "string") return said;
       if (said === "started") {
         await store.settle(row.requestKey, ["sending", "offered"], "started");
         return { status: "started" };

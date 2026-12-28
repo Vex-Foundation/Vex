@@ -33,7 +33,7 @@ const MESSAGES: Readonly<Record<CloudSendProblem, string>> = {
   mission_not_stopped: "The mission could not be stopped, so nothing was sent. Stop it yourself, then try again.",
   mission_not_quiet: "The mission is stopped, but something it did is not finished, so nothing was sent.",
   mission_sent: "This mission was already sent to VEX Cloud.",
-  mission_other_account: "This mission was sent to another VEX Cloud account. Connect that account to go on.",
+  mission_other_account: "This mission was sent over another connection to VEX Cloud, so it cannot be sent again from here.",
 };
 
 export function refused(

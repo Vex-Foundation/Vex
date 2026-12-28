@@ -74,7 +74,7 @@ export type CloudMissionSent = z.infer<typeof cloudMissionSentSchema>;
 export const cloudMissionHandoverSchema = z.object({ state: cloudMissionStateSchema.nullable() }).strict();
 export type CloudMissionHandover = z.infer<typeof cloudMissionHandoverSchema>;
 
-/** `confirmed` only after the user said they looked and it is not running in VEX Cloud. */
+/** `confirmed`, only after an `unsure` and only after the user said they looked and it is not running in VEX Cloud. */
 export const cloudMissionTakeBackInputSchema = cloudMissionInputSchema.extend({ confirmed: z.boolean() }).strict();
 export type CloudMissionTakeBackInput = z.infer<typeof cloudMissionTakeBackInputSchema>;
 
@@ -83,7 +83,7 @@ export const cloudMissionTakeBackResultSchema = z.discriminatedUnion("status", [
   z.object({ status: z.literal("free") }).strict(),
   /** It was started in VEX Cloud, so it never runs here again. */
   z.object({ status: z.literal("started") }).strict(),
-  /** VEX Cloud could not say. Only the user can, with `confirmed`. */
+  /** VEX Cloud answered, but not that it is not running there. Only the user can say that, with `confirmed`. */
   z.object({ status: z.literal("unsure") }).strict(),
   cloudSendRefusedSchema,
 ]);

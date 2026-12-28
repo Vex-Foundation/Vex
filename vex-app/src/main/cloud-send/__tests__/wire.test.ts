@@ -48,7 +48,7 @@ describe("the sending's body", () => {
     expect(accepts({ ...mission, handover }, mission)).toBe(false);
     expect(accepts({ kind: "memory", text: "a" }, { ...mission, handover })).toBe(false);
     for (const wrong of [
-      { running: true }, { stoppedAt: "yesterday" }, { endsAt: "2026-12-28" }, { progress: "x".repeat(4_001) },
+      { running: true }, { stoppedAt: "yesterday" }, { endsAt: "2026-12-28" }, { endsAt: "2026-12-28T12:00:00+01:00" }, { stoppedAt: "2026-12-28T12:00:00" }, { progress: "x".repeat(4_001) },
       { successCriteria: "x".repeat(2_001) }, { venues: Array(21).fill("a") }, { staysBehind: Array(51).fill("a") }, { staysBehind: ["x".repeat(201)] },
     ])
       expect(accepts({ ...mission, handover: { ...handover, ...wrong } })).toBe(false);

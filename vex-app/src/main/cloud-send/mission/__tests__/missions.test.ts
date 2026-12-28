@@ -9,7 +9,7 @@ import type { StoredCloudLink } from "../../../secrets/cloud-link-credential.js"
 import type { BlockingHandover } from "@vex-agent/db/repos/cloud-handovers.js";
 import type { MissionHandoverFacts } from "@vex-agent/db/repos/mission-handover-facts.js";
 import type { MissionQuiet, RecordHandoverOutcome } from "@vex-agent/engine/mission/cloud-handover.js";
-import type { CloudImportFailure, CloudWithdrawal } from "../../../cloud-link/api-client.js";
+import type { CloudImportFailure, CloudLinkCall, CloudWithdrawal } from "../../../cloud-link/api-client.js";
 import { createCloudLink } from "../../../cloud-link/link.js";
 import type { CloudImportRequest } from "../../wire.js";
 import { createCloudMissions, type MissionStore } from "../missions.js";
@@ -33,8 +33,11 @@ function computer() {
     withdraw: "withdrawn" as CloudWithdrawal | Fail,
     stopWorks: true,
     readable: true,
+    locked: false,
+    end: { ok: false, failure: "unavailable" } as CloudLinkCall<{ status: "revoked" }>,
     now: Date.parse("2026-12-28T12:00:00.000Z"),
   };
+  const gone = new Set<string>();
   const steps: string[] = [];
   const sent: CloudImportRequest[] = [];
   const opened: string[] = [];
@@ -78,11 +81,16 @@ function computer() {
   });
   const no = async () => ({ ok: false as const, failure: "unavailable" as const });
   const link = createCloudLink({
-    api: { exchange: no, confirm: no, status: no, end: no, withdrawImport },
-    read: async () => (state.vault === null ? { kind: "none" } : { kind: "link", link: state.vault }),
+    api: { exchange: no, confirm: no, status: no, end: async () => state.end, withdrawImport },
+    read: async () => (state.locked ? { kind: "locked" } : state.vault === null ? { kind: "none" } : { kind: "link", link: state.vault }),
     write: async (next) => {
       state.vault = next;
     },
+    end: async (linkId) => {
+      state.vault = null;
+      gone.add(linkId);
+    },
+    hasEnded: async (linkId) => gone.has(linkId),
     listen: async () => {
       throw new Error("not here");
     },
@@ -114,7 +122,7 @@ function computer() {
     return view.status === "ready" ? view.seal : "none";
   };
   const go = async (progress = "Note.") => missions.continueMission({ ...M, seal: await seal(), progress });
-  return { state, steps, sent, opened, missions, stop, sendImport, withdrawImport, store, seal, go };
+  return { state, steps, sent, opened, link, missions, stop, sendImport, withdrawImport, store, seal, go };
 }
 
 let c: ReturnType<typeof computer>;
@@ -290,18 +298,52 @@ describe("taking it back", () => {
     expect(await back(true)).toEqual({ status: "started" });
   });
 
-  it.each([
-    ["VEX Cloud does not know it", () => { c.state.withdraw = "unknown"; }],
-    ["VEX Cloud is out of reach", () => { c.state.withdraw = { failure: "unavailable" }; }],
-    ["VEX Cloud asks to wait", () => { c.state.withdraw = { failure: "rate_limited" }; }],
-    ["the computer is not connected", () => { c.state.vault = null; }],
-    ["another account is connected", () => { c.state.vault = { ...LINK, linkId: "link-2" }; }],
-  ])("is unsure when %s, and frees it only after the user looked", async (_name, change) => {
-    change();
+  it("is unsure when VEX Cloud answers that it does not know it, and frees it only after the user looked", async () => {
+    c.state.withdraw = "unknown";
     expect(await back()).toEqual({ status: "unsure" });
     expect(c.state.row?.state).toBe("offered");
     expect(await back(true)).toEqual({ status: "free" });
     expect(c.steps.at(-1)).toBe("released");
+  });
+
+  it.each([
+    ["VEX Cloud is out of reach", () => { c.state.withdraw = { failure: "unavailable" }; }, "unavailable"],
+    ["VEX Cloud asks to wait", () => { c.state.withdraw = { failure: "rate_limited" }; }, "rate_limited"],
+    ["this is switched off there", () => { c.state.withdraw = { failure: "not_available" }; }, "not_available"],
+    ["the vault is locked", () => { c.state.locked = true; }, "locked"],
+    ["the link is gone and nobody knows how", () => { c.state.vault = null; }, "not_connected"],
+    ["the disconnect was never answered", () => { c.state.vault = { ...LINK, status: "ending" }; }, "not_connected"],
+    ["another account is connected", () => { c.state.vault = { ...LINK, linkId: "link-2" }; }, "mission_other_account"],
+  ])("stays blocked without an answer, whatever the user says: %s", async (_name, change, why) => {
+    change();
+    for (const confirmed of [false, true]) expect(await problem(back(confirmed))).toBe(why);
+    expect(c.state.row?.state).toBe("offered");
+    expect(c.steps.filter((step) => step !== "withdraw")).toEqual([]);
+  });
+
+  it("goes by a disconnect that VEX Cloud confirmed, and still asks the user to look", async () => {
+    c.state.end = { ok: true, value: { status: "revoked" } };
+    await c.link.disconnect();
+    expect(await back()).toEqual({ status: "unsure" });
+    expect(c.state.row?.state).toBe("offered");
+    // Another account connected since changes nothing, and never sees the old key.
+    c.state.vault = { ...LINK, linkId: "link-2" };
+    expect(await back()).toEqual({ status: "unsure" });
+    expect(await back(true)).toEqual({ status: "free" });
+    expect(c.withdrawImport).not.toHaveBeenCalled();
+  });
+
+  it("finishes a disconnect that was not answered before", async () => {
+    await c.link.disconnect();
+    expect(await problem(back(true))).toBe("not_connected");
+    c.state.end = { ok: true, value: { status: "revoked" } };
+    expect(await back()).toEqual({ status: "unsure" });
+  });
+
+  it("learns from the answer itself that the link ended", async () => {
+    c.state.withdraw = { failure: "link_ended" };
+    expect(await back()).toEqual({ status: "unsure" });
+    expect(c.state.row?.state).toBe("offered");
   });
 
   it("asks once more even when the user says they looked", async () => {

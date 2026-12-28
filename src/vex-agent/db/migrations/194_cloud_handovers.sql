@@ -11,8 +11,9 @@
 --   offered    VEX Cloud has it, and the user may start it there. BLOCKS.
 --   started    VEX Cloud said it was started there. BLOCKS, for good.
 --   withdrawn  VEX Cloud took it back before it was started. Free again.
---   released   the sending was clearly refused, or the user confirmed that
---              the mission is not running there. Free again.
+--   released   the sending was clearly refused, or VEX Cloud answered that it
+--              has no such sending or that the link ended, and the user
+--              confirmed that the mission is not running there. Free again.
 --
 -- request_key   the key of the sending, to ask about it or take it back.
 -- request_text  the exact sending, kept only while its answer is unclear, so
