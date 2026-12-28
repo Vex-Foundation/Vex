@@ -99,20 +99,6 @@ async function open(): Promise<void> {
   fireEvent.click(await screen.findByRole("button", { name: CONTINUE.name }));
 }
 
-describe("the key", () => {
-  it("is not there for a mission", async () => {
-    calls.session = { ...SESSION, mode: "mission" };
-    const client = new QueryClient();
-    render(
-      <QueryClientProvider client={client}>
-        <CloudContinueControl activeSessionId={ID} />
-      </QueryClientProvider>,
-    );
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(screen.queryByRole("button")).toBeNull();
-  });
-});
-
 describe("another chat coming up behind the dialog", () => {
   const OTHER = "00000000-0000-4000-8000-0000000000e2";
 

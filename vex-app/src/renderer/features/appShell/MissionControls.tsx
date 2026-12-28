@@ -127,6 +127,9 @@ import { MissionMissingFields } from "./MissionMissingFields.js";
 import { useMissionStripSlot } from "./MissionControls/mission-strip-slot.js";
 import { MissionNextStepBar } from "./MissionControls/MissionNextStepBar.js";
 import { usePendingApprovals } from "../../lib/api/approvals.js";
+import { useMissionHandover } from "../../lib/api/cloud-mission.js";
+import { CloudMissionDialog } from "./CloudMissionDialog.js";
+import { CONTINUED_IN_CLOUD_NOTICE, MISSION_IN_CLOUD } from "./cloud-mission-copy.js";
 
 /** The question "Ask Vex what happened" puts in the session's message box. */
 export const ASK_WHAT_HAPPENED = "What happened? Why did the mission pause?";
@@ -206,6 +209,8 @@ function noticeFor(r: Result<{ readonly outcome: string }>): string | null {
       return "No inference provider - unlock Vex or set up a provider.";
     case "status_changed":
       return "Mission state changed - re-check and retry.";
+    case "continued_in_cloud":
+      return CONTINUED_IN_CLOUD_NOTICE;
     case "blocked_money_state":
       // The wave-1 recovery money gate. NOT a generic failure: the run is
       // recoverable, but something on the money path has no proven outcome
@@ -241,6 +246,8 @@ function renewNoticeFor(r: Result<MissionRenewResult>): string | null {
       return `A mission run is already active (status ${r.data.runStatus}). Stop it before renewing.`;
     case "session_has_pending_draft":
       return "A draft mission already exists for this session - accept or discard it before renewing again.";
+    case "continued_in_cloud":
+      return CONTINUED_IN_CLOUD_NOTICE;
     default:
       return assertNever(r.data);
   }
@@ -287,6 +294,11 @@ export function MissionControls({
   const planKnown = planQuery.data?.ok === true;
   const plan = planQuery.data?.ok === true ? planQuery.data.data : null;
   const renewableQuery = useRenewableMissionSource(sessionId);
+  // A mission that was sent to VEX Cloud is not offered a start here. Main
+  // refuses it on its own; this only names the way back instead.
+  const nextMissionId = draft?.missionId ?? readRenewable(renewableQuery.data)?.missionId ?? null;
+  const inCloud = useMissionHandover(sessionId, nextMissionId);
+  const [cloudDialog, setCloudDialog] = useState(false);
 
   const start = useMissionStart();
   const cont = useMissionContinue();
@@ -513,6 +525,26 @@ export function MissionControls({
             ? createPortal(<div className="pb-2">{noticeLine}</div>, strip.notes)
             : <div className="mt-2">{noticeLine}</div>}
       </>
+    );
+  }
+
+  if (inCloud !== null || cloudDialog) {
+    return (
+      <div data-vex-area="mission-controls" className="mb-4 mt-1">
+        {inCloud === null ? null : (
+          <MissionNextStepBar
+            step="cloud"
+            riseKey={`${sessionId}:${nextMissionId ?? ""}`}
+            eyebrow={MISSION_IN_CLOUD[inCloud].eyebrow}
+            line={MISSION_IN_CLOUD[inCloud].line}
+            label={MISSION_IN_CLOUD[inCloud].key}
+            ariaLabel={MISSION_IN_CLOUD[inCloud].key}
+            blue={!approvalWaiting}
+            onAction={() => setCloudDialog(true)}
+          />
+        )}
+        {cloudDialog ? <CloudMissionDialog sessionId={sessionId} onClose={() => setCloudDialog(false)} /> : null}
+      </div>
     );
   }
 
