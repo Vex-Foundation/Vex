@@ -113,5 +113,7 @@ function mapRejection(
       // The operator's Stop landed first and was consumed by the same
       // transaction, so nothing is parked — a retry recovers normally.
       return { outcome: "session_stop_pending" };
+    case "continued_in_cloud":
+      return { outcome: "continued_in_cloud" };
   }
 }

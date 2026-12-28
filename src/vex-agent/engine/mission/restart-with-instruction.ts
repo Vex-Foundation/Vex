@@ -89,7 +89,12 @@ export type RestartMissionWithInstructionOutcome =
    * commit its run. Nothing was created; the Stop was applied and consumed, so
    * a retry restarts normally.
    */
-  | { readonly outcome: "session_stop_pending" };
+  | { readonly outcome: "session_stop_pending" }
+  /**
+   * The mission, or the one it was renewed from, was sent to VEX Cloud
+   * (`db/repos/cloud-handovers.ts`). It must not run in both places.
+   */
+  | { readonly outcome: "continued_in_cloud" };
 
 /**
  * Normalise the operator instruction before it becomes transcript text.
@@ -226,5 +231,7 @@ export async function restartMissionWithInstruction(
       return { outcome: "provider_unavailable" };
     case "session_stop_pending":
       return { outcome: "session_stop_pending" };
+    case "continued_in_cloud":
+      return { outcome: "continued_in_cloud" };
   }
 }

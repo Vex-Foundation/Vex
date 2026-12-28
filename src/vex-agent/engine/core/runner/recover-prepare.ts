@@ -25,6 +25,7 @@ import {
   setApprovedAt,
   setStatus,
 } from "@vex-agent/db/repos/missions.js";
+import { findBlockingHandover } from "@vex-agent/db/repos/cloud-handovers.js";
 import * as missionRunsRepo from "@vex-agent/db/repos/mission-runs.js";
 import type { MissionRun } from "@vex-agent/db/repos/mission-runs.js";
 import * as sessionsRepo from "@vex-agent/db/repos/sessions.js";
@@ -87,7 +88,12 @@ export type PrepareMissionRecoverOutcome =
    *
    * The gate consumed the stop in the same transaction, so a retry proceeds.
    */
-  | { readonly outcome: "session_stop_pending" };
+  | { readonly outcome: "session_stop_pending" }
+  /**
+   * The mission, or the one it was renewed from, was sent to VEX Cloud
+   * (`db/repos/cloud-handovers.ts`). It must not run in both places.
+   */
+  | { readonly outcome: "continued_in_cloud" };
 
 export interface PrepareMissionRecoverInput {
   readonly sessionId: string;
@@ -160,7 +166,7 @@ export async function prepareMissionRecover(
   // 7. Durable atomic tx — setStatus + setApprovedAt + createRun +
   //    getRun (same client, readback inside the tx).
   const newRunId = `run-${Date.now()}-${randomUUID().slice(0, 8)}`;
-  let created: MissionRun | "session_stop_pending";
+  let created: MissionRun | "session_stop_pending" | "continued_in_cloud";
   try {
     created = await withTransaction(async (client) => {
       // SESSION CONTROL LOCK FIRST, per the canonical global lock order. Same
@@ -179,6 +185,7 @@ export async function prepareMissionRecover(
         missionRunId: null,
       });
       if (stopGate.kind === "stopped") return "session_stop_pending" as const;
+      if ((await findBlockingHandover(mission.id, client)) !== null) return "continued_in_cloud" as const;
       await setStatus(mission.id, "running", client);
       await setApprovedAt(mission.id, client);
       await missionRunsRepo.createRun(
@@ -211,13 +218,13 @@ export async function prepareMissionRecover(
     throw err;
   }
 
-  if (created === "session_stop_pending") {
+  if (created === "session_stop_pending" || created === "continued_in_cloud") {
     // Nothing was committed, so the lease this prepare claimed is ours to
     // release — the same rule every other refusal path here follows.
     await releaseLeaseAndEmitControlState(sessionLease, input.sessionId, {
       missionRunId: null,
     }).catch(() => undefined);
-    return { outcome: "session_stop_pending" };
+    return { outcome: created };
   }
   const createdRun: MissionRun = created;
 

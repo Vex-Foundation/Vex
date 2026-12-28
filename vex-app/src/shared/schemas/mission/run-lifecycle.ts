@@ -90,6 +90,8 @@ export const missionStartResultSchema = z.discriminatedUnion("outcome", [
    * "your Stop landed first — start again", not a dead end. Retryable.
    */
   z.object({ outcome: z.literal("session_stop_pending") }).strict(),
+  /** It was sent to VEX Cloud, so it must be taken back before it runs here. */
+  z.object({ outcome: z.literal("continued_in_cloud") }).strict(),
 ]);
 export type MissionStartResult = z.infer<typeof missionStartResultSchema>;
 
@@ -159,6 +161,8 @@ export const missionRecoverResultSchema = z.discriminatedUnion("outcome", [
   z.object({ outcome: z.literal("provider_unavailable") }).strict(),
   /** See `missionStartResultSchema` — same refusal, same reason. */
   z.object({ outcome: z.literal("session_stop_pending") }).strict(),
+  /** It was sent to VEX Cloud, so it must be taken back before it runs here. */
+  z.object({ outcome: z.literal("continued_in_cloud") }).strict(),
 ]);
 export type MissionRecoverResult = z.infer<typeof missionRecoverResultSchema>;
 
@@ -323,6 +327,8 @@ export const missionRestartWithInstructionResultSchema = z.discriminatedUnion(
     z.object({ outcome: z.literal("provider_unavailable") }).strict(),
     /** See `missionStartResultSchema` — same refusal, same reason. */
     z.object({ outcome: z.literal("session_stop_pending") }).strict(),
+    /** It was sent to VEX Cloud, so it must be taken back before it runs here. */
+    z.object({ outcome: z.literal("continued_in_cloud") }).strict(),
   ],
 );
 export type MissionRestartWithInstructionResult = z.infer<

@@ -71,6 +71,8 @@ export const missionRenewResultSchema = z.discriminatedUnion("outcome", [
       missionId: z.string(),
     })
     .strict(),
+  /** It was sent to VEX Cloud, so it must be taken back before a copy is made here. */
+  z.object({ outcome: z.literal("continued_in_cloud") }).strict(),
 ]);
 export type MissionRenewResult = z.infer<typeof missionRenewResultSchema>;
 

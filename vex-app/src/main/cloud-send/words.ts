@@ -26,6 +26,14 @@ const MESSAGES: Readonly<Record<CloudSendProblem, string>> = {
   no_summary: "The saved summary is no longer there. Go back and open this list again, or write it yourself.",
   no_model: "Set up a model in Settings first, or write the summary yourself.",
   model_failed: "Your model could not write the summary. Try again, or write it yourself.",
+  mission_gone: "That mission is no longer there.",
+  mission_never_ran: "This mission has not run yet. Start it here, or copy it from Settings, VEX Cloud.",
+  mission_cannot_move: "VEX Cloud cannot go on with this mission.",
+  mission_changed: "The mission changed since you saw it. Nothing was stopped or sent. Check it again.",
+  mission_not_stopped: "The mission could not be stopped, so nothing was sent. Stop it yourself, then try again.",
+  mission_not_quiet: "The mission is stopped, but something it did is not finished, so nothing was sent.",
+  mission_sent: "This mission was already sent to VEX Cloud.",
+  mission_other_account: "This mission was sent to another VEX Cloud account. Connect that account to go on.",
 };
 
 export function refused(
@@ -54,6 +62,10 @@ export const REASONS = {
   chatReadSummary: "Read its summary first.",
   chatEmpty: "There is nothing in this chat yet.",
   missionRunning: "This mission still runs in Vex. Stop it first, so it does not run twice.",
+  missionSecret: "The mission seems to hold a password or a key, so Vex will not send it.",
+  missionTooLong: "The goal is too long for VEX Cloud. Shorten it with Edit contract, then try again.",
+  noteTooLong: "The note is too long. Shorten it to 4,000 characters.",
+  noteSecret: "The note seems to hold a password or a key, so Vex will not send it.",
   toolLocal: "This server is on this computer, so VEX Cloud cannot reach it.",
   toolAddress: "VEX Cloud needs a public https address.",
   toolSignIn: "Its address may hold a sign-in, so Vex will not send it.",
