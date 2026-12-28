@@ -55,6 +55,10 @@ function computer(answer: (request: CloudImportRequest, signal: AbortSignal) => 
     write: async (next) => {
       vault = next;
     },
+    end: async () => {
+      vault = null;
+    },
+    hasEnded: async () => false,
     listen: async () => {
       throw new Error("not here");
     },

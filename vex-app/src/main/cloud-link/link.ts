@@ -28,6 +28,9 @@ export interface CloudLinkDeps {
   readonly api: Omit<CloudLinkApi, "sendImport">;
   readonly read: () => Promise<CloudLinkRead>;
   readonly write: (link: StoredCloudLink | null) => Promise<void>;
+  /** Removes the link and remembers that Cloud confirmed its end. */
+  readonly end: (linkId: string) => Promise<void>;
+  readonly hasEnded: (linkId: string) => Promise<boolean>;
   readonly listen: (state: string, timeoutMs: number) => Promise<BrowserReturn>;
   readonly openBrowser: (url: string) => Promise<void>;
   readonly origin: () => string;
@@ -66,6 +69,8 @@ export interface CloudLink {
   disconnect(): Promise<CloudLinkView>;
   /** Asks Cloud whether the link still stands, and finishes an unfinished confirm or disconnect. */
   refresh(): Promise<CloudLinkView>;
+  /** Whether Cloud confirmed that this link ended. One only removed here, or still ending, did not. */
+  hasEnded(linkId: string): Promise<boolean>;
   /**
    * Runs one step with a connected link. Disconnecting, locking or quitting
    * aborts it (`stopped`), and Cloud's `link_ended` removes the link here as
@@ -223,15 +228,18 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
       return view();
     }
     if (result.failure === "unavailable" || result.failure === "rate_limited") return none(result.failure);
-    await deps.write(null);
-    if (result.failure !== "link_ended") void deps.api.end(link.pass);
+    if (result.failure === "link_ended") await deps.end(link.linkId);
+    else {
+      await deps.write(null);
+      void deps.api.end(link.pass);
+    }
     return none(result.failure);
   }
 
   async function settleEnd(link: StoredCloudLink): Promise<CloudLinkView> {
     const result = await deps.api.end(link.pass);
     if (result.ok || result.failure === "link_ended") {
-      await deps.write(null);
+      await deps.end(link.linkId);
       return none();
     }
     return { status: "ending", account: link.account };
@@ -246,7 +254,7 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
     if (link.status === "confirming") return settleConfirm(link);
     const result = await deps.api.status(link.pass);
     if (!result.ok && result.failure === "link_ended") {
-      await deps.write(null);
+      await deps.end(link.linkId);
       return none("link_ended");
     }
     return view();
@@ -282,7 +290,7 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
       if (!result.ok && result.failure === "link_ended") {
         problem = "link_ended";
         // A vault locked meanwhile keeps the entry; the next refresh removes it.
-        await deps.write(null).catch(() => undefined);
+        await deps.end(linkId).catch(() => undefined);
       } else if (!result.ok && abort.signal.aborted) return { kind: "stopped" };
       return { kind: "done", result };
     }).finally(() => uses.delete(abort));
@@ -291,6 +299,7 @@ export function createCloudLink(deps: CloudLinkDeps): CloudLink {
   return {
     view,
     use,
+    hasEnded: deps.hasEnded,
     start: () => inTurn(start),
     answer: (mine) => inTurn(() => answer(mine)),
     refresh: () => inTurn(refresh),

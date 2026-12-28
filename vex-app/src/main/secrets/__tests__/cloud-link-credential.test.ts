@@ -18,7 +18,7 @@ vi.mock("../vault-key-cache.js", () => ({
 }));
 
 import { writeSecretVaultExtraSecrets } from "@vex-lib/local-secret-vault.js";
-import { CloudLinkLockedError, readCloudLink, type StoredCloudLink, writeCloudLink } from "../cloud-link-credential.js";
+import { CloudLinkLockedError, endCloudLink, hasCloudLinkEnded, readCloudLink, type StoredCloudLink, writeCloudLink } from "../cloud-link-credential.js";
 
 const LINK: StoredCloudLink = {
   linkId: "link-1",
@@ -47,6 +47,22 @@ describe("the VEX Cloud link in the vault", () => {
     session.unlocked = false;
     expect(await readCloudLink()).toEqual({ kind: "locked" });
     await expect(writeCloudLink(LINK)).rejects.toBeInstanceOf(CloudLinkLockedError);
+  });
+
+  it("remembers a link whose end Cloud confirmed, and not one that was only removed here", async () => {
+    await writeCloudLink(LINK);
+    await writeCloudLink(null);
+    expect(await hasCloudLinkEnded("link-1")).toBe(false);
+    await writeCloudLink(LINK);
+    await endCloudLink("link-1");
+    expect(await readCloudLink()).toEqual({ kind: "none" });
+    await writeCloudLink({ ...LINK, linkId: "link-2" });
+    await endCloudLink("link-2");
+    await endCloudLink("link-2");
+    expect(await Promise.all(["link-1", "link-2", "link-3"].map(hasCloudLinkEnded))).toEqual([true, true, false]);
+    session.unlocked = false;
+    expect(await hasCloudLinkEnded("link-1")).toBe(false);
+    await expect(endCloudLink("link-1")).rejects.toBeInstanceOf(CloudLinkLockedError);
   });
 
   it("an entry this version cannot read counts as no link", async () => {
