@@ -36,8 +36,8 @@
  * with the mode, the sync never does. The sync sits outside the cluster, so
  * the cluster moving into Lighter's bar never remounts it.
  *
- * `MissionRail`, `SessionExportControl` and the session title are
- * SESSION-scoped, and the session they scope to belongs to the agent shell.
+ * `MissionRail`, `CloudContinueControl`, `SessionExportControl` and the
+ * session title are SESSION-scoped, and the session they scope to belongs to the agent shell.
  * `activeSessionId` survives a mode switch (switching back returns to it), so
  * in Studio they are handed `null`, which each of them treats as "no session"
  * (render nothing, fire no session IPC). The Needs you announcer is
@@ -77,6 +77,7 @@ import { GlobalApprovalsSync } from "./GlobalApprovals.js";
 import { ChatMarksSync } from "./useChatMarks.js";
 import { MissionRail } from "./MissionRail.js";
 import { NotificationCenter } from "./NotificationCenter.js";
+import { CloudContinueControl } from "./CloudContinueControl.js";
 import { SessionExportControl } from "./SessionExportControl.js";
 import { StudioHostStatusWord } from "./StudioHostStatusWord.js";
 import { getSessionTitle } from "./sessionListModel.js";
@@ -313,6 +314,7 @@ export function RunningHead({
        * the cluster, before export and the close key. */}
       <div className="vex-tb-pagekeys" data-vex-area="title-bar-page-keys" ref={setPageKeysSlot} />
       <PageCloseKey runtimeMode={runtimeMode} />
+      {lighter ? null : <CloudContinueControl activeSessionId={sessionScopedId} />}
       {lighter ? null : <SessionExportControl activeSessionId={sessionScopedId} />}
       {runtimeMode === "studio" ? <StudioHostStatusWord /> : null}
       {/* Session-LESS failures (memory maintenance) reach the user here too:

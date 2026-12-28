@@ -1,5 +1,7 @@
 import { CH } from "../../shared/ipc/channels.js";
 import {
+  cloudSendChatInputSchema,
+  cloudSendContinueInputSchema,
   cloudSendEmptyInputSchema,
   cloudSendInputSchema,
   cloudSendSummarizeInputSchema,
@@ -13,4 +15,7 @@ export const cloudSend = {
   summarizeChat: (input) => abortableInvoke(CH.cloudSend.summarizeChat, input, cloudSendSummarizeInputSchema),
   sendItems: (input) => invokeWithSchema(CH.cloudSend.send, input, cloudSendInputSchema),
   openReview: () => invokeWithSchema(CH.cloudSend.openReview, {}, cloudSendEmptyInputSchema),
+  chat: (input) => invokeWithSchema(CH.cloudSend.chat, input, cloudSendChatInputSchema),
+  continueChat: (input) => invokeWithSchema(CH.cloudSend.continueChat, input, cloudSendContinueInputSchema),
+  openContinued: (input) => invokeWithSchema(CH.cloudSend.openContinued, input, cloudSendChatInputSchema),
 } satisfies CloudSendBridge;

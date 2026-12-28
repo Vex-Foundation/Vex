@@ -10,6 +10,9 @@
 import { CH } from "@shared/ipc/channels.js";
 import { err, ok, type Result } from "@shared/ipc/result.js";
 import {
+  cloudSendChatInputSchema,
+  cloudSendChatResultSchema,
+  cloudSendContinueInputSchema,
   cloudSendEmptyInputSchema,
   cloudSendInputSchema,
   cloudSendOpenResultSchema,
@@ -68,7 +71,7 @@ export function registerCloudSendHandlers(parts: {
       domain: DOMAIN,
       inputSchema: cloudSendSummarizeInputSchema,
       outputSchema: cloudSendSummaryResultSchema,
-      handle: (input, ctx) => answered(() => summarizer.summarize(input.sessionId, input.useModel, ctx.signal), ctx),
+      handle: (input, ctx) => answered(() => summarizer.summarize(input.sessionId, input, ctx.signal), ctx),
     }),
     registerHandler({
       channel: CH.cloudSend.send,
@@ -83,6 +86,27 @@ export function registerCloudSendHandlers(parts: {
       inputSchema: cloudSendEmptyInputSchema,
       outputSchema: cloudSendOpenResultSchema,
       handle: (_input, ctx) => answered(() => sender.openReview(), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.chat,
+      domain: DOMAIN,
+      inputSchema: cloudSendChatInputSchema,
+      outputSchema: cloudSendChatResultSchema,
+      handle: (input, ctx) => answered(() => sender.chat(input.sessionId, ctx.signal), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.continueChat,
+      domain: DOMAIN,
+      inputSchema: cloudSendContinueInputSchema,
+      outputSchema: cloudSendResultSchema,
+      handle: (input, ctx) => answered(() => sender.continueChat(input), ctx),
+    }),
+    registerHandler({
+      channel: CH.cloudSend.openContinued,
+      domain: DOMAIN,
+      inputSchema: cloudSendChatInputSchema,
+      outputSchema: cloudSendOpenResultSchema,
+      handle: (input, ctx) => answered(() => sender.openContinued(input.sessionId), ctx),
     }),
     () => {
       stopWatching();
